@@ -136,7 +136,9 @@ describe("landing a track", () => {
 		await assert.rejects(landed("feature", folder), /conflict with main in app\/a\.txt/);
 		assert.equal(await git("rev-parse", "HEAD"), before);
 		assert.deepEqual(await changesIn(shell, root), []);
-		assert.deepEqual((await stateOf(shell, { track: "t", root, folder, branch: "feature" })).conflicts, ["app/a.txt"]);
+		assert.deepEqual((await stateOf(shell, { track: "t", root, folder, branch: "feature" })).conflicts, [
+			"app/a.txt",
+		]);
 	});
 	it("says so when there is nothing to land", async () => {
 		const { folder } = await open("idle");

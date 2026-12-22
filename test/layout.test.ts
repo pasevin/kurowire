@@ -1,7 +1,17 @@
 // The links' lines, snapping, fitting and tidying.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type Box, centreOf, fitted, overlapping, type Placed, snapped, tidied, toCanvas, zoomedTo } from "../geometry.ts";
+import {
+	type Box,
+	centreOf,
+	fitted,
+	overlapping,
+	type Placed,
+	snapped,
+	tidied,
+	toCanvas,
+	zoomedTo,
+} from "../geometry.ts";
 import { type Route, routed } from "../routing.ts";
 
 const card = (id: string, x: number, y: number): Placed => ({ id, x, y, w: 420, h: 520 });
@@ -13,7 +23,12 @@ const through = (route: Route, box: Box) =>
 	route.points.slice(1).some((to, index) => {
 		const from = route.points[index]!;
 		return overlapping(
-			{ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(from.x - to.x), h: Math.abs(from.y - to.y) },
+			{
+				x: Math.min(from.x, to.x),
+				y: Math.min(from.y, to.y),
+				w: Math.abs(from.x - to.x),
+				h: Math.abs(from.y - to.y),
+			},
 			{ x: box.x + 2, y: box.y + 2, w: box.w - 4, h: box.h - 4 },
 		);
 	});
@@ -21,7 +36,10 @@ const through = (route: Route, box: Box) =>
 describe("a link's line", () => {
 	it("is straight between cards side by side", () => {
 		const [route] = routed([card("a", 0, 0), card("b", 600, 0)], [wire("a", "b")]);
-		assert.deepEqual(route!.points, [{ x: 420, y: 260 }, { x: 600, y: 260 }]);
+		assert.deepEqual(route!.points, [
+			{ x: 420, y: 260 },
+			{ x: 600, y: 260 },
+		]);
 	});
 	it("goes around a card in between, at right angles", () => {
 		const cards = [card("a", 0, 0), card("wall", 600, 0), card("b", 1200, 0)];
@@ -30,7 +48,10 @@ describe("a link's line", () => {
 		assert.ok(!through(route!, cards[1]!), JSON.stringify(route!.points));
 	});
 	it("spreads links that share a side, in the order of their other ends", () => {
-		const routes = routed([card("a", 0, 600), card("b", 700, 0), card("c", 700, 600), card("d", 700, 1200)], [wire("a", "d"), wire("a", "b"), wire("a", "c")]);
+		const routes = routed(
+			[card("a", 0, 600), card("b", 700, 0), card("c", 700, 600), card("d", 700, 1200)],
+			[wire("a", "d"), wire("a", "b"), wire("a", "c")],
+		);
 		const starts = Object.fromEntries(routes.map((route) => [route.key, route.points[0]!.y]));
 		assert.ok(starts["a-b"]! < starts["a-c"]! && starts["a-c"]! < starts["a-d"]!);
 	});
@@ -49,12 +70,18 @@ describe("a link's line", () => {
 				const roomy = { x: next.x - 60, y: next.y - 60, w: next.w + 120, h: next.h + 120 };
 				if (!cards.some((box) => overlapping(box, roomy))) cards.push(next);
 			}
-			const wires = cards.flatMap((from, index) => cards.slice(index + 1, index + 4).map((to) => wire(from.id, to.id)));
+			const wires = cards.flatMap((from, index) =>
+				cards.slice(index + 1, index + 4).map((to) => wire(from.id, to.id)),
+			);
 			for (const route of routed(cards, wires)) {
 				routes++;
 				assert.ok(right(route), `${route.key} slants`);
 				const hit = cards.find((box) => through(route, box));
-				assert.equal(hit, undefined, `layout ${layout}: ${route.key} cuts ${hit?.id}: ${JSON.stringify(route.points)}`);
+				assert.equal(
+					hit,
+					undefined,
+					`layout ${layout}: ${route.key} cuts ${hit?.id}: ${JSON.stringify(route.points)}`,
+				);
 			}
 		}
 		const each = (performance.now() - began) / 40;

@@ -52,8 +52,7 @@ export function fitted(boxes: readonly Box[], width: number, height: number, ins
 	};
 }
 
-export const overlapping = (a: Box, b: Box) =>
-	a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+export const overlapping = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 export const inside = (box: Box, at: Point) =>
 	at.x >= box.x && at.x <= box.x + box.w && at.y >= box.y && at.y <= box.y + box.h;
@@ -83,7 +82,8 @@ export function snapped(
 ): { readonly dx: number; readonly dy: number; readonly guides: readonly Guide[] } {
 	const guides: Guide[] = [];
 	const along = (axis: "x" | "y"): number => {
-		const [start, size, cross, crossSize] = axis === "x" ? (["x", "w", "y", "h"] as const) : (["y", "h", "x", "w"] as const);
+		const [start, size, cross, crossSize] =
+			axis === "x" ? (["x", "w", "y", "h"] as const) : (["y", "h", "x", "w"] as const);
 		const mine = [box[start], box[start] + box[size] / 2, box[start] + box[size]];
 		let best: { readonly by: number; readonly at: number; readonly other: Box } | undefined;
 		for (const other of others) {
@@ -173,5 +173,7 @@ export function tidied(
 		x += box.w + gap.y;
 		row = Math.max(row, box.h);
 	}
-	return new Map([...at].map(([id, point]) => [id, { x: Math.round(point.x / 20) * 20, y: Math.round(point.y / 20) * 20 }]));
+	return new Map(
+		[...at].map(([id, point]) => [id, { x: Math.round(point.x / 20) * 20, y: Math.round(point.y / 20) * 20 }]),
+	);
 }

@@ -10,7 +10,6 @@ import {
 	int,
 	KindName,
 	lit,
-	map,
 	method,
 	nul,
 	num,
@@ -119,7 +118,11 @@ export type Link = Static<typeof Link>;
 export const ScheduleRule = union([
 	obj({ kind: lit("every"), minutes: int({ min: 1, max: 10_080 }) }),
 	/** `days`: 0 Sunday to 6 Saturday; `at`: "09:00" in the server's time. */
-	obj({ kind: lit("weekly"), days: arr(int({ min: 0, max: 6 }), { min: 1, max: 7 }), at: str({ pattern: "^\\d\\d:\\d\\d$" }) }),
+	obj({
+		kind: lit("weekly"),
+		days: arr(int({ min: 0, max: 6 }), { min: 1, max: 7 }),
+		at: str({ pattern: "^\\d\\d:\\d\\d$" }),
+	}),
 	obj({ kind: lit("once"), at: EpochMs }),
 ]);
 export type ScheduleRule = Static<typeof ScheduleRule>;
@@ -306,7 +309,10 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 		remove: method(obj({ ids: arr(str(), { min: 1, max: 1_000 }), archive: bool() })),
 		link: method(obj({ a: str(), b: str() })),
 		unlink: method(obj({ a: str(), b: str() })),
-		makeTeam: method(obj({ name: Name, hue: opt(Hue), members: arr(SessionId, { min: 1, max: 500 }) }), obj({ id: Id })),
+		makeTeam: method(
+			obj({ name: Name, hue: opt(Hue), members: arr(SessionId, { min: 1, max: 500 }) }),
+			obj({ id: Id }),
+		),
 		updateTeam: method(obj({ id: Id, name: opt(Name), hue: opt(Hue) })),
 		dissolveTeam: method(obj({ id: Id })),
 		addNote: method(
@@ -329,7 +335,10 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 		),
 		updateTrack: method(obj({ id: Id, name: opt(Name), hue: opt(Hue) })),
 		closeTrack: method(
-			obj({ id: Id, /** Whether work that isn't landed is let go (a recovery ref keeps it). */ discard: opt(bool()) }),
+			obj({
+				id: Id,
+				/** Whether work that isn't landed is let go (a recovery ref keeps it). */ discard: opt(bool()),
+			}),
 			obj({ recovery: str() }),
 		),
 		landTrack: method(
@@ -361,10 +370,7 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 
 		// A person's alone.
 		adopt: method(obj({ session: SessionId, name: Name, track: opt(Id), x: opt(Coordinate), y: opt(Coordinate) })),
-		pin: method(
-			obj({ thing: ThingId, kind: KindName, name: str({ max: 200 }), track: Id, ...BOX }),
-			obj({ id: Id }),
-		),
+		pin: method(obj({ thing: ThingId, kind: KindName, name: str({ max: 200 }), track: Id, ...BOX }), obj({ id: Id })),
 		place: method(
 			obj({
 				boxes: arr(obj({ id: str(), x: Coordinate, y: Coordinate, w: opt(Extent), h: opt(Extent) }), {
@@ -378,7 +384,9 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 			obj({ agents: arr(Agent, { max: 500 }), pins: arr(Pin, { max: 500 }), links: arr(Link, { max: 5_000 }) }),
 		),
 		stop: method(obj({ ids: arr(SessionId, { max: 1_000 }) }), obj({ stopped: int({ min: 0 }) })),
-		setSettings: method(obj({ paused: opt(bool()), leadsLand: opt(bool()), hourly: opt(int({ min: 0, max: 100_000 })) })),
+		setSettings: method(
+			obj({ paused: opt(bool()), leadsLand: opt(bool()), hourly: opt(int({ min: 0, max: 100_000 })) }),
+		),
 		saveBlueprint: method(
 			obj({ name: Name, description: str({ max: 400 }), ids: arr(str(), { min: 1, max: 1_000 }) }),
 			obj({ id: Id }),
@@ -395,7 +403,9 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 			}),
 			obj({ handoffs: arr(Id) }),
 		),
-		report: method(obj({ text: str({ min: 1, max: 160 }), state: ReportState, progress: opt(num({ min: 0, max: 1 })) })),
+		report: method(
+			obj({ text: str({ min: 1, max: 160 }), state: ReportState, progress: opt(num({ min: 0, max: 1 })) }),
+		),
 		/** What an agent it reaches does now, and its newest answer. */
 		check: method(obj({ id: SessionId }), obj({ state: str(), answer: str(), waitingOn: arr(str()) })),
 		blueprints: method(obj({}), arr(obj({ id: Id, name: str(), description: str() }))),
@@ -403,7 +413,18 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["agents", "pins", "teams", "tracks", "links", "schedules", "settings", "handoffs", "traffic", "inspect"],
+			gives: [
+				"agents",
+				"pins",
+				"teams",
+				"tracks",
+				"links",
+				"schedules",
+				"settings",
+				"handoffs",
+				"traffic",
+				"inspect",
+			],
 			atLeast: viewer,
 		},
 		use: {
@@ -478,6 +499,9 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 	},
 });
 
+/** The library's one view: what is saved there. */
+export const LibraryView = relayPlugin.view("library");
+
 /** The library: one per Pi, so a role or a blueprint saved on one canvas is offered on every other. */
 export const LibraryKind = relayPlugin.thing("library", {
 	version: 1,
@@ -499,6 +523,3 @@ export const LibraryKind = relayPlugin.thing("library", {
 	},
 	seed: { name: "Relay library", input: {} },
 });
-
-/** What of a canvas's git and handoffs a person's page asks in one map. */
-export const GitStates = map(GitState);

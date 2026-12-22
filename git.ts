@@ -124,13 +124,17 @@ export async function addWorktree(shell: Shell, { repository, branch, base, carr
 	if (valid.code !== 0) throw refused(`${branch} is no name for a branch`);
 	const folder = worktreeFolder(root, branch);
 	const from = base ?? "HEAD";
-	if (base !== undefined && (await git(shell, root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`])).code !== 0)
+	if (
+		base !== undefined &&
+		(await git(shell, root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`])).code !== 0
+	)
 		throw refused(`there is no commit or branch named ${base}`);
 	await must(shell, root, ["worktree", "add", "-b", branch, folder, from], SLOW);
 	const problems: string[] = [];
 	const copy = await copier(shell, root);
 	const ignored = listed(
-		(await git(shell, root, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], SLOW)).out,
+		(await git(shell, root, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], SLOW))
+			.out,
 	).filter((path) => !path.split("/").some((part) => BUILT.has(part)));
 	for (const path of ignored) if (!(await copy(path, folder))) problems.push(path);
 	if (carry) {
@@ -149,7 +153,15 @@ export async function addWorktree(shell: Shell, { repository, branch, base, carr
 /** Copies a path of `root` to the same place in a folder: a clone sharing its storage where the disk can. */
 async function copier(shell: Shell, root: string) {
 	const mac = (await shell(["uname", "-s"], root)).out.trim() === "Darwin";
-	const ways = mac ? [["cp", "-cRp"], ["cp", "-Rp"]] : [["cp", "-Rp", "--reflink=auto"], ["cp", "-Rp"]];
+	const ways = mac
+		? [
+				["cp", "-cRp"],
+				["cp", "-Rp"],
+			]
+		: [
+				["cp", "-Rp", "--reflink=auto"],
+				["cp", "-Rp"],
+			];
 	return async (path: string, folder: string): Promise<boolean> => {
 		const clean = path.replace(/\/$/, "");
 		const parent = clean.includes("/") ? `${folder}/${clean.slice(0, clean.lastIndexOf("/"))}` : folder;
@@ -191,12 +203,21 @@ export async function conflictsOf(shell: Shell, root: string, branch: string): P
  */
 export async function land(
 	shell: Shell,
-	{ root, folder, branch, message, squash }: { root: string; folder: string; branch: string; message: string; squash: boolean },
+	{
+		root,
+		folder,
+		branch,
+		message,
+		squash,
+	}: { root: string; folder: string; branch: string; message: string; squash: boolean },
 ): Promise<{ readonly commit: string; readonly into: string }> {
 	const into = await branchIn(shell, root);
 	if (into === "") throw refused("the project has no branch checked out to land in");
 	const named = (files: readonly { path: string }[]) =>
-		files.slice(0, 5).map(({ path }) => path).join(", ") + (files.length > 5 ? ` and ${files.length - 5} more` : "");
+		files
+			.slice(0, 5)
+			.map(({ path }) => path)
+			.join(", ") + (files.length > 5 ? ` and ${files.length - 5} more` : "");
 	const here = await changesIn(shell, folder);
 	if (here.length > 0) throw refused(`the track has uncommitted changes (${named(here)}); commit them first`);
 	const there = await changesIn(shell, root, false);
@@ -224,7 +245,10 @@ export async function land(
 }
 
 /** What closing a worktree would lose: commits no other branch has, and uncommitted files. */
-export async function unlandedIn(shell: Shell, { root, folder, branch }: { root: string; folder: string; branch: string }) {
+export async function unlandedIn(
+	shell: Shell,
+	{ root, folder, branch }: { root: string; folder: string; branch: string },
+) {
 	const there = (await shell(["test", "-d", folder], root)).code === 0;
 	const [commits, files] = await Promise.all([
 		git(shell, root, ["rev-list", "--count", branch, "--not", "HEAD"]),
@@ -249,7 +273,16 @@ export async function removeWorktree(
 			await must(
 				shell,
 				folder,
-				["-c", "user.name=Relay", "-c", "user.email=relay@localhost", "commit", "--no-verify", "-m", "Uncommitted work when the track closed"],
+				[
+					"-c",
+					"user.name=Relay",
+					"-c",
+					"user.email=relay@localhost",
+					"commit",
+					"--no-verify",
+					"-m",
+					"Uncommitted work when the track closed",
+				],
 				SLOW,
 			);
 		}

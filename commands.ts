@@ -1,0 +1,51 @@
+// The canvas's commands, each with keys a person may change in Pi's own keys editor. The canvas implements them while it
+// is shown, so the plain letters do nothing anywhere else, nor while someone writes.
+
+import type { Command } from "@earendil-works/pi-roam/v1/web";
+import { messages } from "./messages.ts";
+import { relayPlugin } from "./plugin.ts";
+
+type Key = Parameters<typeof messages.message>[0];
+const command = (short: string, title: Key, keys: readonly string[] = [], more: Partial<Command> = {}): Command => ({
+	id: relayPlugin.id(short),
+	title: messages.message(title),
+	keys,
+	...more,
+});
+const REPEATS = { repeats: true } as const;
+
+export const COMMANDS = {
+	addAgent: command("add-agent", "addAgent", ["a"]),
+	addNote: command("add-note", "addNote", ["n"]),
+	openTrack: command("open-track", "openTrack", ["t"]),
+	blueprints: command("blueprints", "blueprints", ["b"]),
+	schedules: command("schedules", "schedules"),
+	activity: command("activity", "activity", ["i"]),
+	findAgent: command("find-agent", "findAgent", ["/"]),
+	select: command("select", "select", ["v"]),
+	hand: command("hand", "hand", ["h"]),
+	link: command("link", "linkTool", ["l"]),
+	team: command("team", "team", ["mod+g"]),
+	ungroup: command("ungroup", "ungroup", ["mod+shift+g"]),
+	undo: command("undo", "undo", ["mod+z"]),
+	redo: command("redo", "redo", ["mod+shift+z", "mod+y"]),
+	selectAll: command("select-all", "selectAll", ["mod+a"]),
+	clear: command("clear", "clear", ["escape"]),
+	remove: command("remove", "remove", ["backspace", "delete"]),
+	focus: command("focus", "focus", ["f"]),
+	write: command("write", "write", ["enter"]),
+	fit: command("fit", "fit", ["shift+1"]),
+	fitSelection: command("fit-selection", "fitSelection", ["shift+2"]),
+	zoomIn: command("zoom-in", "zoomIn", ["mod+=", "="], REPEATS),
+	zoomOut: command("zoom-out", "zoomOut", ["mod+-", "-"], REPEATS),
+	zoomReset: command("zoom-reset", "zoomReset", ["mod+0", "0"]),
+	tidy: command("tidy", "tidy", ["shift+t"]),
+	nextWaiting: command("next-waiting", "nextWaiting", ["."]),
+	nextTrack: command("next-track", "nextTrack", ["]"]),
+	previousTrack: command("previous-track", "previousTrack", ["["]),
+	nudgeLeft: command("nudge-left", "nudgeLeft", ["left"], REPEATS),
+	nudgeRight: command("nudge-right", "nudgeRight", ["right"], REPEATS),
+	nudgeUp: command("nudge-up", "nudgeUp", ["up"], REPEATS),
+	nudgeDown: command("nudge-down", "nudgeDown", ["down"], REPEATS),
+	pause: command("pause", "pause"),
+} satisfies Record<string, Command>;

@@ -1,0 +1,1431 @@
+// The canvas's dialogs: one frame, one at a time. Each asks for what can't be guessed and offers the rest filled in.
+
+import { Button, Field, Input, Modal, SegmentedControl, Switch, TextArea } from "@earendil-works/elanor-react";
+import type { EpochMs, SessionId, ThingId } from "@earendil-works/pi-roam/v1";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { ErrorLine, useKindIcon, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
+import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
+import { type ReactNode, useMemo, useState } from "react";
+import { branchName, freeName } from "./board.ts";
+import { StatusDot } from "./cards.tsx";
+import { type Blueprint, MAIN, type Role, type Schedule, type ScheduleRule } from "./contract.ts";
+import styles from "./relay.module.css";
+import { type Dialog, doing, type Edit, useRelay } from "./relay.ts";
+import { useStatuses } from "./stores.ts";
+
+type Context = Parameters<Edit["link"]>[1];
+
+/** What a dialog's calls did: whether one is out, and why the last was refused. */
+function useCalls(onDone: () => void) {
+	const { acts } = useRelay();
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string>();
+	const run = async (
+		call: (edit: Edit, context: Context) => Promise<unknown>,
+		more: { readonly stay?: boolean; readonly say?: string } = {},
+	) => {
+		if (pending) return false;
+		setPending(true);
+		setError(undefined);
+		let refusal: string | undefined;
+		const done = await acts.run(async (edit, context) => {
+			try {
+				await call(edit, context);
+			} catch (failure) {
+				refusal = failure instanceof Error ? failure.message : String(failure);
+				throw failure;
+			}
+		}, more.say);
+		setPending(false);
+		if (!done) setError(worded(refusal));
+		else if (more.stay !== true) onDone();
+		return done;
+	};
+	return { pending, error, run };
+}
+
+/** A refusal as a person reads it: without the name of who refused in front. */
+export const worded = (text: string | undefined) => {
+	const words = (text ?? "It didn't work").replace(/^(relay|args|forbidden|invalid): /, "");
+	return `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`;
+};
+
+function Frame({
+	title,
+	wide,
+	onClose,
+	children,
+	name,
+}: {
+	readonly title: string;
+	readonly wide?: boolean;
+	readonly onClose: () => void;
+	readonly children: ReactNode;
+	readonly name: string;
+}) {
+	return (
+		<Modal.Root onOpenChange={(open) => !open && onClose()} open>
+			<Modal.Portal>
+				<Modal.Backdrop />
+				<Modal.Viewport>
+					<Modal.Popup className={wide === true ? styles.wide : styles.dialog} data-relay-dialog={name}>
+						<Modal.Title>{title}</Modal.Title>
+						<Modal.Body className={styles.dialogBody}>{children}</Modal.Body>
+					</Modal.Popup>
+				</Modal.Viewport>
+			</Modal.Portal>
+		</Modal.Root>
+	);
+}
+
+function Toggle({
+	label,
+	hint,
+	checked,
+	onChange,
+	name,
+}: {
+	readonly label: string;
+	readonly hint?: string;
+	readonly checked: boolean;
+	readonly onChange: (checked: boolean) => void;
+	readonly name?: string;
+}) {
+	return (
+		// biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control.
+		<label className={styles.toggle} data-relay-toggle={name}>
+			<span>
+				{label}
+				{hint === undefined ? null : <small>{hint}</small>}
+			</span>
+			<Switch.Root checked={checked} onCheckedChange={onChange}>
+				<Switch.Thumb />
+			</Switch.Root>
+		</label>
+	);
+}
+
+function Actions({
+	onClose,
+	children,
+	error,
+}: {
+	readonly onClose: () => void;
+	readonly children: ReactNode;
+	readonly error: string | undefined;
+}) {
+	return (
+		<>
+			<ErrorLine text={error} />
+			<Modal.Actions>
+				<Button hierarchy="tertiary" onClick={onClose}>
+					Cancel
+				</Button>
+				{children}
+			</Modal.Actions>
+		</>
+	);
+}
+
+export function Dialogs({
+	dialog,
+	onClose,
+	roles,
+	blueprints,
+	saveRole,
+	removeBlueprint,
+	write,
+}: {
+	readonly dialog: Dialog;
+	readonly onClose: () => void;
+	readonly roles: readonly Role[];
+	readonly blueprints: readonly Blueprint[];
+	readonly saveRole: ((role: Role) => Promise<unknown>) | undefined;
+	readonly removeBlueprint: ((id: string) => void) | undefined;
+	/** Sends the person's own words to agents. */
+	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
+}) {
+	switch (dialog.kind) {
+		case "agent":
+			return (
+				<AgentDialog
+					dialog={dialog}
+					key={dialog.id ?? "new"}
+					onClose={onClose}
+					roles={roles}
+					saveRole={saveRole}
+					write={write}
+				/>
+			);
+		case "note":
+			return <NoteDialog dialog={dialog} onClose={onClose} />;
+		case "track":
+			return <TrackDialog blueprints={blueprints} onClose={onClose} />;
+		case "land":
+			return <LandDialog onClose={onClose} track={dialog.track} />;
+		case "close":
+			return <CloseDialog onClose={onClose} track={dialog.track} />;
+		case "blueprints":
+			return (
+				<BlueprintsDialog
+					blueprints={blueprints}
+					onClose={onClose}
+					onRemove={removeBlueprint}
+					saving={dialog.saving === true}
+				/>
+			);
+		case "schedules":
+			return <SchedulesDialog onClose={onClose} to={dialog.to} />;
+		case "settings":
+			return <SettingsDialog onClose={onClose} />;
+		case "write":
+			return <WriteDialog ids={dialog.ids} onClose={onClose} write={write} />;
+		case "existing":
+			return <ExistingDialog dialog={dialog} onClose={onClose} />;
+		case "find":
+			return <FindDialog onClose={onClose} />;
+	}
+}
+
+// Agents
+
+function AgentDialog({
+	dialog,
+	onClose,
+	roles,
+	saveRole,
+	write,
+}: {
+	readonly dialog: Extract<Dialog, { kind: "agent" }>;
+	readonly onClose: () => void;
+	readonly roles: readonly Role[];
+	readonly saveRole: ((role: Role) => Promise<unknown>) | undefined;
+	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
+}) {
+	const { data, workspace, track, acts } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const agent = data.agents.find((each) => each.id === dialog.id);
+	const taken = data.agents.map((each) => each.name);
+	const start = roles.find((each) => each.name === (dialog.role ?? (data.agents.length === 0 ? "Lead" : "Builder")));
+	const [role, setRole] = useState(agent?.role ?? start?.name ?? "");
+	const [brief, setBrief] = useState(agent?.brief ?? start?.brief ?? "");
+	const [lead, setLead] = useState(agent?.lead ?? start?.lead ?? false);
+	const [name, setName] = useState(agent?.name ?? freeName(taken, start?.name ?? "Agent"));
+	// A name the person typed stays; one the role gave goes with it.
+	const [named, setNamed] = useState(agent !== undefined);
+	const [first, setFirst] = useState("");
+	const [model, setModel] = useState<ModelChoice | null>(null);
+	const models = useSessionModels(agent === undefined ? workspace : undefined, "new");
+	const known = roles.find((each) => each.name.toLowerCase() === role.trim().toLowerCase());
+	const pick = (to: Role) => {
+		setRole(to.name);
+		setBrief(to.brief);
+		setLead(to.lead);
+		if (!named) setName(freeName(taken, to.name));
+	};
+	const save = async () => {
+		if (agent !== undefined) {
+			await run((edit, ctx) =>
+				edit.updateAgent({ id: agent.id, name: name.trim(), role: role.trim(), brief, lead }, ctx),
+			);
+			return;
+		}
+		let made: SessionId | undefined;
+		const done = await run(async (edit, ctx) => {
+			({ id: made } = await edit.addAgent(
+				{
+					name: name.trim(),
+					role: role.trim(),
+					brief,
+					lead,
+					track,
+					...(model === null ? {} : { model }),
+					...(dialog.at ?? {}),
+					...(dialog.linkTo === undefined ? {} : { linkTo: [dialog.linkTo] }),
+				},
+				ctx,
+			));
+		});
+		if (!done || made === undefined) return;
+		acts.show(track, made);
+		if (first.trim() !== "") await write([made], first.trim());
+	};
+	return (
+		<Frame name="agent" onClose={onClose} title={agent === undefined ? "Add an agent" : `Edit ${agent.name}`}>
+			<form
+				className={styles.form}
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (name.trim() !== "") void save();
+				}}
+			>
+				<fieldset aria-label="Role" className={styles.chips}>
+					{roles.map((each) => (
+						<button
+							aria-pressed={known?.id === each.id}
+							className={styles.chip}
+							data-relay-role={each.name}
+							key={each.id}
+							onClick={() => pick(each)}
+							type="button"
+						>
+							{each.name}
+						</button>
+					))}
+				</fieldset>
+				<div className={styles.pair}>
+					<Field.Root>
+						<Field.Label>Name</Field.Label>
+						<Input
+							autoFocus
+							data-relay-field="name"
+							maxLength={60}
+							onFocus={(event) => event.target.select()}
+							onValueChange={(value) => {
+								setName(value);
+								setNamed(true);
+							}}
+							value={name}
+						/>
+					</Field.Root>
+					<Field.Root>
+						<Field.Label>Role</Field.Label>
+						<Input data-relay-field="role" maxLength={60} onValueChange={setRole} value={role} />
+					</Field.Root>
+				</div>
+				<Field.Root>
+					<Field.Label>Brief</Field.Label>
+					<TextArea
+						data-relay-field="brief"
+						maxLength={8_000}
+						onValueChange={setBrief}
+						placeholder="Standing instructions: what it does, how, and what it leaves to others"
+						rows={5}
+						value={brief}
+					/>
+				</Field.Root>
+				<Toggle
+					checked={lead}
+					hint="May recruit agents, link them, and open and close tracks itself"
+					label="Lead"
+					name="lead"
+					onChange={setLead}
+				/>
+				{agent === undefined ? (
+					<>
+						<Field.Root>
+							<Field.Label>First message (optional)</Field.Label>
+							<TextArea
+								data-relay-field="first"
+								onKeyDown={(event) => {
+									if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+										event.currentTarget.form?.requestSubmit();
+								}}
+								onValueChange={setFirst}
+								placeholder="What should it start on?"
+								rows={2}
+								value={first}
+							/>
+						</Field.Root>
+						<div className={styles.inline}>
+							<span>Model</span>
+							<ModelPicker
+								models={models.kind === "ready" ? models.rows : undefined}
+								onChange={setModel}
+								onNone={() => setModel(null)}
+								value={model}
+							/>
+							<span className={styles.muted}>{model === null ? "The project's own" : ""}</span>
+						</div>
+					</>
+				) : null}
+				{saveRole !== undefined && role.trim() !== "" && (known === undefined || known.brief !== brief) ? (
+					<button
+						className={styles.textButton}
+						onClick={() => {
+							const mine =
+								known !== undefined && !known.id.startsWith("relay:")
+									? known.id
+									: `role-${Date.now().toString(36)}`;
+							void saveRole({ id: mine, name: role.trim(), brief, lead }).then(() =>
+								acts.say(`${role.trim()} saved for every canvas`),
+							);
+						}}
+						type="button"
+					>
+						Save “{role.trim()}” with this brief for every canvas
+					</button>
+				) : null}
+				<Actions error={error} onClose={onClose}>
+					<Button
+						data-relay-submit=""
+						disabled={name.trim() === ""}
+						hierarchy="primary"
+						pending={pending}
+						type="submit"
+					>
+						{agent === undefined ? "Add agent" : "Save"}
+					</Button>
+				</Actions>
+			</form>
+		</Frame>
+	);
+}
+
+function NoteDialog({
+	dialog,
+	onClose,
+}: {
+	readonly dialog: Extract<Dialog, { kind: "note" }>;
+	readonly onClose: () => void;
+}) {
+	const { track, acts, data } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const [name, setName] = useState(
+		freeName(
+			data.pins.map((pin) => pin.name),
+			"Note",
+		),
+	);
+	const save = async () => {
+		let made: string | undefined;
+		const done = await run(async (edit, ctx) => {
+			({ id: made } = await edit.addNote(
+				{ name: name.trim(), text: `# ${name.trim()}\n\n`, track, ...(dialog.at ?? {}) },
+				ctx,
+			));
+			if (dialog.linkTo !== undefined) await edit.link({ a: made, b: dialog.linkTo }, ctx);
+		});
+		if (done && made !== undefined) acts.show(track, made);
+	};
+	return (
+		<Frame name="note" onClose={onClose} title="Add a note">
+			<form
+				className={styles.form}
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (name.trim() !== "") void save();
+				}}
+			>
+				<Field.Root>
+					<Field.Label>Name</Field.Label>
+					<Input
+						autoFocus
+						maxLength={60}
+						onFocus={(event) => event.target.select()}
+						onValueChange={setName}
+						value={name}
+					/>
+				</Field.Root>
+				<p className={styles.muted}>
+					A document of this project. You and the agents linked to it write in it together, live.
+				</p>
+				<Actions error={error} onClose={onClose}>
+					<Button
+						data-relay-submit=""
+						disabled={name.trim() === ""}
+						hierarchy="primary"
+						pending={pending}
+						type="submit"
+					>
+						Add note
+					</Button>
+				</Actions>
+			</form>
+		</Frame>
+	);
+}
+
+/** The person's own words to several agents at once, each in its own conversation. */
+function WriteDialog({
+	ids,
+	onClose,
+	write,
+}: {
+	readonly ids: readonly SessionId[];
+	readonly onClose: () => void;
+	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
+}) {
+	const { data, acts } = useRelay();
+	const [text, setText] = useState("");
+	const [pending, setPending] = useState(false);
+	const agents = data.agents.filter((agent) => ids.includes(agent.id));
+	const send = async () => {
+		setPending(true);
+		await write(ids, text.trim());
+		acts.say(`Sent to ${agents.length} agents`);
+		onClose();
+	};
+	return (
+		<Frame name="write" onClose={onClose} title={`Write to ${agents.length} agents`}>
+			<form
+				className={styles.form}
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (text.trim() !== "") void send();
+				}}
+			>
+				<p className={styles.muted}>
+					{agents.map((agent) => agent.name).join(", ")}. Each gets it as your own message.
+				</p>
+				<TextArea
+					aria-label="Message"
+					autoFocus
+					data-relay-field="write"
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+							event.currentTarget.form?.requestSubmit();
+					}}
+					onValueChange={setText}
+					rows={5}
+					value={text}
+				/>
+				<Actions error={undefined} onClose={onClose}>
+					<Button
+						data-relay-submit=""
+						disabled={text.trim() === ""}
+						hierarchy="primary"
+						pending={pending}
+						type="submit"
+					>
+						Send
+					</Button>
+				</Actions>
+			</form>
+		</Frame>
+	);
+}
+
+/** A session or a thing the project has already, put on the canvas. */
+function ExistingDialog({
+	dialog,
+	onClose,
+}: {
+	readonly dialog: Extract<Dialog, { kind: "existing" }>;
+	readonly onClose: () => void;
+}) {
+	const { workspace, data, track } = useRelay();
+	const { error, run } = useCalls(onClose);
+	const place = useWorkspace(workspace, ["children"] as const);
+	const listed = useThings(workspace);
+	const icon = useKindIcon();
+	const [query, setQuery] = useState("");
+	const has = (name: string) => name.toLowerCase().includes(query.trim().toLowerCase());
+	const here = new Set(data.agents.map((agent) => agent.id as string));
+	const pinned = new Set(data.pins.filter((pin) => pin.track === track).map((pin) => pin.thing as string));
+	const sessions =
+		place.kind === "ready"
+			? place.held.data.children.rows.filter(
+					(row) => row.kind === SessionWorkspace.name && !here.has(row.workspace) && has(row.name),
+				)
+			: [];
+	const things =
+		listed.kind === "ready"
+			? listed.rows.filter(
+					(row) => row.from === null && SHOWN.has(row.kind) && !pinned.has(row.thing) && has(row.name),
+				)
+			: [];
+	const Session = icon(SessionWorkspace.name);
+	return (
+		<Frame name="existing" onClose={onClose} title="Add something already here">
+			<Input
+				aria-label="Search"
+				autoFocus
+				onValueChange={setQuery}
+				placeholder="Search this project"
+				value={query}
+			/>
+			<div className={styles.pickList}>
+				{sessions.length === 0 ? null : <h3>Sessions</h3>}
+				{sessions.map((row) => (
+					<button
+						className={styles.pickRow}
+						key={row.workspace}
+						onClick={() =>
+							void run((edit, ctx) =>
+								edit.adopt(
+									{
+										session: row.workspace as string as SessionId,
+										name: row.name.slice(0, 60) || "Session",
+										track,
+										...(dialog.at ?? {}),
+									},
+									ctx,
+								),
+							)
+						}
+						type="button"
+					>
+						<Session />
+						<span>{row.name}</span>
+					</button>
+				))}
+				{things.length === 0 ? null : <h3>Things</h3>}
+				{things.map((row) => {
+					const Icon = icon(row.kind);
+					return (
+						<button
+							className={styles.pickRow}
+							key={row.thing}
+							onClick={() =>
+								void run((edit, ctx) =>
+									edit.pin(
+										{
+											thing: row.thing as ThingId,
+											kind: row.kind,
+											name: row.name,
+											track,
+											w: 420,
+											h: 360,
+											...(dialog.at ?? { x: 0, y: 0 }),
+										},
+										ctx,
+									),
+								)
+							}
+							type="button"
+						>
+							<Icon />
+							<span>{row.name}</span>
+						</button>
+					);
+				})}
+				{sessions.length + things.length === 0 ? (
+					<p className={styles.muted}>Nothing else in this project{query === "" ? "" : " by that name"}.</p>
+				) : null}
+			</div>
+			<Actions error={error} onClose={onClose}>
+				{null}
+			</Actions>
+		</Frame>
+	);
+}
+
+/** The project's things that show something worth a place on a canvas. */
+const SHOWN = new Set<string>(["pi.markdown-documents.document", "pi.canvas.board", "pi.html-widgets.widget"]);
+
+function FindDialog({ onClose }: { readonly onClose: () => void }) {
+	const relay = useRelay();
+	useStatuses(relay.statuses);
+	const { data, acts } = relay;
+	const [query, setQuery] = useState("");
+	const [at, setAt] = useState(0);
+	const words = query.trim().toLowerCase();
+	const found = data.agents.filter((agent) => `${agent.name} ${agent.role}`.toLowerCase().includes(words));
+	const go = (index: number) => {
+		const agent = found[index];
+		if (agent === undefined) return;
+		onClose();
+		acts.show(agent.track, agent.id);
+	};
+	return (
+		<Frame name="find" onClose={onClose} title="Find an agent">
+			<Input
+				aria-label="Agent"
+				autoFocus
+				onKeyDown={(event) => {
+					if (event.key === "ArrowDown") setAt((now) => Math.min(now + 1, found.length - 1));
+					else if (event.key === "ArrowUp") setAt((now) => Math.max(now - 1, 0));
+					else if (event.key === "Enter") go(at);
+					else return;
+					event.preventDefault();
+				}}
+				onValueChange={(value) => {
+					setQuery(value);
+					setAt(0);
+				}}
+				placeholder="Name or role"
+				value={query}
+			/>
+			<div className={styles.pickList}>
+				{found.map((agent, index) => {
+					const { tone, words: state } = doing(relay, agent.id);
+					return (
+						<button
+							aria-current={index === at ? "true" : undefined}
+							className={styles.pickRow}
+							key={agent.id}
+							onClick={() => go(index)}
+							type="button"
+						>
+							<StatusDot tone={tone} />
+							<span>
+								{agent.name} <small>{state}</small>
+							</span>
+							<small>{data.tracks.find((track) => track.id === agent.track)?.name}</small>
+						</button>
+					);
+				})}
+				{found.length === 0 ? <p className={styles.muted}>No agent by that name.</p> : null}
+			</div>
+		</Frame>
+	);
+}
+
+// Tracks
+
+function TrackDialog({
+	blueprints,
+	onClose,
+}: {
+	readonly blueprints: readonly Blueprint[];
+	readonly onClose: () => void;
+}) {
+	const { acts, git, data } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const main = git.get(MAIN);
+	const [name, setName] = useState("");
+	const [kind, setKind] = useState<"worktree" | "shared">(main?.repo === false ? "shared" : "worktree");
+	const [branch, setBranch] = useState<string>();
+	const [base, setBase] = useState("");
+	const [carry, setCarry] = useState(false);
+	const [seed, setSeed] = useState(false);
+	const [plan, setPlan] = useState("");
+	const unborn = error?.includes("no commit yet") === true;
+	const open = async () => {
+		let made: string | undefined;
+		const done = await run(async (edit, ctx) => {
+			const track = await edit.openTrack(
+				{
+					name: name.trim(),
+					kind,
+					...(branch === undefined || branch.trim() === "" ? {} : { branch: branch.trim() }),
+					...(base.trim() === "" ? {} : { base: base.trim() }),
+					carry,
+					seed,
+				},
+				ctx,
+			);
+			made = track.id;
+			if (plan !== "") await edit.applyBlueprint({ blueprint: plan, track: track.id }, ctx);
+		});
+		if (!done || made === undefined) return;
+		acts.show(made);
+		if (plan !== "") acts.fit();
+	};
+	return (
+		<Frame name="track" onClose={onClose} title="New track">
+			<form
+				className={styles.form}
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (name.trim() !== "") void open();
+				}}
+			>
+				<Field.Root>
+					<Field.Label>What is it for?</Field.Label>
+					<Input
+						autoFocus
+						data-relay-field="track"
+						maxLength={60}
+						onValueChange={setName}
+						placeholder="Fix the login redirect"
+						value={name}
+					/>
+				</Field.Root>
+				<SegmentedControl.Root
+					aria-label="Where its agents work"
+					onValueChange={(value) => value[0] !== undefined && setKind(value[0] as typeof kind)}
+					value={[kind]}
+				>
+					<SegmentedControl.Item value="worktree">Its own branch and folder</SegmentedControl.Item>
+					<SegmentedControl.Item value="shared">The project's folder</SegmentedControl.Item>
+				</SegmentedControl.Root>
+				{kind === "worktree" ? (
+					<>
+						<p className={styles.muted}>
+							A git worktree beside the project, ready to run: dependencies and local settings such as{" "}
+							<code>.env</code> are copied along.
+						</p>
+						<div className={styles.pair}>
+							<Field.Root>
+								<Field.Label>Branch</Field.Label>
+								<Input
+									onValueChange={setBranch}
+									placeholder={name.trim() === "" ? "from the name" : branchName(name)}
+									value={branch ?? ""}
+								/>
+							</Field.Root>
+							<Field.Root>
+								<Field.Label>Starts from</Field.Label>
+								<Input
+									onValueChange={setBase}
+									placeholder={main?.branch ? `${main.branch}, as it is` : "the project's commit"}
+									value={base}
+								/>
+							</Field.Root>
+						</div>
+						{(main?.dirty ?? 0) > 0 ? (
+							<Toggle
+								checked={carry}
+								hint={`${main!.dirty} file${main!.dirty === 1 ? "" : "s"} in the project ${main!.dirty === 1 ? "is" : "are"} not committed`}
+								label="Copy uncommitted changes too"
+								onChange={setCarry}
+							/>
+						) : null}
+						{unborn || seed ? (
+							<Toggle
+								checked={seed}
+								hint="A branch starts from a commit, and this repository has none"
+								label="Make an empty first commit"
+								name="seed"
+								onChange={setSeed}
+							/>
+						) : null}
+					</>
+				) : (
+					<p className={styles.muted}>Only the canvas is its own: its agents change the same files as Main's.</p>
+				)}
+				<label className={styles.inline}>
+					Start with
+					<select className={styles.select} onChange={(event) => setPlan(event.target.value)} value={plan}>
+						<option value="">an empty canvas</option>
+						{blueprints.map((each) => (
+							<option key={each.id} value={each.id}>
+								{each.name}
+							</option>
+						))}
+					</select>
+				</label>
+				<Actions error={error} onClose={onClose}>
+					<Button
+						data-relay-submit=""
+						disabled={name.trim() === ""}
+						hierarchy="primary"
+						pending={pending}
+						type="submit"
+					>
+						{data.tracks.length > 1 ? "Open track" : "Open the first track"}
+					</Button>
+				</Actions>
+			</form>
+		</Frame>
+	);
+}
+
+function LandDialog({ track: id, onClose }: { readonly track: string; readonly onClose: () => void }) {
+	const { data, git, acts, statuses } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const track = data.tracks.find((each) => each.id === id);
+	const state = git.get(id);
+	const main = git.get(MAIN);
+	const [commit, setCommit] = useState(track?.report?.text ?? track?.name ?? "");
+	const [message, setMessage] = useState("");
+	const [squash, setSquash] = useState(false);
+	const [close, setClose] = useState(true);
+	if (track === undefined) return null;
+	const busy = data.agents.filter((agent) => agent.track === id && statuses.of(agent.id).activity === "working");
+	const into = state?.base ?? "the project's branch";
+	const ready = state !== undefined && state.ahead > 0 && state.dirty === 0 && state.conflicts.length === 0;
+	const facts = [
+		state !== undefined && state.ahead > 0
+			? `${state.ahead} commit${state.ahead === 1 ? "" : "s"}`
+			: "no commits yet",
+		state === undefined ? "" : `+${state.added} −${state.removed} lines`,
+		state !== undefined && state.behind > 0 ? `${state.behind} behind ${into}` : "",
+	].filter((fact) => fact !== "");
+	return (
+		<Frame name="land" onClose={onClose} title={`Land ${track.name}`}>
+			<div className={styles.form}>
+				<p>
+					Merges <code>{track.branch}</code> into <code>{into}</code> on this machine. Nothing is pushed.
+				</p>
+				<p className={styles.muted}>{facts.join(" · ")}</p>
+				{busy.length === 0 ? null : (
+					<p className={styles.warning}>
+						{busy.map((agent) => agent.name).join(", ")} {busy.length === 1 ? "is" : "are"} still working on it.
+					</p>
+				)}
+				{state !== undefined && state.dirty > 0 ? (
+					<section className={styles.block}>
+						<b>
+							{state.dirty} file{state.dirty === 1 ? "" : "s"} not committed yet
+						</b>
+						<ul className={styles.files}>
+							{state.files.slice(0, 8).map((file) => (
+								<li key={file.path}>
+									<code>{file.status}</code> {file.path}
+								</li>
+							))}
+							{state.files.length > 8 ? <li>and {state.dirty - 8} more</li> : null}
+						</ul>
+						<Input
+							aria-label="Commit message"
+							onValueChange={setCommit}
+							placeholder="What changed"
+							value={commit}
+						/>
+						<Button
+							data-relay-commit=""
+							disabled={commit.trim() === ""}
+							hierarchy="secondary"
+							onClick={() =>
+								void run((edit, ctx) => edit.commitTrack({ id, message: commit.trim() }, ctx), {
+									stay: true,
+									say: "Committed",
+								}).then(() => acts.look())
+							}
+							pending={pending}
+						>
+							Commit them
+						</Button>
+					</section>
+				) : null}
+				{state !== undefined && state.conflicts.length > 0 ? (
+					<section className={styles.block}>
+						<b>It would conflict with {into}</b>
+						<ul className={styles.files}>
+							{state.conflicts.slice(0, 8).map((path) => (
+								<li key={path}>{path}</li>
+							))}
+						</ul>
+						<p className={styles.muted}>
+							Ask an agent on this track to merge <code>{into}</code> into it and resolve them, then land.
+						</p>
+					</section>
+				) : null}
+				{(main?.dirty ?? 0) > 0 ? (
+					<p className={styles.muted}>
+						The project itself has {main!.dirty} uncommitted file{main!.dirty === 1 ? "" : "s"}. A landing is
+						refused if they are changes to files git knows.
+					</p>
+				) : null}
+				<Field.Root>
+					<Field.Label>Message</Field.Label>
+					<Input onValueChange={setMessage} placeholder={`Land ${track.name}`} value={message} />
+				</Field.Root>
+				<Toggle checked={squash} label="As a single commit" onChange={setSquash} />
+				<Toggle
+					checked={close}
+					hint="Its folder and branch go, its agents are archived"
+					label="Close the track after"
+					name="close"
+					onChange={setClose}
+				/>
+				<Actions error={error} onClose={onClose}>
+					<Button
+						data-relay-submit=""
+						disabled={!ready}
+						hierarchy="primary"
+						onClick={() =>
+							void run(
+								async (edit, ctx) => {
+									const landed = await edit.landTrack(
+										{ id, squash, close, ...(message.trim() === "" ? {} : { message: message.trim() }) },
+										ctx,
+									);
+									if (landed.closed) acts.show(MAIN);
+								},
+								{ say: `${track.name} landed in ${into}` },
+							)
+						}
+						pending={pending}
+					>
+						Land in {into}
+					</Button>
+				</Actions>
+			</div>
+		</Frame>
+	);
+}
+
+function CloseDialog({ track: id, onClose }: { readonly track: string; readonly onClose: () => void }) {
+	const { data, git, acts } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const track = data.tracks.find((each) => each.id === id);
+	const state = git.get(id);
+	if (track === undefined) return null;
+	const agents = data.agents.filter((agent) => agent.track === id).length;
+	const unlanded = track.kind === "worktree" && ((state?.ahead ?? 0) > 0 || (state?.dirty ?? 0) > 0);
+	return (
+		<Frame name="close" onClose={onClose} title={`Close ${track.name}?`}>
+			<div className={styles.form}>
+				<p>
+					{agents === 0
+						? ""
+						: `Its ${agents === 1 ? "agent is" : `${agents} agents are`} archived; you can restore ${agents === 1 ? "it" : "them"} from Archive. `}
+					{track.kind === "worktree"
+						? "Its folder and branch are deleted."
+						: "The project's files stay as they are."}
+				</p>
+				{unlanded ? (
+					<p className={styles.warning}>
+						It has work that isn't landed
+						{state === undefined
+							? ""
+							: ` (${[state.ahead > 0 ? `${state.ahead} commits` : "", state.dirty > 0 ? `${state.dirty} uncommitted files` : ""].filter(Boolean).join(", ")})`}
+						. Relay keeps a copy in git under <code>refs/relay/closed</code>.
+					</p>
+				) : null}
+				<Actions error={error} onClose={onClose}>
+					<Button
+						data-relay-submit=""
+						hierarchy="primary"
+						onClick={() =>
+							void run(async (edit, ctx) => {
+								const { recovery } = await edit.closeTrack({ id, discard: unlanded }, ctx);
+								acts.show(MAIN);
+								acts.say(
+									recovery === ""
+										? `${track.name} closed`
+										: `${track.name} closed. Its work is kept at ${recovery}`,
+								);
+							})
+						}
+						pending={pending}
+						semantic="negative"
+					>
+						{unlanded ? "Close without landing" : "Close track"}
+					</Button>
+				</Actions>
+			</div>
+		</Frame>
+	);
+}
+
+// Blueprints
+
+function BlueprintsDialog({
+	blueprints,
+	onClose,
+	onRemove,
+	saving,
+}: {
+	readonly blueprints: readonly Blueprint[];
+	readonly onClose: () => void;
+	readonly onRemove: ((id: string) => void) | undefined;
+	readonly saving: boolean;
+}) {
+	const { data, track, selected, acts } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const [save, setSave] = useState(saving);
+	const [name, setName] = useState("");
+	const [description, setDescription] = useState("");
+	const here = [...data.agents, ...data.pins].filter((each) => each.track === track).map((each) => each.id as string);
+	const picked = here.filter((id) => selected.has(id));
+	const ids = picked.length > 1 ? picked : here;
+	const [applying, setApplying] = useState<string>();
+	const apply = async (plan: Blueprint) => {
+		setApplying(plan.id);
+		let first: string | undefined;
+		const done = await run(async (edit, ctx) => {
+			const { agents } = await edit.applyBlueprint({ blueprint: plan.id, track }, ctx);
+			first = agents[0]?.id;
+		});
+		setApplying(undefined);
+		if (!done) return;
+		if (here.length === 0) acts.fit();
+		else acts.show(track, first);
+	};
+	if (save)
+		return (
+			<Frame name="save-blueprint" onClose={onClose} title="Save as blueprint">
+				<form
+					className={styles.form}
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (name.trim() !== "")
+							void run(
+								(edit, ctx) =>
+									edit.saveBlueprint({ name: name.trim(), description: description.trim(), ids }, ctx),
+								{
+									say: `${name.trim()} saved for every canvas`,
+								},
+							);
+					}}
+				>
+					<p className={styles.muted}>
+						{picked.length > 1 ? `The ${picked.length} cards you selected` : "Everything on this track"}: roles,
+						briefs, teams, notes with their words, links and layout. Not conversations.
+					</p>
+					<Field.Root>
+						<Field.Label>Name</Field.Label>
+						<Input autoFocus maxLength={60} onValueChange={setName} value={name} />
+					</Field.Root>
+					<Field.Root>
+						<Field.Label>What it is for (optional)</Field.Label>
+						<Input maxLength={400} onValueChange={setDescription} value={description} />
+					</Field.Root>
+					<Actions error={ids.length === 0 ? "There is nothing on this track to save" : error} onClose={onClose}>
+						<Button
+							data-relay-submit=""
+							disabled={name.trim() === "" || ids.length === 0}
+							hierarchy="primary"
+							pending={pending}
+							type="submit"
+						>
+							Save
+						</Button>
+					</Actions>
+				</form>
+			</Frame>
+		);
+	return (
+		<Frame name="blueprints" onClose={onClose} title="Blueprints" wide>
+			<div className={styles.gallery}>
+				{blueprints.map((plan) => (
+					<article className={styles.plan} key={plan.id}>
+						<button
+							aria-label={`Put ${plan.name} on the canvas`}
+							className={styles.planPress}
+							data-relay-blueprint={plan.name}
+							disabled={pending}
+							onClick={() => void apply(plan)}
+							type="button"
+						>
+							<Sketch plan={plan} />
+							<strong>{applying === plan.id ? "Setting up…" : plan.name}</strong>
+							<span>{plan.description}</span>
+						</button>
+						{plan.id.startsWith("relay:") || onRemove === undefined ? null : (
+							<button className={styles.textButton} onClick={() => onRemove(plan.id)} type="button">
+								Delete
+							</button>
+						)}
+					</article>
+				))}
+			</div>
+			<Actions error={error} onClose={onClose}>
+				<Button disabled={here.length === 0} hierarchy="secondary" onClick={() => setSave(true)}>
+					Save this track as one…
+				</Button>
+			</Actions>
+		</Frame>
+	);
+}
+
+/** A blueprint's shape: its cards and links, small. */
+export function Sketch({ plan }: { readonly plan: Blueprint }) {
+	const boxes = [
+		...plan.agents.map((agent) => ({ ...agent, note: false })),
+		...plan.notes.map((note) => ({ ...note, lead: false, note: true, team: null })),
+	];
+	if (boxes.length === 0) return null;
+	const [left, top] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
+	const [w, h] = [
+		Math.max(...boxes.map((box) => box.x + box.w)) - left,
+		Math.max(...boxes.map((box) => box.y + box.h)) - top,
+	];
+	const middle = (key: string) => {
+		const ends = boxes.filter((box) => box.key === key || box.team === key);
+		if (ends.length === 0) return undefined;
+		return {
+			x: ends.reduce((sum, box) => sum + box.x + box.w / 2, 0) / ends.length - left,
+			y: ends.reduce((sum, box) => sum + box.y + box.h / 2, 0) / ends.length - top,
+		};
+	};
+	return (
+		<svg aria-hidden="true" className={styles.sketch} viewBox={`-60 -60 ${w + 120} ${h + 120}`}>
+			{plan.links.map(({ a, b }) => {
+				const [from, to] = [middle(a), middle(b)];
+				return from === undefined || to === undefined ? null : (
+					<path d={`M ${from.x} ${from.y} H ${(from.x + to.x) / 2} V ${to.y} H ${to.x}`} key={`${a} ${b}`} />
+				);
+			})}
+			{boxes.map((box) => (
+				<g key={box.key} transform={`translate(${box.x - left} ${box.y - top})`}>
+					<rect
+						data-lead={box.lead ? "" : undefined}
+						data-note={box.note ? "" : undefined}
+						height={box.h}
+						rx="26"
+						width={box.w}
+					/>
+					<text x={box.w / 2} y={box.h / 2 + 22}>
+						{box.name.length > 12 ? `${box.name.slice(0, 11)}…` : box.name}
+					</text>
+				</g>
+			))}
+		</svg>
+	);
+}
+
+// Schedules and settings
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** A schedule's rule in words. */
+export function ruleWords(rule: ScheduleRule): string {
+	switch (rule.kind) {
+		case "every":
+			return rule.minutes % 1_440 === 0
+				? `Every ${rule.minutes === 1_440 ? "day" : `${rule.minutes / 1_440} days`}`
+				: rule.minutes % 60 === 0
+					? `Every ${rule.minutes === 60 ? "hour" : `${rule.minutes / 60} hours`}`
+					: `Every ${rule.minutes} minutes`;
+		case "weekly": {
+			const days = [...rule.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+			const words =
+				days.length === 7
+					? "Every day"
+					: days.join() === "1,2,3,4,5"
+						? "Weekdays"
+						: days.map((day) => DAYS[day]).join(", ");
+			return `${words} at ${rule.at}`;
+		}
+		case "once":
+			return `Once, ${new Date(rule.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`;
+	}
+}
+
+function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readonly to: SessionId | undefined }) {
+	const { data, acts } = useRelay();
+	const { pending, error, run } = useCalls(onClose);
+	const [making, setMaking] = useState(to !== undefined || data.schedules.length === 0);
+	const [agent, setAgent] = useState<string>(to ?? data.agents[0]?.id ?? "");
+	const [name, setName] = useState("");
+	const [prompt, setPrompt] = useState("");
+	const [kind, setKind] = useState<ScheduleRule["kind"]>("weekly");
+	const [every, setEvery] = useState("60");
+	const [days, setDays] = useState<readonly number[]>([1, 2, 3, 4, 5]);
+	const [at, setAt] = useState("09:00");
+	const [once, setOnce] = useState("");
+	const nameOf = (id: string) => data.agents.find((each) => each.id === id)?.name ?? "?";
+	const rule = useMemo((): ScheduleRule | undefined => {
+		if (kind === "every") {
+			const minutes = Math.round(Number(every));
+			return minutes >= 1 && minutes <= 10_080 ? { kind, minutes } : undefined;
+		}
+		if (kind === "weekly")
+			return days.length > 0 && /^\d\d:\d\d$/.test(at) ? { kind, days: [...days], at } : undefined;
+		const time = new Date(once).getTime();
+		return Number.isFinite(time) ? { kind, at: time as EpochMs } : undefined;
+	}, [kind, every, days, at, once]);
+	const change = (schedule: Schedule, on: boolean) => {
+		const { id, name: called, prompt: words, to: target, rule: when, skipBusy } = schedule;
+		void run(
+			(edit, ctx) =>
+				edit.putSchedule({ id, name: called, prompt: words, to: target, rule: when, skipBusy, on }, ctx),
+			{ stay: true },
+		);
+	};
+	return (
+		<Frame name="schedules" onClose={onClose} title="Schedules">
+			{data.schedules.length === 0 ? null : (
+				<ul className={styles.schedules}>
+					{data.schedules.map((schedule) => (
+						<li key={schedule.id}>
+							<div>
+								<strong>{schedule.name}</strong>
+								<small>
+									{nameOf(schedule.to)} · {ruleWords(schedule.rule)}
+									{schedule.last === null ? "" : " · last "}
+									{schedule.last === null ? null : <TimeAgo at={schedule.last} />}
+									{schedule.outcome === "failed"
+										? " failed"
+										: schedule.outcome === "skipped"
+											? " skipped, it was busy"
+											: ""}
+								</small>
+							</div>
+							<button
+								className={styles.textButton}
+								onClick={() =>
+									void run((edit, ctx) => edit.runSchedule({ id: schedule.id }, ctx), {
+										stay: true,
+										say: "Sent",
+									})
+								}
+								type="button"
+							>
+								Run now
+							</button>
+							<button
+								className={styles.textButton}
+								onClick={() =>
+									void run((edit, ctx) => edit.removeSchedule({ id: schedule.id }, ctx), { stay: true })
+								}
+								type="button"
+							>
+								Delete
+							</button>
+							<Switch.Root
+								aria-label={`${schedule.name} on`}
+								checked={schedule.on}
+								onCheckedChange={(on) => change(schedule, on)}
+							>
+								<Switch.Thumb />
+							</Switch.Root>
+						</li>
+					))}
+				</ul>
+			)}
+			{!making ? (
+				<Actions error={error} onClose={onClose}>
+					<Button disabled={data.agents.length === 0} hierarchy="secondary" onClick={() => setMaking(true)}>
+						New schedule
+					</Button>
+				</Actions>
+			) : data.agents.length === 0 ? (
+				<>
+					<p className={styles.muted}>A schedule sends an agent a prompt by the clock. Add an agent first.</p>
+					<Actions error={error} onClose={onClose}>
+						{null}
+					</Actions>
+				</>
+			) : (
+				<form
+					className={styles.form}
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (rule === undefined || prompt.trim() === "") return;
+						const called = name.trim() === "" ? prompt.trim().slice(0, 40) : name.trim();
+						void run(
+							(edit, ctx) =>
+								edit.putSchedule({ name: called, prompt: prompt.trim(), to: agent as SessionId, rule }, ctx),
+							{
+								stay: true,
+								say: "Scheduled",
+							},
+						).then((done) => {
+							if (!done) return;
+							setMaking(false);
+							setPrompt("");
+							setName("");
+							acts.look();
+						});
+					}}
+				>
+					<div className={styles.pair}>
+						<label className={styles.inline}>
+							Agent
+							<select className={styles.select} onChange={(event) => setAgent(event.target.value)} value={agent}>
+								{data.agents.map((each) => (
+									<option key={each.id} value={each.id}>
+										{each.name}
+									</option>
+								))}
+							</select>
+						</label>
+						<Input
+							aria-label="Name"
+							maxLength={60}
+							onValueChange={setName}
+							placeholder="Name (optional)"
+							value={name}
+						/>
+					</div>
+					<TextArea
+						aria-label="Prompt"
+						autoFocus
+						onValueChange={setPrompt}
+						placeholder="Summarize what changed since yesterday"
+						rows={3}
+						value={prompt}
+					/>
+					<SegmentedControl.Root
+						aria-label="When"
+						onValueChange={(value) => value[0] !== undefined && setKind(value[0] as typeof kind)}
+						value={[kind]}
+					>
+						<SegmentedControl.Item value="weekly">On days</SegmentedControl.Item>
+						<SegmentedControl.Item value="every">Every so often</SegmentedControl.Item>
+						<SegmentedControl.Item value="once">Once</SegmentedControl.Item>
+					</SegmentedControl.Root>
+					{kind === "every" ? (
+						<div className={styles.inline}>
+							Every
+							<Input aria-label="Minutes" onValueChange={setEvery} value={every} />
+							minutes
+						</div>
+					) : kind === "weekly" ? (
+						<div className={styles.inline}>
+							<span className={styles.chips}>
+								{[1, 2, 3, 4, 5, 6, 0].map((day) => (
+									<button
+										aria-pressed={days.includes(day)}
+										className={styles.chip}
+										key={day}
+										onClick={() =>
+											setDays((now) =>
+												now.includes(day) ? now.filter((each) => each !== day) : [...now, day],
+											)
+										}
+										type="button"
+									>
+										{DAYS[day]}
+									</button>
+								))}
+							</span>
+							<input
+								aria-label="Time"
+								className={styles.select}
+								onChange={(event) => setAt(event.target.value)}
+								type="time"
+								value={at}
+							/>
+						</div>
+					) : (
+						<input
+							aria-label="Day and time"
+							className={styles.select}
+							onChange={(event) => setOnce(event.target.value)}
+							type="datetime-local"
+							value={once}
+						/>
+					)}
+					<p className={styles.muted}>Goes out while Pi runs; left out while the agent is busy.</p>
+					<Actions error={error} onClose={onClose}>
+						<Button
+							data-relay-submit=""
+							disabled={rule === undefined || prompt.trim() === ""}
+							hierarchy="primary"
+							pending={pending}
+							type="submit"
+						>
+							Schedule
+						</Button>
+					</Actions>
+				</form>
+			)}
+		</Frame>
+	);
+}
+
+function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
+	const { data } = useRelay();
+	const { error, run } = useCalls(onClose);
+	const { settings } = data;
+	const [hourly, setHourly] = useState(settings.hourly === 0 ? "" : String(settings.hourly));
+	const limit = hourly.trim() === "" ? 0 : Math.max(0, Math.round(Number(hourly)));
+	return (
+		<Frame name="settings" onClose={onClose} title="Canvas settings">
+			<div className={styles.form}>
+				<Toggle
+					checked={settings.leadsLand}
+					hint="Merge a finished track into the project's branch without asking you. Never pushes."
+					label="Leads may land tracks"
+					name="leads-land"
+					onChange={(leadsLand) => void run((edit, ctx) => edit.setSettings({ leadsLand }, ctx), { stay: true })}
+				/>
+				<Toggle
+					checked={settings.paused}
+					hint="Holds messages, handoffs and schedules. You can still write to every agent."
+					label="Paused"
+					onChange={(paused) => void run((edit, ctx) => edit.setSettings({ paused }, ctx), { stay: true })}
+				/>
+				<Field.Root>
+					<Field.Label>Most messages an hour between the agents</Field.Label>
+					<Input
+						onBlur={() => {
+							if (Number.isFinite(limit) && limit !== settings.hourly)
+								void run((edit, ctx) => edit.setSettings({ hourly: limit }, ctx), { stay: true });
+						}}
+						onValueChange={setHourly}
+						placeholder="No limit"
+						value={hourly}
+					/>
+					<Field.Description>A stop for agents that keep each other busy. Empty: no limit.</Field.Description>
+				</Field.Root>
+				<ErrorLine text={error} />
+				<Modal.Actions>
+					<Button hierarchy="primary" onClick={onClose}>
+						Done
+					</Button>
+				</Modal.Actions>
+			</div>
+		</Frame>
+	);
+}

@@ -1,0 +1,1343 @@
+// The canvas: the tracks at its side, the shown track's cards on an endless stage, the controls floating over it. This
+// file holds what the person does with the pointer and the keys, and turns it into calls; what is drawn is in the files
+// it places. A gesture paints through the stores and reaches the server once, at its end.
+
+import { ContextMenu, Tooltip } from "@earendil-works/elanor-react";
+import { BACKGROUND_CONTEXT, PI_WORKSPACE, type SessionId, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import { AgentConversation, ROOT_MAIN, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	HostedView,
+	type ThingViewProps,
+	useCommand,
+	useHost,
+	useThing,
+	useThings,
+	useWorkspace,
+} from "@earendil-works/pi-roam/v1/web";
+import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
+import { memo, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity } from "./activity.tsx";
+import { CARD, GRID } from "./board.ts";
+import { AgentCard, PinCard } from "./cards.tsx";
+import { COMMANDS } from "./commands.ts";
+import { type CanvasKind, type GitState, LibraryKind, MAIN, type Role } from "./contract.ts";
+import { Dialogs, worded } from "./dialogs.tsx";
+import { Dock, TopControls, TrackBar, ZoomControls } from "./dock.tsx";
+import {
+	type Box,
+	between,
+	centreOf,
+	fitted,
+	type Guide,
+	inside,
+	overlapping,
+	type Placed,
+	type Point,
+	type Side,
+	snapped,
+	tidied,
+	toCanvas,
+} from "./geometry.ts";
+import { BLUEPRINTS, ROLES } from "./library.ts";
+import { Links } from "./links.tsx";
+import { AgentItems, CanvasItems, Keys, LinkItems, PinItems, TeamItems } from "./menus.tsx";
+import { Rail } from "./rail.tsx";
+import styles from "./relay.module.css";
+import {
+	type Acts,
+	type Data,
+	type Dialog,
+	doing,
+	type Edit,
+	type Grab,
+	type Read,
+	type Relay,
+	RelayContext,
+	type Tool,
+} from "./relay.ts";
+import { elbow, routeOf } from "./routing.ts";
+import {
+	BoxStore,
+	CameraStore,
+	INSETS,
+	LiveStore,
+	type Activity as Run,
+	StatusStore,
+	type Step,
+	UndoStack,
+} from "./stores.ts";
+import { Teams, teamBoxes } from "./teams.tsx";
+import { Welcome } from "./welcome.tsx";
+
+export const CANVAS_READ = [
+	"agents",
+	"pins",
+	"teams",
+	"tracks",
+	"links",
+	"schedules",
+	"settings",
+	"handoffs",
+	"traffic",
+] as const;
+
+const SMALLEST = { w: 300, h: 220 };
+/** How near an edge aligns, in screen pixels. */
+const SNAP = 7;
+/** How far a press moves before it is a drag. */
+const SLACK = 4;
+
+type Gesture =
+	| { readonly kind: "pan"; last: Point }
+	| { readonly kind: "marquee"; readonly from: Point; readonly before: ReadonlySet<string> }
+	| {
+			readonly kind: "move";
+			readonly from: Point;
+			readonly boxes: readonly Placed[];
+			readonly others: readonly Placed[];
+			readonly press: string;
+			moved: boolean;
+	  }
+	| { readonly kind: "size"; readonly from: Point; readonly box: Placed; moved: boolean }
+	| {
+			readonly kind: "link";
+			readonly id: string;
+			readonly side: Side;
+			readonly track: string;
+			hold?: ReturnType<typeof setTimeout>;
+			held?: string;
+	  };
+
+type Toast = { readonly id: number; readonly text: string; readonly undo?: () => void; readonly bad?: boolean };
+
+export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof CanvasKind, typeof CANVAS_READ>) {
+	const data: Data = held.data;
+	const edit = held.can.edit;
+	const read = held.can.read;
+	const host = useHost();
+	const [boxes] = useState(() => new BoxStore());
+	const [camera] = useState(() => new CameraStore());
+	const [statuses] = useState(() => new StatusStore());
+	const [live] = useState(() => new LiveStore());
+	const [history] = useState(() => new UndoStack());
+	const [track, setTrack] = useState(() => lastTrack(thing) ?? MAIN);
+	const [selected, setSelected] = useState<ReadonlySet<string>>(NONE);
+	const [tool, setTool] = useState<Tool>("select");
+	const [dialog, setDialog] = useState<Dialog>();
+	const [focused, setFocused] = useState<string>();
+	const [picked, setPicked] = useState<string>();
+	const [activity, setActivity] = useState(false);
+	const [folded, setFolded] = useState(() => localStorage.getItem("ghost.relay.rail") === "folded");
+	const [toasts, setToasts] = useState<readonly Toast[]>([]);
+	const stage = useRef<HTMLDivElement>(null);
+	const world = useRef<HTMLDivElement>(null);
+	const gesture = useRef<Gesture>(undefined);
+	/** When the person last pressed or tabbed: a field focused without that did it itself. */
+	const intent = useRef(0);
+	// What a drag shows: the guides it aligned with, the marquee, the link being drawn, what it is over.
+	const [guides, setGuides] = useState<readonly Guide[]>([]);
+	const [marquee, setMarquee] = useState<Box>();
+	const [loose, setLoose] = useState<{ readonly path: string; readonly target: string | undefined }>();
+	const [overTeam, setOverTeam] = useState<string>();
+	const [overTrack, setOverTrack] = useState<string>();
+	const [leaving, setLeaving] = useState<ReadonlySet<string>>(NONE);
+	const [panning, setPanning] = useState(false);
+	const [menuAt, setMenuAt] = useState<{ readonly on: string; readonly id: string; readonly at: Point }>({
+		on: "canvas",
+		id: "",
+		at: { x: 0, y: 0 },
+	});
+
+	const shownTrack = data.tracks.some((each) => each.id === track) ? track : MAIN;
+	const here = useMemo(
+		() => [...data.agents, ...data.pins].filter((each) => each.track === shownTrack),
+		[data.agents, data.pins, shownTrack],
+	);
+	// Before the paint: a card is never drawn where the canvas no longer has it.
+	useLayoutEffect(() => boxes.base(here), [boxes, here]);
+
+	const library = useLibrary();
+	const roles = library.roles;
+	const blueprints = library.blueprints;
+
+	// What every handler reads as it is when it runs, so `acts` stays one object for the canvas's life.
+	const now = { data, edit, read, track: shownTrack, selected, focused, here, host };
+	const latest = useRef(now);
+	latest.current = now;
+
+	const say = useCallback((text: string, undo?: () => void, bad?: boolean) => {
+		const id = Date.now() + Math.random();
+		setToasts((all) => [
+			...all.slice(-2),
+			{ id, text, ...(undo === undefined ? {} : { undo }), ...(bad === true ? { bad } : {}) },
+		]);
+		setTimeout(
+			() => setToasts((all) => all.filter((toast) => toast.id !== id)),
+			undo === undefined && bad !== true ? 3_200 : 8_000,
+		);
+	}, []);
+
+	const git = useGit(read, statuses, data);
+
+	const fit = useCallback(
+		(ids?: readonly string[], glide = true) => {
+			const all = boxes.all().filter((box) => ids === undefined || ids.includes(box.id));
+			if (all.length === 0) return;
+			const { width, height } = camera.size;
+			const framed =
+				ids === undefined
+					? [...all, ...teamBoxes(latest.current.data.teams, latest.current.data.agents, all)]
+					: all;
+			const to = fitted(framed, width, height, INSETS);
+			if (glide) camera.glide(to);
+			else camera.set(to);
+		},
+		[boxes, camera],
+	);
+
+	const undoRef = useRef<() => Promise<void>>(async () => {});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: every handler reads `latest`; what is listed never changes.
+	const acts = useMemo((): Acts => {
+		const run = async (call: (edit: Edit, context: typeof BACKGROUND_CONTEXT) => Promise<unknown>, done?: string) => {
+			const { edit: may } = latest.current;
+			if (may === undefined) return false;
+			try {
+				await call(may, BACKGROUND_CONTEXT);
+				if (done !== undefined) say(done);
+				return true;
+			} catch (error) {
+				say(worded(error instanceof Error ? error.message : String(error)), undefined, true);
+				return false;
+			}
+		};
+		/** Does `step`, and keeps it to take back. */
+		const step = (label: string, doIt: () => Promise<boolean>, undo: () => Promise<unknown>) =>
+			history.do({ label, undo, redo: doIt } satisfies Step);
+		const show = (to: string, at?: string) => {
+			const { track: from } = latest.current;
+			setFocused(undefined);
+			if (to !== from) setTrack(to);
+			if (at === undefined) return;
+			setSelected(new Set([at]));
+			// Once its cards are there: a new one arrives with the canvas's next state.
+			let tries = 0;
+			const look = () => {
+				const box = latest.current.track === to ? boxes.of(at) : undefined;
+				if (box === undefined) {
+					if (tries++ < 90) requestAnimationFrame(look);
+					return;
+				}
+				const { width, height } = camera.size;
+				const view = camera.view();
+				const zoom = Math.min(1, Math.max(camera.value.zoom, 0.7));
+				const seen =
+					box.x >= view.x &&
+					box.y >= view.y &&
+					box.x + box.w <= view.x + view.w &&
+					box.y + box.h <= view.y + view.h;
+				if (seen && camera.value.zoom >= 0.7) return;
+				const middle = centreOf(box);
+				camera.glide({ x: middle.x - width / 2 / zoom, y: middle.y - height / 2 / zoom, zoom });
+			};
+			requestAnimationFrame(look);
+		};
+		return {
+			run: (call, done) => run(call as Parameters<typeof run>[0], done),
+			say: (text, undo) => say(text, undo),
+			open: setDialog,
+			focus: setFocused,
+			look: git.look,
+			// Two frames on: the canvas's new state is drawn by then.
+			fit: () => requestAnimationFrame(() => requestAnimationFrame(() => fit())),
+			show,
+			select: (ids, add) => {
+				setPicked(undefined);
+				setSelected((before) => {
+					if (add !== true) return new Set(ids);
+					const next = new Set(before);
+					for (const id of ids) if (!next.delete(id)) next.add(id);
+					return next;
+				});
+			},
+			grab: (grab, event) => start(grab, event),
+			remove: (ids, archive = true) => {
+				const { data: all } = latest.current;
+				const agents = all.agents.filter((agent) => ids.includes(agent.id));
+				const pins = all.pins.filter((pin) => ids.includes(pin.id));
+				if (agents.length + pins.length === 0) return;
+				const links = all.links.filter((link) => ids.includes(link.a) || ids.includes(link.b));
+				const what =
+					agents.length + pins.length === 1
+						? (agents[0]?.name ?? pins[0]!.name)
+						: `${agents.length + pins.length} cards`;
+				const back = () =>
+					run((may, ctx) => may.putBack({ agents: [...agents], pins: [...pins], links: [...links] }, ctx));
+				void step(
+					`Remove ${what}`,
+					() => run((may, ctx) => may.remove({ ids: [...ids], archive }, ctx)),
+					back,
+				).then((done) => {
+					if (!done) return;
+					setSelected(NONE);
+					say(`${what} removed`, () => void undoRef.current());
+				});
+			},
+			link: (a, b) =>
+				void step(
+					"Link",
+					() => run((may, ctx) => may.link({ a, b }, ctx)),
+					() => run((may, ctx) => may.unlink({ a, b }, ctx)),
+				),
+			unlink: (a, b) =>
+				void step(
+					"Remove link",
+					() => run((may, ctx) => may.unlink({ a, b }, ctx)),
+					() => run((may, ctx) => may.link({ a, b }, ctx)),
+				),
+			move: (ids, to) => {
+				const { data: all } = latest.current;
+				const from = all.agents.find((agent) => agent.id === ids[0])?.track ?? MAIN;
+				const name = all.tracks.find((each) => each.id === to)?.name ?? "the track";
+				void step(
+					"Move to track",
+					() => run((may, ctx) => may.moveAgents({ ids: [...ids], track: to }, ctx)),
+					() => run((may, ctx) => may.moveAgents({ ids: [...ids], track: from }, ctx)),
+				).then((done) => {
+					if (done)
+						say(`${ids.length === 1 ? "Moved" : `${ids.length} agents moved`} to ${name}`, () =>
+							show(to, ids[0]),
+						);
+				});
+			},
+			team: (ids) => {
+				if (ids.length === 0) return;
+				const { data: all } = latest.current;
+				const names = new Set(all.teams.map((team) => team.name));
+				let n = all.teams.length + 1;
+				while (names.has(`Team ${n}`)) n++;
+				let made: string | undefined;
+				void step(
+					"Group into a team",
+					() =>
+						run(async (may, ctx) => {
+							({ id: made } = await may.makeTeam(
+								{ name: `Team ${n}`, members: [...ids], hue: HUES[n % HUES.length]! },
+								ctx,
+							));
+						}),
+					() => run((may, ctx) => may.dissolveTeam({ id: made! }, ctx)),
+				);
+			},
+			ungroup: (team) => {
+				const { data: all } = latest.current;
+				const was = all.teams.find((each) => each.id === team);
+				const members = all.agents.filter((agent) => agent.team === team).map((agent) => agent.id);
+				if (was === undefined) return;
+				void step(
+					"Dissolve the team",
+					() => run((may, ctx) => may.dissolveTeam({ id: team }, ctx)),
+					() => run((may, ctx) => may.makeTeam({ name: was.name, hue: was.hue, members }, ctx)),
+				);
+			},
+			stop: (ids) =>
+				void run(
+					(may, ctx) => may.stop({ ids: [...ids] }, ctx),
+					ids.length === 1 ? "Stopped" : `${ids.length} agents stopped`,
+				),
+			write: (id) => {
+				show(latest.current.track, id);
+				// Its conversation may only now be drawn.
+				let tries = 0;
+				const look = () => {
+					const field = document.querySelector<HTMLElement>(
+						`[data-relay-card="${CSS.escape(id)}"] [data-composer-field] [contenteditable]`,
+					);
+					if (field === null) {
+						if (tries++ < 60) requestAnimationFrame(look);
+						return;
+					}
+					intent.current = performance.now();
+					field.focus({ preventScroll: true });
+				};
+				look();
+			},
+		};
+	}, [say, boxes, camera, history]);
+
+	const undoing = async (way: "undo" | "redo") => {
+		const label = await history[way]();
+		say(label === undefined ? `Nothing to ${way}` : `${way === "undo" ? "Undone" : "Done again"}: ${label}`);
+	};
+	undoRef.current = () => undoing("undo");
+
+	const pointAt = (event: { clientX: number; clientY: number }): Point => {
+		const view = stage.current!.getBoundingClientRect();
+		return toCanvas(camera.value, { x: event.clientX - view.left, y: event.clientY - view.top });
+	};
+	const trackUnder = (event: { clientX: number; clientY: number }) =>
+		document
+			.elementsFromPoint(event.clientX, event.clientY)
+			.map((element) => element.closest<HTMLElement>("[data-relay-to-track]")?.dataset.relayToTrack)
+			.find((id) => id !== undefined);
+
+	/** A press on a card, a team or a port. */
+	function start(grab: Grab, event: PointerEvent): void {
+		const { edit: may, data: all, selected: chosen, track: on } = latest.current;
+		if (event.button !== 0 || tool === "hand") return;
+		event.stopPropagation();
+		if (may === undefined) return;
+		event.preventDefault();
+		(document.activeElement as HTMLElement | null)?.blur?.();
+		stage.current?.focus({ preventScroll: true });
+		stage.current?.setPointerCapture(event.pointerId);
+		const from = pointAt(event);
+		switch (grab.kind) {
+			case "link":
+				gesture.current = { kind: "link", id: grab.id, side: grab.side, track: on };
+				return;
+			case "size":
+				gesture.current = { kind: "size", from, box: boxes.of(grab.id)!, moved: false };
+				return;
+			case "team":
+			case "move": {
+				let ids: readonly string[];
+				if (grab.kind === "team")
+					ids = all.agents.filter((agent) => agent.team === grab.id).map((agent) => agent.id);
+				else if (event.shiftKey) {
+					acts.select([grab.id], true);
+					return;
+				} else ids = chosen.has(grab.id) ? [...chosen] : [grab.id];
+				if (grab.kind === "team" || !chosen.has(grab.id)) setSelected(new Set(ids));
+				const moving = boxes.all().filter((box) => ids.includes(box.id));
+				const others = boxes.all().filter((box) => !ids.includes(box.id));
+				gesture.current = { kind: "move", from, boxes: moving, others, press: grab.id, moved: false };
+			}
+		}
+	}
+
+	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+		const target = event.target as Element;
+		const hand = tool === "hand" || event.button === 1 || spaceHeld.current;
+		if (
+			event.button > 1 ||
+			(!hand && target.closest("[data-relay-solid], [data-relay-card], [data-relay-team] header") !== null)
+		)
+			return;
+		event.preventDefault();
+		(document.activeElement as HTMLElement | null)?.blur?.();
+		stage.current?.focus({ preventScroll: true });
+		stage.current?.setPointerCapture(event.pointerId);
+		setPicked(undefined);
+		if (hand) {
+			gesture.current = { kind: "pan", last: { x: event.clientX, y: event.clientY } };
+			setPanning(true);
+			return;
+		}
+		const before = event.shiftKey ? selected : NONE;
+		if (!event.shiftKey) setSelected(NONE);
+		gesture.current = { kind: "marquee", from: pointAt(event), before };
+	};
+
+	const onPointerMove = (event: PointerEvent) => {
+		const doingNow = gesture.current;
+		if (doingNow === undefined) return;
+		if (doingNow.kind === "pan") {
+			camera.panBy(event.clientX - doingNow.last.x, event.clientY - doingNow.last.y);
+			doingNow.last = { x: event.clientX, y: event.clientY };
+			return;
+		}
+		const at = pointAt(event);
+		if (doingNow.kind === "marquee") {
+			const box = between(doingNow.from, at);
+			setMarquee(box);
+			const hit = boxes
+				.all()
+				.filter((each) => overlapping(each, box))
+				.map((each) => each.id);
+			setSelected(new Set([...doingNow.before, ...hit]));
+			return;
+		}
+		const { zoom } = camera.value;
+		if (doingNow.kind === "link") {
+			const onRow = trackUnder(event);
+			if (onRow !== doingNow.held) {
+				clearTimeout(doingNow.hold);
+				doingNow.held = onRow;
+				setOverTrack(onRow);
+				// Held over another track, the link goes on there.
+				if (onRow !== undefined && onRow !== latest.current.track)
+					doingNow.hold = setTimeout(() => setTrack(onRow), 450);
+			}
+			const target = endAt(at, doingNow.id);
+			const source = latest.current.track === doingNow.track ? endBox(doingNow.id) : undefined;
+			const view = camera.view();
+			// From another track, it comes in from the side.
+			const from =
+				source === undefined
+					? { side: "right" as const, at: { x: view.x, y: view.y + view.h / 2 } }
+					: { side: doingNow.side, at: portOf(source, doingNow.side) };
+			const to = target === undefined ? undefined : endBox(target);
+			const side = to === undefined ? OPPOSITE[from.side] : nearestSide(to, from.at);
+			setLoose({
+				path: routeOf("loose", elbow(from, { side, at: to === undefined ? at : portOf(to, side) })).path,
+				target,
+			});
+			return;
+		}
+		const [dx, dy] = [at.x - doingNow.from.x, at.y - doingNow.from.y];
+		if (!doingNow.moved && Math.hypot(dx, dy) * zoom < SLACK) return;
+		doingNow.moved = true;
+		if (doingNow.kind === "size") {
+			const { box } = doingNow;
+			const free = event.altKey;
+			const round = (value: number) => (free ? Math.round(value) : Math.round(value / GRID) * GRID);
+			boxes.drag([
+				{ ...box, w: Math.max(SMALLEST.w, round(box.w + dx)), h: Math.max(SMALLEST.h, round(box.h + dy)) },
+			]);
+			return;
+		}
+		const bounds = boundsOfAll(doingNow.boxes);
+		const free = { ...bounds, x: bounds.x + dx, y: bounds.y + dy };
+		// Alt moves freely.
+		const near = event.altKey
+			? NO_SNAP
+			: snapped(
+					free,
+					doingNow.others.filter((box) => overlapping(box, camera.view())),
+					GRID,
+					SNAP / zoom,
+				);
+		setGuides(near.guides);
+		boxes.drag(
+			doingNow.boxes.map((box) => ({
+				...box,
+				x: Math.round(box.x + dx + near.dx),
+				y: Math.round(box.y + dy + near.dy),
+			})),
+		);
+		const moving = new Set(doingNow.boxes.map((box) => box.id));
+		if (leaving.size !== moving.size) setLeaving(moving);
+		const row = trackUnder(event);
+		const agentsOnly = [...moving].every((id) => latest.current.data.agents.some((agent) => agent.id === id));
+		setOverTrack(agentsOnly && row !== latest.current.track ? row : undefined);
+		setOverTeam(row === undefined ? teamUnder(at, moving) : undefined);
+	};
+
+	const onPointerUp = (event: PointerEvent) => {
+		const was = gesture.current;
+		gesture.current = undefined;
+		setPanning(false);
+		setMarquee(undefined);
+		setGuides([]);
+		setLoose(undefined);
+		setOverTeam(undefined);
+		setOverTrack(undefined);
+		setLeaving(NONE);
+		if (was === undefined || was.kind === "pan" || was.kind === "marquee") return;
+		if (was.kind === "link") {
+			clearTimeout(was.hold);
+			const at = pointAt(event);
+			const target = endAt(at, was.id);
+			const row = trackUnder(event);
+			if (target !== undefined) acts.link(was.id, target);
+			// Let go over the empty canvas: something new, linked.
+			else if (
+				row === undefined &&
+				Math.hypot(
+					at.x - portOf(endBox(was.id) ?? EMPTY_BOX, was.side).x,
+					at.y - portOf(endBox(was.id) ?? EMPTY_BOX, was.side).y,
+				) > 60
+			)
+				setDialog({
+					kind: "agent",
+					at: { x: Math.round(at.x / GRID) * GRID, y: Math.round((at.y - 60) / GRID) * GRID },
+					linkTo: was.id,
+				});
+			return;
+		}
+		if (!was.moved) {
+			// A press without a move on one of several selects it alone.
+			if (was.kind === "move" && selected.size > 1 && selected.has(was.press)) setSelected(new Set([was.press]));
+			boxes.drop();
+			return;
+		}
+		const placed = (was.kind === "size" ? [was.box] : was.boxes).map((box) => boxes.of(box.id)!);
+		const before = was.kind === "size" ? [was.box] : was.boxes;
+		if (was.kind === "move") {
+			const row = trackUnder(event);
+			const agents = placed
+				.map((box) => box.id)
+				.filter((id) => data.agents.some((agent) => agent.id === id)) as SessionId[];
+			if (row !== undefined && row !== shownTrack && agents.length === placed.length) {
+				boxes.drop();
+				acts.move(agents, row);
+				return;
+			}
+			const moving = new Set(placed.map((box) => box.id));
+			void place(placed, before, "Move").then(() => settleTeams(moving, pointAt(event)));
+			return;
+		}
+		void place(placed, before, "Resize");
+	};
+
+	const onPointerCancel = () => {
+		const was = gesture.current;
+		gesture.current = undefined;
+		if (was?.kind === "link") clearTimeout(was.hold);
+		setPanning(false);
+		setMarquee(undefined);
+		setGuides([]);
+		setLoose(undefined);
+		setOverTeam(undefined);
+		setOverTrack(undefined);
+		setLeaving(NONE);
+		boxes.drop();
+	};
+
+	/** Puts cards where they were dragged, for good; shown there meanwhile. */
+	const place = async (to: readonly Placed[], from: readonly Placed[], label: string) => {
+		const put = (all: readonly Placed[]) =>
+			acts.run((may, ctx) => may.place({ boxes: all.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) }, ctx));
+		boxes.drag(to);
+		await history.do({ label, undo: () => put(from), redo: () => put(to) });
+		boxes.drop(to.map((box) => box.id));
+	};
+
+	/** Agents dropped in a team's frame join it; those dragged out of theirs leave. */
+	const settleTeams = async (moving: ReadonlySet<string>, at: Point) => {
+		const { data: all } = latest.current;
+		const into = teamUnder(at, moving);
+		const agents = all.agents.filter((agent) => moving.has(agent.id));
+		const changes = agents.filter((agent) => {
+			if (agent.team === (into ?? null)) return false;
+			// A whole team moved together stays one, wherever it goes.
+			const whole =
+				agent.team !== null && all.agents.every((each) => each.team !== agent.team || moving.has(each.id));
+			return into !== undefined || !whole;
+		});
+		if (changes.length === 0) return;
+		const put = (to: (agent: (typeof changes)[number]) => string | null) =>
+			acts.run(async (may, ctx) => {
+				for (const agent of changes) await may.updateAgent({ id: agent.id, team: to(agent) }, ctx);
+			});
+		const label = into === undefined ? "Leave the team" : "Join the team";
+		if (await history.do({ label, undo: () => put((agent) => agent.team), redo: () => put(() => into ?? null) })) {
+			const team = all.teams.find((each) => each.id === (into ?? changes[0]!.team));
+			if (team !== undefined)
+				say(
+					`${changes.length === 1 ? changes[0]!.name : `${changes.length} agents`} ${into === undefined ? "left" : "joined"} ${team.name}`,
+				);
+		}
+	};
+
+	/** The team whose frame holds `at`, as it is without what moves. */
+	const teamUnder = (at: Point, moving: ReadonlySet<string>): string | undefined => {
+		const { data: all, track: on } = latest.current;
+		if (![...moving].every((id) => all.agents.some((agent) => agent.id === id))) return undefined;
+		const teams = all.teams.filter(
+			(team) => team.track === on && all.agents.some((agent) => agent.team === team.id && !moving.has(agent.id)),
+		);
+		return teamBoxes(teams, all.agents, boxes.all(), moving).find((frame) => inside(frame, at))?.id;
+	};
+	const endBox = (id: string): Box | undefined =>
+		boxes.of(id) ??
+		teamBoxes(latest.current.data.teams, latest.current.data.agents, boxes.all()).find((frame) => frame.id === id);
+	/** What a link let go at `at` would join: a card, else a team by its frame. */
+	const endAt = (at: Point, from: string): string | undefined => {
+		const card = boxes.all().findLast((box) => box.id !== from && inside(box, at));
+		if (card !== undefined) return card.id;
+		const { data: all, track: on } = latest.current;
+		const mine = all.agents.find((agent) => agent.id === from)?.team;
+		return teamBoxes(
+			all.teams.filter((team) => team.track === on && team.id !== mine),
+			all.agents,
+			boxes.all(),
+		).find((frame) => inside(frame, at))?.id;
+	};
+
+	// The world follows the camera without React: a pan is one style written.
+	useLayoutEffect(() => {
+		const paint = () => {
+			const { x, y, zoom } = camera.value;
+			if (world.current !== null) world.current.style.transform = `scale(${zoom}) translate(${-x}px, ${-y}px)`;
+			if (stage.current === null) return;
+			const step = GRID * (zoom < 0.35 ? 4 : zoom < 0.7 ? 2 : 1) * zoom;
+			stage.current.style.backgroundSize = `${step}px ${step}px`;
+			stage.current.style.backgroundPosition = `${-x * zoom}px ${-y * zoom}px`;
+			stage.current.style.setProperty("--relay-unzoom", String(1 / zoom));
+		};
+		const stop = camera.subscribe(paint);
+		const measure = new ResizeObserver(([entry]) => {
+			if (entry !== undefined) camera.resize(entry.contentRect.width, entry.contentRect.height);
+		});
+		if (stage.current !== null) {
+			const { width, height } = stage.current.getBoundingClientRect();
+			camera.resize(width, height);
+			measure.observe(stage.current);
+		}
+		paint();
+		return () => {
+			stop();
+			measure.disconnect();
+			camera.stop();
+		};
+	}, [camera]);
+
+	// Each track as it was left; one never seen, or emptied since, fitted to what is on it.
+	const opened = useRef<string>(undefined);
+	const any = here.length > 0;
+	useLayoutEffect(() => {
+		const key = `${thing}.${shownTrack}`;
+		rememberTrack(thing, shownTrack);
+		if (opened.current === key) return;
+		if (opened.current !== undefined && gesture.current === undefined)
+			setSelected((before) => (before.size === 1 ? before : NONE));
+		const kept = camera.open(key);
+		if (!kept && any) fit(undefined, false);
+		// The first card goes to the canvas's origin: in the middle of the view.
+		else if (!kept)
+			camera.set({ x: (CARD.w - camera.size.width) / 2, y: (CARD.h - camera.size.height) / 2, zoom: 1 });
+		if (kept || any) opened.current = key;
+	}, [camera, thing, shownTrack, any, fit]);
+
+	useWheel(stage, camera);
+	const spaceHeld = useSpace(stage, setPanning);
+
+	const nudge = (dx: number, dy: number) => {
+		const chosen = boxes.all().filter((box) => selected.has(box.id));
+		if (chosen.length > 0)
+			void place(
+				chosen.map((box) => ({ ...box, x: box.x + dx, y: box.y + dy })),
+				chosen,
+				"Move",
+			);
+		else camera.panBy(-dx * 3, -dy * 3);
+	};
+	const tidy = async () => {
+		const all = boxes.all();
+		if (all.length < 2) return;
+		// A team counts by its members' links; its members keep together by being each other's.
+		const links = data.links.flatMap(({ a, b }) => {
+			const ends = (id: string) =>
+				boxes.of(id) === undefined
+					? data.agents.filter((agent) => agent.team === id).map((agent) => agent.id as string)
+					: [id];
+			return ends(a).flatMap((from) => ends(b).map((to) => ({ a: from, b: to })));
+		});
+		const leads = new Set(data.agents.filter((agent) => agent.lead).map((agent) => agent.id as string));
+		const to = tidied(all, links, leads);
+		const placed = all.map((box) => ({ ...box, ...to.get(box.id)! }));
+		await place(placed, all, "Tidy up");
+		fit();
+	};
+	const nextWaiting = () => {
+		const order = data.agents
+			.map((agent) => ({ agent, tone: doing({ data, statuses }, agent.id).tone }))
+			.filter(({ tone }) => tone === "needs" || tone === "failed" || tone === "answered");
+		if (order.length === 0) return say("No agent needs you now");
+		const at = order.findIndex(({ agent }) => selected.has(agent.id));
+		const { agent } = order[(at + 1) % order.length]!;
+		acts.show(agent.track, agent.id);
+	};
+	const stepTrack = (by: number) => {
+		const at = data.tracks.findIndex((each) => each.id === shownTrack);
+		setTrack(data.tracks[(at + by + data.tracks.length) % data.tracks.length]!.id);
+	};
+	const chosenAgents = data.agents.filter((agent) => selected.has(agent.id)).map((agent) => agent.id);
+	const linkSelected = () => {
+		const ids = [...selected];
+		for (const [index, a] of ids.entries()) for (const b of ids.slice(index + 1)) acts.link(a, b);
+	};
+	const only = selected.size === 1 ? [...selected][0] : undefined;
+	const may = edit !== undefined && dialog === undefined;
+	const on = <T,>(condition: boolean, run: T): T | undefined => (condition ? run : undefined);
+	useCommand(
+		COMMANDS.addAgent,
+		on(may, () => setDialog({ kind: "agent" })),
+	);
+	useCommand(
+		COMMANDS.addNote,
+		on(may, () => setDialog({ kind: "note" })),
+	);
+	useCommand(
+		COMMANDS.openTrack,
+		on(may, () => setDialog({ kind: "track" })),
+	);
+	useCommand(
+		COMMANDS.blueprints,
+		on(may, () => setDialog({ kind: "blueprints" })),
+	);
+	useCommand(
+		COMMANDS.schedules,
+		on(may, () => setDialog({ kind: "schedules" })),
+	);
+	useCommand(
+		COMMANDS.findAgent,
+		on(dialog === undefined && data.agents.length > 0, () => setDialog({ kind: "find" })),
+	);
+	useCommand(COMMANDS.activity, () => setActivity((shown) => !shown));
+	useCommand(COMMANDS.select, () => setTool("select"));
+	useCommand(COMMANDS.hand, () => setTool("hand"));
+	useCommand(COMMANDS.link, on(may && selected.size > 1, linkSelected));
+	useCommand(
+		COMMANDS.team,
+		on(may && chosenAgents.length > 0, () => acts.team(chosenAgents)),
+	);
+	const itsTeam = data.agents.find((agent) => agent.id === chosenAgents[0])?.team;
+	useCommand(
+		COMMANDS.ungroup,
+		on(may && itsTeam != null, () => acts.ungroup(itsTeam!)),
+	);
+	useCommand(
+		COMMANDS.undo,
+		on(may, () => void undoing("undo")),
+	);
+	useCommand(
+		COMMANDS.redo,
+		on(may, () => void undoing("redo")),
+	);
+	useCommand(COMMANDS.selectAll, () => setSelected(new Set(here.map((each) => each.id))));
+	useCommand(
+		COMMANDS.clear,
+		on(focused !== undefined || selected.size > 0 || picked !== undefined || tool === "hand", () => {
+			if (focused !== undefined) return setFocused(undefined);
+			setPicked(undefined);
+			setTool("select");
+			setSelected(NONE);
+		}),
+	);
+	useCommand(
+		COMMANDS.remove,
+		on(may && selected.size > 0 && focused === undefined, () => acts.remove([...selected])),
+	);
+	useCommand(
+		COMMANDS.focus,
+		on(only !== undefined, () => setFocused(focused === undefined ? only : undefined)),
+	);
+	useCommand(
+		COMMANDS.write,
+		on(only !== undefined && focused === undefined, () => acts.write(only!)),
+	);
+	useCommand(COMMANDS.fit, () => fit());
+	useCommand(
+		COMMANDS.fitSelection,
+		on(selected.size > 0, () => fit([...selected])),
+	);
+	useCommand(COMMANDS.zoomIn, () => camera.zoomBy(1.25));
+	useCommand(COMMANDS.zoomOut, () => camera.zoomBy(1 / 1.25));
+	useCommand(COMMANDS.zoomReset, () => camera.zoomBy(1 / camera.value.zoom));
+	useCommand(
+		COMMANDS.tidy,
+		on(may && here.length > 1, () => void tidy()),
+	);
+	useCommand(COMMANDS.nextWaiting, nextWaiting);
+	useCommand(
+		COMMANDS.nextTrack,
+		on(data.tracks.length > 1, () => stepTrack(1)),
+	);
+	useCommand(
+		COMMANDS.previousTrack,
+		on(data.tracks.length > 1, () => stepTrack(-1)),
+	);
+	useCommand(
+		COMMANDS.nudgeLeft,
+		on(focused === undefined, () => nudge(-GRID, 0)),
+	);
+	useCommand(
+		COMMANDS.nudgeRight,
+		on(focused === undefined, () => nudge(GRID, 0)),
+	);
+	useCommand(
+		COMMANDS.nudgeUp,
+		on(focused === undefined, () => nudge(0, -GRID)),
+	);
+	useCommand(
+		COMMANDS.nudgeDown,
+		on(focused === undefined, () => nudge(0, GRID)),
+	);
+	useCommand(
+		COMMANDS.pause,
+		on(may, () => void acts.run((it, ctx) => it.setSettings({ paused: !data.settings.paused }, ctx))),
+	);
+
+	/** Sends the person's own words to agents, as each one's composer would. */
+	const write = useCallback(
+		async (ids: readonly SessionId[], text: string) => {
+			const sent = await Promise.allSettled(
+				ids.map((session) =>
+					latest.current.host.root(async (ctx) => {
+						const conversation = (statuses.of(session).main ?? ROOT_MAIN) as typeof ROOT_MAIN;
+						const feed = withTicks(await ctx.get(AgentConversation, { session, conversation }), "send");
+						if (feed === undefined) throw new Error("You may not write to this agent");
+						await feed.submit({ parts: [text], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+					}, BACKGROUND_CONTEXT),
+				),
+			);
+			const failed = sent.filter((each) => each.status === "rejected").length;
+			if (failed > 0)
+				say(`${failed === 1 ? "One message wasn't" : `${failed} messages weren't`} sent`, undefined, true);
+		},
+		[say, statuses],
+	);
+
+	const relay = useMemo(
+		(): Relay => ({
+			workspace,
+			canvas: thing,
+			data,
+			mayEdit: edit !== undefined,
+			track: shownTrack,
+			selected,
+			git: git.states,
+			acts,
+			boxes,
+			camera,
+			statuses,
+			live,
+		}),
+		[workspace, thing, data, edit, shownTrack, selected, git.states, acts, boxes, camera, statuses, live],
+	);
+
+	const onMenu = (event: React.MouseEvent) => {
+		const target = event.target as Element;
+		// In a conversation or a note the browser's own menu stays: copy, look up, paste.
+		if (target.closest("[data-relay-scrolls], input, textarea, [data-relay-solid]:not([data-relay-link])") !== null) {
+			event.stopPropagation();
+			return;
+		}
+		const at = pointAt(event);
+		const link = target.closest<HTMLElement>("[data-relay-link]")?.dataset.relayLink;
+		const card = target.closest<HTMLElement>("[data-relay-card]")?.dataset.relayCard;
+		const team = target.closest<HTMLElement>("[data-relay-team] header")?.parentElement?.dataset.relayTeam;
+		if (card !== undefined && !selected.has(card)) setSelected(new Set([card]));
+		setMenuAt(
+			link !== undefined
+				? { on: "link", id: link, at }
+				: card !== undefined
+					? { on: "card", id: card, at }
+					: team !== undefined
+						? { on: "team", id: team, at }
+						: { on: "canvas", id: "", at },
+		);
+	};
+	const menuItems = () => {
+		if (menuAt.on === "card") {
+			const agent = data.agents.find((each) => each.id === menuAt.id);
+			if (agent !== undefined) return <AgentItems agent={agent} menu={ContextMenu} />;
+			const pin = data.pins.find((each) => each.id === menuAt.id);
+			if (pin !== undefined) return <PinItems menu={ContextMenu} pin={pin} />;
+		}
+		if (menuAt.on === "team") {
+			const team = data.teams.find((each) => each.id === menuAt.id);
+			if (team !== undefined) return <TeamItems menu={ContextMenu} team={team} />;
+		}
+		if (menuAt.on === "link") {
+			const [a, b] = menuAt.id.split(" ");
+			const link = data.links.find((each) => (each.a === a && each.b === b) || (each.a === b && each.b === a));
+			if (link !== undefined) return <LinkItems link={link} menu={ContextMenu} />;
+		}
+		return (
+			<CanvasItems
+				at={{ x: Math.round(menuAt.at.x / GRID) * GRID, y: Math.round(menuAt.at.y / GRID) * GRID }}
+				extra={
+					<>
+						<ContextMenu.Item endAdornment={<Keys of="tidy" />} onClick={() => void tidy()}>
+							Tidy up
+						</ContextMenu.Item>
+						<ContextMenu.Item endAdornment={<Keys of="fit" />} onClick={() => fit()}>
+							Fit the track
+						</ContextMenu.Item>
+					</>
+				}
+				menu={ContextMenu}
+			/>
+		);
+	};
+
+	const focusedAgent = data.agents.find((agent) => agent.id === focused);
+	const focusedPin = data.pins.find((pin) => pin.id === focused);
+	return (
+		<RelayContext.Provider value={relay}>
+			<Tooltip.Provider delay={450}>
+				<div
+					className={styles.relay}
+					data-relay={thing}
+					onFocusCapture={(event) => {
+						// A conversation's composer takes the focus as it is drawn: here several are, and the keys are the canvas's.
+						const field = event.target as HTMLElement;
+						if (field.closest("[data-relay-card] [data-composer-field]") === null) return;
+						if (performance.now() - intent.current < 600) return;
+						const before = event.relatedTarget as HTMLElement | null;
+						(before?.isConnected === true ? before : stage.current)?.focus({ preventScroll: true });
+					}}
+					onKeyDownCapture={(event) => {
+						if (event.key === "Tab") intent.current = performance.now();
+					}}
+					onPointerDownCapture={() => {
+						intent.current = performance.now();
+					}}
+				>
+					{data.agents.map((agent) => (
+						<Watch id={agent.id} key={agent.id} statuses={statuses} />
+					))}
+					<Rail
+						folded={folded}
+						onFold={() => {
+							localStorage.setItem("ghost.relay.rail", folded ? "" : "folded");
+							setFolded(!folded);
+						}}
+						over={overTrack}
+					/>
+					<div className={styles.middle}>
+						<ContextMenu.Root disabled={edit === undefined}>
+							<ContextMenu.Trigger
+								render={
+									// biome-ignore lint/a11y/noStaticElementInteractions: everything the pointer does here has keys (`commands.ts`).
+									<div
+										className={styles.stage}
+										data-panning={panning ? "" : undefined}
+										data-relay-stage=""
+										data-tool={tool}
+										onContextMenuCapture={onMenu}
+										onDoubleClick={(event) => {
+											if (edit === undefined || (event.target as Element) !== stage.current) return;
+											const at = pointAt(event);
+											setDialog({
+												kind: "agent",
+												at: {
+													x: Math.round((at.x - 210) / GRID) * GRID,
+													y: Math.round((at.y - 40) / GRID) * GRID,
+												},
+											});
+										}}
+										onPointerCancel={onPointerCancel}
+										onPointerDown={onPointerDown}
+										onPointerMove={onPointerMove}
+										onPointerUp={onPointerUp}
+										ref={stage}
+										// biome-ignore lint/a11y/noNoninteractiveTabindex: it takes the canvas's keys.
+										tabIndex={0}
+									/>
+								}
+							>
+								<div className={styles.world} data-linking={loose === undefined ? undefined : ""} ref={world}>
+									<Teams leaving={leaving} target={overTeam ?? loose?.target} />
+									<Links loose={loose?.path} onPick={setPicked} picked={picked} />
+									<Cards here={here} />
+									{loose?.target === undefined ? null : <TargetRing box={endBox(loose.target)} />}
+									{guides.map((guide) => (
+										<div
+											className={styles.guide}
+											key={`${guide.axis} ${guide.at}`}
+											style={
+												guide.axis === "x"
+													? { left: guide.at, top: guide.from, height: guide.to - guide.from, width: 0 }
+													: { top: guide.at, left: guide.from, width: guide.to - guide.from, height: 0 }
+											}
+										/>
+									))}
+									{marquee === undefined ? null : (
+										<div
+											className={styles.marquee}
+											style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }}
+										/>
+									)}
+								</div>
+							</ContextMenu.Trigger>
+							<ContextMenu.Portal>
+								<ContextMenu.Positioner>
+									<ContextMenu.Popup className={styles.menu} data-relay-context-menu="">
+										{menuItems()}
+									</ContextMenu.Popup>
+								</ContextMenu.Positioner>
+							</ContextMenu.Portal>
+						</ContextMenu.Root>
+						{any ? null : <Welcome blueprints={blueprints} />}
+						<TrackBar />
+						<TopControls activity={activity} onActivity={() => setActivity(!activity)} onNext={nextWaiting} />
+						<Dock canLink={selected.size > 1} onLink={linkSelected} onTool={setTool} roles={roles} tool={tool} />
+						{any ? <ZoomControls onFit={() => fit()} onTidy={() => void tidy()} /> : null}
+						<Toasts
+							onClose={(id) => setToasts((all) => all.filter((toast) => toast.id !== id))}
+							toasts={toasts}
+						/>
+						{focusedAgent === undefined && focusedPin === undefined ? null : (
+							<div
+								className={styles.large}
+								data-relay-large=""
+								onPointerDown={(event) => event.target === event.currentTarget && setFocused(undefined)}
+							>
+								<div className={styles.largeCard}>
+									{focusedAgent !== undefined ? (
+										<SessionFrame session={focusedAgent.id} />
+									) : (
+										<Large thing={focusedPin!.thing} workspace={workspace} />
+									)}
+								</div>
+							</div>
+						)}
+					</div>
+					{activity ? <Activity onClose={() => setActivity(false)} /> : null}
+					{dialog === undefined ? null : (
+						<Dialogs
+							blueprints={blueprints}
+							dialog={dialog}
+							onClose={() => setDialog(undefined)}
+							removeBlueprint={library.removeBlueprint}
+							roles={roles}
+							saveRole={library.saveRole}
+							write={write}
+						/>
+					)}
+				</div>
+			</Tooltip.Provider>
+		</RelayContext.Provider>
+	);
+}
+
+const NONE: ReadonlySet<string> = new Set();
+const NO_SNAP = { dx: 0, dy: 0, guides: [] };
+const EMPTY_BOX: Box = { x: 0, y: 0, w: 0, h: 0 };
+const HUES = ["violet", "green", "amber", "teal", "red", "blue"] as const;
+const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
+
+const portOf = (box: Box, side: Side): Point => ({
+	x: side === "left" ? box.x : side === "right" ? box.x + box.w : box.x + box.w / 2,
+	y: side === "top" ? box.y : side === "bottom" ? box.y + box.h : box.y + box.h / 2,
+});
+const nearestSide = (box: Box, from: Point): Side =>
+	(["left", "right", "top", "bottom"] as const).reduce((best, side) => {
+		const reach = (of: Side) => Math.hypot(portOf(box, of).x - from.x, portOf(box, of).y - from.y);
+		return reach(side) < reach(best) ? side : best;
+	});
+const boundsOfAll = (boxes: readonly Box[]): Box => {
+	const [x, y] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
+	return {
+		x,
+		y,
+		w: Math.max(...boxes.map((box) => box.x + box.w)) - x,
+		h: Math.max(...boxes.map((box) => box.y + box.h)) - y,
+	};
+};
+
+/** The shown track's cards: rendered for the cards themselves, never for a pan or a drag. */
+const Cards = memo(function Cards({
+	here,
+}: {
+	readonly here: readonly (Data["agents"][number] | Data["pins"][number])[];
+}) {
+	return here.map((each) =>
+		"thing" in each ? <PinCard key={each.id} pin={each} /> : <AgentCard agent={each} key={each.id} />,
+	);
+});
+
+const TargetRing = ({ box }: { readonly box: Box | undefined }) =>
+	box === undefined ? null : (
+		<div
+			className={styles.ring}
+			style={{ transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: box.h }}
+		/>
+	);
+
+function Large({
+	thing,
+	workspace,
+}: {
+	readonly thing: Data["pins"][number]["thing"];
+	readonly workspace: Relay["workspace"];
+}) {
+	const [piece, setPiece] = useState<readonly string[]>([]);
+	return (
+		<div className={styles.hosted}>
+			<HostedView onPiece={setPiece} piece={piece} target={{ kind: "thing", workspace, thing }} />
+		</div>
+	);
+}
+
+function Toasts({ toasts, onClose }: { readonly toasts: readonly Toast[]; readonly onClose: (id: number) => void }) {
+	return (
+		<div aria-live="polite" className={styles.toasts}>
+			{toasts.map((toast) => (
+				<div
+					className={styles.toast}
+					data-bad={toast.bad === true ? "" : undefined}
+					data-relay-toast=""
+					key={toast.id}
+				>
+					<span>{toast.text}</span>
+					{toast.undo === undefined ? null : (
+						<button
+							onClick={() => {
+								onClose(toast.id);
+								toast.undo!();
+							}}
+							type="button"
+						>
+							{toast.text.includes("moved") || toast.text.startsWith("Moved") ? "Show" : "Undo"}
+						</button>
+					)}
+					<button aria-label="Dismiss" onClick={() => onClose(toast.id)} type="button">
+						×
+					</button>
+				</div>
+			))}
+		</div>
+	);
+}
+
+const ACTIVITY = ["activity"] as const;
+
+/** Follows one agent's session into the statuses; draws nothing. */
+const Watch = memo(function Watch({ id, statuses }: { readonly id: SessionId; readonly statuses: StatusStore }) {
+	const hold = useWorkspace(id, ACTIVITY);
+	const activity = hold.kind === "ready" ? hold.held.data.activity : undefined;
+	useEffect(() => {
+		if (activity === undefined) return;
+		const summary = activity.summary as SessionSummary | null;
+		const run: Exclude<Run, "answered"> =
+			activity.attention === "needs-you"
+				? "needs-you"
+				: activity.attention === "working" || summary?.run === "busy"
+					? "working"
+					: summary === null
+						? "new"
+						: summary.run === "failed"
+							? "failed"
+							: "idle";
+		statuses.set(id, {
+			run,
+			reason: summary?.reason ?? "",
+			answeredAt: summary?.answeredAt ?? 0,
+			main: summary?.main,
+		});
+	}, [activity, id, statuses]);
+	return null;
+});
+
+/** The tracks' git state: read when the canvas opens, when agents finish or tracks change, and now and then. */
+function useGit(read: Read | undefined, statuses: StatusStore, data: Data) {
+	const [states, setStates] = useState<ReadonlyMap<string, GitState>>(new Map());
+	const reading = useRef(false);
+	const again = useRef(false);
+	const latest = useRef(read);
+	latest.current = read;
+	const look = useCallback(() => {
+		if (reading.current) {
+			again.current = true;
+			return;
+		}
+		reading.current = true;
+		void (async () => {
+			do {
+				again.current = false;
+				try {
+					const found = await latest.current?.inspect({}, BACKGROUND_CONTEXT);
+					if (found !== undefined) setStates(new Map(found.map((state) => [state.track, state])));
+				} catch {
+					// Shown as it was; the next look tries again.
+				}
+			} while (again.current);
+			reading.current = false;
+		})();
+	}, []);
+	const tracks = data.tracks.map((track) => `${track.id} ${track.state}`).join();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a track opened, landed or closed is looked at again.
+	useEffect(look, [look, tracks]);
+	useEffect(() => {
+		let working = 0;
+		let due: ReturnType<typeof setTimeout> | undefined;
+		const stop = statuses.subscribe(() => {
+			const now = latestAgents.current.filter((id) => statuses.of(id).activity === "working").length;
+			if (now < working) {
+				clearTimeout(due);
+				due = setTimeout(look, 600);
+			}
+			working = now;
+		});
+		const timer = setInterval(() => document.visibilityState === "visible" && look(), 20_000);
+		return () => {
+			stop();
+			clearTimeout(due);
+			clearInterval(timer);
+		};
+	}, [look, statuses]);
+	const latestAgents = useRef<readonly string[]>([]);
+	latestAgents.current = data.agents.map((agent) => agent.id);
+	return { states, look };
+}
+
+const LIBRARY = ["roles", "blueprints"] as const;
+
+/** The Pi's library: its roles and blueprints, Relay's own while it isn't there. */
+function useLibrary() {
+	const listed = useThings(PI_WORKSPACE, { kind: LibraryKind });
+	const row = listed.kind === "ready" ? listed.rows.at(-1) : undefined;
+	const hold = useThing(LibraryKind, PI_WORKSPACE, row?.thing as never, LIBRARY);
+	const ready = hold.kind === "ready" ? hold.held : undefined;
+	const edit = ready?.can.edit;
+	return {
+		roles: ready?.data.roles ?? ROLES,
+		blueprints: ready?.data.blueprints ?? BLUEPRINTS,
+		saveRole: edit === undefined ? undefined : (role: Role) => edit.putRole(role, BACKGROUND_CONTEXT),
+		removeBlueprint:
+			edit === undefined ? undefined : (id: string) => void edit.removeBlueprint({ id }, BACKGROUND_CONTEXT),
+	};
+}
+
+/** The wheel over the stage: a listener of its own, as React's is passive and the page must neither zoom nor go back. */
+function useWheel(stage: { readonly current: HTMLDivElement | null }, camera: CameraStore) {
+	useEffect(() => {
+		const element = stage.current;
+		if (element === null) return;
+		const onWheel = (event: WheelEvent) => {
+			const zooming = event.ctrlKey || event.metaKey;
+			const over =
+				event.target instanceof Element ? event.target.closest<HTMLElement>("[data-relay-scrolls]") : null;
+			// Over a conversation the wheel is the conversation's, while its card is selected or it can scroll that way.
+			if (!zooming && over !== null && !over.inert) return;
+			event.preventDefault();
+			if (!zooming) {
+				const [dx, dy] = event.shiftKey && event.deltaX === 0 ? [event.deltaY, 0] : [event.deltaX, event.deltaY];
+				camera.panBy(-dx, -dy);
+				return;
+			}
+			const view = element.getBoundingClientRect();
+			// A mouse's wheel comes in large steps, a pinch in small ones.
+			const step = Math.max(-60, Math.min(60, event.deltaY));
+			camera.zoomBy(Math.exp(-step * 0.01), { x: event.clientX - view.left, y: event.clientY - view.top });
+		};
+		element.addEventListener("wheel", onWheel, { passive: false });
+		return () => element.removeEventListener("wheel", onWheel);
+	}, [stage, camera]);
+}
+
+/** Whether Space is held over the canvas: a press then moves it, whatever the tool. */
+function useSpace(stage: { readonly current: HTMLDivElement | null }, onHeld: (held: boolean) => void) {
+	const held = useRef(false);
+	useEffect(() => {
+		const set = (next: boolean) => {
+			if (held.current === next) return;
+			held.current = next;
+			onHeld(next);
+		};
+		const onDown = (event: KeyboardEvent) => {
+			if (event.code !== "Space" || document.activeElement !== stage.current) return;
+			event.preventDefault();
+			set(true);
+		};
+		const onUp = (event: KeyboardEvent) => event.code === "Space" && set(false);
+		const onBlur = () => set(false);
+		window.addEventListener("keydown", onDown);
+		window.addEventListener("keyup", onUp);
+		window.addEventListener("blur", onBlur);
+		return () => {
+			window.removeEventListener("keydown", onDown);
+			window.removeEventListener("keyup", onUp);
+			window.removeEventListener("blur", onBlur);
+		};
+	}, [stage, onHeld]);
+	return held;
+}
+
+const lastTrack = (canvas: string) => localStorage.getItem(`ghost.relay.track.${canvas}`) ?? undefined;
+const rememberTrack = (canvas: string, track: string) => localStorage.setItem(`ghost.relay.track.${canvas}`, track);

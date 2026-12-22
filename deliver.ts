@@ -1,7 +1,14 @@
 // Putting words in front of an agent, and on the canvas: messages, handoffs and their answers. Each goes under a
 // request id of its own, so one sent again after a restart is placed once.
 
-import { type Ctx, type EpochMs, epochNow, type PiRoamPrincipal, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	type EpochMs,
+	epochNow,
+	type PiRoamPrincipal,
+	type SessionId,
+	type ThingId,
+} from "@earendil-works/pi-roam/v1";
 import type { InputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { agentOf, type Board, markOf } from "./board.ts";
@@ -51,7 +58,11 @@ export async function give(
 		handoffs.map(async (handoff) => {
 			try {
 				await say(handoff.to, taskText(handoff), agentAuthor(from), `relay:${handoff.id}`, "followUp", root);
-				await show(canvas, { id: handoff.id, kind: "handoff", from: from.id, to: handoff.to, text: handoff.title }, root);
+				await show(
+					canvas,
+					{ id: handoff.id, kind: "handoff", from: from.id, to: handoff.to, text: handoff.title },
+					root,
+				);
 			} catch (error) {
 				const result = `It couldn't be given: ${error instanceof Error ? error.message : String(error)}`;
 				await store.putHandoffs({ canvas, handoffs: [ended(handoff, "failed", result)], delivered: false }, root);
@@ -111,4 +122,6 @@ const headOf = (handoff: Handoff, by: string) => {
 };
 
 export const newId = (at: EpochMs = epochNow()) =>
-	`${(at % 2_176_782_336).toString(36)}${Math.floor(Math.random() * 1_296).toString(36).padStart(2, "0")}`;
+	`${(at % 2_176_782_336).toString(36)}${Math.floor(Math.random() * 1_296)
+		.toString(36)
+		.padStart(2, "0")}`;

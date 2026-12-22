@@ -16,7 +16,9 @@ export function briefing(desk: Desk, space: string): string {
 	const { me, track, peers, tracks, notes } = desk;
 	const parts: string[] = [];
 	const title = me.role === "" ? "" : `, ${me.role}`;
-	parts.push(`You are ${me.name}${title}, one of several agents a person runs side by side on a Relay canvas. Each has its own session.`);
+	parts.push(
+		`You are ${me.name}${title}, one of several agents a person runs side by side on a Relay canvas. Each has its own session.`,
+	);
 	if (me.brief !== "") parts.push(`Your brief: ${me.brief}`);
 	if (track.kind === "worktree")
 		parts.push(
@@ -24,7 +26,10 @@ export function briefing(desk: Desk, space: string): string {
 				"Change files there only, never in the project's main folder or another track's. Commit your work there as you go: " +
 				"only committed work can be landed. Don't merge, push or switch branches unless you are asked to.",
 		);
-	else if (tracks.length > 1) parts.push(`You work on the track "${track.name}", in the project's own folder. Other tracks have folders of their own: leave those to their agents.`);
+	else if (tracks.length > 1)
+		parts.push(
+			`You work on the track "${track.name}", in the project's own folder. Other tracks have folders of their own: leave those to their agents.`,
+		);
 	parts.push(peersText(desk));
 	if (peers.length > 0)
 		parts.push(
@@ -38,14 +43,22 @@ export function briefing(desk: Desk, space: string): string {
 	if (notes.length > 0)
 		parts.push(
 			`Notes on the canvas${me.lead ? "" : " linked to you"}, which you and the person both edit:\n${notes
-				.map((note) => `- ${note.name} (${note.kind === "pi.markdown-documents.document" ? "document" : note.kind} ${note.thing})`)
-				.join("\n")}\nRead and edit a document with the pi__markdown_documents__document tools. Read the ones linked to you before you start.`,
+				.map(
+					(note) =>
+						`- ${note.name} (${note.kind === "pi.markdown-documents.document" ? "document" : note.kind} ${note.thing})`,
+				)
+				.join(
+					"\n",
+				)}\nRead and edit a document with the pi__markdown_documents__document tools. Read the ones linked to you before you start.`,
 		);
 	parts.push(
 		`Say where your track stands with ${TOOLS.report} when you start, at a real milestone, when you are blocked on the person, and when it is ready to review. One short line; the person reads it at a glance.`,
 	);
 	if (me.lead) parts.push(leadText(desk, space));
-	if (desk.paused) parts.push("A person paused the canvas: nothing you send goes out until they resume it. Finish what you can and stop.");
+	if (desk.paused)
+		parts.push(
+			"A person paused the canvas: nothing you send goes out until they resume it. Finish what you can and stop.",
+		);
 	return parts.join("\n\n");
 }
 

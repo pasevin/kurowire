@@ -1,0 +1,308 @@
+// The links: right-angled lines around the cards. One an open handoff goes over is lit and flows from who gave it to
+// who does it, with the work's name on it; a message runs along as a pulse. A press on a link shows what went over it
+// last and takes it off.
+
+import { Button } from "@earendil-works/elanor-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { Handoff, Link, Traffic } from "./contract.ts";
+import type { Placed } from "./geometry.ts";
+import styles from "./relay.module.css";
+import { useRelay } from "./relay.ts";
+import { type Route, routed, type Wire } from "./routing.ts";
+import { useBoxes } from "./stores.ts";
+import { teamBoxes } from "./teams.tsx";
+
+/** How long a message's pulse and words show. */
+const PULSE_MS = 2_600;
+
+const keyOf = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+
+/** Something under way or just said between two agents, and the wire it is drawn on. */
+type Flow = { readonly wire: string; readonly back: boolean };
+
+export function Links({
+	picked,
+	onPick,
+	loose,
+}: {
+	readonly picked: string | undefined;
+	readonly onPick: (key: string | undefined) => void;
+	/** The path of a link being drawn. */
+	readonly loose: string | undefined;
+}) {
+	const { data, boxes, track, acts, mayEdit } = useRelay();
+	const version = useBoxes(boxes);
+	const pulses = usePulses(data.traffic);
+	const { agents, teams, links, handoffs } = data;
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what `boxes` holds.
+	const placed = useMemo((): Placed[] => {
+		const here = boxes.all();
+		return [...here, ...teamBoxes(teams, agents, here)];
+	}, [boxes, teams, agents, version]);
+
+	/** The link between two agents, their teams' included; none (a team's own, another track's): a line of its own. */
+	const wireOf = useMemo(() => {
+		const teamOf = new Map(agents.map((agent) => [agent.id as string, agent.team]));
+		const known = new Map(links.map((link) => [keyOf(link.a, link.b), link]));
+		return (from: string, to: string): Flow => {
+			const [mine, theirs] = [teamOf.get(from), teamOf.get(to)];
+			for (const a of [from, mine])
+				for (const b of [to, theirs]) {
+					if (a == null || b == null) continue;
+					const link = known.get(keyOf(a, b));
+					if (link !== undefined) return { wire: keyOf(a, b), back: link.a !== a };
+				}
+			return { wire: keyOf(from, to), back: from > to };
+		};
+	}, [agents, links]);
+
+	const open = useMemo(() => handoffs.filter((handoff) => handoff.state === "open"), [handoffs]);
+	const wires = useMemo(() => {
+		const ids = new Set(placed.map((box) => box.id));
+		const all = new Map<string, Wire & { readonly own: Link | undefined }>();
+		for (const link of links)
+			if (ids.has(link.a) && ids.has(link.b))
+				all.set(keyOf(link.a, link.b), { key: keyOf(link.a, link.b), ...link, own: link });
+		// Work and words between two with no link drawn between them.
+		for (const { from, to } of [...open, ...pulses]) {
+			const { wire } = wireOf(from, to);
+			if (all.has(wire) || !ids.has(from) || !ids.has(to)) continue;
+			const [a, b] = from < to ? [from, to] : [to, from];
+			all.set(wire, { key: wire, a, b, own: undefined });
+		}
+		return all;
+	}, [links, open, pulses, placed, wireOf]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what is dragged.
+	const routes = useMemo(() => routed(placed, [...wires.values()], boxes.dragging), [placed, wires, boxes, version]);
+
+	const flows = new Map<string, { readonly handoff: Handoff; readonly back: boolean; readonly more: number }>();
+	for (const handoff of open) {
+		const { wire, back } = wireOf(handoff.from, handoff.to);
+		const there = flows.get(wire);
+		flows.set(wire, there === undefined ? { handoff, back, more: 0 } : { ...there, more: there.more + 1 });
+	}
+	const nameOf = (id: string) =>
+		agents.find((agent) => agent.id === id)?.name ??
+		teams.find((team) => team.id === id)?.name ??
+		data.pins.find((pin) => pin.id === id)?.name ??
+		"";
+	const chosen = routes.find((route) => route.key === picked);
+	const chosenLink = picked === undefined ? undefined : wires.get(picked)?.own;
+	return (
+		<>
+			<svg className={styles.links} data-relay-track={track}>
+				<title>Links</title>
+				{routes.map((route) => {
+					const wire = wires.get(route.key)!;
+					const flow = flows.get(route.key);
+					return (
+						<Line
+							back={flow?.back ?? false}
+							flowing={flow !== undefined}
+							key={route.key}
+							label={`Link between ${nameOf(wire.a)} and ${nameOf(wire.b)}`}
+							onPick={wire.own === undefined ? undefined : onPick}
+							own={wire.own !== undefined}
+							path={route.path}
+							picked={route.key === picked}
+							wire={route.key}
+						/>
+					);
+				})}
+				{pulses.map((pulse) => {
+					const { wire, back } = wireOf(pulse.from, pulse.to);
+					const route = routes.find((each) => each.key === wire);
+					return route === undefined ? null : (
+						<path
+							className={styles.pulse}
+							d={route.path}
+							data-back={back ? "" : undefined}
+							data-kind={pulse.kind}
+							key={pulse.id}
+							pathLength={1}
+						/>
+					);
+				})}
+				{loose === undefined ? null : <path className={styles.loose} d={loose} />}
+			</svg>
+			{routes.map((route) => {
+				const flow = flows.get(route.key);
+				if (flow === undefined) return null;
+				return (
+					<button
+						className={styles.flowLabel}
+						data-relay-flow={flow.handoff.title}
+						key={`flow ${route.key}`}
+						onClick={() => onPick(route.key)}
+						onPointerDown={(event) => event.stopPropagation()}
+						style={{ left: route.middle.x, top: route.middle.y }}
+						type="button"
+					>
+						<span className={styles.dot} data-tone="working" />
+						<span>{flow.handoff.title}</span>
+						{flow.more > 0 ? <b>+{flow.more}</b> : null}
+					</button>
+				);
+			})}
+			<PulseWords flows={flows} pulses={pulses} routes={routes} wireOf={wireOf} />
+			{chosen === undefined || chosenLink === undefined ? null : (
+				<div
+					className={styles.linkCard}
+					data-relay-solid=""
+					style={{ left: chosen.middle.x, top: chosen.middle.y }}
+				>
+					<strong>
+						{nameOf(chosenLink.a)} <span>and</span> {nameOf(chosenLink.b)}
+					</strong>
+					<Between link={chosenLink} />
+					<div className={styles.actions}>
+						<Button density="compact" hierarchy="tertiary" onClick={() => onPick(undefined)}>
+							Close
+						</Button>
+						{mayEdit ? (
+							<Button
+								data-relay-unlink=""
+								density="compact"
+								hierarchy="secondary"
+								onClick={() => {
+									onPick(undefined);
+									acts.unlink(chosenLink.a, chosenLink.b);
+								}}
+								semantic="negative"
+							>
+								Remove link
+							</Button>
+						) : null}
+					</div>
+				</div>
+			)}
+		</>
+	);
+}
+
+const Line = memo(function Line(props: {
+	readonly wire: string;
+	readonly path: string;
+	readonly own: boolean;
+	readonly flowing: boolean;
+	readonly back: boolean;
+	readonly picked: boolean;
+	readonly label: string;
+	readonly onPick: ((key: string | undefined) => void) | undefined;
+}) {
+	const { wire, path, own, flowing, back, picked, label, onPick } = props;
+	return (
+		<g data-flowing={flowing ? "" : undefined} data-own={own ? "" : undefined} data-picked={picked ? "" : undefined}>
+			<path className={styles.wire} d={path} />
+			{flowing ? <path className={styles.flow} d={path} data-back={back ? "" : undefined} /> : null}
+			{onPick === undefined ? null : (
+				// biome-ignore lint/a11y/useSemanticElements: an SVG path can't be a <button>.
+				<path
+					aria-label={label}
+					className={styles.hit}
+					d={path}
+					data-relay-link={wire}
+					data-relay-solid=""
+					onClick={() => onPick(picked ? undefined : wire)}
+					onKeyDown={(event) => {
+						if (event.key !== "Enter" && event.key !== " ") return;
+						event.preventDefault();
+						onPick(picked ? undefined : wire);
+					}}
+					role="button"
+					tabIndex={0}
+				/>
+			)}
+		</g>
+	);
+});
+
+/** The words of a message as it passes, unless the line is named by an open handoff already. */
+function PulseWords({
+	pulses,
+	routes,
+	flows,
+	wireOf,
+}: {
+	readonly pulses: readonly Traffic[];
+	readonly routes: readonly Route[];
+	readonly flows: ReadonlyMap<string, unknown>;
+	readonly wireOf: (from: string, to: string) => Flow;
+}) {
+	// One line's newest: several at once would lie over each other.
+	const newest = new Map(pulses.map((pulse) => [wireOf(pulse.from, pulse.to).wire, pulse]));
+	return [...newest].map(([wire, pulse]) => {
+		const route = routes.find((each) => each.key === wire);
+		if (route === undefined || (pulse.kind === "handoff" && flows.has(wire))) return null;
+		return (
+			<div
+				className={styles.pulseWords}
+				data-kind={pulse.kind}
+				data-relay-pulse={pulse.kind}
+				key={pulse.id}
+				style={{ left: route.middle.x, top: route.middle.y }}
+			>
+				{pulse.kind === "result" ? `Answered: ${pulse.text}` : pulse.text}
+			</div>
+		);
+	});
+}
+
+/** What went over `link` last. */
+function Between({ link }: { readonly link: Link }) {
+	const { data } = useRelay();
+	const ends = (id: string) => {
+		const members = data.agents.filter((agent) => agent.team === id).map((agent) => agent.id as string);
+		return new Set([id, ...members]);
+	};
+	const [a, b] = [ends(link.a), ends(link.b)];
+	const said = data.traffic
+		.filter(({ from, to }) => (a.has(from) && b.has(to)) || (b.has(from) && a.has(to)))
+		.slice(-6);
+	const nameOf = (id: string) => data.agents.find((agent) => agent.id === id)?.name ?? "?";
+	if (said.length === 0) return <p className={styles.muted}>Nothing went over it yet.</p>;
+	return (
+		<ol className={styles.lines}>
+			{said.map((one) => (
+				<li key={one.id}>
+					<b>{nameOf(one.from)}</b> {WORD[one.kind]} {one.text}
+				</li>
+			))}
+		</ol>
+	);
+}
+
+export const WORD: Record<Traffic["kind"], string> = {
+	message: "said:",
+	handoff: "handed off",
+	result: "answered",
+	failed: "could not answer",
+};
+
+/** What was said since the canvas opened, each for a moment. */
+function usePulses(traffic: readonly Traffic[]): readonly Traffic[] {
+	const seen = useRef<Set<string>>(undefined);
+	seen.current ??= new Set(traffic.map(({ id }) => id));
+	const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+	const [pulses, setPulses] = useState<readonly Traffic[]>([]);
+	useEffect(() => {
+		const known = seen.current!;
+		const fresh = traffic.filter(({ id }) => !known.has(id));
+		if (fresh.length === 0) return;
+		for (const { id } of fresh) known.add(id);
+		setPulses((now) => [...now, ...fresh]);
+		const timer = setTimeout(() => {
+			timers.current.delete(timer);
+			setPulses((now) => now.filter((pulse) => !fresh.includes(pulse)));
+		}, PULSE_MS);
+		timers.current.add(timer);
+	}, [traffic]);
+	useEffect(() => {
+		const all = timers.current;
+		return () => {
+			for (const timer of all) clearTimeout(timer);
+		};
+	}, []);
+	return pulses;
+}

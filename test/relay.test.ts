@@ -45,11 +45,15 @@ const linkAll = (...pairs: [string, string][]) =>
 
 describe("a handoff", () => {
 	it("goes round by itself: through a chain, each answer back to who asked", async () => {
-		const lead = await w.add("Lead", [
-			handOff([{ to: "Builder", title: "Slugify", task: "Write slugify." }]),
-			"Handed to Builder.",
-			"It is built and reviewed.",
-		], { role: "Lead" });
+		const lead = await w.add(
+			"Lead",
+			[
+				handOff([{ to: "Builder", title: "Slugify", task: "Write slugify." }]),
+				"Handed to Builder.",
+				"It is built and reviewed.",
+			],
+			{ role: "Lead" },
+		);
 		const builder = await w.add("Builder", [
 			handOff([{ to: "Reviewer", title: "Review slugify", task: "Review it." }]),
 			"Waiting for the review.",
@@ -60,21 +64,31 @@ describe("a handoff", () => {
 		await prompt(lead, "Build slugify");
 		const done = await w.handoffs((all) => all.length === 2 && all.every((each) => each.state === "done") && all);
 		// Builder's first words weren't taken for its answer.
-		assert.deepEqual(
-			done.map(({ title, result }) => [title, result]).sort(),
-			[["Review slugify", "No findings."], ["Slugify", "slugify is written; the review found nothing."]],
-		);
+		assert.deepEqual(done.map(({ title, result }) => [title, result]).sort(), [
+			["Review slugify", "No findings."],
+			["Slugify", "slugify is written; the review found nothing."],
+		]);
 		await heard(lead, /It is built and reviewed/);
 		assert.match(await spoken(lead), /\[Answer to handoff \w+: Slugify\]\n\nslugify is written/);
 		assert.doesNotMatch(await spoken(lead), /Waiting for the review/);
 	});
 
 	it("gathers several answers into one", async () => {
-		const lead = await w.add("Lead", [
-			handOff([{ to: "One", title: "First half", task: "1" }, { to: "Two", title: "Second half", task: "2" }], true),
-			"Handed out.",
-			"Put together.",
-		], { lead: true });
+		const lead = await w.add(
+			"Lead",
+			[
+				handOff(
+					[
+						{ to: "One", title: "First half", task: "1" },
+						{ to: "Two", title: "Second half", task: "2" },
+					],
+					true,
+				),
+				"Handed out.",
+				"Put together.",
+			],
+			{ lead: true },
+		);
 		await w.add("One", ["Answer one."]);
 		await w.add("Two", ["Answer two."]);
 		await prompt(lead, "Go");
@@ -102,7 +116,9 @@ describe("a handoff", () => {
 	});
 
 	it("comes back as failed when its taker leaves the canvas", async () => {
-		const lead = await w.add("Lead", [handOff([{ to: "Bob", title: "Job", task: "x" }]), "Asked.", "Bob is gone."], { lead: true });
+		const lead = await w.add("Lead", [handOff([{ to: "Bob", title: "Job", task: "x" }]), "Asked.", "Bob is gone."], {
+			lead: true,
+		});
 		// Bob asks someone who never answers, so his part stays open.
 		const bob = await w.add("Bob", [handOff([{ to: "Cy", title: "Sub", task: "y" }]), "Waiting."], { lead: true });
 		const cy = await w.add("Cy", [script("await new Promise(() => {})")]);
@@ -115,7 +131,9 @@ describe("a handoff", () => {
 	});
 
 	it("is held while the canvas is paused", async () => {
-		const lead = await w.add("Lead", [handOff([{ to: "Bob", title: "Job", task: "x" }]), "It is paused."], { lead: true });
+		const lead = await w.add("Lead", [handOff([{ to: "Bob", title: "Job", task: "x" }]), "It is paused."], {
+			lead: true,
+		});
 		await w.add("Bob", ["ok"]);
 		await w.as(({ edit }, ctx) => edit.setSettings({ paused: true }, ctx));
 		await prompt(lead, "Go");
@@ -125,55 +143,76 @@ describe("a handoff", () => {
 });
 
 describe("a lead", () => {
-	it("opens a track, recruits on it, has it report, and may land and close it when allowed", { timeout: 90_000 }, async () => {
-		await w.as(({ edit }, ctx) => edit.setSettings({ leadsLand: true }, ctx));
-		const lead = await w.add("Lead", [
-			call("open_track", { name: "Fix login" }),
-			call("recruit_agent", { name: "Fixer", role: "Builder", track: "Fix login" }),
-			"The track is open.",
-			script(`
+	it(
+		"opens a track, recruits on it, has it report, and may land and close it when allowed",
+		{ timeout: 90_000 },
+		async () => {
+			await w.as(({ edit }, ctx) => edit.setSettings({ leadsLand: true }, ctx));
+			const lead = await w.add(
+				"Lead",
+				[
+					call("open_track", { name: "Fix login" }),
+					call("recruit_agent", { name: "Fixer", role: "Builder", track: "Fix login" }),
+					"The track is open.",
+					script(`
 				await tools.ghost__relay__canvas__commit({ track: "Fix login", message: "Fix it" });
 				const [state] = await tools.ghost__relay__canvas__inspect({ track: "Fix login" });
 				const landed = await tools.ghost__relay__canvas__land_track({ track: "Fix login", close: true });
 				return { ahead: state.ahead, landed };`),
-			"Landed.",
-		], { lead: true });
-		await prompt(lead, "Open a track");
-		await heard(lead, /The track is open/);
-		const fixer = await w.agent("Fixer");
-		assert.match(fixer.brief, /small steps/);
-		const track = await w.as(async ({ read }) => read.tracks.value.find((each) => each.id === fixer.track)!);
-		assert.deepEqual([track.name, track.branch, track.state], ["Fix login", "fix-login", "ready"]);
-		assert.equal(await readFile(join(track.workdir, ".env"), "utf8"), "KEY=1\n");
-		assert.equal(await run(w.folder, "git", "worktree", "list").then((out) => out.split("\n").length), 2);
-		await w.scripted(fixer.id, [
-			call("bash", { command: "pwd && git branch --show-current && echo fixed > a.txt" }),
-			call("report_status", { text: "Login fixed", state: "review", progress: 1 }),
-			"Fixed.",
-		]);
-		await prompt(fixer.id, "Fix it");
-		await heard(fixer.id, /Fixed\./);
-		// Its session works in the track's worktree: the project's own file is as it was.
-		assert.equal(await readFile(join(track.workdir, "a.txt"), "utf8"), "fixed\n");
-		assert.equal(await readFile(join(w.folder, "a.txt"), "utf8"), "one\n");
-		await w.as(async ({ read }) => {
-			const report = read.tracks.value.find((each) => each.id === track.id)!.report!;
-			assert.deepEqual([report.text, report.state, report.progress, report.by], ["Login fixed", "review", 1, "Fixer"]);
-		});
-		await prompt(lead, "Land it");
-		await heard(lead, /Landed\./);
-		assert.equal(await readFile(join(w.folder, "a.txt"), "utf8"), "fixed\n");
-		assert.ok(!existsSync(track.folder));
-		await w.as(async ({ read }) => {
-			assert.deepEqual(read.tracks.value.map((each) => each.id), [MAIN]);
-			assert.deepEqual(read.agents.value.map((each) => each.name), ["Lead"]);
-		});
-		// Its agent was put away, not lost.
-		await assert.rejects(w.link.root((ctx) => ctx.get(Workspace, { workspace: fixer.id }), context));
-	});
+					"Landed.",
+				],
+				{ lead: true },
+			);
+			await prompt(lead, "Open a track");
+			await heard(lead, /The track is open/);
+			const fixer = await w.agent("Fixer");
+			assert.match(fixer.brief, /small steps/);
+			const track = await w.as(async ({ read }) => read.tracks.value.find((each) => each.id === fixer.track)!);
+			assert.deepEqual([track.name, track.branch, track.state], ["Fix login", "fix-login", "ready"]);
+			assert.equal(await readFile(join(track.workdir, ".env"), "utf8"), "KEY=1\n");
+			assert.equal(await run(w.folder, "git", "worktree", "list").then((out) => out.split("\n").length), 2);
+			await w.scripted(fixer.id, [
+				call("bash", { command: "pwd && git branch --show-current && echo fixed > a.txt" }),
+				call("report_status", { text: "Login fixed", state: "review", progress: 1 }),
+				"Fixed.",
+			]);
+			await prompt(fixer.id, "Fix it");
+			await heard(fixer.id, /Fixed\./);
+			// Its session works in the track's worktree: the project's own file is as it was.
+			assert.equal(await readFile(join(track.workdir, "a.txt"), "utf8"), "fixed\n");
+			assert.equal(await readFile(join(w.folder, "a.txt"), "utf8"), "one\n");
+			await w.as(async ({ read }) => {
+				const report = read.tracks.value.find((each) => each.id === track.id)!.report!;
+				assert.deepEqual(
+					[report.text, report.state, report.progress, report.by],
+					["Login fixed", "review", 1, "Fixer"],
+				);
+			});
+			await prompt(lead, "Land it");
+			await heard(lead, /Landed\./);
+			assert.equal(await readFile(join(w.folder, "a.txt"), "utf8"), "fixed\n");
+			assert.ok(!existsSync(track.folder));
+			await w.as(async ({ read }) => {
+				assert.deepEqual(
+					read.tracks.value.map((each) => each.id),
+					[MAIN],
+				);
+				assert.deepEqual(
+					read.agents.value.map((each) => each.name),
+					["Lead"],
+				);
+			});
+			// Its agent was put away, not lost.
+			await assert.rejects(w.link.root((ctx) => ctx.get(Workspace, { workspace: fixer.id }), context));
+		},
+	);
 
 	it("may not land by default, and an agent that isn't one may do nothing of it", async () => {
-		const lead = await w.add("Lead", [script("return Object.keys(tools).filter((name) => name.includes('land_track'))"), "Looked."], { lead: true });
+		const lead = await w.add(
+			"Lead",
+			[script("return Object.keys(tools).filter((name) => name.includes('land_track'))"), "Looked."],
+			{ lead: true },
+		);
 		await prompt(lead, "Look");
 		await heard(lead, /Looked/);
 		const plain = await w.add("Plain", ["ok"]);
@@ -186,11 +225,21 @@ describe("a lead", () => {
 	});
 
 	it("recruits with a task whose answer comes back, linked to it", async () => {
-		const lead = await w.add("Lead", [
-			call("recruit_agent", { name: "Scribe", role: "Writer", brief: "Write docs.", task: "Document it.", title: "Docs" }),
-			"Scribe is on it.",
-			"The docs are there.",
-		], { lead: true });
+		const lead = await w.add(
+			"Lead",
+			[
+				call("recruit_agent", {
+					name: "Scribe",
+					role: "Writer",
+					brief: "Write docs.",
+					task: "Document it.",
+					title: "Docs",
+				}),
+				"Scribe is on it.",
+				"The docs are there.",
+			],
+			{ lead: true },
+		);
 		await prompt(lead, "Get docs");
 		await heard(lead, /Scribe is on it/);
 		const scribe = await w.agent("Scribe");
@@ -209,14 +258,20 @@ describe("a person", () => {
 		await prompt(ann, "Go");
 		await heard(ann, /Done\./);
 		assert.ok(existsSync(join(track.workdir, "where.txt")) && !existsSync(join(w.folder, "where.txt")));
-		await assert.rejects(w.as(({ edit }, ctx) => edit.closeTrack({ id: track.id }, ctx)), /isn't landed \(1 uncommitted file\)/);
+		await assert.rejects(
+			w.as(({ edit }, ctx) => edit.closeTrack({ id: track.id }, ctx)),
+			/isn't landed \(1 uncommitted file\)/,
+		);
 		const { recovery } = await w.as(({ edit }, ctx) => edit.closeTrack({ id: track.id, discard: true }, ctx));
 		assert.equal(await run(w.folder, "git", "show", `${recovery}:where.txt`), "here");
 	});
 
 	it("puts a blueprint on, saves the canvas as one, and undoes a removal", async () => {
 		const { agents } = await w.as(({ edit }, ctx) => edit.applyBlueprint({ blueprint: "relay:bug" }, ctx));
-		assert.deepEqual(agents.map(({ name }) => name), ["Debugger", "Tester"]);
+		assert.deepEqual(
+			agents.map(({ name }) => name),
+			["Debugger", "Tester"],
+		);
 		const [before, saved] = await w.as(async ({ read, edit }, ctx) => {
 			await until(read.links, (links) => links.length === 3, within("the links", ctx));
 			assert.equal(read.pins.value[0]!.name, "What we know");
@@ -225,7 +280,10 @@ describe("a person", () => {
 			return [{ agents: read.agents.value, pins: read.pins.value, links: read.links.value }, id];
 		});
 		const again = await w.as(({ edit }, ctx) => edit.applyBlueprint({ blueprint: saved }, ctx));
-		assert.deepEqual(again.agents.map(({ name }) => name), ["Debugger 2", "Tester 2"]);
+		assert.deepEqual(
+			again.agents.map(({ name }) => name),
+			["Debugger 2", "Tester 2"],
+		);
 		const gone = before.agents.map(({ id }) => id);
 		await w.as(({ edit }, ctx) => edit.remove({ ids: gone, archive: true }, ctx));
 		await w.as(({ edit }, ctx) => edit.putBack({ ...before, pins: [] }, ctx));
@@ -244,11 +302,18 @@ describe("a person", () => {
 		await heard(ann, /First\./);
 		assert.match(await spoken(ann), /Schedule: Digest|Summarize\./);
 		await w.as(({ edit }, ctx) =>
-			edit.putSchedule({ name: "Soon", prompt: "Now.", to: ann, rule: { kind: "once", at: (Date.now() + 1_500) as never } }, ctx),
+			edit.putSchedule(
+				{ name: "Soon", prompt: "Now.", to: ann, rule: { kind: "once", at: (Date.now() + 1_500) as never } },
+				ctx,
+			),
 		);
 		await heard(ann, /Second\./);
 		await w.as(async ({ read }, ctx) => {
-			await until(read.schedules, (all) => all.some((each) => each.name === "Soon" && !each.on && each.outcome === "sent"), within("it off", ctx));
+			await until(
+				read.schedules,
+				(all) => all.some((each) => each.name === "Soon" && !each.on && each.outcome === "sent"),
+				within("it off", ctx),
+			);
 		});
 	});
 
@@ -264,7 +329,9 @@ it("goes on with an open handoff after a restart", { timeout: 90_000 }, async ()
 	// Its own server: this one stops it.
 	const own = await relayServer();
 	const mine = await world(own.t);
-	const lead = await mine.add("Lead", [handOff([{ to: "Bob", title: "Job", task: "x" }]), "Asked.", "Heard back."], { lead: true });
+	const lead = await mine.add("Lead", [handOff([{ to: "Bob", title: "Job", task: "x" }]), "Asked.", "Heard back."], {
+		lead: true,
+	});
 	await mine.add("Bob", [call("bash", { command: "sleep 4" }), "Bob is done."]);
 	await mine.asServer(async (root) =>
 		(await root.get(SessionControl, { session: lead })).send(

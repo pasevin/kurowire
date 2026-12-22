@@ -114,7 +114,11 @@ export async function world(t: TestServer) {
 			await withTicks(thing, "configure")!.setModel({ conversation: main, model }, ctx);
 		}, context);
 	};
-	const add = async (name: string, script: readonly string[], more: Partial<Parameters<CanvasRef["edit"]["addAgent"]>[0]> = {}) => {
+	const add = async (
+		name: string,
+		script: readonly string[],
+		more: Partial<Parameters<CanvasRef["edit"]["addAgent"]>[0]> = {},
+	) => {
 		const { id } = await as(({ edit }, ctx) => edit.addAgent({ name, ...more }, ctx));
 		await scripted(id, script);
 		return id;
@@ -122,7 +126,25 @@ export async function world(t: TestServer) {
 	/** What agent `id` was told and said, oldest first. */
 	const said = (id: SessionId) => asServer((root) => saidIn(id, "1" as never, () => false, root).catch(() => []));
 	const close = () => rm(base, { recursive: true, force: true });
-	return { t, owner, pi, home, canvas, folder, base, as, asServer, agents, agent, handoffs, add, scripted, said, close, link };
+	return {
+		t,
+		owner,
+		pi,
+		home,
+		canvas,
+		folder,
+		base,
+		as,
+		asServer,
+		agents,
+		agent,
+		handoffs,
+		add,
+		scripted,
+		said,
+		close,
+		link,
+	};
 }
 
 export async function relayServer(): Promise<{ t: TestServer; close: () => Promise<void> }> {

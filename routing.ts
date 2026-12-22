@@ -108,7 +108,9 @@ export function routed(
 		const walls = placed.filter((box) => box.id !== wire.a && box.id !== wire.b);
 		const straight = elbow(a, b);
 		const fine =
-			quick.has(wire.a) || quick.has(wire.b) || !crosses(straight, [...walls, boxes.get(wire.a)!, boxes.get(wire.b)!]);
+			quick.has(wire.a) ||
+			quick.has(wire.b) ||
+			!crosses(straight, [...walls, boxes.get(wire.a)!, boxes.get(wire.b)!]);
 		const points = fine ? straight : (around(a, b, [...placed]) ?? straight);
 		return [routeOf(wire.key, points)];
 	});
@@ -144,8 +146,18 @@ function around(a: End, b: End, boxes: readonly Box[]): Point[] | undefined {
 		(box) => box.x < area.x2 && box.x + box.w > area.x && box.y < area.y2 && box.y + box.h > area.y,
 	);
 	const lines = (of: readonly number[]) => [...new Set(of)].sort((p, q) => p - q);
-	const xs = lines([start.x, goal.x, (start.x + goal.x) / 2, ...walls.flatMap((box) => [box.x - MARGIN, box.x + box.w + MARGIN])]);
-	const ys = lines([start.y, goal.y, (start.y + goal.y) / 2, ...walls.flatMap((box) => [box.y - MARGIN, box.y + box.h + MARGIN])]);
+	const xs = lines([
+		start.x,
+		goal.x,
+		(start.x + goal.x) / 2,
+		...walls.flatMap((box) => [box.x - MARGIN, box.x + box.w + MARGIN]),
+	]);
+	const ys = lines([
+		start.y,
+		goal.y,
+		(start.y + goal.y) / 2,
+		...walls.flatMap((box) => [box.y - MARGIN, box.y + box.h + MARGIN]),
+	]);
 	const [columns, rows] = [xs.length, ys.length];
 	const pointAt = (node: number): Point => ({ x: xs[node % columns]!, y: ys[Math.floor(node / columns)]! });
 	const nodeAt = (point: Point) => ys.indexOf(point.y) * columns + xs.indexOf(point.x);
@@ -171,7 +183,12 @@ function around(a: End, b: End, boxes: readonly Box[]): Point[] | undefined {
 		}
 		const here = pointAt(node);
 		const [column, row] = [node % columns, Math.floor(node / columns)];
-		for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+		for (const [dx, dy] of [
+			[1, 0],
+			[-1, 0],
+			[0, 1],
+			[0, -1],
+		] as const) {
 			const [nextColumn, nextRow] = [column + dx, row + dy];
 			if (nextColumn < 0 || nextColumn >= columns || nextRow < 0 || nextRow >= rows) continue;
 			const next = nextRow * columns + nextColumn;

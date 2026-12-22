@@ -2,6 +2,7 @@
 // who asks: a person with Edit, or an agent on the canvas, which may do what a person does only while it is a lead.
 
 import {
+	arr,
 	type Caller,
 	type Ctx,
 	defineFacet,
@@ -12,7 +13,6 @@ import {
 	invalid,
 	type JsonValue,
 	obj,
-	arr,
 	type PersonId,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -71,10 +71,13 @@ export default defineFacet((host) => {
 		implement: ({ thing, self }) => {
 			const saved = Saved.at(self, thing);
 			const mine = (id: string) => {
-				if (id.startsWith("relay:")) throw invalid("args", "relay: Relay's own stay as they are; save one under a new name");
+				if (id.startsWith("relay:"))
+					throw invalid("args", "relay: Relay's own stay as they are; save one under a new name");
 			};
 			const put = <T extends { id: string }>(list: readonly T[], one: T): T[] =>
-				list.some((each) => each.id === one.id) ? list.map((each) => (each.id === one.id ? one : each)) : [...list, one];
+				list.some((each) => each.id === one.id)
+					? list.map((each) => (each.id === one.id ? one : each))
+					: [...list, one];
 			return {
 				roles: () => self.derive([saved.value], ([{ roles }]) => [...ROLES, ...roles]),
 				blueprints: () => self.derive([saved.value], ([{ blueprints }]) => [...BLUEPRINTS, ...blueprints]),
@@ -110,10 +113,7 @@ export default defineFacet((host) => {
 				self.derive([row], ([{ rows }]) => (rows[0] === undefined ? none : pick(rows[0].board)));
 
 			/** Runs `fn` as the server, over the board now, once `caller` may: any person here, or a lead. */
-			const asked = <T>(
-				ctx: Root,
-				fn: (desk: ops.Desk, actor: ops.Actor, board: Board) => Promise<T>,
-			): Promise<T> =>
+			const asked = <T>(ctx: Root, fn: (desk: ops.Desk, actor: ops.Actor, board: Board) => Promise<T>): Promise<T> =>
 				runtime.value.host.root(async (root) => {
 					const { board, place } = await boardOf(canvas, root);
 					const desk: ops.Desk = { canvas, place, keep: connections.value, root };
@@ -130,12 +130,16 @@ export default defineFacet((host) => {
 				const own = BLUEPRINTS.find((each) => each.id === id);
 				if (own !== undefined) return own;
 				const thing = library.thing.value;
-				const at = thing === "" ? undefined : await root.get(LibraryKind.contract, { workspace: await placeOfPi(root), thing: thing as never });
+				const at =
+					thing === ""
+						? undefined
+						: await root.get(LibraryKind.contract, { workspace: await placeOfPi(root), thing: thing as never });
 				const saved = at?.blueprints?.value.find((each: Blueprint) => each.id === id);
 				if (saved === undefined) throw invalid("args", "relay: that blueprint is gone");
 				return saved;
 			};
-			const spotOf = ({ x, y }: { x?: number; y?: number }) => (x === undefined || y === undefined ? undefined : { x, y });
+			const spotOf = ({ x, y }: { x?: number; y?: number }) =>
+				x === undefined || y === undefined ? undefined : { x, y };
 
 			return {
 				agents: () => of((board) => board.agents, []),
@@ -186,12 +190,21 @@ export default defineFacet((host) => {
 							canvas,
 							(board) => {
 								const agent = agentOf(board, id);
-								if (agent === undefined) throw invalid("args", "relay: that agent is not on the canvas any more");
+								if (agent === undefined)
+									throw invalid("args", "relay: that agent is not on the canvas any more");
 								if (change.name !== undefined) checkName(board, change.name, id);
-								if (change.team != null && board.teams.find((team) => team.id === change.team)?.track !== agent.track)
+								if (
+									change.team != null &&
+									board.teams.find((team) => team.id === change.team)?.track !== agent.track
+								)
 									throw invalid("args", "relay: that team is on another track");
 								const lead = change.lead ?? agent.lead;
-								const next: Agent = { ...agent, ...change, lead, sponsor: lead ? (agent.sponsor ?? actor.person) : null };
+								const next: Agent = {
+									...agent,
+									...change,
+									lead,
+									sponsor: lead ? (agent.sponsor ?? actor.person) : null,
+								};
 								return ops.withoutEmptyTeams({
 									...board,
 									agents: board.agents.map((each) => (each.id === id ? next : each)),
@@ -209,7 +222,8 @@ export default defineFacet((host) => {
 					}),
 				remove: ({ ids, archive }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						if (actor.lead !== null && ids.includes(actor.lead.id)) throw forbidden("relay: you can't take yourself off the canvas");
+						if (actor.lead !== null && ids.includes(actor.lead.id))
+							throw forbidden("relay: you can't take yourself off the canvas");
 						await ops.remove(desk, ids, archive);
 						return null;
 					}),
@@ -222,7 +236,8 @@ export default defineFacet((host) => {
 							canvas,
 							(board) => {
 								const first = agentOf(board, members[0]!);
-								if (first === undefined) throw invalid("args", "relay: those agents are not on the canvas any more");
+								if (first === undefined)
+									throw invalid("args", "relay: those agents are not on the canvas any more");
 								const agents = board.agents.map((agent) =>
 									members.includes(agent.id) && agent.track === first.track ? { ...agent, team: id } : agent,
 								);
@@ -273,13 +288,16 @@ export default defineFacet((host) => {
 					})),
 				closeTrack: ({ id, discard }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						if (actor.lead?.track === id) throw forbidden("relay: you work on that track yourself; close it from another");
+						if (actor.lead?.track === id)
+							throw forbidden("relay: you work on that track yourself; close it from another");
 						return { recovery: await ops.closeTrack(desk, actor, id, discard ?? false) };
 					}),
 				landTrack: ({ id, message, squash, close }, ctx) =>
 					asked(ctx, (desk, actor, board) => {
 						if (actor.lead !== null && !board.settings.leadsLand)
-							throw forbidden("relay: landing is the person's here. Report the track as ready for review; they land it");
+							throw forbidden(
+								"relay: landing is the person's here. Report the track as ready for review; they land it",
+							);
 						if (actor.lead?.track === id && close === true)
 							throw forbidden("relay: you work on that track yourself; land it without closing it");
 						return ops.landTrack(desk, actor, { id, message, squash: squash ?? false, close: close ?? false });
@@ -298,10 +316,20 @@ export default defineFacet((host) => {
 				applyBlueprint: ({ blueprint, track, ...at }, ctx) =>
 					asked(ctx, async (desk, actor) => {
 						const plan = await planNamed(blueprint, desk.root);
-						const agents = await ops.applyBlueprint(desk, actor, plan, track ?? actor.lead?.track ?? MAIN, spotOf(at));
+						const agents = await ops.applyBlueprint(
+							desk,
+							actor,
+							plan,
+							track ?? actor.lead?.track ?? MAIN,
+							spotOf(at),
+						);
 						if (actor.lead !== null) {
 							const lead = actor.lead.id;
-							await edit(canvas, (board) => agents.reduce((next, { id }) => withLink(next, lead, id, "lead"), board), desk.root);
+							await edit(
+								canvas,
+								(board) => agents.reduce((next, { id }) => withLink(next, lead, id, "lead"), board),
+								desk.root,
+							);
 						}
 						return { agents };
 					}),
@@ -311,7 +339,8 @@ export default defineFacet((host) => {
 						await edit(
 							canvas,
 							(board) => {
-								if (agentOf(board, args.to) === undefined) throw invalid("args", "relay: that agent is not on the canvas");
+								if (agentOf(board, args.to) === undefined)
+									throw invalid("args", "relay: that agent is not on the canvas");
 								const before = board.schedules.find((each) => each.id === id);
 								const on = args.on ?? before?.on ?? true;
 								const next = nextTime(args.rule, epochNow()) as EpochMs | null;
@@ -356,7 +385,8 @@ export default defineFacet((host) => {
 						if (found === null || found.canvas !== canvas || found.handoff.state !== "open")
 							throw invalid("args", "relay: that handoff is over already");
 						// Whoever gave it may take it back too.
-						if (caller.kind !== "agent" || found.handoff.from !== caller.session) actorOf(board, caller, workspace);
+						if (caller.kind !== "agent" || found.handoff.from !== caller.session)
+							actorOf(board, caller, workspace);
 						const handoff = ended(found.handoff, "cancelled", "It was taken back before it was answered.");
 						await store.putHandoffs({ canvas, handoffs: [handoff], delivered: false }, root);
 						return null;
@@ -405,10 +435,14 @@ export default defineFacet((host) => {
 				saveBlueprint: ({ name, description, ids }, ctx) =>
 					asked(ctx, async (desk) => {
 						const plan = await ops.blueprintOf(desk, ids, name, description);
-						if (plan.agents.length + plan.notes.length === 0) throw invalid("args", "relay: there is nothing there to save");
+						if (plan.agents.length + plan.notes.length === 0)
+							throw invalid("args", "relay: there is nothing there to save");
 						// As the person, through the library itself: who may save there is its own.
 						const thing = library.thing.value;
-						const at = await ctx.get(LibraryKind.contract, { workspace: await asServer(ctx, placeOfPi), thing: thing as never });
+						const at = await ctx.get(LibraryKind.contract, {
+							workspace: await asServer(ctx, placeOfPi),
+							thing: thing as never,
+						});
 						if (at.putBlueprint === undefined) throw forbidden("relay: you may not save in the library");
 						await at.putBlueprint(plan, ctx);
 						return { id: plan.id };
@@ -420,7 +454,14 @@ export default defineFacet((host) => {
 						const { me, target } = reached(board, sessionOfAgent(caller), to);
 						await withinBound(board, 1, root);
 						const id = `${me.id}:${call}`;
-						await say(target.id, text, { kind: "agent", session: me.id, name: me.name }, `relay:message:${id}`, "steer", root);
+						await say(
+							target.id,
+							text,
+							{ kind: "agent", session: me.id, name: me.name },
+							`relay:message:${id}`,
+							"steer",
+							root,
+						);
 						await linkedNow(board, me, target.id, root);
 						await show(canvas, { id, kind: "message", from: me.id, to: target.id, text }, root);
 						return null;
@@ -474,7 +515,11 @@ export default defineFacet((host) => {
 				check: ({ id }, ctx) =>
 					asServer(ctx, async (root) => {
 						const { board } = await boardOf(canvas, root);
-						const { target } = reached({ ...board, settings: { ...board.settings, paused: false } }, sessionOfAgent(caller), id);
+						const { target } = reached(
+							{ ...board, settings: { ...board.settings, paused: false } },
+							sessionOfAgent(caller),
+							id,
+						);
 						const run = await runNow(target.id, root);
 						const said = await saidIn(target.id, ROOT_MAIN, () => true, root);
 						const answer = said.findLast((one) => one.kind === "answer")?.text ?? "";
@@ -488,7 +533,13 @@ export default defineFacet((host) => {
 				blueprints: (_args, ctx) =>
 					asServer(ctx, async (root) => {
 						const thing = library.thing.value;
-						const at = thing === "" ? undefined : await root.get(LibraryKind.contract, { workspace: await placeOfPi(root), thing: thing as never });
+						const at =
+							thing === ""
+								? undefined
+								: await root.get(LibraryKind.contract, {
+										workspace: await placeOfPi(root),
+										thing: thing as never,
+									});
 						const all: readonly Blueprint[] = at?.blueprints?.value ?? BLUEPRINTS;
 						return all.map(({ id, name, description }) => ({ id, name, description }));
 					}),
@@ -497,7 +548,10 @@ export default defineFacet((host) => {
 			async function roleOf(name: string, root: Root): Promise<Role | undefined> {
 				const thing = library.thing.value;
 				if (thing === "") return roleNamed(name);
-				const at = await root.get(LibraryKind.contract, { workspace: await placeOfPi(root), thing: thing as never });
+				const at = await root.get(LibraryKind.contract, {
+					workspace: await placeOfPi(root),
+					thing: thing as never,
+				});
 				const roles: readonly Role[] = at.roles?.value ?? ROLES;
 				// What a person saved wins over Relay's own of the same name.
 				return roles.findLast((each) => each.name.toLowerCase() === name.trim().toLowerCase());
@@ -508,9 +562,13 @@ export default defineFacet((host) => {
 				if (hourly === 0) return;
 				const { items } = await store.traffic.of.page({ canvas }, Math.min(hourly + 1, 1_000), root);
 				const since = epochNow() - 3_600_000;
-				const sent = items.filter(({ at, kind }) => at > since && (kind === "message" || kind === "handoff")).length;
+				const sent = items.filter(
+					({ at, kind }) => at > since && (kind === "message" || kind === "handoff"),
+				).length;
 				if (sent + more > hourly)
-					throw forbidden(`relay: this canvas's limit of ${hourly} messages an hour is reached. Stop here and tell the person.`);
+					throw forbidden(
+						`relay: this canvas's limit of ${hourly} messages an hour is reached. Stop here and tell the person.`,
+					);
 			}
 			/** Draws the link a lead makes by reaching someone it had none with. */
 			async function linkedNow(board: Board, me: Agent, to: SessionId, root: Root): Promise<void> {
@@ -526,8 +584,10 @@ function actorOf(board: Board, caller: Caller, from: WorkspaceId): ops.Actor {
 	if (caller.kind === "person") return { caller, person: caller.person, lead: null, from };
 	const lead = agentOf(board, sessionOfAgent(caller));
 	if (lead === undefined) throw notHere();
-	if (!lead.lead || lead.sponsor === null) throw forbidden("relay: only a lead does this; a person makes an agent one on the canvas");
-	if (board.settings.paused) throw forbidden("relay: a person paused this canvas. Stop here; you are told when it goes on.");
+	if (!lead.lead || lead.sponsor === null)
+		throw forbidden("relay: only a lead does this; a person makes an agent one on the canvas");
+	if (board.settings.paused)
+		throw forbidden("relay: a person paused this canvas. Stop here; you are told when it goes on.");
 	return { caller, person: lead.sponsor, lead, from };
 }
 

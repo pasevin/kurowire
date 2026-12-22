@@ -18,7 +18,6 @@ import {
 	type PiRoamPrincipal,
 	type SessionId,
 	str,
-	Workspace,
 	WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -41,12 +40,12 @@ import { Brief, CanvasKind, type Desk, GitState, Hue, Name, ReportState, Schedul
 
 type Held = HeldThing<typeof CanvasKind>;
 type Root = Ctx<PiRoamPrincipal>;
-type Use = NonNullable<ReturnType<typeof useAt>>;
+type Use = NonNullable<ReturnType<typeof canvasAt>>;
 
 const SPACE = agentKind(CanvasKind.name);
 /** The canvas as its agents use it. */
-const useAt = (held: Held) => withTicks(held.ref, "use");
-const deskAt = (held: Held): Desk | null => useAt(held)?.desk.value ?? null;
+const canvasAt = (held: Held) => withTicks(held.ref, "use");
+const deskAt = (held: Held): Desk | null => canvasAt(held)?.desk.value ?? null;
 
 export default defineFacet((_host, self) => {
 	thingTools(self, CanvasKind, {
@@ -54,7 +53,7 @@ export default defineFacet((_host, self) => {
 		tools: ({ here }) => [makeTool(here)],
 	});
 	thingHarness(self, CanvasKind, (things) => {
-		const uses = things.map(useAt).filter((use) => use !== undefined);
+		const uses = things.map(canvasAt).filter((use) => use !== undefined);
 		const again = againWhen(
 			uses.map((use) => use.desk),
 			(desk) => (desk === null ? "off" : desk.me.lead ? (desk.leadsLand ? "lands" : "lead") : "on"),
@@ -86,7 +85,7 @@ function onCanvas<T>(
 	run: (use: Use, desk: Desk, ctx: Root) => Promise<T>,
 ): Promise<T> {
 	return chord(async (ctx) => {
-		const use = useAt(held);
+		const use = canvasAt(held);
 		const desk = use?.desk.value ?? null;
 		if (use === undefined || desk === null) throw invalid("args", "relay: you are not on the canvas any more");
 		return run(use, desk, ctx);
@@ -94,7 +93,8 @@ function onCanvas<T>(
 }
 
 const folded = (name: string) => name.trim().toLowerCase();
-const names = (list: readonly { readonly name: string }[]) => (list.length === 0 ? "none" : list.map(({ name }) => name).join(", "));
+const names = (list: readonly { readonly name: string }[]) =>
+	list.length === 0 ? "none" : list.map(({ name }) => name).join(", ");
 
 /** The agent named `name` the calling one reaches. */
 function peerNamed(desk: Desk, name: string): SessionId {
@@ -105,8 +105,11 @@ function peerNamed(desk: Desk, name: string): SessionId {
 }
 
 function trackNamed(desk: Desk, name: string): string {
-	const track = desk.tracks.find((each) => folded(each.name) === folded(name) || each.branch === name || each.id === name);
-	if (track === undefined) throw invalid("args", `relay: there is no track named ${name}. There are: ${names(desk.tracks)}`);
+	const track = desk.tracks.find(
+		(each) => folded(each.name) === folded(name) || each.branch === name || each.id === name,
+	);
+	if (track === undefined)
+		throw invalid("args", `relay: there is no track named ${name}. There are: ${names(desk.tracks)}`);
 	return track.id;
 }
 
@@ -221,7 +224,10 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 				"starts at once, and its answer comes back to you as a handoff's does.",
 			parameters: obj({
 				name: described(Name, "A name no agent on the canvas has."),
-				role: described(str({ max: 60 }), "Lead, Builder, Reviewer, Tester, Researcher, Writer, Designer, Debugger, or one of your own."),
+				role: described(
+					str({ max: 60 }),
+					"Lead, Builder, Reviewer, Tester, Researcher, Writer, Designer, Debugger, or one of your own.",
+				),
 				brief: opt(described(Brief, "Standing instructions, kept for all its work; left out: the role's own.")),
 				track: opt(TrackName),
 				lead: opt(described(bool(), "Whether it may recruit and open tracks itself.")),
@@ -244,7 +250,11 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 						);
 						if (task === undefined) return { name, handoff: "" };
 						const { handoffs } = await use.handOff(
-							{ tasks: [{ to: id, title: title ?? `${role}'s first task`, task }], gather: false, call: String(api.taskId) },
+							{
+								tasks: [{ to: id, title: title ?? `${role}'s first task`, task }],
+								gather: false,
+								call: String(api.taskId),
+							},
 							ctx,
 						);
 						return { name, handoff: handoffs[0]! };
@@ -261,7 +271,12 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			parameters: obj({
 				name: described(Name, "What the work is, in a few words."),
 				branch: opt(described(str({ min: 1, max: 200 }), "The branch's name; left out: made from the track's.")),
-				from: opt(described(str({ min: 1, max: 200 }), "The branch or commit it starts from; left out: the project's now.")),
+				from: opt(
+					described(
+						str({ min: 1, max: 200 }),
+						"The branch or commit it starts from; left out: the project's now.",
+					),
+				),
 				sharesFolder: opt(described(bool(), "No worktree: its agents work in the project's own folder.")),
 			}),
 			structuredOutputSchema: obj({ name: str(), branch: str(), folder: str(), problem: str() }),
@@ -283,7 +298,8 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("roster"),
-			description: "Lists every agent you reach, with its role, track, team and whether a link joins you, and every track.",
+			description:
+				"Lists every agent you reach, with its role, track, team and whether a link joins you, and every track.",
 			parameters: obj({}),
 			structuredOutputSchema: obj({
 				agents: arr(obj({ name: str(), role: str(), lead: bool(), track: str(), team: str(), linked: bool() })),
@@ -293,7 +309,14 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			execute: async (_args, _api, context) =>
 				answered(
 					await onCanvas(held, context, async (_use, { peers, tracks }) => ({
-						agents: peers.map(({ name, role, lead, track, team, linked }) => ({ name, role, lead, track, team, linked })),
+						agents: peers.map(({ name, role, lead, track, team, linked }) => ({
+							name,
+							role,
+							lead,
+							track,
+							team,
+							linked,
+						})),
 						tracks: tracks.map(({ name, branch, state, report }) => ({ name, branch, state, report })),
 					})),
 				),
@@ -311,11 +334,14 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("link"),
-			description: "Links two agents, so each may hand off to and message the other. A link a person took off stays off.",
+			description:
+				"Links two agents, so each may hand off to and message the other. A link a person took off stays off.",
 			parameters: obj({ a: AgentName, b: AgentName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) => use.link({ a: endNamed(desk, a), b: endNamed(desk, b) }, ctx));
+				await onCanvas(held, context, (use, desk, ctx) =>
+					use.link({ a: endNamed(desk, a), b: endNamed(desk, b) }, ctx),
+				);
 				return answered(done);
 			},
 		}),
@@ -325,17 +351,28 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			parameters: obj({ a: AgentName, b: AgentName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) => use.unlink({ a: endNamed(desk, a), b: endNamed(desk, b) }, ctx));
+				await onCanvas(held, context, (use, desk, ctx) =>
+					use.unlink({ a: endNamed(desk, a), b: endNamed(desk, b) }, ctx),
+				);
 				return answered(done);
 			},
 		}),
 		defineTool({
 			...scripted("change_agent"),
-			description: "Changes an agent's name, role, brief or whether it leads: only what you give. It reads the new brief at its next step.",
-			parameters: obj({ agent: AgentName, name: opt(Name), role: opt(str({ max: 60 })), brief: opt(Brief), lead: opt(bool()) }),
+			description:
+				"Changes an agent's name, role, brief or whether it leads: only what you give. It reads the new brief at its next step.",
+			parameters: obj({
+				agent: AgentName,
+				name: opt(Name),
+				role: opt(str({ max: 60 })),
+				brief: opt(Brief),
+				lead: opt(bool()),
+			}),
 			structuredOutputSchema: obj({}),
 			execute: async ({ agent, ...change }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) => use.updateAgent({ id: peerNamed(desk, agent), ...change }, ctx));
+				await onCanvas(held, context, (use, desk, ctx) =>
+					use.updateAgent({ id: peerNamed(desk, agent), ...change }, ctx),
+				);
 				return answered(done);
 			},
 		}),
@@ -353,7 +390,8 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("dismiss"),
-			description: "Takes agents off the canvas and archives their sessions (a person can restore them). Only ones whose work is done.",
+			description:
+				"Takes agents off the canvas and archives their sessions (a person can restore them). Only ones whose work is done.",
 			parameters: obj({ agents: arr(AgentName, { min: 1, max: 100 }) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ agents }, _api, context) => {
@@ -365,12 +403,16 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("make_team"),
-			description: "Groups agents of one track into a team: they all reach each other, and a link to the team reaches every one.",
+			description:
+				"Groups agents of one track into a team: they all reach each other, and a link to the team reaches every one.",
 			parameters: obj({ name: Name, members: arr(AgentName, { min: 1, max: 100 }), hue: opt(Hue) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ name, members, hue }, _api, context) => {
 				await onCanvas(held, context, (use, desk, ctx) =>
-					use.makeTeam({ name, members: members.map((each) => endNamed(desk, each)), ...(hue === undefined ? {} : { hue }) }, ctx),
+					use.makeTeam(
+						{ name, members: members.map((each) => endNamed(desk, each)), ...(hue === undefined ? {} : { hue }) },
+						ctx,
+					),
 				);
 				return answered(done);
 			},
@@ -386,7 +428,11 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 				answered(
 					await onCanvas(held, context, async (use, desk, ctx) => {
 						const { thing } = await use.addNote(
-							{ name, ...(text === undefined ? {} : { text }), ...(track === undefined ? {} : { track: trackNamed(desk, track) }) },
+							{
+								name,
+								...(text === undefined ? {} : { text }),
+								...(track === undefined ? {} : { track: trackNamed(desk, track) }),
+							},
 							ctx,
 						);
 						return { document: thing as string };
@@ -415,7 +461,9 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			structuredOutputSchema: obj({ commit: str() }),
 			execute: async ({ track, message }, _api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) => use.commitTrack({ id: trackNamed(desk, track), message }, ctx)),
+					await onCanvas(held, context, (use, desk, ctx) =>
+						use.commitTrack({ id: trackNamed(desk, track), message }, ctx),
+					),
 				),
 		}),
 		defineTool({
@@ -439,11 +487,18 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 						description:
 							"Merges a track into the project's branch. Refused, changing nothing, with uncommitted work or a conflict. " +
 							"`squash`: as one commit; `close`: closes the track after. Never pushes.",
-						parameters: obj({ track: TrackName, message: opt(str({ max: 5_000 })), squash: opt(bool()), close: opt(bool()) }),
+						parameters: obj({
+							track: TrackName,
+							message: opt(str({ max: 5_000 })),
+							squash: opt(bool()),
+							close: opt(bool()),
+						}),
 						structuredOutputSchema: obj({ commit: str(), into: str(), closed: bool() }),
 						execute: async ({ track, ...rest }, _api, context) =>
 							answered(
-								await onCanvas(held, context, (use, desk, ctx) => use.landTrack({ id: trackNamed(desk, track), ...rest }, ctx)),
+								await onCanvas(held, context, (use, desk, ctx) =>
+									use.landTrack({ id: trackNamed(desk, track), ...rest }, ctx),
+								),
 							),
 					}),
 				]
@@ -459,7 +514,8 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("apply_blueprint"),
-			description: "Puts a blueprint's agents, teams, notes and links on a track (yours when left out), each agent linked to you.",
+			description:
+				"Puts a blueprint's agents, teams, notes and links on a track (yours when left out), each agent linked to you.",
 			parameters: obj({ blueprint: described(str(), "An `id` from blueprints."), track: opt(TrackName) }),
 			structuredOutputSchema: obj({ agents: arr(str()) }),
 			execute: async ({ blueprint, track }, _api, context) =>
@@ -488,7 +544,9 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			structuredOutputSchema: obj({ id: str() }),
 			execute: async ({ agent, ...schedule }, _api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) => use.putSchedule({ ...schedule, to: endNamed(desk, agent) }, ctx)),
+					await onCanvas(held, context, (use, desk, ctx) =>
+						use.putSchedule({ ...schedule, to: endNamed(desk, agent) }, ctx),
+					),
 				),
 		}),
 		defineTool({

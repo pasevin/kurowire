@@ -2,7 +2,12 @@
 
 import type { Blueprint, Role } from "./contract.ts";
 
-const role = (id: string, name: string, brief: string, lead = false): Role => ({ id: `relay:${id}`, name, brief, lead });
+const role = (id: string, name: string, brief: string, lead = false): Role => ({
+	id: `relay:${id}`,
+	name,
+	brief,
+	lead,
+});
 
 export const ROLES: readonly Role[] = [
 	role(
@@ -52,7 +57,14 @@ export const roleNamed = (name: string) => ROLES.find((each) => each.name.toLowe
 
 const CARD = { w: 420, h: 520 };
 type AgentPart = Blueprint["agents"][number];
-const part = (key: string, name: string, of: string, x: number, y: number, more: Partial<AgentPart> = {}): AgentPart => {
+const part = (
+	key: string,
+	name: string,
+	of: string,
+	x: number,
+	y: number,
+	more: Partial<AgentPart> = {},
+): AgentPart => {
 	const from = roleNamed(of)!;
 	return { key, name, role: from.name, brief: from.brief, lead: from.lead, team: null, x, y, ...CARD, ...more };
 };
@@ -75,11 +87,11 @@ export const BLUEPRINTS: readonly Blueprint[] = [
 	{
 		id: "relay:parallel",
 		name: "Parallel tracks",
-		description: "A lead who opens a track per feature, each with a builder on its own branch, and a reviewer for all.",
+		description:
+			"A lead who opens a track per feature, each with a builder on its own branch, and a reviewer for all.",
 		agents: [
 			part("lead", "Lead", "Lead", 0, 0, {
-				brief:
-					"Split the person's request into features that don't touch the same files. For each, open a track and recruit a builder on it with its task. When a builder is done, have Reviewer look at that track's branch, then tell the person which tracks are ready to land.",
+				brief: "Split the person's request into features that don't touch the same files. For each, open a track and recruit a builder on it with its task. When a builder is done, have Reviewer look at that track's branch, then tell the person which tracks are ready to land.",
 			}),
 			part("reviewer", "Reviewer", "Reviewer", 560, 0),
 		],
@@ -93,8 +105,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
 		description: "Three researchers who compare notes as a team, and a writer who turns it into one report.",
 		agents: [
 			part("lead", "Editor", "Lead", 0, 0, {
-				brief:
-					"Split the question into three angles that don't overlap and hand one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
+				brief: "Split the question into three angles that don't overlap and hand one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
 			}),
 			part("one", "Researcher 1", "Researcher", 620, -580, { team: "desk" }),
 			part("two", "Researcher 2", "Researcher", 620, 0, { team: "desk" }),
@@ -109,10 +120,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
 		id: "relay:bug",
 		name: "Bug hunt",
 		description: "One agent finds the cause, one tries to break the fix, with a shared note of what is known.",
-		agents: [
-			part("debugger", "Debugger", "Debugger", 0, 0),
-			part("tester", "Tester", "Tester", 560, 0),
-		],
+		agents: [part("debugger", "Debugger", "Debugger", 0, 0), part("tester", "Tester", "Tester", 560, 0)],
 		teams: [],
 		notes: [
 			{

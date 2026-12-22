@@ -1,12 +1,23 @@
 // What the engine reads of a session: whether it works, and what was said in it, as the server.
 
-import { type Ctx, type PiRoamPrincipal, type SessionId, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	type PiRoamPrincipal,
+	type SessionId,
+	until,
+	Workspace,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import type { Said } from "./board.ts";
 
 /** A session's run as its row says it. */
-export type Run = { readonly state: "working" | "failed" | "stopped" | "idle" | "new"; readonly reason: string; readonly touchedAt: number };
+export type Run = {
+	readonly state: "working" | "failed" | "stopped" | "idle" | "new";
+	readonly reason: string;
+	readonly touchedAt: number;
+};
 
 export function runOf(activity: { attention: string; touchedAt: number; summary: unknown } | undefined): Run {
 	const summary = (activity?.summary ?? null) as SessionSummary | null;

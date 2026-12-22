@@ -4,8 +4,8 @@
 // on after a restart where it was.
 
 import {
-	contribute,
 	type Ctx,
+	contribute,
 	type EpochMs,
 	epochNow,
 	type FacetHost,
@@ -62,9 +62,15 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 					looking.set(session, "again");
 					return;
 				}
-				for (let state: string | undefined = "again"; state === "again" && !stopped(); state = looking.get(session)) {
+				for (
+					let state: string | undefined = "again";
+					state === "again" && !stopped();
+					state = looking.get(session)
+				) {
 					looking.set(session, "once");
-					await guarded("looking after handoffs", () => asServer((root) => settle(session, live.value.rows, root)));
+					await guarded("looking after handoffs", () =>
+						asServer((root) => settle(session, live.value.rows, root)),
+					);
 				}
 				looking.delete(session);
 			};
@@ -93,7 +99,9 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 				});
 			};
 			const sync = (rows: readonly Live[]) => {
-				const sessions = new Set(rows.filter(({ handoff }) => handoff.state === "open").map(({ handoff }) => handoff.to));
+				const sessions = new Set(
+					rows.filter(({ handoff }) => handoff.state === "open").map(({ handoff }) => handoff.to),
+				);
 				for (const [session, stop] of followed)
 					if (!sessions.has(session as SessionId)) {
 						stop();
@@ -132,7 +140,10 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 	const run = await runNow(session, root).catch(() => undefined);
 	const store = await root.get(RelayStore, {});
 	const end = (live: Live, state: "done" | "failed" | "cancelled", result: string) =>
-		store.putHandoffs({ canvas: live.canvas, handoffs: [ended(live.handoff, state, result)], delivered: false }, root);
+		store.putHandoffs(
+			{ canvas: live.canvas, handoffs: [ended(live.handoff, state, result)], delivered: false },
+			root,
+		);
 	for (const one of mine) {
 		const { board } = await boardOf(one.canvas, root);
 		if (agentOf(board, session) === undefined || run === undefined) {
@@ -142,9 +153,19 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 		if (board.settings.paused || run.state === "working") continue;
 		const open = rows.filter(({ canvas, handoff }) => canvas === one.canvas && handoff.state === "open");
 		// It gave work on: its answer is the one it gives once that is back.
-		if (waitsOn(open.map(({ handoff }) => handoff), session).length > 0) continue;
+		if (
+			waitsOn(
+				open.map(({ handoff }) => handoff),
+				session,
+			).length > 0
+		)
+			continue;
 		// An answer to it on its way back, too.
-		if (rows.some(({ canvas, handoff }) => canvas === one.canvas && handoff.from === session && handoff.state !== "open"))
+		if (
+			rows.some(
+				({ canvas, handoff }) => canvas === one.canvas && handoff.from === session && handoff.state !== "open",
+			)
+		)
 			continue;
 		const helpers = new Set<string>([relayPlugin.name]);
 		for (const agent of board.agents) if (agent.id !== one.handoff.from) helpers.add(agent.id);
@@ -161,15 +182,18 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 		if (answer === undefined) {
 			// Its input isn't there and the agent does nothing: withdrawn by a person's Stop, or never placed (the Pi went
 			// down between writing it and giving it). Given again under its own request id, it is placed once at most.
-			if (run.state === "stopped") await end(one, "cancelled", "A person stopped the agent before it started on it.");
+			if (run.state === "stopped")
+				await end(one, "cancelled", "A person stopped the agent before it started on it.");
 			else {
 				const from = agentOf(board, one.handoff.from);
 				if (from !== undefined) await give(one.canvas, from, [one.handoff], root);
 			}
 			continue;
 		}
-		if (run.state === "failed") await end(one, "failed", `The agent's run failed${run.reason === "" ? "" : ` (${run.reason})`}.`);
-		else if (run.state === "stopped") await end(one, "cancelled", "A person stopped the agent while it worked on it.");
+		if (run.state === "failed")
+			await end(one, "failed", `The agent's run failed${run.reason === "" ? "" : ` (${run.reason})`}.`);
+		else if (run.state === "stopped")
+			await end(one, "cancelled", "A person stopped the agent while it worked on it.");
 	}
 }
 
@@ -197,7 +221,12 @@ async function deliverEnded(rows: readonly Live[], root: Ctx<PiRoamPrincipal>): 
 		if (now.some((row) => row === null || row.delivered)) continue;
 		const { board } = await boardOf(canvas, root);
 		if (board.settings.paused) continue;
-		await bringBack(canvas, board, now.map((row) => row!.handoff), root);
+		await bringBack(
+			canvas,
+			board,
+			now.map((row) => row!.handoff),
+			root,
+		);
 	}
 }
 
@@ -237,9 +266,17 @@ export async function fire(
 		);
 	await write({ next, last: now, ...(next === null && !asked ? { on: false } : {}) });
 	try {
-		if (late || (schedule.skipBusy && !asked && (await runNow(schedule.to, root)).state === "working")) outcome = "skipped";
+		if (late || (schedule.skipBusy && !asked && (await runNow(schedule.to, root)).state === "working"))
+			outcome = "skipped";
 		else
-			await say(schedule.to, schedule.prompt, relayAuthor(`Schedule: ${schedule.name}`), `relay:schedule:${schedule.id}:${now}`, "followUp", root);
+			await say(
+				schedule.to,
+				schedule.prompt,
+				relayAuthor(`Schedule: ${schedule.name}`),
+				`relay:schedule:${schedule.id}:${now}`,
+				"followUp",
+				root,
+			);
 	} catch (error) {
 		outcome = "failed";
 		reportError(`relay: schedule ${schedule.name}`, error, root);

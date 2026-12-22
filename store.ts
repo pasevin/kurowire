@@ -159,9 +159,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			handoff: ({ id }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(handoffs, { id });
-					return row === undefined
-						? null
-						: { canvas: row.canvas, delivered: row.delivered, handoff: row.handoff };
+					return row === undefined ? null : { canvas: row.canvas, delivered: row.delivered, handoff: row.handoff };
 				}, ctx),
 			note: ({ canvas, traffic }, ctx) =>
 				self.tx(async (tx) => {
