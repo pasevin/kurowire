@@ -140,6 +140,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	const gesture = useRef<Gesture>(undefined);
 	/** When the person last pressed or tabbed: a field focused without that did it itself. */
 	const intent = useRef(0);
+	const root = useRef<HTMLDivElement>(null);
 	// What a drag shows: the guides it aligned with, the marquee, the link being drawn, what it is over.
 	const [guides, setGuides] = useState<readonly Guide[]>([]);
 	const [marquee, setMarquee] = useState<Box>();
@@ -710,6 +711,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	}, [camera, thing, shownTrack, any, fit]);
 
 	useWheel(stage, camera);
+	useKeptFocus(root, stage, intent);
 	const spaceHeld = useSpace(stage, setPanning);
 
 	const nudge = (dx: number, dy: number) => {
@@ -971,20 +973,14 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 				<div
 					className={styles.relay}
 					data-relay={thing}
-					onFocusCapture={(event) => {
-						// A conversation's composer takes the focus as it is drawn: here several are, and the keys are the canvas's.
-						const field = event.target as HTMLElement;
-						if (field.closest("[data-relay-card] [data-composer-field]") === null) return;
-						if (performance.now() - intent.current < 600) return;
-						const before = event.relatedTarget as HTMLElement | null;
-						(before?.isConnected === true ? before : stage.current)?.focus({ preventScroll: true });
-					}}
 					onKeyDownCapture={(event) => {
-						if (event.key === "Tab") intent.current = performance.now();
+						// Any key but the canvas's own: a menu's Enter may give the focus back to its composer.
+						if (event.target !== stage.current) intent.current = performance.now();
 					}}
 					onPointerDownCapture={() => {
 						intent.current = performance.now();
 					}}
+					ref={root}
 				>
 					{data.agents.map((agent) => (
 						<Watch id={agent.id} key={agent.id} statuses={statuses} />
@@ -1291,6 +1287,37 @@ function useLibrary() {
 		removeBlueprint:
 			edit === undefined ? undefined : (id: string) => void edit.removeBlueprint({ id }, BACKGROUND_CONTEXT),
 	};
+}
+
+/**
+ * Keeps the focus where the person put it. A conversation's composer takes it as it is drawn: here several are, at any
+ * time, and the keys are the canvas's or those of the field the person writes in. A listener of its own: React hears no
+ * focus while it draws, which is when they take it.
+ */
+function useKeptFocus(
+	root: { readonly current: HTMLDivElement | null },
+	stage: { readonly current: HTMLDivElement | null },
+	intent: { readonly current: number },
+) {
+	useEffect(() => {
+		const element = root.current;
+		if (element === null) return;
+		let restoring = false;
+		const onFocus = (event: FocusEvent) => {
+			const field = event.target as HTMLElement;
+			if (restoring || field.closest("[data-relay-card] [data-composer-field]") === null) return;
+			if (performance.now() - intent.current < 600) return;
+			const before = event.relatedTarget as HTMLElement | null;
+			// Giving it back is no taking of its own: without this two composers would pass it on for good.
+			restoring = true;
+			if (before?.isConnected === true) before.focus({ preventScroll: true });
+			// What had it can't take it again.
+			if (field.contains(document.activeElement)) stage.current?.focus({ preventScroll: true });
+			restoring = false;
+		};
+		element.addEventListener("focusin", onFocus);
+		return () => element.removeEventListener("focusin", onFocus);
+	}, [root, stage, intent]);
 }
 
 /** The wheel over the stage: a listener of its own, as React's is passive and the page must neither zoom nor go back. */

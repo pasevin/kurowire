@@ -275,5 +275,33 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 		);
 	});
 
+	it("keeps the caret where the person writes while many other agents arrive", { timeout: 60_000 }, async () => {
+		await page.browser.escape();
+		await see(`${count("[data-relay-dialog]")} === 0`);
+		const field = `${card("Lead")} [data-composer-field] [contenteditable]`;
+		await key("!", "Digit1", 8, 49);
+		// The dialog gives the focus back as it goes; the person presses after that.
+		await new Promise((next) => setTimeout(next, 500));
+		await click(field);
+		const writing = `document.querySelector(${q(field)}).contains(document.activeElement)`;
+		await see(writing);
+		await page.browser.call("Input.insertText", { text: "Half a sent" });
+		// The press that put it there is long past: what comes now is not the person's doing.
+		await new Promise((next) => setTimeout(next, 900));
+		const lead = await w.agent("Lead");
+		await w.as(async ({ edit }, ctx) => {
+			for (let n = 0; n < 12; n++)
+				await edit.addAgent(
+					{ name: `Extra ${n}`, x: lead.x + (n % 4) * 460, y: lead.y + 560 + Math.floor(n / 4) * 560 },
+					ctx,
+				);
+		});
+		await see(`${count("[data-relay-card]")} >= 15`);
+		await new Promise((next) => setTimeout(next, 1_500));
+		assert.ok(await page.browser.evaluate(writing), "the caret left the field");
+		await page.browser.call("Input.insertText", { text: "ence" });
+		assert.equal((await text(field)).trim(), "Half a sentence");
+	});
+
 	it("wrote no error to the page", () => assert.deepEqual(page.browser.errors, []));
 });
