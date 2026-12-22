@@ -195,7 +195,10 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 				ids === undefined
 					? [...all, ...teamBoxes(latest.current.data.teams, latest.current.data.agents, all)]
 					: all;
-			const to = fitted(framed, width, height, INSETS);
+			// Clear of the map in the corner: beside it or above it, whichever shows the cards larger.
+			const beside = fitted(framed, width, height, { ...INSETS, right: 230 });
+			const above = fitted(framed, width, height, { ...INSETS, bottom: 190 });
+			const to = beside.zoom >= above.zoom ? beside : above;
 			if (glide) camera.glide(to);
 			else camera.set(to);
 		},

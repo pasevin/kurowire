@@ -430,6 +430,23 @@
 		scale: 0.96;
 	}
 }
+/* From afar a card's edge is as thick on the screen as it is up close, and plain against a dark ground. */
+.card[data-far]:not([data-selected]) {
+	box-shadow: 0 0 0 calc(1px * var(--relay-unzoom, 1)) color-mix(in srgb, var(--quiet) 45%, transparent);
+}
+.card[data-far]:not([data-selected])[data-tone="working"],
+.card[data-far]:not([data-selected])[data-tone="waiting"] {
+	box-shadow: 0 0 0 calc(2px * var(--relay-unzoom, 1)) var(--accent);
+}
+.card[data-far]:not([data-selected])[data-tone="needs"] {
+	box-shadow: 0 0 0 calc(2px * var(--relay-unzoom, 1)) var(--warn);
+}
+.card[data-far]:not([data-selected])[data-tone="failed"] {
+	box-shadow: 0 0 0 calc(2px * var(--relay-unzoom, 1)) var(--bad);
+}
+.card[data-far]:not([data-selected])[data-tone="answered"] {
+	box-shadow: 0 0 0 calc(2px * var(--relay-unzoom, 1)) var(--good);
+}
 .card[data-tone="working"] {
 	border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
