@@ -181,8 +181,13 @@ export class Film {
 		const pace = speed === 1 ? "" : `setpts=PTS/${speed},`;
 		await run(
 			...["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(folder, "list.txt")],
-			...["-vf", `${crop},${pace}fps=30,scale=1920:-2:flags=lanczos,format=yuv420p`],
-			...["-c:v", "libx264", "-preset", "slow", "-crf", "21", "-movflags", "+faststart"],
+			// The page's pictures are full range; a film says which colours it means, or each browser guesses.
+			...[
+				"-vf",
+				`${crop},${pace}fps=30,scale=1920:-2:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p`,
+			],
+			...["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-aq-mode", "3", "-movflags", "+faststart"],
+			...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
 			join(this.#out, `${name}.mp4`),
 		);
 		await rm(folder, { recursive: true, force: true });

@@ -3,7 +3,7 @@
 //
 //   node --import @earendil-works/pi-roam/v1/testing/register site/studio/studio.ts [scene…]
 //
-// Needs CHROMIUM_BIN and ffmpeg. Writes to site/assets.
+// Needs CHROMIUM_BIN and ffmpeg. Writes to site/footage.
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -22,7 +22,7 @@ import { pageSession } from "../../node_modules/@earendil-works/pi-roam/dist/src
 import { type GridRef, pluginCopy, run, type World, world } from "../../test/kit.ts";
 import { Film, later } from "./film.ts";
 
-const OUT = fileURLToPath(new URL("../assets/", import.meta.url));
+const OUT = fileURLToPath(new URL("../footage/", import.meta.url));
 const VIEW = { width: 1344, height: 760, phone: false } as const;
 /** Pi's top bar is above the picture, its list beside it folded. */
 const FRAME = { width: 1280, height: 720, top: 40, left: 64 } as const;
