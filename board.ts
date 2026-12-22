@@ -248,7 +248,8 @@ export function freeSpot(board: Board, sector: string, size: { w: number; h: num
 			// Level with it, then alternately below and above.
 			const step = Math.ceil(row / 2) * (row % 2 === 1 ? 1 : -1);
 			const y = onUnit(from.y + step * (size.h + GAP / 2));
-			const spot = { x, y, ...size };
+			// `size` may be a whole card, with a place of its own: the one looked at counts.
+			const spot = { ...size, x, y };
 			if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
 		}
 	}

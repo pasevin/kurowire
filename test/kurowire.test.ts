@@ -302,6 +302,16 @@ describe("a person", () => {
 		assert.equal(await run(w.folder, "git", "show", `${recovery}:where.txt`), "here");
 	});
 
+	it("moves agents where others stand already, each to a spot of its own", async () => {
+		const sector = await w.as(({ edit }, ctx) => edit.openSector({ name: "Side" }, ctx));
+		const [ann, bob] = [await w.add("Ann", ["ok"], { x: 0, y: 0 }), await w.add("Bob", ["ok"], { x: 0, y: 600 })];
+		await w.add("Cy", ["ok"], { x: 0, y: 0, sector: sector.id });
+		await w.as(({ edit }, ctx) => edit.moveAgents({ ids: [ann, bob], sector: sector.id }, ctx));
+		const agents = await w.agents();
+		assert.ok(agents.every((each) => each.sector === sector.id));
+		assert.equal(new Set(agents.map(({ x, y }) => `${x} ${y}`)).size, 3);
+	});
+
 	it("puts a protocol on, saves the grid as one, and undoes a removal", async () => {
 		const { agents } = await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: "kurowire:bug" }, ctx));
 		assert.deepEqual(

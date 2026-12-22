@@ -8,6 +8,7 @@ import { boundsOf, type Placed } from "./geometry.ts";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { CellItems } from "./menus.tsx";
+import { twiceIn } from "./press.ts";
 import { useBoxes } from "./stores.ts";
 
 /** How far a frame stands off its cards, and its head's height. */
@@ -115,7 +116,7 @@ function Frame({
 					<button
 						className={styles.cellName}
 						disabled={!mayEdit}
-						onDoubleClick={() => setNaming(true)}
+						onDoubleClick={(event) => twiceIn(event.currentTarget) && setNaming(true)}
 						title={mayEdit ? "Double-click to rename" : undefined}
 						type="button"
 					>

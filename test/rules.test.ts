@@ -132,6 +132,13 @@ describe("a task's answer", () => {
 		const said = [ask("h1"), answer("asked Bob"), input("bob"), answer("all done"), input(null), answer("other")];
 		assert.equal(answerTo(said, "h1", new Set(["bob"])), "all done");
 	});
+	it("finds a free spot for a card that has a place of its own already, and never looks for good", () => {
+		const there = { ...emptyBoard(0 as EpochMs), agents: [agent("Ann"), agent("Bob", { x: 520 })] };
+		const moving = agent("Cy", { sector: "side" });
+		const spot = freeSpot(there, CORE, moving);
+		assert.ok(!there.agents.some((each) => overlapping(each, { ...moving, ...spot })), JSON.stringify(spot));
+	});
+
 	it("isn't there yet, or was never asked", () => {
 		assert.equal(answerTo([ask("h1")], "h1", none), null);
 		assert.equal(answerTo([answer("x")], "h1", none), undefined);

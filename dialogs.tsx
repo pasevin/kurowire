@@ -7,7 +7,7 @@ import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ErrorLine, useKindIcon, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { branchName, freeName } from "./board.ts";
 import { StatusDot } from "./cards.tsx";
 import { CORE, type Daemon, type DaemonRule, type Protocol, type Role } from "./contract.ts";
@@ -812,8 +812,19 @@ function SectorDialog({
 	);
 }
 
+/** Reads the sectors' git state again as a dialog about it opens, and while it is: files change outside Pi too. */
+function useFreshGit() {
+	const { acts } = useKurowire();
+	useEffect(() => {
+		acts.look();
+		const timer = setInterval(acts.look, 3_000);
+		return () => clearInterval(timer);
+	}, [acts]);
+}
+
 function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonly onClose: () => void }) {
 	const { data, git, acts, statuses } = useKurowire();
+	useFreshGit();
 	const { pending, error, run } = useCalls(onClose);
 	const sector = data.sectors.find((each) => each.id === id);
 	const state = git.get(id);
@@ -940,6 +951,7 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 
 function CloseDialog({ sector: id, onClose }: { readonly sector: string; readonly onClose: () => void }) {
 	const { data, git, acts } = useKurowire();
+	useFreshGit();
 	const { pending, error, run } = useCalls(onClose);
 	const sector = data.sectors.find((each) => each.id === id);
 	const state = git.get(id);

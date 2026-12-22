@@ -60,6 +60,7 @@ export function Dock({
 	roles,
 	onLink,
 	canLink,
+	daemons,
 }: {
 	readonly tool: Tool;
 	readonly onTool: (tool: Tool) => void;
@@ -67,6 +68,8 @@ export function Dock({
 	readonly onLink: () => void;
 	/** Whether what is selected can be linked. */
 	readonly canLink: boolean;
+	/** How many daemons are on. */
+	readonly daemons: number;
 }) {
 	const { acts, mayEdit } = useKurowire();
 	const neon = useNeon();
@@ -181,7 +184,7 @@ export function Dock({
 										Save as protocol…
 									</Menu.Item>
 									<Menu.Item icon={<MonitoringIcon />} onClick={() => acts.open({ kind: "daemons" })}>
-										Daemons…
+										Daemons{daemons === 0 ? "" : ` (${daemons} on)`}…
 									</Menu.Item>
 									<Menu.Item
 										data-kurowire-neon-toggle=""

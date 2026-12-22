@@ -15,6 +15,7 @@ import type { Box, Side } from "./geometry.ts";
 import styles from "./kurowire.module.css";
 import { doing, type Kurowire, useKurowire } from "./kurowire.ts";
 import { AgentItems, PinItems } from "./menus.tsx";
+import { twiceIn } from "./press.ts";
 import { useBox, useCamera, useIsLive, useStatus } from "./stores.ts";
 
 const SIDES: readonly Side[] = ["left", "right", "top", "bottom"];
@@ -63,6 +64,8 @@ function Shell({
 		};
 	}, [id, live]);
 	const onDown = (event: PointerEvent) => {
+		// A popup of the card's is drawn elsewhere, though React brings its presses here.
+		if (!event.currentTarget.contains(event.target as Node)) return;
 		if (event.button !== 0 || event.shiftKey || selected.has(id)) return;
 		// A press anywhere in it selects it, without taking the press from what is under it.
 		acts.select([id]);
@@ -85,7 +88,7 @@ function Shell({
 			<header
 				className={styles.head}
 				data-kurowire-head=""
-				onDoubleClick={() => acts.focus(id)}
+				onDoubleClick={(event) => twiceIn(event.currentTarget) && acts.focus(id)}
 				onPointerDown={(event) => acts.grab({ kind: "move", id }, event)}
 			>
 				{head}
@@ -97,7 +100,7 @@ function Shell({
 				// biome-ignore lint/a11y/noStaticElementInteractions: the same drag as the head's.
 				<div
 					className={styles.far}
-					onDoubleClick={() => acts.focus(id)}
+					onDoubleClick={(event) => twiceIn(event.currentTarget) && acts.focus(id)}
 					onPointerDown={(event) => acts.grab({ kind: "move", id }, event)}
 				>
 					{far}

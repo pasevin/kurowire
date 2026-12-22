@@ -18,6 +18,7 @@ import type { GitState, Sector } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { doing, useKurowire } from "./kurowire.ts";
 import { Keys } from "./menus.tsx";
+import { twiceIn } from "./press.ts";
 import { useStatuses } from "./stores.ts";
 
 const STATE_WORDS = { working: "Working", blocked: "Blocked", review: "Ready to review", done: "Done" } as const;
@@ -116,7 +117,9 @@ function SectorRow({
 				className={styles.sectorPress}
 				data-kurowire-show-sector={sector.name}
 				onClick={() => acts.show(sector.id)}
-				onDoubleClick={() => mayEdit && sector.kind !== "core" && setNaming(true)}
+				onDoubleClick={(event) =>
+					mayEdit && sector.kind !== "core" && twiceIn(event.currentTarget) && setNaming(true)
+				}
 				title={folded ? sector.name : undefined}
 				type="button"
 			>

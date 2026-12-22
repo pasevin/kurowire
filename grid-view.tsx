@@ -57,6 +57,7 @@ import {
 	type Tool,
 } from "./kurowire.ts";
 import { AgentItems, CellItems, GridItems, Keys, LinkItems, PinItems } from "./menus.tsx";
+import { twiceOn, usePresses } from "./press.ts";
 import { Rail } from "./rail.tsx";
 import { elbow, routeOf } from "./routing.ts";
 import {
@@ -70,6 +71,7 @@ import {
 	UndoStack,
 } from "./stores.ts";
 import { Welcome } from "./welcome.tsx";
+import { useWriting } from "./writing.ts";
 
 export const GRID_READ = [
 	"agents",
@@ -361,18 +363,17 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 				),
 			write: (id) => {
 				show(latest.current.sector, id);
-				// Its conversation may only now be drawn.
-				let tries = 0;
+				// Its conversation may only now be loaded; a press meanwhile says the person went on to something else.
+				const asked = performance.now();
+				intent.current = asked;
 				const look = () => {
+					if (intent.current > asked || performance.now() - asked > 6_000) return;
 					const field = document.querySelector<HTMLElement>(
 						`[data-kurowire-card="${CSS.escape(id)}"] [data-composer-field] [contenteditable]`,
 					);
-					if (field === null) {
-						if (tries++ < 60) requestAnimationFrame(look);
-						return;
-					}
-					intent.current = performance.now();
-					field.focus({ preventScroll: true });
+					// From far away it is there, but takes no focus until its card is near.
+					field?.focus({ preventScroll: true });
+					if (field?.contains(document.activeElement) !== true) requestAnimationFrame(look);
 				};
 				look();
 			},
@@ -404,7 +405,9 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		event.preventDefault();
 		(document.activeElement as HTMLElement | null)?.blur?.();
 		stage.current?.focus({ preventScroll: true });
-		stage.current?.setPointerCapture(event.pointerId);
+		// Held by what was pressed, so a click or a double click is still that one's. A link may go on in another sector,
+		// where its own card isn't drawn: the grid holds that.
+		(grab.kind === "link" ? stage.current! : (event.target as Element)).setPointerCapture(event.pointerId);
 		const from = pointAt(event);
 		switch (grab.kind) {
 			case "link":
@@ -432,6 +435,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 
 	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
 		const target = event.target as Element;
+		if (!lands(event)) return;
 		const hand = tool === "hand" || event.button === 1 || spaceHeld.current;
 		if (
 			event.button > 1 ||
@@ -715,6 +719,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		if (kept || any) opened.current = key;
 	}, [camera, thing, shownSector, any, fit]);
 
+	usePresses();
 	useWheel(stage, camera);
 	useKeptFocus(root, stage, intent);
 	const spaceHeld = useSpace(stage, setPanning);
@@ -767,53 +772,57 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	const only = selected.size === 1 ? [...selected][0] : undefined;
 	const may = edit !== undefined && dialog === undefined;
 	const on = <T,>(condition: boolean, run: T): T | undefined => (condition ? run : undefined);
-	useCommand(
+	/** A command of the grid's, there while nobody writes in a field: its keys are that field's then. */
+	const writing = useWriting();
+	const useKey = (command: Parameters<typeof useCommand>[0], run: (() => void) | undefined) =>
+		useCommand(command, writing ? undefined : run);
+	useKey(
 		COMMANDS.addAgent,
 		on(may, () => setDialog({ kind: "agent" })),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.addNote,
 		on(may, () => setDialog({ kind: "note" })),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.openSector,
 		on(may, () => setDialog({ kind: "sector" })),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.protocols,
 		on(may, () => setDialog({ kind: "protocols" })),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.daemons,
 		on(may, () => setDialog({ kind: "daemons" })),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.findAgent,
 		on(dialog === undefined && data.agents.length > 0, () => setDialog({ kind: "find" })),
 	);
-	useCommand(COMMANDS.activity, () => setActivity((shown) => !shown));
-	useCommand(COMMANDS.select, () => setTool("select"));
-	useCommand(COMMANDS.hand, () => setTool("hand"));
-	useCommand(COMMANDS.link, on(may && selected.size > 1, linkSelected));
-	useCommand(
+	useKey(COMMANDS.activity, () => setActivity((shown) => !shown));
+	useKey(COMMANDS.select, () => setTool("select"));
+	useKey(COMMANDS.hand, () => setTool("hand"));
+	useKey(COMMANDS.link, on(may && selected.size > 1, linkSelected));
+	useKey(
 		COMMANDS.cell,
 		on(may && chosenAgents.length > 0, () => acts.cell(chosenAgents)),
 	);
 	const itsCell = data.agents.find((agent) => agent.id === chosenAgents[0])?.cell;
-	useCommand(
+	useKey(
 		COMMANDS.ungroup,
 		on(may && itsCell != null, () => acts.ungroup(itsCell!)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.undo,
 		on(may, () => void undoing("undo")),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.redo,
 		on(may, () => void undoing("redo")),
 	);
-	useCommand(COMMANDS.selectAll, () => setSelected(new Set(here.map((each) => each.id))));
-	useCommand(
+	useKey(COMMANDS.selectAll, () => setSelected(new Set(here.map((each) => each.id))));
+	useKey(
 		COMMANDS.clear,
 		on(focused !== undefined || selected.size > 0 || picked !== undefined || tool === "hand", () => {
 			if (focused !== undefined) return setFocused(undefined);
@@ -822,58 +831,58 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			setSelected(NONE);
 		}),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.remove,
 		on(may && selected.size > 0 && focused === undefined, () => acts.remove([...selected])),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.focus,
 		on(only !== undefined, () => setFocused(focused === undefined ? only : undefined)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.write,
 		on(only !== undefined && focused === undefined, () => acts.write(only!)),
 	);
-	useCommand(COMMANDS.fit, () => fit());
-	useCommand(
+	useKey(COMMANDS.fit, () => fit());
+	useKey(
 		COMMANDS.fitSelection,
 		on(selected.size > 0, () => fit([...selected])),
 	);
 	useCommand(COMMANDS.zoomIn, () => camera.zoomBy(1.25));
 	useCommand(COMMANDS.zoomOut, () => camera.zoomBy(1 / 1.25));
 	useCommand(COMMANDS.zoomReset, () => camera.zoomBy(1 / camera.value.zoom));
-	useCommand(
+	useKey(
 		COMMANDS.tidy,
 		on(may && here.length > 1, () => void tidy()),
 	);
-	useCommand(COMMANDS.nextWaiting, nextWaiting);
-	useCommand(
+	useKey(COMMANDS.nextWaiting, nextWaiting);
+	useKey(
 		COMMANDS.nextSector,
 		on(data.sectors.length > 1, () => stepSector(1)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.previousSector,
 		on(data.sectors.length > 1, () => stepSector(-1)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.nudgeLeft,
 		on(focused === undefined, () => nudge(-UNIT, 0)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.nudgeRight,
 		on(focused === undefined, () => nudge(UNIT, 0)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.nudgeUp,
 		on(focused === undefined, () => nudge(0, -UNIT)),
 	);
-	useCommand(
+	useKey(
 		COMMANDS.nudgeDown,
 		on(focused === undefined, () => nudge(0, UNIT)),
 	);
 	const neon = useNeon();
-	useCommand(COMMANDS.neon, () => setNeon(!neon));
-	useCommand(
+	useKey(COMMANDS.neon, () => setNeon(!neon));
+	useKey(
 		COMMANDS.freeze,
 		on(may, () => void acts.run((it, ctx) => it.setSettings({ frozen: !data.settings.frozen }, ctx))),
 	);
@@ -918,6 +927,10 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 
 	const onMenu = (event: React.MouseEvent) => {
 		const target = event.target as Element;
+		if (!lands(event)) {
+			event.stopPropagation();
+			return;
+		}
 		// In a conversation or a note the browser's own menu stays: copy, look up, paste.
 		if (
 			target.closest("[data-kurowire-scrolls], input, textarea, [data-kurowire-solid]:not([data-kurowire-link])") !==
@@ -1016,7 +1029,12 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 										data-tool={tool}
 										onContextMenuCapture={onMenu}
 										onDoubleClick={(event) => {
-											if (edit === undefined || (event.target as Element) !== stage.current) return;
+											if (
+												edit === undefined ||
+												event.target !== stage.current ||
+												!twiceOn(event.currentTarget)
+											)
+												return;
 											const at = pointAt(event);
 											setDialog({
 												kind: "agent",
@@ -1075,7 +1093,14 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 						{any ? null : <Welcome protocols={protocols} />}
 						<SectorBar />
 						<TopControls activity={activity} onActivity={() => setActivity(!activity)} onNext={nextWaiting} />
-						<Dock canLink={selected.size > 1} onLink={linkSelected} onTool={setTool} roles={roles} tool={tool} />
+						<Dock
+							canLink={selected.size > 1}
+							daemons={data.daemons.filter((daemon) => daemon.on).length}
+							onLink={linkSelected}
+							onTool={setTool}
+							roles={roles}
+							tool={tool}
+						/>
 						{any ? <ZoomControls onFit={() => fit()} onTidy={() => void tidy()} /> : null}
 						<Toasts
 							onClose={(id) => setToasts((all) => all.filter((toast) => toast.id !== id))}
@@ -1114,6 +1139,13 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		</KurowireContext.Provider>
 	);
 }
+
+/**
+ * Whether `event` is of something on the grid itself. React brings it those of a popup a card opens too (its model's
+ * list, a menu), though the popup is drawn elsewhere on the page: a press there is no press on the empty grid.
+ */
+const lands = (event: { readonly currentTarget: Element; readonly target: EventTarget }) =>
+	event.currentTarget.contains(event.target as Node);
 
 const NONE: ReadonlySet<string> = new Set();
 const NO_SNAP = { dx: 0, dy: 0, guides: [] };

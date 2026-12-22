@@ -1,0 +1,218 @@
+// A person's hands on the page: the mouse and the keys as the browser gets them, never an element's own `click()`. What
+// is pressed must be on top where it is pressed, so a control under something else fails its test.
+import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { BACKGROUND_CONTEXT as context, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	type OpenedPage,
+	openPage,
+	owner,
+	person,
+	SHOTS,
+	TEST_MODEL_PROVIDER,
+	targetPath,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { type GridRef, pluginCopy, type World, world } from "./kit.ts";
+
+export type Point = { readonly x: number; readonly y: number };
+type Keys = { readonly shift?: boolean; readonly meta?: boolean; readonly alt?: boolean };
+/** An element: a selector, or an expression that answers it when it starts with "js:". */
+export type What = string;
+
+const expressionOf = (what: What) =>
+	what.startsWith("js:") ? what.slice(3) : `document.querySelector(${JSON.stringify(what)})`;
+const bits = ({ shift, meta, alt }: Keys) =>
+	(alt === true ? 1 : 0) + (meta === true ? 4 : 0) + (shift === true ? 8 : 0);
+const CODES: Record<string, readonly [string, number]> = {
+	Escape: ["Escape", 27],
+	Enter: ["Enter", 13],
+	Backspace: ["Backspace", 8],
+	Tab: ["Tab", 9],
+	ArrowDown: ["ArrowDown", 40],
+	ArrowUp: ["ArrowUp", 38],
+	ArrowLeft: ["ArrowLeft", 37],
+	ArrowRight: ["ArrowRight", 39],
+	"/": ["Slash", 191],
+	".": ["Period", 190],
+	"[": ["BracketLeft", 219],
+	"]": ["BracketRight", 221],
+	"!": ["Digit1", 49],
+	"0": ["Digit0", 48],
+};
+
+export const card = (name: string) => `[data-kurowire-name="${name}"]`;
+export const text = (tag: string, words: string) =>
+	`js:[...document.querySelectorAll(${JSON.stringify(tag)})].findLast((each) => each.checkVisibility() && each.textContent.trim().startsWith(${JSON.stringify(words)}))`;
+export const item = (words: string) => text('[role="menuitem"]', words);
+export const dialog = (name: string) => `[data-kurowire-dialog="${name}"]`;
+
+export class Hands {
+	readonly page: OpenedPage;
+	constructor(page: OpenedPage) {
+		this.page = page;
+	}
+	js = <T>(expression: string) => this.page.browser.evaluate<T>(expression);
+	see = (expression: string) => this.page.browser.wait(expression);
+	there = (what: What) => this.see(`Boolean(${expressionOf(what)})`);
+	gone = (what: What) => this.see(`!${expressionOf(what)}`);
+	nap = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+	shot = (name: string) => this.page.browser.screenshot(join(SHOTS, `hands-${name}.png`));
+	words = (what: What) => this.js<string>(`${expressionOf(what)}?.textContent ?? ""`);
+	count = (selector: string) => this.js<number>(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
+
+	/** The middle of `what`, once it stands still and is on top there. */
+	async at(what: What): Promise<Point> {
+		await this.there(what);
+		const find = `(() => {
+			const element = ${expressionOf(what)};
+			if (!element) return null;
+			const box = element.getBoundingClientRect();
+			const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			const top = document.elementFromPoint(at.x, at.y);
+			const over = top !== null && (element.contains(top) || top.contains(element)) ? "" : (top?.outerHTML.slice(0, 160) ?? "nothing: it is off the page");
+			return { ...at, over };
+		})()`;
+		let before: (Point & { over: string }) | null = null;
+		for (let tries = 0; tries < 60; tries++) {
+			const now = await this.js<(Point & { over: string }) | null>(find);
+			if (now !== null && now.over === "" && before !== null && Math.hypot(now.x - before.x, now.y - before.y) < 0.6)
+				return { x: now.x, y: now.y };
+			before = now;
+			await this.nap(40);
+		}
+		throw new Error(`${what} can't be pressed: ${before === null ? "it isn't there" : `under ${before.over}`}`);
+	}
+
+	#mouse(type: string, at: Point, more: object = {}) {
+		return this.page.browser.call("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, ...more });
+	}
+	async point(at: Point, times = 1, keys: Keys = {}, button: "left" | "right" = "left"): Promise<void> {
+		const modifiers = bits(keys);
+		await this.#mouse("mouseMoved", at, { modifiers });
+		for (let clickCount = 1; clickCount <= times; clickCount++) {
+			await this.#mouse("mousePressed", at, { button, buttons: button === "left" ? 1 : 2, clickCount, modifiers });
+			await this.#mouse("mouseReleased", at, { button, buttons: 0, clickCount, modifiers });
+			await this.nap(50);
+		}
+	}
+	click = async (what: What, keys: Keys = {}) => this.point(await this.at(what), 1, keys);
+	twice = async (what: What) => this.point(await this.at(what), 2);
+	menuOn = async (what: What) => this.point(await this.at(what), 1, {}, "right");
+	/** Chooses `words` in the open menu. */
+	choose = async (words: string) => {
+		await this.click(item(words));
+		await this.gone(item(words));
+	};
+
+	/** Drags from `from` through `through`; `hold`: how long it stays at each. */
+	async drag(
+		from: Point,
+		through: readonly Point[],
+		{ hold = 30, ...keys }: Keys & { hold?: number } = {},
+	): Promise<void> {
+		const modifiers = bits(keys);
+		await this.#mouse("mouseMoved", from, { modifiers });
+		await this.#mouse("mousePressed", from, { button: "left", buttons: 1, clickCount: 1, modifiers });
+		let at = from;
+		for (const to of through) {
+			for (let step = 1; step <= 10; step++)
+				await this.#mouse(
+					"mouseMoved",
+					{ x: at.x + ((to.x - at.x) * step) / 10, y: at.y + ((to.y - at.y) * step) / 10 },
+					{ button: "left", buttons: 1, modifiers },
+				);
+			at = to;
+			await this.nap(hold);
+		}
+		await this.#mouse("mouseReleased", at, { button: "left", buttons: 0, clickCount: 1, modifiers });
+		await this.nap(60);
+	}
+
+	/** Presses a key where the focus is. */
+	async key(name: string, keys: Keys = {}): Promise<void> {
+		const letter = name.length === 1;
+		const [code, windowsVirtualKeyCode] = CODES[name] ?? [
+			`Key${name.toUpperCase()}`,
+			name.toUpperCase().charCodeAt(0),
+		];
+		const press = {
+			key: keys.shift === true && letter ? name.toUpperCase() : name,
+			code,
+			windowsVirtualKeyCode,
+			modifiers: bits(keys),
+		};
+		const typed = name === "Enter" ? "\r" : letter && keys.meta !== true ? press.key : undefined;
+		await this.page.browser.call("Input.dispatchKeyEvent", {
+			type: typed === undefined ? "rawKeyDown" : "keyDown",
+			...press,
+			...(typed === undefined ? {} : { text: typed }),
+		});
+		await this.page.browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...press });
+		await this.nap(40);
+	}
+	/** Presses a key with the grid focused, by a press on its empty part. */
+	async gridKey(name: string, keys: Keys = {}): Promise<void> {
+		await this.js(`document.querySelector("[data-kurowire-stage]").focus()`);
+		await this.key(name, keys);
+	}
+	write = (words: string) => this.page.browser.call("Input.insertText", { text: words });
+	/** Types over all the focused field holds. */
+	async over(words: string): Promise<void> {
+		await this.js(`document.activeElement.select()`);
+		await this.write(words);
+	}
+	/** Replaces what a field holds. */
+	async fill(what: What, words: string): Promise<void> {
+		await this.click(what);
+		await this.over(words);
+	}
+}
+
+export type Desk = { readonly h: Hands; readonly w: World; readonly close: () => Promise<void> };
+
+/** A page on a grid of its own. */
+export async function desk({ looksOnly = false }: { looksOnly?: boolean } = {}): Promise<Desk> {
+	const plugin = await pluginCopy();
+	const page = await openPage(
+		{
+			plugins: [plugin, TEST_MODEL_PROVIDER],
+			as: looksOnly ? (server, ctx) => person(server, { name: "Mo" }, ctx) : owner,
+			viewport: { width: 1680, height: 980, phone: false },
+			idleMs: 60_000,
+		},
+		context,
+	);
+	const w = await world(page.server);
+	if (looksOnly)
+		await w.link.root(async (ctx) => {
+			const share = withTicks(await ctx.get(Workspace, { workspace: w.home }), "share")!;
+			await share.setRole({ party: { kind: "person", person: page.as.person }, role: "viewer" }, ctx);
+		}, context);
+	const h = new Hands(page);
+	await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
+	await h.there("[data-kurowire-stage]");
+	return {
+		h,
+		w,
+		close: async () => {
+			await page.close(context);
+			await w.close();
+			await rm(plugin, { recursive: true, force: true });
+		},
+	};
+}
+
+/** Waits until `pick` of the grid is `done`. */
+export const settled = <K extends "agents" | "sectors" | "cells" | "links" | "pins" | "daemons" | "settings" | "tasks">(
+	w: World,
+	pick: K,
+	done: (value: GridRef["read"][K]["value"]) => boolean,
+) =>
+	w.as(async ({ read }, ctx) => {
+		await until(read[pick] as never, done as never, within(`the ${pick}`, ctx));
+		return read[pick].value as GridRef["read"][K]["value"];
+	});
+
+export const noErrors = (h: Hands) => assert.deepEqual(h.page.browser.errors, []);
