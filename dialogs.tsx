@@ -1,4 +1,4 @@
-// The canvas's dialogs: one frame, one at a time. Each asks for what can't be guessed and offers the rest filled in.
+// The grid's dialogs: one frame, one at a time. Each asks for what can't be guessed and offers the rest filled in.
 
 import { Button, Field, Input, Modal, SegmentedControl, Switch, TextArea } from "@earendil-works/elanor-react";
 import type { EpochMs, SessionId, ThingId } from "@earendil-works/pi-roam/v1";
@@ -10,16 +10,17 @@ import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useMemo, useState } from "react";
 import { branchName, freeName } from "./board.ts";
 import { StatusDot } from "./cards.tsx";
-import { type Blueprint, MAIN, type Role, type Schedule, type ScheduleRule } from "./contract.ts";
-import styles from "./relay.module.css";
-import { type Dialog, doing, type Edit, useRelay } from "./relay.ts";
+import { CORE, type Daemon, type DaemonRule, type Protocol, type Role } from "./contract.ts";
+import styles from "./kurowire.module.css";
+import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
+import { setNeon, useNeon } from "./look.ts";
 import { useStatuses } from "./stores.ts";
 
 type Context = Parameters<Edit["link"]>[1];
 
 /** What a dialog's calls did: whether one is out, and why the last was refused. */
 function useCalls(onDone: () => void) {
-	const { acts } = useRelay();
+	const { acts } = useKurowire();
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string>();
 	const run = async (
@@ -48,7 +49,7 @@ function useCalls(onDone: () => void) {
 
 /** A refusal as a person reads it: without the name of who refused in front. */
 export const worded = (text: string | undefined) => {
-	const words = (text ?? "It didn't work").replace(/^(relay|args|forbidden|invalid): /, "");
+	const words = (text ?? "It didn't work").replace(/^(kurowire|args|forbidden|invalid): /, "");
 	return `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`;
 };
 
@@ -70,7 +71,11 @@ function Frame({
 			<Modal.Portal>
 				<Modal.Backdrop />
 				<Modal.Viewport>
-					<Modal.Popup className={wide === true ? styles.wide : styles.dialog} data-relay-dialog={name}>
+					<Modal.Popup
+						className={wide === true ? styles.wide : styles.dialog}
+						data-kurowire-dialog={name}
+						data-kurowire-look=""
+					>
 						<Modal.Title>{title}</Modal.Title>
 						<Modal.Body className={styles.dialogBody}>{children}</Modal.Body>
 					</Modal.Popup>
@@ -95,7 +100,7 @@ function Toggle({
 }) {
 	return (
 		// biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control.
-		<label className={styles.toggle} data-relay-toggle={name}>
+		<label className={styles.toggle} data-kurowire-toggle={name}>
 			<span>
 				{label}
 				{hint === undefined ? null : <small>{hint}</small>}
@@ -133,17 +138,17 @@ export function Dialogs({
 	dialog,
 	onClose,
 	roles,
-	blueprints,
+	protocols,
 	saveRole,
-	removeBlueprint,
+	removeProtocol,
 	write,
 }: {
 	readonly dialog: Dialog;
 	readonly onClose: () => void;
 	readonly roles: readonly Role[];
-	readonly blueprints: readonly Blueprint[];
+	readonly protocols: readonly Protocol[];
 	readonly saveRole: ((role: Role) => Promise<unknown>) | undefined;
-	readonly removeBlueprint: ((id: string) => void) | undefined;
+	readonly removeProtocol: ((id: string) => void) | undefined;
 	/** Sends the person's own words to agents. */
 	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
 }) {
@@ -161,23 +166,23 @@ export function Dialogs({
 			);
 		case "note":
 			return <NoteDialog dialog={dialog} onClose={onClose} />;
-		case "track":
-			return <TrackDialog blueprints={blueprints} onClose={onClose} />;
-		case "land":
-			return <LandDialog onClose={onClose} track={dialog.track} />;
+		case "sector":
+			return <SectorDialog protocols={protocols} onClose={onClose} />;
+		case "merge":
+			return <MergeDialog onClose={onClose} sector={dialog.sector} />;
 		case "close":
-			return <CloseDialog onClose={onClose} track={dialog.track} />;
-		case "blueprints":
+			return <CloseDialog onClose={onClose} sector={dialog.sector} />;
+		case "protocols":
 			return (
-				<BlueprintsDialog
-					blueprints={blueprints}
+				<ProtocolsDialog
+					protocols={protocols}
 					onClose={onClose}
-					onRemove={removeBlueprint}
+					onRemove={removeProtocol}
 					saving={dialog.saving === true}
 				/>
 			);
-		case "schedules":
-			return <SchedulesDialog onClose={onClose} to={dialog.to} />;
+		case "daemons":
+			return <DaemonsDialog onClose={onClose} to={dialog.to} />;
 		case "settings":
 			return <SettingsDialog onClose={onClose} />;
 		case "write":
@@ -204,14 +209,16 @@ function AgentDialog({
 	readonly saveRole: ((role: Role) => Promise<unknown>) | undefined;
 	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
 }) {
-	const { data, workspace, track, acts } = useRelay();
+	const { data, workspace, sector, acts } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
 	const agent = data.agents.find((each) => each.id === dialog.id);
 	const taken = data.agents.map((each) => each.name);
-	const start = roles.find((each) => each.name === (dialog.role ?? (data.agents.length === 0 ? "Lead" : "Builder")));
+	const start = roles.find(
+		(each) => each.name === (dialog.role ?? (data.agents.length === 0 ? "Operator" : "Builder")),
+	);
 	const [role, setRole] = useState(agent?.role ?? start?.name ?? "");
 	const [brief, setBrief] = useState(agent?.brief ?? start?.brief ?? "");
-	const [lead, setLead] = useState(agent?.lead ?? start?.lead ?? false);
+	const [operator, setOperator] = useState(agent?.operator ?? start?.operator ?? false);
 	const [name, setName] = useState(agent?.name ?? freeName(taken, start?.name ?? "Agent"));
 	// A name the person typed stays; one the role gave goes with it.
 	const [named, setNamed] = useState(agent !== undefined);
@@ -222,13 +229,13 @@ function AgentDialog({
 	const pick = (to: Role) => {
 		setRole(to.name);
 		setBrief(to.brief);
-		setLead(to.lead);
+		setOperator(to.operator);
 		if (!named) setName(freeName(taken, to.name));
 	};
 	const save = async () => {
 		if (agent !== undefined) {
 			await run((edit, ctx) =>
-				edit.updateAgent({ id: agent.id, name: name.trim(), role: role.trim(), brief, lead }, ctx),
+				edit.updateAgent({ id: agent.id, name: name.trim(), role: role.trim(), brief, operator }, ctx),
 			);
 			return;
 		}
@@ -239,8 +246,8 @@ function AgentDialog({
 					name: name.trim(),
 					role: role.trim(),
 					brief,
-					lead,
-					track,
+					operator,
+					sector,
 					...(model === null ? {} : { model }),
 					...(dialog.at ?? {}),
 					...(dialog.linkTo === undefined ? {} : { linkTo: [dialog.linkTo] }),
@@ -249,11 +256,11 @@ function AgentDialog({
 			));
 		});
 		if (!done || made === undefined) return;
-		acts.show(track, made);
+		acts.show(sector, made);
 		if (first.trim() !== "") await write([made], first.trim());
 	};
 	return (
-		<Frame name="agent" onClose={onClose} title={agent === undefined ? "Add an agent" : `Edit ${agent.name}`}>
+		<Frame name="agent" onClose={onClose} title={agent === undefined ? "Spawn an agent" : `Edit ${agent.name}`}>
 			<form
 				className={styles.form}
 				onSubmit={(event) => {
@@ -266,7 +273,7 @@ function AgentDialog({
 						<button
 							aria-pressed={known?.id === each.id}
 							className={styles.chip}
-							data-relay-role={each.name}
+							data-kurowire-role={each.name}
 							key={each.id}
 							onClick={() => pick(each)}
 							type="button"
@@ -280,7 +287,7 @@ function AgentDialog({
 						<Field.Label>Name</Field.Label>
 						<Input
 							autoFocus
-							data-relay-field="name"
+							data-kurowire-field="name"
 							maxLength={60}
 							onFocus={(event) => event.target.select()}
 							onValueChange={(value) => {
@@ -292,13 +299,13 @@ function AgentDialog({
 					</Field.Root>
 					<Field.Root>
 						<Field.Label>Role</Field.Label>
-						<Input data-relay-field="role" maxLength={60} onValueChange={setRole} value={role} />
+						<Input data-kurowire-field="role" maxLength={60} onValueChange={setRole} value={role} />
 					</Field.Root>
 				</div>
 				<Field.Root>
 					<Field.Label>Brief</Field.Label>
 					<TextArea
-						data-relay-field="brief"
+						data-kurowire-field="brief"
 						maxLength={8_000}
 						onValueChange={setBrief}
 						placeholder="Standing instructions: what it does, how, and what it leaves to others"
@@ -307,18 +314,18 @@ function AgentDialog({
 					/>
 				</Field.Root>
 				<Toggle
-					checked={lead}
-					hint="May recruit agents, link them, and open and close tracks itself"
-					label="Lead"
-					name="lead"
-					onChange={setLead}
+					checked={operator}
+					hint="May spawn agents, add uplinks, and open and close sectors itself"
+					label="Operator"
+					name="operator"
+					onChange={setOperator}
 				/>
 				{agent === undefined ? (
 					<>
 						<Field.Root>
 							<Field.Label>First message (optional)</Field.Label>
 							<TextArea
-								data-relay-field="first"
+								data-kurowire-field="first"
 								onKeyDown={(event) => {
 									if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
 										event.currentTarget.form?.requestSubmit();
@@ -346,27 +353,27 @@ function AgentDialog({
 						className={styles.textButton}
 						onClick={() => {
 							const mine =
-								known !== undefined && !known.id.startsWith("relay:")
+								known !== undefined && !known.id.startsWith("kurowire:")
 									? known.id
 									: `role-${Date.now().toString(36)}`;
-							void saveRole({ id: mine, name: role.trim(), brief, lead }).then(() =>
-								acts.say(`${role.trim()} saved for every canvas`),
+							void saveRole({ id: mine, name: role.trim(), brief, operator }).then(() =>
+								acts.say(`${role.trim()} saved for every grid`),
 							);
 						}}
 						type="button"
 					>
-						Save “{role.trim()}” with this brief for every canvas
+						Save “{role.trim()}” with this brief for every grid
 					</button>
 				) : null}
 				<Actions error={error} onClose={onClose}>
 					<Button
-						data-relay-submit=""
+						data-kurowire-submit=""
 						disabled={name.trim() === ""}
 						hierarchy="primary"
 						pending={pending}
 						type="submit"
 					>
-						{agent === undefined ? "Add agent" : "Save"}
+						{agent === undefined ? "Spawn agent" : "Save"}
 					</Button>
 				</Actions>
 			</form>
@@ -381,7 +388,7 @@ function NoteDialog({
 	readonly dialog: Extract<Dialog, { kind: "note" }>;
 	readonly onClose: () => void;
 }) {
-	const { track, acts, data } = useRelay();
+	const { sector, acts, data } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
 	const [name, setName] = useState(
 		freeName(
@@ -393,12 +400,12 @@ function NoteDialog({
 		let made: string | undefined;
 		const done = await run(async (edit, ctx) => {
 			({ id: made } = await edit.addNote(
-				{ name: name.trim(), text: `# ${name.trim()}\n\n`, track, ...(dialog.at ?? {}) },
+				{ name: name.trim(), text: `# ${name.trim()}\n\n`, sector, ...(dialog.at ?? {}) },
 				ctx,
 			));
 			if (dialog.linkTo !== undefined) await edit.link({ a: made, b: dialog.linkTo }, ctx);
 		});
-		if (done && made !== undefined) acts.show(track, made);
+		if (done && made !== undefined) acts.show(sector, made);
 	};
 	return (
 		<Frame name="note" onClose={onClose} title="Add a note">
@@ -424,7 +431,7 @@ function NoteDialog({
 				</p>
 				<Actions error={error} onClose={onClose}>
 					<Button
-						data-relay-submit=""
+						data-kurowire-submit=""
 						disabled={name.trim() === ""}
 						hierarchy="primary"
 						pending={pending}
@@ -448,7 +455,7 @@ function WriteDialog({
 	readonly onClose: () => void;
 	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
 }) {
-	const { data, acts } = useRelay();
+	const { data, acts } = useKurowire();
 	const [text, setText] = useState("");
 	const [pending, setPending] = useState(false);
 	const agents = data.agents.filter((agent) => ids.includes(agent.id));
@@ -473,7 +480,7 @@ function WriteDialog({
 				<TextArea
 					aria-label="Message"
 					autoFocus
-					data-relay-field="write"
+					data-kurowire-field="write"
 					onKeyDown={(event) => {
 						if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
 							event.currentTarget.form?.requestSubmit();
@@ -484,7 +491,7 @@ function WriteDialog({
 				/>
 				<Actions error={undefined} onClose={onClose}>
 					<Button
-						data-relay-submit=""
+						data-kurowire-submit=""
 						disabled={text.trim() === ""}
 						hierarchy="primary"
 						pending={pending}
@@ -498,7 +505,7 @@ function WriteDialog({
 	);
 }
 
-/** A session or a thing the project has already, put on the canvas. */
+/** A session or a thing the project has already, put on the grid. */
 function ExistingDialog({
 	dialog,
 	onClose,
@@ -506,7 +513,7 @@ function ExistingDialog({
 	readonly dialog: Extract<Dialog, { kind: "existing" }>;
 	readonly onClose: () => void;
 }) {
-	const { workspace, data, track } = useRelay();
+	const { workspace, data, sector } = useKurowire();
 	const { error, run } = useCalls(onClose);
 	const place = useWorkspace(workspace, ["children"] as const);
 	const listed = useThings(workspace);
@@ -514,7 +521,7 @@ function ExistingDialog({
 	const [query, setQuery] = useState("");
 	const has = (name: string) => name.toLowerCase().includes(query.trim().toLowerCase());
 	const here = new Set(data.agents.map((agent) => agent.id as string));
-	const pinned = new Set(data.pins.filter((pin) => pin.track === track).map((pin) => pin.thing as string));
+	const pinned = new Set(data.pins.filter((pin) => pin.sector === sector).map((pin) => pin.thing as string));
 	const sessions =
 		place.kind === "ready"
 			? place.held.data.children.rows.filter(
@@ -549,7 +556,7 @@ function ExistingDialog({
 									{
 										session: row.workspace as string as SessionId,
 										name: row.name.slice(0, 60) || "Session",
-										track,
+										sector,
 										...(dialog.at ?? {}),
 									},
 									ctx,
@@ -576,7 +583,7 @@ function ExistingDialog({
 											thing: row.thing as ThingId,
 											kind: row.kind,
 											name: row.name,
-											track,
+											sector,
 											w: 420,
 											h: 360,
 											...(dialog.at ?? { x: 0, y: 0 }),
@@ -603,13 +610,13 @@ function ExistingDialog({
 	);
 }
 
-/** The project's things that show something worth a place on a canvas. */
+/** The project's things that show something worth a place on a grid. */
 const SHOWN = new Set<string>(["pi.markdown-documents.document", "pi.canvas.board", "pi.html-widgets.widget"]);
 
 function FindDialog({ onClose }: { readonly onClose: () => void }) {
-	const relay = useRelay();
-	useStatuses(relay.statuses);
-	const { data, acts } = relay;
+	const kurowire = useKurowire();
+	useStatuses(kurowire.statuses);
+	const { data, acts } = kurowire;
 	const [query, setQuery] = useState("");
 	const [at, setAt] = useState(0);
 	const words = query.trim().toLowerCase();
@@ -618,7 +625,7 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 		const agent = found[index];
 		if (agent === undefined) return;
 		onClose();
-		acts.show(agent.track, agent.id);
+		acts.show(agent.sector, agent.id);
 	};
 	return (
 		<Frame name="find" onClose={onClose} title="Find an agent">
@@ -641,7 +648,7 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 			/>
 			<div className={styles.pickList}>
 				{found.map((agent, index) => {
-					const { tone, words: state } = doing(relay, agent.id);
+					const { tone, words: state } = doing(kurowire, agent.id);
 					return (
 						<button
 							aria-current={index === at ? "true" : undefined}
@@ -654,7 +661,7 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 							<span>
 								{agent.name} <small>{state}</small>
 							</span>
-							<small>{data.tracks.find((track) => track.id === agent.track)?.name}</small>
+							<small>{data.sectors.find((sector) => sector.id === agent.sector)?.name}</small>
 						</button>
 					);
 				})}
@@ -664,20 +671,20 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 	);
 }
 
-// Tracks
+// Sectors
 
-function TrackDialog({
-	blueprints,
+function SectorDialog({
+	protocols,
 	onClose,
 }: {
-	readonly blueprints: readonly Blueprint[];
+	readonly protocols: readonly Protocol[];
 	readonly onClose: () => void;
 }) {
-	const { acts, git, data } = useRelay();
+	const { acts, git, data } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
-	const main = git.get(MAIN);
+	const core = git.get(CORE);
 	const [name, setName] = useState("");
-	const [kind, setKind] = useState<"worktree" | "shared">(main?.repo === false ? "shared" : "worktree");
+	const [kind, setKind] = useState<"worktree" | "shared">(core?.repo === false ? "shared" : "worktree");
 	const [branch, setBranch] = useState<string>();
 	const [base, setBase] = useState("");
 	const [carry, setCarry] = useState(false);
@@ -687,7 +694,7 @@ function TrackDialog({
 	const open = async () => {
 		let made: string | undefined;
 		const done = await run(async (edit, ctx) => {
-			const track = await edit.openTrack(
+			const sector = await edit.openSector(
 				{
 					name: name.trim(),
 					kind,
@@ -698,15 +705,15 @@ function TrackDialog({
 				},
 				ctx,
 			);
-			made = track.id;
-			if (plan !== "") await edit.applyBlueprint({ blueprint: plan, track: track.id }, ctx);
+			made = sector.id;
+			if (plan !== "") await edit.applyProtocol({ protocol: plan, sector: sector.id }, ctx);
 		});
 		if (!done || made === undefined) return;
 		acts.show(made);
 		if (plan !== "") acts.fit();
 	};
 	return (
-		<Frame name="track" onClose={onClose} title="New track">
+		<Frame name="sector" onClose={onClose} title="New sector">
 			<form
 				className={styles.form}
 				onSubmit={(event) => {
@@ -718,7 +725,7 @@ function TrackDialog({
 					<Field.Label>What is it for?</Field.Label>
 					<Input
 						autoFocus
-						data-relay-field="track"
+						data-kurowire-field="sector"
 						maxLength={60}
 						onValueChange={setName}
 						placeholder="Fix the login redirect"
@@ -752,15 +759,15 @@ function TrackDialog({
 								<Field.Label>Starts from</Field.Label>
 								<Input
 									onValueChange={setBase}
-									placeholder={main?.branch ? `${main.branch}, as it is` : "the project's commit"}
+									placeholder={core?.branch ? `${core.branch}, as it is` : "the project's commit"}
 									value={base}
 								/>
 							</Field.Root>
 						</div>
-						{(main?.dirty ?? 0) > 0 ? (
+						{(core?.dirty ?? 0) > 0 ? (
 							<Toggle
 								checked={carry}
-								hint={`${main!.dirty} file${main!.dirty === 1 ? "" : "s"} in the project ${main!.dirty === 1 ? "is" : "are"} not committed`}
+								hint={`${core!.dirty} file${core!.dirty === 1 ? "" : "s"} in the project ${core!.dirty === 1 ? "is" : "are"} not committed`}
 								label="Copy uncommitted changes too"
 								onChange={setCarry}
 							/>
@@ -776,13 +783,13 @@ function TrackDialog({
 						) : null}
 					</>
 				) : (
-					<p className={styles.muted}>Only the canvas is its own: its agents change the same files as Main's.</p>
+					<p className={styles.muted}>Only the grid is its own: its agents change the same files as Core's.</p>
 				)}
 				<label className={styles.inline}>
 					Start with
 					<select className={styles.select} onChange={(event) => setPlan(event.target.value)} value={plan}>
-						<option value="">an empty canvas</option>
-						{blueprints.map((each) => (
+						<option value="">an empty grid</option>
+						{protocols.map((each) => (
 							<option key={each.id} value={each.id}>
 								{each.name}
 							</option>
@@ -791,13 +798,13 @@ function TrackDialog({
 				</label>
 				<Actions error={error} onClose={onClose}>
 					<Button
-						data-relay-submit=""
+						data-kurowire-submit=""
 						disabled={name.trim() === ""}
 						hierarchy="primary"
 						pending={pending}
 						type="submit"
 					>
-						{data.tracks.length > 1 ? "Open track" : "Open the first track"}
+						{data.sectors.length > 1 ? "Open sector" : "Open the first sector"}
 					</Button>
 				</Actions>
 			</form>
@@ -805,18 +812,18 @@ function TrackDialog({
 	);
 }
 
-function LandDialog({ track: id, onClose }: { readonly track: string; readonly onClose: () => void }) {
-	const { data, git, acts, statuses } = useRelay();
+function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonly onClose: () => void }) {
+	const { data, git, acts, statuses } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
-	const track = data.tracks.find((each) => each.id === id);
+	const sector = data.sectors.find((each) => each.id === id);
 	const state = git.get(id);
-	const main = git.get(MAIN);
-	const [commit, setCommit] = useState(track?.report?.text ?? track?.name ?? "");
+	const core = git.get(CORE);
+	const [commit, setCommit] = useState(sector?.report?.text ?? sector?.name ?? "");
 	const [message, setMessage] = useState("");
 	const [squash, setSquash] = useState(false);
 	const [close, setClose] = useState(true);
-	if (track === undefined) return null;
-	const busy = data.agents.filter((agent) => agent.track === id && statuses.of(agent.id).activity === "working");
+	if (sector === undefined) return null;
+	const busy = data.agents.filter((agent) => agent.sector === id && statuses.of(agent.id).activity === "working");
 	const into = state?.base ?? "the project's branch";
 	const ready = state !== undefined && state.ahead > 0 && state.dirty === 0 && state.conflicts.length === 0;
 	const facts = [
@@ -827,10 +834,10 @@ function LandDialog({ track: id, onClose }: { readonly track: string; readonly o
 		state !== undefined && state.behind > 0 ? `${state.behind} behind ${into}` : "",
 	].filter((fact) => fact !== "");
 	return (
-		<Frame name="land" onClose={onClose} title={`Land ${track.name}`}>
+		<Frame name="merge" onClose={onClose} title={`Merge ${sector.name}`}>
 			<div className={styles.form}>
 				<p>
-					Merges <code>{track.branch}</code> into <code>{into}</code> on this machine. Nothing is pushed.
+					Merges <code>{sector.branch}</code> into <code>{into}</code> on this machine. Nothing is pushed.
 				</p>
 				<p className={styles.muted}>{facts.join(" · ")}</p>
 				{busy.length === 0 ? null : (
@@ -858,11 +865,11 @@ function LandDialog({ track: id, onClose }: { readonly track: string; readonly o
 							value={commit}
 						/>
 						<Button
-							data-relay-commit=""
+							data-kurowire-commit=""
 							disabled={commit.trim() === ""}
 							hierarchy="secondary"
 							onClick={() =>
-								void run((edit, ctx) => edit.commitTrack({ id, message: commit.trim() }, ctx), {
+								void run((edit, ctx) => edit.commitSector({ id, message: commit.trim() }, ctx), {
 									stay: true,
 									say: "Committed",
 								}).then(() => acts.look())
@@ -882,48 +889,48 @@ function LandDialog({ track: id, onClose }: { readonly track: string; readonly o
 							))}
 						</ul>
 						<p className={styles.muted}>
-							Ask an agent on this track to merge <code>{into}</code> into it and resolve them, then land.
+							Ask an agent in this sector to merge <code>{into}</code> into it and resolve them, then merge.
 						</p>
 					</section>
 				) : null}
-				{(main?.dirty ?? 0) > 0 ? (
+				{(core?.dirty ?? 0) > 0 ? (
 					<p className={styles.muted}>
-						The project itself has {main!.dirty} uncommitted file{main!.dirty === 1 ? "" : "s"}. A landing is
+						The project itself has {core!.dirty} uncommitted file{core!.dirty === 1 ? "" : "s"}. Merging is
 						refused if they are changes to files git knows.
 					</p>
 				) : null}
 				<Field.Root>
 					<Field.Label>Message</Field.Label>
-					<Input onValueChange={setMessage} placeholder={`Land ${track.name}`} value={message} />
+					<Input onValueChange={setMessage} placeholder={`Merge ${sector.name}`} value={message} />
 				</Field.Root>
 				<Toggle checked={squash} label="As a single commit" onChange={setSquash} />
 				<Toggle
 					checked={close}
 					hint="Its folder and branch go, its agents are archived"
-					label="Close the track after"
+					label="Close the sector after"
 					name="close"
 					onChange={setClose}
 				/>
 				<Actions error={error} onClose={onClose}>
 					<Button
-						data-relay-submit=""
+						data-kurowire-submit=""
 						disabled={!ready}
 						hierarchy="primary"
 						onClick={() =>
 							void run(
 								async (edit, ctx) => {
-									const landed = await edit.landTrack(
+									const merged = await edit.mergeSector(
 										{ id, squash, close, ...(message.trim() === "" ? {} : { message: message.trim() }) },
 										ctx,
 									);
-									if (landed.closed) acts.show(MAIN);
+									if (merged.closed) acts.show(CORE);
 								},
-								{ say: `${track.name} landed in ${into}` },
+								{ say: `${sector.name} merged into ${into}` },
 							)
 						}
 						pending={pending}
 					>
-						Land in {into}
+						Merge in {into}
 					</Button>
 				</Actions>
 			</div>
@@ -931,53 +938,53 @@ function LandDialog({ track: id, onClose }: { readonly track: string; readonly o
 	);
 }
 
-function CloseDialog({ track: id, onClose }: { readonly track: string; readonly onClose: () => void }) {
-	const { data, git, acts } = useRelay();
+function CloseDialog({ sector: id, onClose }: { readonly sector: string; readonly onClose: () => void }) {
+	const { data, git, acts } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
-	const track = data.tracks.find((each) => each.id === id);
+	const sector = data.sectors.find((each) => each.id === id);
 	const state = git.get(id);
-	if (track === undefined) return null;
-	const agents = data.agents.filter((agent) => agent.track === id).length;
-	const unlanded = track.kind === "worktree" && ((state?.ahead ?? 0) > 0 || (state?.dirty ?? 0) > 0);
+	if (sector === undefined) return null;
+	const agents = data.agents.filter((agent) => agent.sector === id).length;
+	const unmerged = sector.kind === "worktree" && ((state?.ahead ?? 0) > 0 || (state?.dirty ?? 0) > 0);
 	return (
-		<Frame name="close" onClose={onClose} title={`Close ${track.name}?`}>
+		<Frame name="close" onClose={onClose} title={`Close ${sector.name}?`}>
 			<div className={styles.form}>
 				<p>
 					{agents === 0
 						? ""
 						: `Its ${agents === 1 ? "agent is" : `${agents} agents are`} archived; you can restore ${agents === 1 ? "it" : "them"} from Archive. `}
-					{track.kind === "worktree"
+					{sector.kind === "worktree"
 						? "Its folder and branch are deleted."
 						: "The project's files stay as they are."}
 				</p>
-				{unlanded ? (
+				{unmerged ? (
 					<p className={styles.warning}>
-						It has work that isn't landed
+						It has work that isn't merged
 						{state === undefined
 							? ""
 							: ` (${[state.ahead > 0 ? `${state.ahead} commits` : "", state.dirty > 0 ? `${state.dirty} uncommitted files` : ""].filter(Boolean).join(", ")})`}
-						. Relay keeps a copy in git under <code>refs/relay/closed</code>.
+						. Kurowire keeps a copy in git under <code>refs/kurowire/closed</code>.
 					</p>
 				) : null}
 				<Actions error={error} onClose={onClose}>
 					<Button
-						data-relay-submit=""
+						data-kurowire-submit=""
 						hierarchy="primary"
 						onClick={() =>
 							void run(async (edit, ctx) => {
-								const { recovery } = await edit.closeTrack({ id, discard: unlanded }, ctx);
-								acts.show(MAIN);
+								const { recovery } = await edit.closeSector({ id, discard: unmerged }, ctx);
+								acts.show(CORE);
 								acts.say(
 									recovery === ""
-										? `${track.name} closed`
-										: `${track.name} closed. Its work is kept at ${recovery}`,
+										? `${sector.name} closed`
+										: `${sector.name} closed. Its work is kept at ${recovery}`,
 								);
 							})
 						}
 						pending={pending}
 						semantic="negative"
 					>
-						{unlanded ? "Close without landing" : "Close track"}
+						{unmerged ? "Close without merging" : "Close sector"}
 					</Button>
 				</Actions>
 			</div>
@@ -985,43 +992,45 @@ function CloseDialog({ track: id, onClose }: { readonly track: string; readonly 
 	);
 }
 
-// Blueprints
+// Protocols
 
-function BlueprintsDialog({
-	blueprints,
+function ProtocolsDialog({
+	protocols,
 	onClose,
 	onRemove,
 	saving,
 }: {
-	readonly blueprints: readonly Blueprint[];
+	readonly protocols: readonly Protocol[];
 	readonly onClose: () => void;
 	readonly onRemove: ((id: string) => void) | undefined;
 	readonly saving: boolean;
 }) {
-	const { data, track, selected, acts } = useRelay();
+	const { data, sector, selected, acts } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
 	const [save, setSave] = useState(saving);
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
-	const here = [...data.agents, ...data.pins].filter((each) => each.track === track).map((each) => each.id as string);
+	const here = [...data.agents, ...data.pins]
+		.filter((each) => each.sector === sector)
+		.map((each) => each.id as string);
 	const picked = here.filter((id) => selected.has(id));
 	const ids = picked.length > 1 ? picked : here;
 	const [applying, setApplying] = useState<string>();
-	const apply = async (plan: Blueprint) => {
+	const apply = async (plan: Protocol) => {
 		setApplying(plan.id);
 		let first: string | undefined;
 		const done = await run(async (edit, ctx) => {
-			const { agents } = await edit.applyBlueprint({ blueprint: plan.id, track }, ctx);
+			const { agents } = await edit.applyProtocol({ protocol: plan.id, sector }, ctx);
 			first = agents[0]?.id;
 		});
 		setApplying(undefined);
 		if (!done) return;
 		if (here.length === 0) acts.fit();
-		else acts.show(track, first);
+		else acts.show(sector, first);
 	};
 	if (save)
 		return (
-			<Frame name="save-blueprint" onClose={onClose} title="Save as blueprint">
+			<Frame name="save-protocol" onClose={onClose} title="Save as protocol">
 				<form
 					className={styles.form}
 					onSubmit={(event) => {
@@ -1029,16 +1038,16 @@ function BlueprintsDialog({
 						if (name.trim() !== "")
 							void run(
 								(edit, ctx) =>
-									edit.saveBlueprint({ name: name.trim(), description: description.trim(), ids }, ctx),
+									edit.saveProtocol({ name: name.trim(), description: description.trim(), ids }, ctx),
 								{
-									say: `${name.trim()} saved for every canvas`,
+									say: `${name.trim()} saved for every grid`,
 								},
 							);
 					}}
 				>
 					<p className={styles.muted}>
-						{picked.length > 1 ? `The ${picked.length} cards you selected` : "Everything on this track"}: roles,
-						briefs, teams, notes with their words, links and layout. Not conversations.
+						{picked.length > 1 ? `The ${picked.length} cards you selected` : "Everything in this sector"}: roles,
+						briefs, cells, notes with their words, uplinks and layout. Not conversations.
 					</p>
 					<Field.Root>
 						<Field.Label>Name</Field.Label>
@@ -1048,9 +1057,9 @@ function BlueprintsDialog({
 						<Field.Label>What it is for (optional)</Field.Label>
 						<Input maxLength={400} onValueChange={setDescription} value={description} />
 					</Field.Root>
-					<Actions error={ids.length === 0 ? "There is nothing on this track to save" : error} onClose={onClose}>
+					<Actions error={ids.length === 0 ? "There is nothing in this sector to save" : error} onClose={onClose}>
 						<Button
-							data-relay-submit=""
+							data-kurowire-submit=""
 							disabled={name.trim() === "" || ids.length === 0}
 							hierarchy="primary"
 							pending={pending}
@@ -1063,14 +1072,14 @@ function BlueprintsDialog({
 			</Frame>
 		);
 	return (
-		<Frame name="blueprints" onClose={onClose} title="Blueprints" wide>
+		<Frame name="protocols" onClose={onClose} title="Protocols" wide>
 			<div className={styles.gallery}>
-				{blueprints.map((plan) => (
+				{protocols.map((plan) => (
 					<article className={styles.plan} key={plan.id}>
 						<button
-							aria-label={`Put ${plan.name} on the canvas`}
+							aria-label={`Put ${plan.name} on the grid`}
 							className={styles.planPress}
-							data-relay-blueprint={plan.name}
+							data-kurowire-protocol={plan.name}
 							disabled={pending}
 							onClick={() => void apply(plan)}
 							type="button"
@@ -1079,7 +1088,7 @@ function BlueprintsDialog({
 							<strong>{applying === plan.id ? "Setting up…" : plan.name}</strong>
 							<span>{plan.description}</span>
 						</button>
-						{plan.id.startsWith("relay:") || onRemove === undefined ? null : (
+						{plan.id.startsWith("kurowire:") || onRemove === undefined ? null : (
 							<button className={styles.textButton} onClick={() => onRemove(plan.id)} type="button">
 								Delete
 							</button>
@@ -1089,18 +1098,18 @@ function BlueprintsDialog({
 			</div>
 			<Actions error={error} onClose={onClose}>
 				<Button disabled={here.length === 0} hierarchy="secondary" onClick={() => setSave(true)}>
-					Save this track as one…
+					Save this sector as one…
 				</Button>
 			</Actions>
 		</Frame>
 	);
 }
 
-/** A blueprint's shape: its cards and links, small. */
-export function Sketch({ plan }: { readonly plan: Blueprint }) {
+/** A protocol's shape: its cards and links, small. */
+export function Sketch({ plan }: { readonly plan: Protocol }) {
 	const boxes = [
 		...plan.agents.map((agent) => ({ ...agent, note: false })),
-		...plan.notes.map((note) => ({ ...note, lead: false, note: true, team: null })),
+		...plan.notes.map((note) => ({ ...note, operator: false, note: true, cell: null })),
 	];
 	if (boxes.length === 0) return null;
 	const [left, top] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
@@ -1109,7 +1118,7 @@ export function Sketch({ plan }: { readonly plan: Blueprint }) {
 		Math.max(...boxes.map((box) => box.y + box.h)) - top,
 	];
 	const middle = (key: string) => {
-		const ends = boxes.filter((box) => box.key === key || box.team === key);
+		const ends = boxes.filter((box) => box.key === key || box.cell === key);
 		if (ends.length === 0) return undefined;
 		return {
 			x: ends.reduce((sum, box) => sum + box.x + box.w / 2, 0) / ends.length - left,
@@ -1127,7 +1136,7 @@ export function Sketch({ plan }: { readonly plan: Blueprint }) {
 			{boxes.map((box) => (
 				<g key={box.key} transform={`translate(${box.x - left} ${box.y - top})`}>
 					<rect
-						data-lead={box.lead ? "" : undefined}
+						data-operator={box.operator ? "" : undefined}
 						data-note={box.note ? "" : undefined}
 						height={box.h}
 						rx="26"
@@ -1142,12 +1151,12 @@ export function Sketch({ plan }: { readonly plan: Blueprint }) {
 	);
 }
 
-// Schedules and settings
+// Daemons and settings
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-/** A schedule's rule in words. */
-export function ruleWords(rule: ScheduleRule): string {
+/** A daemon's rule in words. */
+export function ruleWords(rule: DaemonRule): string {
 	switch (rule.kind) {
 		case "every":
 			return rule.minutes % 1_440 === 0
@@ -1170,20 +1179,20 @@ export function ruleWords(rule: ScheduleRule): string {
 	}
 }
 
-function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readonly to: SessionId | undefined }) {
-	const { data, acts } = useRelay();
+function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; readonly to: SessionId | undefined }) {
+	const { data, acts } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
-	const [making, setMaking] = useState(to !== undefined || data.schedules.length === 0);
+	const [making, setMaking] = useState(to !== undefined || data.daemons.length === 0);
 	const [agent, setAgent] = useState<string>(to ?? data.agents[0]?.id ?? "");
 	const [name, setName] = useState("");
 	const [prompt, setPrompt] = useState("");
-	const [kind, setKind] = useState<ScheduleRule["kind"]>("weekly");
+	const [kind, setKind] = useState<DaemonRule["kind"]>("weekly");
 	const [every, setEvery] = useState("60");
 	const [days, setDays] = useState<readonly number[]>([1, 2, 3, 4, 5]);
 	const [at, setAt] = useState("09:00");
 	const [once, setOnce] = useState("");
 	const nameOf = (id: string) => data.agents.find((each) => each.id === id)?.name ?? "?";
-	const rule = useMemo((): ScheduleRule | undefined => {
+	const rule = useMemo((): DaemonRule | undefined => {
 		if (kind === "every") {
 			const minutes = Math.round(Number(every));
 			return minutes >= 1 && minutes <= 10_080 ? { kind, minutes } : undefined;
@@ -1193,29 +1202,28 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 		const time = new Date(once).getTime();
 		return Number.isFinite(time) ? { kind, at: time as EpochMs } : undefined;
 	}, [kind, every, days, at, once]);
-	const change = (schedule: Schedule, on: boolean) => {
-		const { id, name: called, prompt: words, to: target, rule: when, skipBusy } = schedule;
+	const change = (daemon: Daemon, on: boolean) => {
+		const { id, name: called, prompt: words, to: target, rule: when, skipBusy } = daemon;
 		void run(
-			(edit, ctx) =>
-				edit.putSchedule({ id, name: called, prompt: words, to: target, rule: when, skipBusy, on }, ctx),
+			(edit, ctx) => edit.putDaemon({ id, name: called, prompt: words, to: target, rule: when, skipBusy, on }, ctx),
 			{ stay: true },
 		);
 	};
 	return (
-		<Frame name="schedules" onClose={onClose} title="Schedules">
-			{data.schedules.length === 0 ? null : (
-				<ul className={styles.schedules}>
-					{data.schedules.map((schedule) => (
-						<li key={schedule.id}>
+		<Frame name="daemons" onClose={onClose} title="Daemons">
+			{data.daemons.length === 0 ? null : (
+				<ul className={styles.daemons}>
+					{data.daemons.map((daemon) => (
+						<li key={daemon.id}>
 							<div>
-								<strong>{schedule.name}</strong>
+								<strong>{daemon.name}</strong>
 								<small>
-									{nameOf(schedule.to)} · {ruleWords(schedule.rule)}
-									{schedule.last === null ? "" : " · last "}
-									{schedule.last === null ? null : <TimeAgo at={schedule.last} />}
-									{schedule.outcome === "failed"
+									{nameOf(daemon.to)} · {ruleWords(daemon.rule)}
+									{daemon.last === null ? "" : " · last "}
+									{daemon.last === null ? null : <TimeAgo at={daemon.last} />}
+									{daemon.outcome === "failed"
 										? " failed"
-										: schedule.outcome === "skipped"
+										: daemon.outcome === "skipped"
 											? " skipped, it was busy"
 											: ""}
 								</small>
@@ -1223,7 +1231,7 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 							<button
 								className={styles.textButton}
 								onClick={() =>
-									void run((edit, ctx) => edit.runSchedule({ id: schedule.id }, ctx), {
+									void run((edit, ctx) => edit.runDaemon({ id: daemon.id }, ctx), {
 										stay: true,
 										say: "Sent",
 									})
@@ -1235,16 +1243,16 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 							<button
 								className={styles.textButton}
 								onClick={() =>
-									void run((edit, ctx) => edit.removeSchedule({ id: schedule.id }, ctx), { stay: true })
+									void run((edit, ctx) => edit.removeDaemon({ id: daemon.id }, ctx), { stay: true })
 								}
 								type="button"
 							>
 								Delete
 							</button>
 							<Switch.Root
-								aria-label={`${schedule.name} on`}
-								checked={schedule.on}
-								onCheckedChange={(on) => change(schedule, on)}
+								aria-label={`${daemon.name} on`}
+								checked={daemon.on}
+								onCheckedChange={(on) => change(daemon, on)}
 							>
 								<Switch.Thumb />
 							</Switch.Root>
@@ -1255,12 +1263,12 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 			{!making ? (
 				<Actions error={error} onClose={onClose}>
 					<Button disabled={data.agents.length === 0} hierarchy="secondary" onClick={() => setMaking(true)}>
-						New schedule
+						New daemon
 					</Button>
 				</Actions>
 			) : data.agents.length === 0 ? (
 				<>
-					<p className={styles.muted}>A schedule sends an agent a prompt by the clock. Add an agent first.</p>
+					<p className={styles.muted}>A daemon sends an agent a prompt by the clock. Spawn an agent first.</p>
 					<Actions error={error} onClose={onClose}>
 						{null}
 					</Actions>
@@ -1274,10 +1282,10 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 						const called = name.trim() === "" ? prompt.trim().slice(0, 40) : name.trim();
 						void run(
 							(edit, ctx) =>
-								edit.putSchedule({ name: called, prompt: prompt.trim(), to: agent as SessionId, rule }, ctx),
+								edit.putDaemon({ name: called, prompt: prompt.trim(), to: agent as SessionId, rule }, ctx),
 							{
 								stay: true,
-								say: "Scheduled",
+								say: "Daemon started",
 							},
 						).then((done) => {
 							if (!done) return;
@@ -1366,16 +1374,16 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 							value={once}
 						/>
 					)}
-					<p className={styles.muted}>Goes out while Pi runs; left out while the agent is busy.</p>
+					<p className={styles.muted}>Runs while Pi does, and skips a turn while its agent is busy.</p>
 					<Actions error={error} onClose={onClose}>
 						<Button
-							data-relay-submit=""
+							data-kurowire-submit=""
 							disabled={rule === undefined || prompt.trim() === ""}
 							hierarchy="primary"
 							pending={pending}
 							type="submit"
 						>
-							Schedule
+							Start daemon
 						</Button>
 					</Actions>
 				</form>
@@ -1385,26 +1393,36 @@ function SchedulesDialog({ onClose, to }: { readonly onClose: () => void; readon
 }
 
 function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
-	const { data } = useRelay();
+	const { data } = useKurowire();
 	const { error, run } = useCalls(onClose);
 	const { settings } = data;
+	const neon = useNeon();
 	const [hourly, setHourly] = useState(settings.hourly === 0 ? "" : String(settings.hourly));
 	const limit = hourly.trim() === "" ? 0 : Math.max(0, Math.round(Number(hourly)));
 	return (
-		<Frame name="settings" onClose={onClose} title="Canvas settings">
+		<Frame name="settings" onClose={onClose} title="Grid settings">
 			<div className={styles.form}>
 				<Toggle
-					checked={settings.leadsLand}
-					hint="Merge a finished track into the project's branch without asking you. Never pushes."
-					label="Leads may land tracks"
-					name="leads-land"
-					onChange={(leadsLand) => void run((edit, ctx) => edit.setSettings({ leadsLand }, ctx), { stay: true })}
+					checked={neon}
+					hint="A dark grid with uplinks that glow. Only for you, on this device."
+					label="Neon theme"
+					name="neon"
+					onChange={setNeon}
 				/>
 				<Toggle
-					checked={settings.paused}
-					hint="Holds messages, handoffs and schedules. You can still write to every agent."
-					label="Paused"
-					onChange={(paused) => void run((edit, ctx) => edit.setSettings({ paused }, ctx), { stay: true })}
+					checked={settings.operatorsMerge}
+					hint="Merge a finished sector into the project's branch without asking you. Never pushes."
+					label="Operators may merge sectors"
+					name="operators-merge"
+					onChange={(operatorsMerge) =>
+						void run((edit, ctx) => edit.setSettings({ operatorsMerge }, ctx), { stay: true })
+					}
+				/>
+				<Toggle
+					checked={settings.frozen}
+					hint="Holds messages, tasks and daemons. You can still write to every agent."
+					label="Frozen"
+					onChange={(frozen) => void run((edit, ctx) => edit.setSettings({ frozen }, ctx), { stay: true })}
 				/>
 				<Field.Root>
 					<Field.Label>Most messages an hour between the agents</Field.Label>

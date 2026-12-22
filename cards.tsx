@@ -12,9 +12,9 @@ import { memo, type PointerEvent, type ReactNode, useCallback, useEffect, useRef
 import { joined } from "./board.ts";
 import type { Agent, Pin } from "./contract.ts";
 import type { Box, Side } from "./geometry.ts";
+import styles from "./kurowire.module.css";
+import { doing, type Kurowire, useKurowire } from "./kurowire.ts";
 import { AgentItems, PinItems } from "./menus.tsx";
-import styles from "./relay.module.css";
-import { doing, type Relay, useRelay } from "./relay.ts";
 import { useBox, useCamera, useIsLive, useStatus } from "./stores.ts";
 
 const SIDES: readonly Side[] = ["left", "right", "top", "bottom"];
@@ -45,13 +45,13 @@ function Shell({
 	/** What stands below the card. */
 	readonly after?: ReactNode;
 }) {
-	const { acts, selected, mayEdit, live, camera } = useRelay();
+	const { acts, selected, mayEdit, live, camera } = useKurowire();
 	const isFar = useCamera(camera, ({ value }) => value.zoom < FAR);
 	const card = useRef<HTMLElement>(null);
 	useEffect(() => {
 		const element = card.current;
 		if (element === null) return;
-		const root = element.closest("[data-relay-stage]");
+		const root = element.closest("[data-kurowire-stage]");
 		const seen = new IntersectionObserver(([entry]) => live.show(id, entry?.isIntersecting === true), {
 			root,
 			rootMargin: "240px",
@@ -73,8 +73,8 @@ function Shell({
 			className={styles.card}
 			data-far={isFar ? "" : undefined}
 			data-kind={kind}
-			data-relay-card={id}
-			data-relay-name={name}
+			data-kurowire-card={id}
+			data-kurowire-name={name}
 			data-selected={selected.has(id) ? "" : undefined}
 			data-tone={tone}
 			onPointerDownCapture={onDown}
@@ -84,13 +84,13 @@ function Shell({
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: the drag has keys of its own (the arrows). */}
 			<header
 				className={styles.head}
-				data-relay-head=""
+				data-kurowire-head=""
 				onDoubleClick={() => acts.focus(id)}
 				onPointerDown={(event) => acts.grab({ kind: "move", id }, event)}
 			>
 				{head}
 			</header>
-			<div className={styles.body} data-relay-scrolls="" inert={isFar}>
+			<div className={styles.body} data-kurowire-scrolls="" inert={isFar}>
 				{children}
 			</div>
 			{isFar ? (
@@ -107,13 +107,13 @@ function Shell({
 				<>
 					{SIDES.map((side) => (
 						<button
-							aria-label={`Link ${name} from its ${side} side`}
+							aria-label={`Uplink ${name} from its ${side} side`}
 							className={styles.port}
-							data-relay-port={side}
+							data-kurowire-port={side}
 							key={side}
 							onPointerDown={(event) => acts.grab({ kind: "link", id, side }, event)}
 							tabIndex={-1}
-							title="Drag to link"
+							title="Drag to add an uplink"
 							type="button"
 						/>
 					))}
@@ -126,20 +126,20 @@ function Shell({
 }
 
 export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Agent }) {
-	const relay = useRelay();
-	const { boxes, statuses, live, mayEdit } = relay;
+	const kurowire = useKurowire();
+	const { boxes, statuses, live, mayEdit } = kurowire;
 	const box = useBox(boxes, agent.id);
 	const status = useStatus(statuses, agent.id);
 	const isLive = useIsLive(live, agent.id);
 	if (box === undefined) return null;
-	const { tone, words } = doing(relay, agent.id);
+	const { tone, words } = doing(kurowire, agent.id);
 	// Said once: an agent named for its role needs no second word for it.
 	const role = agent.name.toLowerCase().startsWith(agent.role.toLowerCase()) ? "" : agent.role;
-	const badge = agent.lead && ![agent.name, role].some((each) => /\blead\b/i.test(each));
-	const last = relay.data.handoffs.find((handoff) => handoff.to === agent.id && handoff.state === "done");
+	const badge = agent.operator && ![agent.name, role].some((each) => /\boperator\b/i.test(each));
+	const last = kurowire.data.tasks.find((task) => task.to === agent.id && task.state === "done");
 	return (
 		<Shell
-			after={<Stubs agent={agent} relay={relay} />}
+			after={<Stubs agent={agent} kurowire={kurowire} />}
 			box={box}
 			far={
 				<>
@@ -157,7 +157,7 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 					<div className={styles.who}>
 						<strong className={styles.name}>
 							{agent.name}
-							{badge ? <span className={styles.lead}>Lead</span> : null}
+							{badge ? <span className={styles.operator}>Operator</span> : null}
 						</strong>
 						<span className={styles.line} title={words}>
 							{role === "" ? null : <span>{role}</span>}
@@ -186,7 +186,7 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 
 /** The session's conversation and composer, live. */
 const Conversation = memo(function Conversation({ id }: { readonly id: SessionId }) {
-	const { statuses } = useRelay();
+	const { statuses } = useKurowire();
 	const main = useMainConversation(id);
 	const { onShown } = useMarkRead(id);
 	const shown = useCallback(
@@ -221,7 +221,7 @@ const Talk = memo(function Talk({
 });
 
 export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
-	const { boxes, live, mayEdit, workspace } = useRelay();
+	const { boxes, live, mayEdit, workspace } = useKurowire();
 	const box = useBox(boxes, pin.id);
 	const isLive = useIsLive(live, pin.id);
 	const Icon = useKindIcon()(pin.kind);
@@ -275,14 +275,16 @@ function CardMenu({ label, children }: { readonly label: string; readonly childr
 			<Menu.Root>
 				<Menu.Trigger
 					render={
-						<IconButton aria-label={label} data-relay-menu="">
+						<IconButton aria-label={label} data-kurowire-menu="">
 							<MoreHorizIcon />
 						</IconButton>
 					}
 				/>
 				<Menu.Portal>
 					<Menu.Positioner align="end">
-						<Menu.Popup className={styles.menu}>{children}</Menu.Popup>
+						<Menu.Popup className={styles.menu} data-kurowire-look="">
+							{children}
+						</Menu.Popup>
 					</Menu.Positioner>
 				</Menu.Portal>
 			</Menu.Root>
@@ -290,36 +292,36 @@ function CardMenu({ label, children }: { readonly label: string; readonly childr
 	);
 }
 
-/** Below a card: the agents on other tracks it is linked to, each a way there. */
-function Stubs({ agent, relay }: { readonly agent: Agent; readonly relay: Relay }) {
-	const { data, acts } = relay;
+/** Below a card: the agents in other sectors it is linked to, each a way there. */
+function Stubs({ agent, kurowire }: { readonly agent: Agent; readonly kurowire: Kurowire }) {
+	const { data, acts } = kurowire;
 	const far = data.agents.filter(
-		(other) => other.track !== agent.track && joined({ ...data } as never, agent.id, other.id),
+		(other) => other.sector !== agent.sector && joined({ ...data } as never, agent.id, other.id),
 	);
 	if (far.length === 0) return null;
 	return (
 		<div className={styles.stubs}>
 			{far.slice(0, 4).map((other) => {
-				const open = data.handoffs.some(
-					(handoff) =>
-						handoff.state === "open" &&
-						((handoff.from === agent.id && handoff.to === other.id) ||
-							(handoff.from === other.id && handoff.to === agent.id)),
+				const open = data.tasks.some(
+					(task) =>
+						task.state === "open" &&
+						((task.from === agent.id && task.to === other.id) ||
+							(task.from === other.id && task.to === agent.id)),
 				);
 				return (
 					<button
 						className={styles.stub}
 						data-open={open ? "" : undefined}
-						data-relay-stub={other.name}
+						data-kurowire-stub={other.name}
 						key={other.id}
-						onClick={() => acts.show(other.track, other.id)}
+						onClick={() => acts.show(other.sector, other.id)}
 						onPointerDown={(event) => event.stopPropagation()}
 						title={`Go to ${other.name}`}
 						type="button"
 					>
 						<LinkIcon />
 						{other.name}
-						<span>{data.tracks.find((track) => track.id === other.track)?.name}</span>
+						<span>{data.sectors.find((sector) => sector.id === other.sector)?.name}</span>
 					</button>
 				);
 			})}

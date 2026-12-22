@@ -1,5 +1,5 @@
-// Relay on the server: its store, its engine, the canvas kind and the library. Each method of the canvas first settles
-// who asks: a person with Edit, or an agent on the canvas, which may do what a person does only while it is a lead.
+// Kurowire on the server: its store, its engine, the grid kind and the library. Each method of the grid first settles
+// who asks: a person with Edit, or an agent on the grid, which may do what a person does only while it is an operator.
 
 import {
 	arr,
@@ -38,28 +38,28 @@ import {
 } from "./board.ts";
 import {
 	type Agent,
-	Blueprint,
-	CanvasKind,
-	type Handoff,
+	CORE,
+	type Daemon,
+	GridKind,
 	LibraryKind,
-	MAIN,
+	Protocol,
 	Role,
-	type Schedule,
 	type Sponsor,
+	type Task,
 	type Traffic,
 } from "./contract.ts";
 import { ended, give, newId, say, show } from "./deliver.ts";
 import { fire, serveEngine } from "./engine.ts";
-import { BLUEPRINTS, ROLES, roleNamed } from "./library.ts";
+import { PROTOCOLS, ROLES, roleNamed } from "./library.ts";
 import * as ops from "./ops.ts";
-import { relayPlugin } from "./plugin.ts";
-import { boardOf, edit, HANDOFFS_SHOWN, RelayStore, serveStore, TRAFFIC_SHOWN } from "./store.ts";
+import { kurowirePlugin } from "./plugin.ts";
+import { boardOf, edit, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
 import { runNow, saidIn } from "./transcript.ts";
 
-const Saved = relayPlugin.thingValue(LibraryKind, "saved", {
+const Saved = kurowirePlugin.thingValue(LibraryKind, "saved", {
 	version: 1,
-	schema: obj({ roles: arr(Role), blueprints: arr(Blueprint) }),
-	empty: { roles: [], blueprints: [] },
+	schema: obj({ roles: arr(Role), protocols: arr(Protocol) }),
+	empty: { roles: [], protocols: [] },
 });
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -72,8 +72,8 @@ export default defineFacet((host) => {
 		implement: ({ thing, self }) => {
 			const saved = Saved.at(self, thing);
 			const mine = (id: string) => {
-				if (id.startsWith("relay:"))
-					throw invalid("args", "relay: Relay's own stay as they are; save one under a new name");
+				if (id.startsWith("kurowire:"))
+					throw invalid("args", "kurowire: the built-in ones stay as they are; save one under a new name");
 			};
 			const put = <T extends { id: string }>(list: readonly T[], one: T): T[] =>
 				list.some((each) => each.id === one.id)
@@ -81,62 +81,62 @@ export default defineFacet((host) => {
 					: [...list, one];
 			return {
 				roles: () => self.derive([saved.value], ([{ roles }]) => [...ROLES, ...roles]),
-				blueprints: () => self.derive([saved.value], ([{ blueprints }]) => [...BLUEPRINTS, ...blueprints]),
+				protocols: () => self.derive([saved.value], ([{ protocols }]) => [...PROTOCOLS, ...protocols]),
 				putRole: (role, ctx) => {
 					mine(role.id);
 					return saved.update((now) => ({ ...now, roles: put(now.roles, role) }), ctx);
 				},
 				removeRole: ({ id }, ctx) =>
 					saved.update((now) => ({ ...now, roles: now.roles.filter((each) => each.id !== id) }), ctx),
-				putBlueprint: (blueprint, ctx) => {
-					mine(blueprint.id);
-					return saved.update((now) => ({ ...now, blueprints: put(now.blueprints, blueprint) }), ctx);
+				putProtocol: (protocol, ctx) => {
+					mine(protocol.id);
+					return saved.update((now) => ({ ...now, protocols: put(now.protocols, protocol) }), ctx);
 				},
-				removeBlueprint: ({ id }, ctx) =>
-					saved.update((now) => ({ ...now, blueprints: now.blueprints.filter((each) => each.id !== id) }), ctx),
+				removeProtocol: ({ id }, ctx) =>
+					saved.update((now) => ({ ...now, protocols: now.protocols.filter((each) => each.id !== id) }), ctx),
 			};
 		},
 	});
-	thingServer(host, CanvasKind, {
+	thingServer(host, GridKind, {
 		making: async ({ thing, workspace }, ctx) => {
-			await (await ctx.get(RelayStore, {})).start({ canvas: thing, place: workspace, at: epochNow() }, ctx);
+			await (await ctx.get(KurowireStore, {})).start({ grid: thing, place: workspace, at: epochNow() }, ctx);
 		},
 		deleted: async (thing, ctx) => {
-			await (await ctx.get(RelayStore, {})).drop({ canvas: thing }, ctx);
+			await (await ctx.get(KurowireStore, {})).drop({ grid: thing }, ctx);
 		},
-		implement: ({ thing: canvas, workspace, caller, self }) => {
-			const store = self.get(RelayStore, {});
-			const row = self.liveQuery(store.boards.one, { canvas }, { first: 1 });
+		implement: ({ thing: grid, workspace, caller, self }) => {
+			const store = self.get(KurowireStore, {});
+			const row = self.liveQuery(store.boards.one, { grid }, { first: 1 });
 			const runtime = self.registry(ServerRuntime);
 			const connections = self.registry(MachineConnections);
 			const library = self.get(OneThing, { kind: LibraryKind.name });
 			const of = <T extends JsonValue>(pick: (board: Board) => T, none: T): Watchable<T> =>
 				self.derive([row], ([{ rows }]) => (rows[0] === undefined ? none : pick(rows[0].board)));
 
-			/** Runs `fn` as the server, over the board now, once `caller` may: any person here, or a lead. */
+			/** Runs `fn` as the server, over the board now, once `caller` may: any person here, or an operator. */
 			const asked = <T>(ctx: Root, fn: (desk: ops.Desk, actor: ops.Actor, board: Board) => Promise<T>): Promise<T> =>
 				runtime.value.host.root(async (root) => {
-					const { board, place } = await boardOf(canvas, root);
-					const desk: ops.Desk = { canvas, place, keep: connections.value, root };
+					const { board, place } = await boardOf(grid, root);
+					const desk: ops.Desk = { grid, place, keep: connections.value, root };
 					return fn(desk, actorOf(board, caller, workspace), board);
 				}, ctx);
 			/** As `asked`, for a change of the board alone. */
-			const changed = (ctx: Root, change: (board: Board, by: "person" | "lead") => Board) =>
+			const changed = (ctx: Root, change: (board: Board, by: "person" | "operator") => Board) =>
 				asked(ctx, async ({ root }, actor) => {
-					await edit(canvas, (board) => change(board, ops.actorKind(actor)), root);
+					await edit(grid, (board) => change(board, ops.actorKind(actor)), root);
 					return null;
 				});
 			const asServer = <T>(ctx: Root, fn: (root: Root) => Promise<T>) => runtime.value.host.root(fn, ctx);
-			const planNamed = async (id: string, root: Root): Promise<Blueprint> => {
-				const own = BLUEPRINTS.find((each) => each.id === id);
+			const planNamed = async (id: string, root: Root): Promise<Protocol> => {
+				const own = PROTOCOLS.find((each) => each.id === id);
 				if (own !== undefined) return own;
 				const thing = library.thing.value;
 				const at =
 					thing === ""
 						? undefined
 						: await root.get(LibraryKind.contract, { workspace: await placeOfPi(root), thing: thing as never });
-				const saved = at?.blueprints?.value.find((each: Blueprint) => each.id === id);
-				if (saved === undefined) throw invalid("args", "relay: that blueprint is gone");
+				const saved = at?.protocols?.value.find((each: Protocol) => each.id === id);
+				if (saved === undefined) throw invalid("args", "kurowire: that protocol is gone");
 				return saved;
 			};
 			const spotOf = ({ x, y }: { x?: number; y?: number }) =>
@@ -145,23 +145,23 @@ export default defineFacet((host) => {
 			return {
 				agents: () => of((board) => board.agents, []),
 				pins: () => of((board) => board.pins, []),
-				teams: () => of((board) => board.teams, []),
-				tracks: () => of((board) => board.tracks, []),
+				cells: () => of((board) => board.cells, []),
+				sectors: () => of((board) => board.sectors, []),
 				links: () => of((board) => board.links, []),
-				schedules: () => of((board) => board.schedules, []),
-				settings: () => of((board) => board.settings, { paused: false, leadsLand: false, hourly: 0 }),
-				handoffs: () => {
-					const rows = self.liveQuery(store.handoffs.of, { canvas }, { first: HANDOFFS_SHOWN });
+				daemons: () => of((board) => board.daemons, []),
+				settings: () => of((board) => board.settings, { frozen: false, operatorsMerge: false, hourly: 0 }),
+				tasks: () => {
+					const rows = self.liveQuery(store.tasks.of, { grid }, { first: TASKS_SHOWN });
 					// The page shows what each came to; the whole answer is in the transcripts.
-					const short = (handoff: Handoff): Handoff => ({
-						...handoff,
-						task: handoff.task.slice(0, 600),
-						result: handoff.result.slice(0, 1_200),
+					const short = (task: Task): Task => ({
+						...task,
+						details: task.details.slice(0, 600),
+						result: task.result.slice(0, 1_200),
 					});
-					return self.derive([rows], ([{ rows: found }]) => found.map(({ handoff }) => short(handoff)));
+					return self.derive([rows], ([{ rows: found }]) => found.map(({ task }) => short(task)));
 				},
 				traffic: () => {
-					const rows = self.liveQuery(store.traffic.of, { canvas }, { first: TRAFFIC_SHOWN });
+					const rows = self.liveQuery(store.traffic.of, { grid }, { first: TRAFFIC_SHOWN });
 					return self.derive([rows], ([{ rows: found }]): Traffic[] => [...found].reverse());
 				},
 				desk: () => of((board) => (caller.kind === "agent" ? deskOf(board, caller.session) : null), null),
@@ -173,14 +173,14 @@ export default defineFacet((host) => {
 							name: args.name,
 							role: known?.name ?? args.role ?? "",
 							brief: args.brief ?? known?.brief ?? "",
-							lead: args.lead ?? known?.lead ?? false,
-							track: args.track ?? actor.lead?.track ?? MAIN,
-							team: args.team ?? null,
+							operator: args.operator ?? known?.operator ?? false,
+							sector: args.sector ?? actor.operator?.sector ?? CORE,
+							cell: args.cell ?? null,
 							model: args.model,
 							at: spotOf(args),
 							size: CARD,
-							// A lead's recruit is linked to it: how else would it hear of its work.
-							linkTo: [...(actor.lead === null ? [] : [actor.lead.id]), ...(args.linkTo ?? [])],
+							// An operator's spawn is linked to it: how else would it hear of its work.
+							linkTo: [...(actor.operator === null ? [] : [actor.operator.id]), ...(args.linkTo ?? [])],
 						});
 						void board;
 						return { id: agent.id };
@@ -188,25 +188,25 @@ export default defineFacet((host) => {
 				updateAgent: ({ id, ...change }, ctx) =>
 					asked(ctx, async ({ root }, actor) => {
 						await edit(
-							canvas,
+							grid,
 							(board) => {
 								const agent = agentOf(board, id);
 								if (agent === undefined)
-									throw invalid("args", "relay: that agent is not on the canvas any more");
+									throw invalid("args", "kurowire: that agent is not on the grid any more");
 								if (change.name !== undefined) checkName(board, change.name, id);
 								if (
-									change.team != null &&
-									board.teams.find((team) => team.id === change.team)?.track !== agent.track
+									change.cell != null &&
+									board.cells.find((cell) => cell.id === change.cell)?.sector !== agent.sector
 								)
-									throw invalid("args", "relay: that team is on another track");
-								const lead = change.lead ?? agent.lead;
+									throw invalid("args", "kurowire: that cell is in another sector");
+								const operator = change.operator ?? agent.operator;
 								const next: Agent = {
 									...agent,
 									...change,
-									lead,
-									sponsor: lead ? (agent.sponsor ?? actor.sponsor) : null,
+									operator,
+									sponsor: operator ? (agent.sponsor ?? actor.sponsor) : null,
 								};
-								return ops.withoutEmptyTeams({
+								return ops.withoutEmptyCells({
 									...board,
 									agents: board.agents.map((each) => (each.id === id ? next : each)),
 								});
@@ -216,49 +216,49 @@ export default defineFacet((host) => {
 						if (change.name !== undefined) await renamed(id, change.name, root);
 						return null;
 					}),
-				moveAgents: ({ ids, track }, ctx) =>
+				moveAgents: ({ ids, sector }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						await ops.moveAgents(desk, actor, ids, track);
+						await ops.moveAgents(desk, actor, ids, sector);
 						return null;
 					}),
 				remove: ({ ids, archive }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						if (actor.lead !== null && ids.includes(actor.lead.id))
-							throw forbidden("relay: you can't take yourself off the canvas");
+						if (actor.operator !== null && ids.includes(actor.operator.id))
+							throw forbidden("kurowire: you can't take yourself off the grid");
 						await ops.remove(desk, ids, archive);
 						return null;
 					}),
 				link: ({ a, b }, ctx) => changed(ctx, (board, by) => withLink(board, a, b, by)),
 				unlink: ({ a, b }, ctx) => changed(ctx, (board, by) => withoutLink(board, a, b, by)),
-				makeTeam: ({ name, hue, members }, ctx) =>
+				makeCell: ({ name, hue, members }, ctx) =>
 					asked(ctx, async ({ root }) => {
-						const id = `team-${newId()}`;
+						const id = `cell-${newId()}`;
 						await edit(
-							canvas,
+							grid,
 							(board) => {
 								const first = agentOf(board, members[0]!);
 								if (first === undefined)
-									throw invalid("args", "relay: those agents are not on the canvas any more");
+									throw invalid("args", "kurowire: those agents are not on the grid any more");
 								const agents = board.agents.map((agent) =>
-									members.includes(agent.id) && agent.track === first.track ? { ...agent, team: id } : agent,
+									members.includes(agent.id) && agent.sector === first.sector ? { ...agent, cell: id } : agent,
 								);
-								const team = { id, name, hue: hue ?? "violet", track: first.track };
-								return ops.withoutEmptyTeams({ ...board, agents, teams: [...board.teams, team] });
+								const cell = { id, name, hue: hue ?? "violet", sector: first.sector };
+								return ops.withoutEmptyCells({ ...board, agents, cells: [...board.cells, cell] });
 							},
 							root,
 						);
 						return { id };
 					}),
-				updateTeam: ({ id, ...change }, ctx) =>
+				updateCell: ({ id, ...change }, ctx) =>
 					changed(ctx, (board) => ({
 						...board,
-						teams: board.teams.map((team) => (team.id === id ? { ...team, ...change } : team)),
+						cells: board.cells.map((cell) => (cell.id === id ? { ...cell, ...change } : cell)),
 					})),
-				dissolveTeam: ({ id }, ctx) =>
+				dissolveCell: ({ id }, ctx) =>
 					changed(ctx, (board) =>
-						ops.withoutEmptyTeams({
+						ops.withoutEmptyCells({
 							...board,
-							agents: board.agents.map((agent) => (agent.team === id ? { ...agent, team: null } : agent)),
+							agents: board.agents.map((agent) => (agent.cell === id ? { ...agent, cell: null } : agent)),
 						}),
 					),
 				addNote: (args, ctx) =>
@@ -266,14 +266,14 @@ export default defineFacet((host) => {
 						const { id, thing } = await ops.addNote(desk, actor, {
 							name: args.name,
 							text: args.text ?? "",
-							track: args.track ?? actor.lead?.track ?? MAIN,
+							sector: args.sector ?? actor.operator?.sector ?? CORE,
 							at: spotOf(args),
 						});
 						return { id, thing };
 					}),
-				openTrack: (args, ctx) =>
+				openSector: (args, ctx) =>
 					asked(ctx, (desk, actor) =>
-						ops.openTrack(desk, actor, {
+						ops.openSector(desk, actor, {
 							name: args.name,
 							kind: args.kind ?? "worktree",
 							branch: args.branch,
@@ -282,71 +282,71 @@ export default defineFacet((host) => {
 							seed: args.seed ?? false,
 						}),
 					),
-				updateTrack: ({ id, ...change }, ctx) =>
+				updateSector: ({ id, ...change }, ctx) =>
 					changed(ctx, (board) => ({
 						...board,
-						tracks: board.tracks.map((track) => (track.id === id ? { ...track, ...change } : track)),
+						sectors: board.sectors.map((sector) => (sector.id === id ? { ...sector, ...change } : sector)),
 					})),
-				closeTrack: ({ id, discard }, ctx) =>
+				closeSector: ({ id, discard }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						if (actor.lead?.track === id)
-							throw forbidden("relay: you work on that track yourself; close it from another");
-						return { recovery: await ops.closeTrack(desk, actor, id, discard ?? false) };
+						if (actor.operator?.sector === id)
+							throw forbidden("kurowire: you work in that sector yourself; close it from another");
+						return { recovery: await ops.closeSector(desk, actor, id, discard ?? false) };
 					}),
-				landTrack: ({ id, message, squash, close }, ctx) =>
+				mergeSector: ({ id, message, squash, close }, ctx) =>
 					asked(ctx, (desk, actor, board) => {
-						if (actor.lead !== null && !board.settings.leadsLand)
+						if (actor.operator !== null && !board.settings.operatorsMerge)
 							throw forbidden(
-								"relay: landing is the person's here. Report the track as ready for review; they land it",
+								"kurowire: merging is the person's here. Report the sector as ready for review; they merge it",
 							);
-						if (actor.lead?.track === id && close === true)
-							throw forbidden("relay: you work on that track yourself; land it without closing it");
-						return ops.landTrack(desk, actor, { id, message, squash: squash ?? false, close: close ?? false });
+						if (actor.operator?.sector === id && close === true)
+							throw forbidden("kurowire: you work in that sector yourself; merge it without closing it");
+						return ops.mergeSector(desk, actor, { id, message, squash: squash ?? false, close: close ?? false });
 					}),
-				commitTrack: ({ id, message }, ctx) =>
-					asked(ctx, async (desk, actor) => ({ commit: await ops.commitTrack(desk, actor, id, message) })),
-				inspect: ({ tracks }, ctx) =>
+				commitSector: ({ id, message }, ctx) =>
+					asked(ctx, async (desk, actor) => ({ commit: await ops.commitSector(desk, actor, id, message) })),
+				inspect: ({ sectors }, ctx) =>
 					asServer(ctx, async (root) => {
-						const { board, place } = await boardOf(canvas, root);
+						const { board, place } = await boardOf(grid, root);
 						const agent = caller.kind === "agent" ? agentOf(board, caller.session) : undefined;
 						if (caller.kind === "agent" && agent === undefined) throw notHere();
-						// A look: any agent of the canvas, any reader.
-						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), lead: null, from: workspace };
-						return ops.inspect({ canvas, place, keep: connections.value, root }, actor, tracks);
+						// A look: any agent of the grid, any reader.
+						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), operator: null, from: workspace };
+						return ops.inspect({ grid, place, keep: connections.value, root }, actor, sectors);
 					}),
-				applyBlueprint: ({ blueprint, track, ...at }, ctx) =>
+				applyProtocol: ({ protocol, sector, ...at }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						const plan = await planNamed(blueprint, desk.root);
-						const agents = await ops.applyBlueprint(
+						const plan = await planNamed(protocol, desk.root);
+						const agents = await ops.applyProtocol(
 							desk,
 							actor,
 							plan,
-							track ?? actor.lead?.track ?? MAIN,
+							sector ?? actor.operator?.sector ?? CORE,
 							spotOf(at),
 						);
-						if (actor.lead !== null) {
-							const lead = actor.lead.id;
+						if (actor.operator !== null) {
+							const operator = actor.operator.id;
 							await edit(
-								canvas,
-								(board) => agents.reduce((next, { id }) => withLink(next, lead, id, "lead"), board),
+								grid,
+								(board) => agents.reduce((next, { id }) => withLink(next, operator, id, "operator"), board),
 								desk.root,
 							);
 						}
 						return { agents };
 					}),
-				putSchedule: (args, ctx) =>
+				putDaemon: (args, ctx) =>
 					asked(ctx, async ({ root }) => {
-						const id = args.id ?? `schedule-${newId()}`;
+						const id = args.id ?? `daemon-${newId()}`;
 						await edit(
-							canvas,
+							grid,
 							(board) => {
 								if (agentOf(board, args.to) === undefined)
-									throw invalid("args", "relay: that agent is not on the canvas");
-								const before = board.schedules.find((each) => each.id === id);
+									throw invalid("args", "kurowire: that agent is not on the grid");
+								const before = board.daemons.find((each) => each.id === id);
 								const on = args.on ?? before?.on ?? true;
 								const next = nextTime(args.rule, epochNow()) as EpochMs | null;
-								if (on && next === null) throw invalid("args", "relay: that time is past already");
-								const schedule: Schedule = {
+								if (on && next === null) throw invalid("args", "kurowire: that time is past already");
+								const daemon: Daemon = {
 									id,
 									name: args.name,
 									prompt: args.prompt,
@@ -360,51 +360,50 @@ export default defineFacet((host) => {
 								};
 								return {
 									...board,
-									schedules:
+									daemons:
 										before === undefined
-											? [...board.schedules, schedule]
-											: board.schedules.map((each) => (each.id === id ? schedule : each)),
+											? [...board.daemons, daemon]
+											: board.daemons.map((each) => (each.id === id ? daemon : each)),
 								};
 							},
 							root,
 						);
 						return { id };
 					}),
-				removeSchedule: ({ id }, ctx) =>
-					changed(ctx, (board) => ({ ...board, schedules: board.schedules.filter((each) => each.id !== id) })),
-				runSchedule: ({ id }, ctx) =>
+				removeDaemon: ({ id }, ctx) =>
+					changed(ctx, (board) => ({ ...board, daemons: board.daemons.filter((each) => each.id !== id) })),
+				runDaemon: ({ id }, ctx) =>
 					asked(ctx, async ({ root }, _actor, board) => {
-						const schedule = board.schedules.find((each) => each.id === id);
-						if (schedule === undefined) throw invalid("args", "relay: that schedule is gone");
-						await fire(canvas, schedule, { late: false, asked: true }, root);
+						const daemon = board.daemons.find((each) => each.id === id);
+						if (daemon === undefined) throw invalid("args", "kurowire: that daemon is gone");
+						await fire(grid, daemon, { late: false, asked: true }, root);
 						return null;
 					}),
-				cancelHandoff: ({ id }, ctx) =>
+				takeBack: ({ id }, ctx) =>
 					asServer(ctx, async (root) => {
-						const { board } = await boardOf(canvas, root);
-						const found = await store.handoff({ id }, root);
-						if (found === null || found.canvas !== canvas || found.handoff.state !== "open")
-							throw invalid("args", "relay: that handoff is over already");
+						const { board } = await boardOf(grid, root);
+						const found = await store.task({ id }, root);
+						if (found === null || found.grid !== grid || found.task.state !== "open")
+							throw invalid("args", "kurowire: that task is over already");
 						// Whoever gave it may take it back too.
-						if (caller.kind !== "agent" || found.handoff.from !== caller.session)
-							actorOf(board, caller, workspace);
-						const handoff = ended(found.handoff, "cancelled", "It was taken back before it was answered.");
-						await store.putHandoffs({ canvas, handoffs: [handoff], delivered: false }, root);
+						if (caller.kind !== "agent" || found.task.from !== caller.session) actorOf(board, caller, workspace);
+						const task = ended(found.task, "cancelled", "It was taken back before it was answered.");
+						await store.putTasks({ grid, tasks: [task], delivered: false }, root);
 						return null;
 					}),
 
-				adopt: ({ session, name, track, ...at }, ctx) =>
+				adopt: ({ session, name, sector, ...at }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						await ops.adopt(desk, actor, { session, name, track: track ?? MAIN, at: spotOf(at) });
+						await ops.adopt(desk, actor, { session, name, sector: sector ?? CORE, at: spotOf(at) });
 						return null;
 					}),
 				pin: (args, ctx) =>
 					asked(ctx, async ({ root }) => {
 						const id = `pin-${newId()}`;
 						await edit(
-							canvas,
+							grid,
 							(board) =>
-								board.pins.some((pin) => pin.thing === args.thing && pin.track === args.track)
+								board.pins.some((pin) => pin.thing === args.thing && pin.sector === args.sector)
 									? board
 									: { ...board, pins: [...board.pins, { ...args, id }] },
 							root,
@@ -433,26 +432,26 @@ export default defineFacet((host) => {
 					}),
 				setSettings: (change, ctx) =>
 					changed(ctx, (board) => ({ ...board, settings: { ...board.settings, ...change } })),
-				saveBlueprint: ({ name, description, ids }, ctx) =>
+				saveProtocol: ({ name, description, ids }, ctx) =>
 					asked(ctx, async (desk) => {
-						const plan = await ops.blueprintOf(desk, ids, name, description);
+						const plan = await ops.protocolOf(desk, ids, name, description);
 						if (plan.agents.length + plan.notes.length === 0)
-							throw invalid("args", "relay: there is nothing there to save");
+							throw invalid("args", "kurowire: there is nothing there to save");
 						// As the person, through the library itself: who may save there is its own.
 						const thing = library.thing.value;
 						const at = await ctx.get(LibraryKind.contract, {
 							workspace: await asServer(ctx, placeOfPi),
 							thing: thing as never,
 						});
-						if (at.putBlueprint === undefined) throw forbidden("relay: you may not save in the library");
-						await at.putBlueprint(plan, ctx);
+						if (at.putProtocol === undefined) throw forbidden("kurowire: you may not save in the library");
+						await at.putProtocol(plan, ctx);
 						return { id: plan.id };
 					}),
 
-				begin: ({ blueprint, task, call }, ctx) =>
+				begin: ({ protocol, task, call }, ctx) =>
 					asServer(ctx, async (root) => {
 						const session = sessionOfAgent(caller);
-						const { board, place } = await boardOf(canvas, root);
+						const { board, place } = await boardOf(grid, root);
 						// It may do here what it may do in the project itself: make sessions there.
 						const things = await root.get(Things, {});
 						const own = await things.answerOf(
@@ -461,37 +460,31 @@ export default defineFacet((host) => {
 						);
 						if (own?.ticks.includes("make") !== true)
 							throw forbidden(
-								"relay: starting a canvas needs Editor in its project (a person may, on the canvas itself)",
+								"kurowire: starting a grid needs Editor in its project (a person may, on the grid itself)",
 							);
 						if (board.agents.length > 0)
-							throw invalid("args", "relay: that canvas has agents already; its lead takes it from there");
-						const desk: ops.Desk = { canvas, place, keep: connections.value, root };
-						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), lead: null, from: place };
-						const agents = await ops.applyBlueprint(
-							desk,
-							actor,
-							await planNamed(blueprint, root),
-							MAIN,
-							undefined,
-						);
-						const { board: after } = await boardOf(canvas, root);
-						const lead = after.agents.find((agent) => agent.lead) ?? after.agents[0];
-						if (task === undefined || lead === undefined) return { agents, told: "" };
+							throw invalid("args", "kurowire: that grid has agents already; its operator takes it from there");
+						const desk: ops.Desk = { grid, place, keep: connections.value, root };
+						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), operator: null, from: place };
+						const agents = await ops.applyProtocol(desk, actor, await planNamed(protocol, root), CORE, undefined);
+						const { board: after } = await boardOf(grid, root);
+						const operator = after.agents.find((agent) => agent.operator) ?? after.agents[0];
+						if (task === undefined || operator === undefined) return { agents, told: "" };
 						const name =
 							(await things.nameOf({ thing: session as never }, root).catch(() => null)) ?? "Another session";
 						await say(
-							lead.id,
+							operator.id,
 							task,
 							{ kind: "agent", session, name },
-							`relay:begin:${session}:${call}`,
+							`kurowire:begin:${session}:${call}`,
 							"followUp",
 							root,
 						);
-						return { agents, told: lead.name };
+						return { agents, told: operator.name };
 					}),
 				message: ({ to, text, call }, ctx) =>
 					asServer(ctx, async (root) => {
-						const { board } = await boardOf(canvas, root);
+						const { board } = await boardOf(grid, root);
 						const { me, target } = reached(board, sessionOfAgent(caller), to);
 						await withinBound(board, 1, root);
 						const id = `${me.id}:${call}`;
@@ -499,30 +492,30 @@ export default defineFacet((host) => {
 							target.id,
 							text,
 							{ kind: "agent", session: me.id, name: me.name },
-							`relay:message:${id}`,
+							`kurowire:message:${id}`,
 							"steer",
 							root,
 						);
 						await linkedNow(board, me, target.id, root);
-						await show(canvas, { id, kind: "message", from: me.id, to: target.id, text }, root);
+						await show(grid, { id, kind: "message", from: me.id, to: target.id, text }, root);
 						return null;
 					}),
-				handOff: ({ tasks, gather, call }, ctx) =>
+				assign: ({ tasks, gather, call }, ctx) =>
 					asServer(ctx, async (root) => {
-						const { board } = await boardOf(canvas, root);
+						const { board } = await boardOf(grid, root);
 						const from = sessionOfAgent(caller);
 						const targets = tasks.map(({ to }) => reached(board, from, to));
 						await withinBound(board, tasks.length, root);
 						const { me } = targets[0]!;
 						const batch = gather && tasks.length > 1 ? `batch-${newId()}` : null;
 						const at = epochNow();
-						const handoffs = tasks.map(
-							({ to, title, task }, index): Handoff => ({
+						const given = tasks.map(
+							({ to, title, details }, index): Task => ({
 								id: newId(),
 								from: me.id,
 								to,
 								title,
-								task,
+								details,
 								state: "open",
 								result: "",
 								batch,
@@ -533,20 +526,22 @@ export default defineFacet((host) => {
 						);
 						for (const { target } of targets) await linkedNow(board, me, target.id, root);
 						void call;
-						await give(canvas, me, handoffs, root);
-						return { handoffs: handoffs.map(({ id }) => id) };
+						await give(grid, me, given, root);
+						return { tasks: given.map(({ id }) => id) };
 					}),
 				report: ({ text, state, progress }, ctx) =>
 					asServer(ctx, async (root) => {
 						await edit(
-							canvas,
+							grid,
 							(board) => {
 								const me = agentOf(board, sessionOfAgent(caller));
 								if (me === undefined) throw notHere();
 								const report = { text, state, progress: progress ?? null, by: me.name, at: epochNow() };
 								return {
 									...board,
-									tracks: board.tracks.map((track) => (track.id === me.track ? { ...track, report } : track)),
+									sectors: board.sectors.map((sector) =>
+										sector.id === me.sector ? { ...sector, report } : sector,
+									),
 								};
 							},
 							root,
@@ -555,23 +550,23 @@ export default defineFacet((host) => {
 					}),
 				check: ({ id }, ctx) =>
 					asServer(ctx, async (root) => {
-						const { board } = await boardOf(canvas, root);
+						const { board } = await boardOf(grid, root);
 						const { target } = reached(
-							{ ...board, settings: { ...board.settings, paused: false } },
+							{ ...board, settings: { ...board.settings, frozen: false } },
 							sessionOfAgent(caller),
 							id,
 						);
 						const run = await runNow(target.id, root);
 						const said = await saidIn(target.id, ROOT_MAIN, () => true, root);
 						const answer = said.findLast((one) => one.kind === "answer")?.text ?? "";
-						const live = (await store.handoffs.live.page({}, 1_000, root)).items.map(({ handoff }) => handoff);
+						const live = (await store.tasks.live.page({}, 1_000, root)).items.map(({ task }) => task);
 						const waitingOn = waitsOn(
-							live.filter((handoff) => handoff.state === "open"),
+							live.filter((task) => task.state === "open"),
 							target.id,
-						).map((handoff) => agentOf(board, handoff.to)?.name ?? "?");
+						).map((task) => agentOf(board, task.to)?.name ?? "?");
 						return { state: run.state, answer: answer.slice(0, 8_000), waitingOn };
 					}),
-				blueprints: (_args, ctx) =>
+				protocols: (_args, ctx) =>
 					asServer(ctx, async (root) => {
 						const thing = library.thing.value;
 						const at =
@@ -581,7 +576,7 @@ export default defineFacet((host) => {
 										workspace: await placeOfPi(root),
 										thing: thing as never,
 									});
-						const all: readonly Blueprint[] = at?.blueprints?.value ?? BLUEPRINTS;
+						const all: readonly Protocol[] = at?.protocols?.value ?? PROTOCOLS;
 						return all.map(({ id, name, description }) => ({ id, name, description }));
 					}),
 			};
@@ -594,42 +589,42 @@ export default defineFacet((host) => {
 					thing: thing as never,
 				});
 				const roles: readonly Role[] = at.roles?.value ?? ROLES;
-				// What a person saved wins over Relay's own of the same name.
+				// What a person saved wins over Kurowire's own of the same name.
 				return roles.findLast((each) => each.name.toLowerCase() === name.trim().toLowerCase());
 			}
-			/** Refuses `more` messages once the canvas's own hourly bound is reached. */
+			/** Refuses `more` messages once the grid's own hourly bound is reached. */
 			async function withinBound(board: Board, more: number, root: Root): Promise<void> {
 				const { hourly } = board.settings;
 				if (hourly === 0) return;
-				const { items } = await store.traffic.of.page({ canvas }, Math.min(hourly + 1, 1_000), root);
+				const { items } = await store.traffic.of.page({ grid }, Math.min(hourly + 1, 1_000), root);
 				const since = epochNow() - 3_600_000;
-				const sent = items.filter(
-					({ at, kind }) => at > since && (kind === "message" || kind === "handoff"),
-				).length;
+				const sent = items.filter(({ at, kind }) => at > since && (kind === "message" || kind === "task")).length;
 				if (sent + more > hourly)
 					throw forbidden(
-						`relay: this canvas's limit of ${hourly} messages an hour is reached. Stop here and tell the person.`,
+						`kurowire: this grid's limit of ${hourly} messages an hour is reached. Stop here and tell the person.`,
 					);
 			}
-			/** Draws the link a lead makes by reaching someone it had none with. */
+			/** Draws the link an operator makes by reaching someone it had none with. */
 			async function linkedNow(board: Board, me: Agent, to: SessionId, root: Root): Promise<void> {
-				if (!me.lead || deskOf(board, me.id)?.peers.find((peer) => peer.id === to)?.linked !== false) return;
-				await edit(canvas, (now) => withLink(now, me.id, to, "lead"), root);
+				if (!me.operator || deskOf(board, me.id)?.peers.find((peer) => peer.id === to)?.linked !== false) return;
+				await edit(grid, (now) => withLink(now, me.id, to, "operator"), root);
 			}
 		},
 	});
 });
 
-/** Who `caller` is on `board`: a person, or a lead for the person it was made one by; refused for any other agent. */
+/** Who `caller` is on `board`: a person, or an operator for the person it was made one by; refused for any other agent. */
 function actorOf(board: Board, caller: Caller, from: WorkspaceId): ops.Actor {
-	if (caller.kind === "person") return { caller, sponsor: sponsorOf(caller), lead: null, from };
-	const lead = agentOf(board, sessionOfAgent(caller));
-	if (lead === undefined) throw notHere();
-	if (!lead.lead || lead.sponsor === null)
-		throw forbidden("relay: only a lead does this; a person makes an agent one on the canvas");
-	if (board.settings.paused)
-		throw forbidden("relay: a person paused this canvas. Stop here; you are told when it goes on.");
-	return { caller, sponsor: lead.sponsor, lead, from };
+	if (caller.kind === "person") return { caller, sponsor: sponsorOf(caller), operator: null, from };
+	const operator = agentOf(board, sessionOfAgent(caller));
+	if (operator === undefined) throw notHere();
+	if (!operator.operator || operator.sponsor === null)
+		throw forbidden("kurowire: only an operator does this; a person makes an agent one on the grid");
+	if (board.settings.frozen)
+		throw forbidden(
+			"kurowire: a person froze this grid. Stop here: nothing goes out until they unfreeze it, and they will tell you what is next.",
+		);
+	return { caller, sponsor: operator.sponsor, operator, from };
 }
 
 /** Whom `caller` makes things for: itself. */
@@ -639,11 +634,11 @@ function sponsorOf(caller: Caller): Sponsor {
 }
 
 function sessionOfAgent(caller: Caller): SessionId {
-	if (caller.kind !== "agent") throw forbidden("relay: only an agent on the canvas does this");
+	if (caller.kind !== "agent") throw forbidden("kurowire: only an agent on the grid does this");
 	return caller.session;
 }
 
-const notHere = () => forbidden("relay: you are not on this canvas any more");
+const notHere = () => forbidden("kurowire: you are not on this grid any more");
 
 async function placeOfPi(root: Root): Promise<WorkspaceId> {
 	return (await root.get(Things, {})).pi({}, root);

@@ -1,26 +1,26 @@
-// The canvas's camera, snapping and alignment, in canvas units: pure.
+// The grid's camera, snapping and alignment, in grid units: pure.
 
 export type Point = { readonly x: number; readonly y: number };
 export type Box = Point & { readonly w: number; readonly h: number };
 export type Placed = Box & { readonly id: string };
-/** What shows: the canvas point at the view's top left, and the zoom. */
+/** What shows: the grid point at the view's top left, and the zoom. */
 export type Camera = Point & { readonly zoom: number };
 export type Side = "left" | "right" | "top" | "bottom";
 
 export const ZOOM_MIN = 0.1;
 export const ZOOM_MAX = 2;
 
-export const toCanvas = (camera: Camera, at: Point): Point => ({
+export const toGrid = (camera: Camera, at: Point): Point => ({
 	x: camera.x + at.x / camera.zoom,
 	y: camera.y + at.y / camera.zoom,
 });
 
 export const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 
-/** `camera` at `zoom`, the canvas point under `at` staying there. */
+/** `camera` at `zoom`, the grid point under `at` staying there. */
 export function zoomedTo(camera: Camera, zoom: number, at: Point): Camera {
 	const next = clampZoom(zoom);
-	const under = toCanvas(camera, at);
+	const under = toGrid(camera, at);
 	return { x: under.x - at.x / next, y: under.y - at.y / next, zoom: next };
 }
 
@@ -36,7 +36,7 @@ export function boundsOf(boxes: readonly Box[]): Box | undefined {
 	};
 }
 
-/** What the canvas's own controls cover at each edge of the view, in screen pixels: a fit keeps clear of them. */
+/** What the grid's own controls cover at each edge of the view, in screen pixels: a fit keeps clear of them. */
 export type Insets = { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
 
 /** The camera showing `boxes` in a view of `width` by `height`, never closer than `closest`. */

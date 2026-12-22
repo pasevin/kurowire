@@ -1,5 +1,5 @@
-// The controls that float over the canvas: the tools and what can be added, the zoom with a map of the track, and,
-// on a track of its own, its branch with the way to land it.
+// The controls that float over the grid: the tools and what can be added, the zoom with a map of the sector, and,
+// in a sector of its own, its branch with the way to merge it.
 
 import { Button, IconButton, Menu, Popover, Tooltip } from "@earendil-works/elanor-react";
 import {
@@ -22,8 +22,10 @@ import { type PointerEvent, type ReactElement, type ReactNode, useRef } from "re
 import { COMMANDS } from "./commands.ts";
 import type { Role } from "./contract.ts";
 import { boundsOf, centreOf } from "./geometry.ts";
-import styles from "./relay.module.css";
-import { doing, type Tool, useRelay } from "./relay.ts";
+import styles from "./kurowire.module.css";
+import { doing, type Tool, useKurowire } from "./kurowire.ts";
+import { setNeon, useNeon } from "./look.ts";
+import { Keys } from "./menus.tsx";
 import { useBoxes, useCamera, useStatuses } from "./stores.ts";
 
 /** A control with its name and keys on hover. */
@@ -42,7 +44,7 @@ export function Hint({
 			<Tooltip.Trigger render={children} />
 			<Tooltip.Portal>
 				<Tooltip.Positioner>
-					<Tooltip.Popup>
+					<Tooltip.Popup data-kurowire-look="">
 						{label}
 						{of === undefined || keys === null ? null : <kbd className={styles.keys}>{keys}</kbd>}
 					</Tooltip.Popup>
@@ -66,14 +68,15 @@ export function Dock({
 	/** Whether what is selected can be linked. */
 	readonly canLink: boolean;
 }) {
-	const { acts, mayEdit } = useRelay();
+	const { acts, mayEdit } = useKurowire();
+	const neon = useNeon();
 	const press = (name: Tool, label: string, glyph: ReactNode) => (
 		<Hint label={label} of={name}>
 			<IconButton
 				aria-label={label}
 				aria-pressed={tool === name}
 				className={styles.tool}
-				data-relay-tool={name}
+				data-kurowire-tool={name}
 				density="default"
 				onClick={() => onTool(name)}
 			>
@@ -82,16 +85,16 @@ export function Dock({
 		</Hint>
 	);
 	return (
-		<div className={styles.dock} data-relay-solid="" role="toolbar">
+		<div className={styles.dock} data-kurowire-solid="" role="toolbar">
 			{press("select", "Select", <Pointer />)}
 			{press("hand", "Move around", <Hand />)}
 			{mayEdit ? (
 				<>
 					<span className={styles.divider} />
 					<span className={styles.split}>
-						<Hint label="Add agent" of="addAgent">
+						<Hint label="Spawn agent" of="addAgent">
 							<Button
-								data-relay-add-agent=""
+								data-kurowire-add-agent=""
 								hierarchy="primary"
 								iconStart={<AddIcon />}
 								onClick={() => acts.open({ kind: "agent" })}
@@ -102,14 +105,14 @@ export function Dock({
 						<Menu.Root>
 							<Menu.Trigger
 								render={
-									<Button aria-label="Add an agent by role" data-relay-roles="" hierarchy="primary">
+									<Button aria-label="Spawn an agent by role" data-kurowire-roles="" hierarchy="primary">
 										▾
 									</Button>
 								}
 							/>
 							<Menu.Portal>
 								<Menu.Positioner align="end" side="top">
-									<Menu.Popup className={styles.menu}>
+									<Menu.Popup className={styles.menu} data-kurowire-look="">
 										<Menu.Group>
 											<Menu.GroupLabel>By role</Menu.GroupLabel>
 											{roles.map((role) => (
@@ -129,24 +132,29 @@ export function Dock({
 					<Hint label="Add note" of="addNote">
 						<IconButton
 							aria-label="Add note"
-							data-relay-add-note=""
+							data-kurowire-add-note=""
 							density="default"
 							onClick={() => acts.open({ kind: "note" })}
 						>
 							<DescriptionIcon />
 						</IconButton>
 					</Hint>
-					<Hint label="Link what is selected" of="link">
-						<IconButton aria-label="Link what is selected" density="default" disabled={!canLink} onClick={onLink}>
+					<Hint label="Uplink what is selected" of="link">
+						<IconButton
+							aria-label="Uplink what is selected"
+							density="default"
+							disabled={!canLink}
+							onClick={onLink}
+						>
 							<LinkIcon />
 						</IconButton>
 					</Hint>
-					<Hint label="Blueprints" of="blueprints">
+					<Hint label="Protocols" of="protocols">
 						<IconButton
-							aria-label="Blueprints"
-							data-relay-blueprints=""
+							aria-label="Protocols"
+							data-kurowire-protocols=""
 							density="default"
-							onClick={() => acts.open({ kind: "blueprints" })}
+							onClick={() => acts.open({ kind: "protocols" })}
 						>
 							<ViewAgendaIcon />
 						</IconButton>
@@ -154,29 +162,37 @@ export function Dock({
 					<Menu.Root>
 						<Menu.Trigger
 							render={
-								<IconButton aria-label="More" data-relay-more="" density="default">
+								<IconButton aria-label="More" data-kurowire-more="" density="default">
 									<MoreHorizIcon />
 								</IconButton>
 							}
 						/>
 						<Menu.Portal>
 							<Menu.Positioner side="top">
-								<Menu.Popup className={styles.menu}>
+								<Menu.Popup className={styles.menu} data-kurowire-look="">
 									<Menu.Item icon={<LayersIcon />} onClick={() => acts.open({ kind: "existing" })}>
 										Add something already here…
 									</Menu.Item>
 									<Menu.Item
-										data-relay-save-blueprint=""
+										data-kurowire-save-protocol=""
 										icon={<ViewAgendaIcon />}
-										onClick={() => acts.open({ kind: "blueprints", saving: true })}
+										onClick={() => acts.open({ kind: "protocols", saving: true })}
 									>
-										Save as blueprint…
+										Save as protocol…
 									</Menu.Item>
-									<Menu.Item icon={<MonitoringIcon />} onClick={() => acts.open({ kind: "schedules" })}>
-										Schedules…
+									<Menu.Item icon={<MonitoringIcon />} onClick={() => acts.open({ kind: "daemons" })}>
+										Daemons…
+									</Menu.Item>
+									<Menu.Item
+										data-kurowire-neon-toggle=""
+										endAdornment={<Keys of="neon" />}
+										icon={<AutoAwesomeIcon />}
+										onClick={() => setNeon(!neon)}
+									>
+										{neon ? "Neon theme off" : "Neon theme on"}
 									</Menu.Item>
 									<Menu.Item icon={<SettingsIcon />} onClick={() => acts.open({ kind: "settings" })}>
-										Canvas settings…
+										Grid settings…
 									</Menu.Item>
 								</Menu.Popup>
 							</Menu.Positioner>
@@ -198,27 +214,27 @@ export function TopControls({
 	readonly onActivity: () => void;
 	readonly onNext: () => void;
 }) {
-	const relay = useRelay();
-	useStatuses(relay.statuses);
-	const { data, acts, mayEdit } = relay;
-	const tones = data.agents.map((agent) => ({ id: agent.id, tone: doing(relay, agent.id).tone }));
+	const kurowire = useKurowire();
+	useStatuses(kurowire.statuses);
+	const { data, acts, mayEdit } = kurowire;
+	const tones = data.agents.map((agent) => ({ id: agent.id, tone: doing(kurowire, agent.id).tone }));
 	const needs = tones.filter(({ tone }) => tone === "needs" || tone === "failed" || tone === "answered").length;
 	const working = tones.filter(({ tone }) => tone === "working").map(({ id }) => id);
-	const { paused } = data.settings;
+	const { frozen } = data.settings;
 	return (
-		<div className={styles.top} data-relay-solid="">
-			{paused ? (
+		<div className={styles.top} data-kurowire-solid="">
+			{frozen ? (
 				<Button
-					data-relay-resume=""
+					data-kurowire-unfreeze=""
 					hierarchy="primary"
-					onClick={() => void acts.run((edit, ctx) => edit.setSettings({ paused: false }, ctx))}
+					onClick={() => void acts.run((edit, ctx) => edit.setSettings({ frozen: false }, ctx))}
 				>
-					Paused · Resume
+					Frozen · Unfreeze
 				</Button>
 			) : null}
 			{needs > 0 ? (
 				<Hint label="Next agent that needs you" of="nextWaiting">
-					<Button data-relay-next="" hierarchy="secondary" onClick={onNext}>
+					<Button data-kurowire-next="" hierarchy="secondary" onClick={onNext}>
 						{needs} for you
 					</Button>
 				</Hint>
@@ -228,7 +244,7 @@ export function TopControls({
 					<Popover.Trigger
 						render={
 							<Button
-								data-relay-working=""
+								data-kurowire-working=""
 								hierarchy="tertiary"
 								iconStart={<span className={styles.dot} data-tone="working" />}
 							>
@@ -238,22 +254,22 @@ export function TopControls({
 					/>
 					<Popover.Portal>
 						<Popover.Positioner align="end">
-							<Popover.Popup className={styles.stopCard}>
+							<Popover.Popup className={styles.stopCard} data-kurowire-look="">
 								<p>
-									<b>Pause</b> lets agents finish but holds what they send each other. <b>Stop</b> ends every
-									run now.
+									<b>Freeze</b> lets agents finish but holds what they send each other. The <b>kill switch</b>{" "}
+									ends every run now.
 								</p>
 								<div className={styles.actions}>
-									{paused ? null : (
+									{frozen ? null : (
 										<Popover.Close
 											render={
 												<Button
 													hierarchy="secondary"
 													onClick={() =>
-														void acts.run((edit, ctx) => edit.setSettings({ paused: true }, ctx))
+														void acts.run((edit, ctx) => edit.setSettings({ frozen: true }, ctx))
 													}
 												>
-													Pause
+													Freeze
 												</Button>
 											}
 										/>
@@ -266,7 +282,7 @@ export function TopControls({
 												onClick={() => acts.stop(working)}
 												semantic="negative"
 											>
-												Stop all
+												Kill switch
 											</Button>
 										}
 									/>
@@ -279,7 +295,7 @@ export function TopControls({
 			<Hint label="Find an agent" of="findAgent">
 				<IconButton
 					aria-label="Find an agent"
-					data-relay-find=""
+					data-kurowire-find=""
 					density="default"
 					onClick={() => acts.open({ kind: "find" })}
 				>
@@ -290,7 +306,7 @@ export function TopControls({
 				<IconButton
 					aria-label="Activity"
 					aria-pressed={activity}
-					data-relay-activity=""
+					data-kurowire-activity=""
 					density="default"
 					onClick={onActivity}
 				>
@@ -301,25 +317,25 @@ export function TopControls({
 	);
 }
 
-/** Top left, on a track with a branch of its own: how it stands, and its landing. */
-export function TrackBar() {
-	const { data, track: shown, git, acts, mayEdit } = useRelay();
-	const track = data.tracks.find((each) => each.id === shown);
+/** Top left, in a sector with a branch of its own: how it stands, and its merging. */
+export function SectorBar() {
+	const { data, sector: shown, git, acts, mayEdit } = useKurowire();
+	const sector = data.sectors.find((each) => each.id === shown);
 	const state = git.get(shown);
-	if (track === undefined || track.kind !== "worktree" || track.state !== "ready") return null;
+	if (sector === undefined || sector.kind !== "worktree" || sector.state !== "ready") return null;
 	const facts =
 		state === undefined
 			? []
 			: [
 					state.ahead === 0
-						? "nothing to land yet"
-						: `${state.ahead} commit${state.ahead === 1 ? "" : "s"} to land`,
+						? "nothing to merge yet"
+						: `${state.ahead} commit${state.ahead === 1 ? "" : "s"} to merge`,
 					state.dirty === 0 ? "" : `${state.dirty} uncommitted`,
 					state.behind === 0 ? "" : `${state.behind} behind ${state.base}`,
 				].filter((fact) => fact !== "");
 	return (
-		<div className={styles.trackBar} data-relay-solid="" data-relay-track-bar="">
-			<code title={track.folder}>{track.branch}</code>
+		<div className={styles.sectorBar} data-kurowire-solid="" data-kurowire-sector-bar="">
+			<code title={sector.folder}>{sector.branch}</code>
 			<span className={styles.muted}>{facts.join(" · ")}</span>
 			{state === undefined || state.added + state.removed === 0 ? null : (
 				<span className={styles.lineCount}>
@@ -333,31 +349,31 @@ export function TrackBar() {
 			) : null}
 			{mayEdit ? (
 				<Button
-					data-relay-land=""
+					data-kurowire-merge=""
 					density="compact"
 					hierarchy={state !== undefined && state.ahead > 0 ? "primary" : "secondary"}
 					iconStart={<PublishedWithChangesIcon />}
-					onClick={() => acts.open({ kind: "land", track: track.id })}
+					onClick={() => acts.open({ kind: "merge", sector: sector.id })}
 				>
-					Land…
+					Merge…
 				</Button>
 			) : null}
-			{track.problem === "" ? null : <span className={styles.conflict}>{track.problem}</span>}
+			{sector.problem === "" ? null : <span className={styles.conflict}>{sector.problem}</span>}
 		</div>
 	);
 }
 
-/** Bottom right: the zoom, and a map of the track that moves the view. */
+/** Bottom right: the zoom, and a map of the sector that moves the view. */
 export function ZoomControls({ onFit, onTidy }: { readonly onFit: () => void; readonly onTidy: () => void }) {
-	const { camera, mayEdit } = useRelay();
+	const { camera, mayEdit } = useKurowire();
 	const percent = useCamera(camera, ({ value }) => Math.round(value.zoom * 100));
 	return (
-		<div className={styles.zoom} data-relay-solid="">
+		<div className={styles.zoom} data-kurowire-solid="">
 			<Minimap />
 			<div className={styles.zoomRow}>
 				{mayEdit ? (
 					<Hint label="Tidy up" of="tidy">
-						<IconButton aria-label="Tidy up" data-relay-tidy="" onClick={onTidy}>
+						<IconButton aria-label="Tidy up" data-kurowire-tidy="" onClick={onTidy}>
 							<AutoAwesomeIcon />
 						</IconButton>
 					</Hint>
@@ -375,7 +391,7 @@ export function ZoomControls({ onFit, onTidy }: { readonly onFit: () => void; re
 				<Hint label="Zoom to 100%" of="zoomReset">
 					<button
 						className={styles.percent}
-						data-relay-zoom={percent}
+						data-kurowire-zoom={percent}
 						onClick={() => camera.zoomBy(1 / camera.value.zoom)}
 						type="button"
 					>
@@ -392,8 +408,8 @@ export function ZoomControls({ onFit, onTidy }: { readonly onFit: () => void; re
 						+
 					</button>
 				</Hint>
-				<Hint label="Fit the track" of="fit">
-					<button className={styles.percent} data-relay-fit="" onClick={onFit} type="button">
+				<Hint label="Fit the sector" of="fit">
+					<button className={styles.percent} data-kurowire-fit="" onClick={onFit} type="button">
 						Fit
 					</button>
 				</Hint>
@@ -405,8 +421,8 @@ export function ZoomControls({ onFit, onTidy }: { readonly onFit: () => void; re
 const MAP = { w: 188, h: 116 };
 
 function Minimap() {
-	const relay = useRelay();
-	const { boxes, camera, selected, data, statuses } = relay;
+	const kurowire = useKurowire();
+	const { boxes, camera, selected, data, statuses } = kurowire;
 	useBoxes(boxes);
 	useStatuses(statuses);
 	useCamera(camera, ({ value }) => value);
@@ -450,7 +466,7 @@ function Minimap() {
 					{...at(box)}
 					data-pin={agents.has(box.id) ? undefined : ""}
 					data-selected={selected.has(box.id) ? "" : undefined}
-					data-tone={agents.has(box.id) ? doing(relay, box.id).tone : "idle"}
+					data-tone={agents.has(box.id) ? doing(kurowire, box.id).tone : "idle"}
 					key={box.id}
 					rx={1.5}
 				/>

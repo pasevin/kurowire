@@ -1,5 +1,5 @@
-// Tracks on git: a worktree of the project's repository on a branch of its own, made ready to run (what git ignores,
-// dependencies and local settings, is copied along), committed, landed into the project's branch and taken away again.
+// Sectors on git: a worktree of the project's repository on a branch of its own, made ready to run (what git ignores,
+// dependencies and local settings, is copied along), committed, merged into the project's branch and taken away again.
 // Everything runs through `Shell`, a command on the project's machine, so it works wherever the project does and is
 // tested on a repository of the test's own. Nothing here pushes, and nothing is lost without a recovery ref.
 
@@ -15,7 +15,7 @@ export type Shell = (
 
 const SLOW = 10 * 60_000;
 
-/** What a project's own tools write anew: a track builds its own, so two dev servers never share a cache. */
+/** What a project's own tools write anew: a sector builds its own, so two dev servers never share a cache. */
 const BUILT = new Set([
 	".next",
 	".nuxt",
@@ -34,7 +34,7 @@ const BUILT = new Set([
 	"__pycache__",
 ]);
 
-const refused = (words: string) => invalid("args", `relay: ${words}`);
+const refused = (words: string) => invalid("args", `kurowire: ${words}`);
 
 async function git(shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number) {
 	return shell(["git", "-c", "core.quotepath=off", ...args], cwd, timeoutMs === undefined ? {} : { timeoutMs });
@@ -104,7 +104,7 @@ export type Worktree = { readonly folder: string; readonly workdir: string; read
 /** Where a repository's worktrees go: beside it, so no tool walking the project meets them. */
 export function worktreeFolder(root: string, branch: string): string {
 	const cut = root.lastIndexOf("/");
-	return `${root.slice(0, cut)}/.relay/${root.slice(cut + 1)}/${branch.replaceAll("/", "-")}`;
+	return `${root.slice(0, cut)}/.kurowire/${root.slice(cut + 1)}/${branch.replaceAll("/", "-")}`;
 }
 
 /** `branch`, or the first of `branch-2`, `branch-3`… that names neither a branch nor a folder there. */
@@ -177,7 +177,7 @@ async function copier(shell: Shell, root: string) {
 export async function commitAll(shell: Shell, folder: string, message: string): Promise<string> {
 	await must(shell, folder, ["add", "--all"], SLOW);
 	if ((await git(shell, folder, ["diff", "--cached", "--quiet"])).code === 0)
-		throw refused("there is nothing to commit on this track");
+		throw refused("there is nothing to commit in this sector");
 	await must(shell, folder, ["commit", "-m", message], SLOW);
 	return must(shell, folder, ["rev-parse", "--short", "HEAD"]);
 }
@@ -201,7 +201,7 @@ export async function conflictsOf(shell: Shell, root: string, branch: string): P
  * Merges `branch` into the branch checked out in `root`. Refused, changing nothing, with uncommitted work on either
  * side or a conflict; the files are named.
  */
-export async function land(
+export async function merge(
 	shell: Shell,
 	{
 		root,
@@ -212,24 +212,24 @@ export async function land(
 	}: { root: string; folder: string; branch: string; message: string; squash: boolean },
 ): Promise<{ readonly commit: string; readonly into: string }> {
 	const into = await branchIn(shell, root);
-	if (into === "") throw refused("the project has no branch checked out to land in");
+	if (into === "") throw refused("the project has no branch checked out to merge in");
 	const named = (files: readonly { path: string }[]) =>
 		files
 			.slice(0, 5)
 			.map(({ path }) => path)
 			.join(", ") + (files.length > 5 ? ` and ${files.length - 5} more` : "");
 	const here = await changesIn(shell, folder);
-	if (here.length > 0) throw refused(`the track has uncommitted changes (${named(here)}); commit them first`);
+	if (here.length > 0) throw refused(`the sector has uncommitted changes (${named(here)}); commit them first`);
 	const there = await changesIn(shell, root, false);
 	if (there.length > 0)
 		throw refused(`the project has uncommitted changes on ${into} (${named(there)}); commit or stash them first`);
 	const ahead = await must(shell, root, ["rev-list", "--count", `HEAD..${branch}`]);
-	if (ahead === "0") throw refused(`${into} has everything on ${branch} already; there is nothing to land`);
+	if (ahead === "0") throw refused(`${into} has everything on ${branch} already; there is nothing to merge`);
 	const conflicts = await conflictsOf(shell, root, branch);
 	if (conflicts.length > 0)
 		throw refused(
-			`landing would conflict with ${into} in ${named(conflicts.map((path) => ({ path })))}. ` +
-				`Merge ${into} into ${branch} on the track, resolve it there, commit, then land again`,
+			`merging would conflict with ${into} in ${named(conflicts.map((path) => ({ path })))}. ` +
+				`Merge ${into} into ${branch} in the sector, resolve it there, commit, then merge again`,
 		);
 	const merged = squash
 		? await git(shell, root, ["merge", "--squash", branch], SLOW)
@@ -245,7 +245,7 @@ export async function land(
 }
 
 /** What closing a worktree would lose: commits no other branch has, and uncommitted files. */
-export async function unlandedIn(
+export async function unmergedIn(
 	shell: Shell,
 	{ root, folder, branch }: { root: string; folder: string; branch: string },
 ) {
@@ -258,14 +258,14 @@ export async function unlandedIn(
 }
 
 /**
- * Takes a worktree and its branch away. Work that isn't landed is kept under a ref of Relay's own, uncommitted files in
+ * Takes a worktree and its branch away. Work that isn't merged is kept under a ref of Kurowire's own, uncommitted files in
  * a commit of their own: its name, `""` when there was none.
  */
 export async function removeWorktree(
 	shell: Shell,
 	{ root, folder, branch, squashed }: { root: string; folder: string; branch: string; squashed: boolean },
 ): Promise<string> {
-	const { there, commits, files } = await unlandedIn(shell, { root, folder, branch });
+	const { there, commits, files } = await unmergedIn(shell, { root, folder, branch });
 	let recovery = "";
 	if (files.length > 0 || (commits > 0 && !squashed)) {
 		if (files.length > 0) {
@@ -275,19 +275,19 @@ export async function removeWorktree(
 				folder,
 				[
 					"-c",
-					"user.name=Relay",
+					"user.name=Kurowire",
 					"-c",
-					"user.email=relay@localhost",
+					"user.email=kurowire@localhost",
 					"commit",
 					"--no-verify",
 					"-m",
-					"Uncommitted work when the track closed",
+					"Uncommitted work when the sector closed",
 				],
 				SLOW,
 			);
 		}
 		const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
-		recovery = `refs/relay/closed/${branch}-${stamp}`;
+		recovery = `refs/kurowire/closed/${branch}-${stamp}`;
 		await must(shell, root, ["update-ref", recovery, branch]);
 	}
 	if (there) await must(shell, root, ["worktree", "remove", "--force", folder], SLOW);
@@ -299,9 +299,9 @@ export async function removeWorktree(
 /** How the branch in `folder` stands against the one in `root` (`root` itself: only its own changes). */
 export async function stateOf(
 	shell: Shell,
-	{ track, root, folder, branch }: { track: string; root: string; folder: string; branch: string },
+	{ sector, root, folder, branch }: { sector: string; root: string; folder: string; branch: string },
 ): Promise<GitState> {
-	const none = { track, repo: true, base: "", ahead: 0, behind: 0, added: 0, removed: 0, conflicts: [], problem: "" };
+	const none = { sector, repo: true, base: "", ahead: 0, behind: 0, added: 0, removed: 0, conflicts: [], problem: "" };
 	const own = branch === "" || folder === root;
 	const [files, base] = await Promise.all([changesIn(shell, folder), branchIn(shell, root)]);
 	const shown = { dirty: files.length, files: files.slice(0, 200) };

@@ -1,4 +1,4 @@
-// What the canvas's page keeps outside React's tree: the camera, where the cards are while they are dragged, and what
+// What the grid's page keeps outside React's tree: the camera, where the cards are while they are dragged, and what
 // each agent does. A pan writes the world's transform and nothing renders; a drag renders the cards that move and the
 // links; a status, its own card and row.
 
@@ -19,7 +19,7 @@ class Signal {
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The camera of the track shown, kept per canvas and track on this device. */
+/** The camera of the sector shown, kept per grid and sector on this device. */
 export class CameraStore extends Signal {
 	value: Camera = { x: 0, y: 0, zoom: 1 };
 	size = { width: 0, height: 0 };
@@ -86,7 +86,7 @@ export class CameraStore extends Signal {
 		this.tell();
 	}
 
-	/** What of the canvas shows. */
+	/** What of the grid shows. */
 	view(): Box {
 		const { x, y, zoom } = this.value;
 		return { x, y, w: this.size.width / zoom, h: this.size.height / zoom };
@@ -104,7 +104,7 @@ export class CameraStore extends Signal {
 		const key = this.#key;
 		this.#saving = setTimeout(() => {
 			try {
-				localStorage.setItem(`ghost.relay.camera.${key}`, JSON.stringify(next));
+				localStorage.setItem(`ghost.kurowire.camera.${key}`, JSON.stringify(next));
 			} catch {
 				// A full or closed storage only forgets where the view was.
 			}
@@ -114,7 +114,7 @@ export class CameraStore extends Signal {
 
 function stored(key: string): Camera | undefined {
 	try {
-		const value = JSON.parse(localStorage.getItem(`ghost.relay.camera.${key}`) ?? "null") as Camera | null;
+		const value = JSON.parse(localStorage.getItem(`ghost.kurowire.camera.${key}`) ?? "null") as Camera | null;
 		return value !== null && [value.x, value.y, value.zoom].every(Number.isFinite) ? value : undefined;
 	} catch {
 		return undefined;
@@ -128,7 +128,7 @@ export function useCamera<T>(store: CameraStore, pick: (store: CameraStore) => T
 	return useSyncExternalStore(store.subscribe, () => pick(store));
 }
 
-/** Where every card is: as the canvas has it, and over that as the pointer drags it. */
+/** Where every card is: as the grid has it, and over that as the pointer drags it. */
 export class BoxStore extends Signal {
 	#base: ReadonlyMap<string, Placed> = new Map();
 	#over: ReadonlyMap<string, Placed> = new Map();
@@ -154,7 +154,7 @@ export class BoxStore extends Signal {
 		this.#changed();
 	}
 
-	/** Lets go of what was dragged: the canvas has it now, or never will. */
+	/** Lets go of what was dragged: the grid has it now, or never will. */
 	drop(ids?: readonly string[]): void {
 		if (this.#over.size === 0) return;
 		this.#over = ids === undefined ? new Map() : new Map([...this.#over].filter(([id]) => !ids.includes(id)));
@@ -241,7 +241,7 @@ export class StatusStore extends Signal {
 	}
 }
 
-const SEEN = "ghost.relay.seen.";
+const SEEN = "ghost.kurowire.seen.";
 
 /** The newest answer of agent `id` this person saw; one never met before starts seen, so old ones raise nothing. */
 function seenAt(id: string, now: number): number {
@@ -307,13 +307,13 @@ export type Step = {
 	readonly redo: () => Promise<unknown>;
 };
 
-/** What the person did last on the canvas, to take back and do again. */
+/** What the person did last on the grid, to take back and do again. */
 export class UndoStack {
 	#done: (Step & { readonly doing: Promise<boolean> })[] = [];
 	#undone: Step[] = [];
 
 	/**
-	 * Does `step`, there to take back at once: an undo pressed before the canvas has it waits for it. One that is refused
+	 * Does `step`, there to take back at once: an undo pressed before the grid has it waits for it. One that is refused
 	 * is no step.
 	 */
 	async do(step: Step, run: () => Promise<boolean> = async () => Boolean(await step.redo())): Promise<boolean> {

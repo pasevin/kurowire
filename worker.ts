@@ -1,7 +1,7 @@
-// Relay on a session's worker. An agent on a canvas is told its place there (`briefing.ts`) and gets the tools to hand
-// off, message and report; a lead also those to recruit and open tracks, and in scripts everything else a person does on
-// the canvas. Agents name each other by name: the tools find the ids on the agent's own desk. Any other agent can only
-// make an empty canvas.
+// Kurowire on a session's worker. An agent on a grid is told its place there (`briefing.ts`) and gets the tools to
+// assign tasks, message and report; an operator also those to spawn and open sectors, and in scripts everything else a person does on
+// the grid. Agents name each other by name: the tools find the ids on the agent's own desk. Any other agent can only
+// make an empty grid.
 
 import {
 	agentKind,
@@ -37,38 +37,38 @@ import {
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { briefing, TOOLS } from "./briefing.ts";
-import { Brief, CanvasKind, type Desk, GitState, Hue, Name, ReportState, ScheduleRule, Words } from "./contract.ts";
+import { Brief, DaemonRule, type Desk, GitState, GridKind, Hue, Name, ReportState, Words } from "./contract.ts";
 
-type Held = HeldThing<typeof CanvasKind>;
+type Held = HeldThing<typeof GridKind>;
 type Root = Ctx<PiRoamPrincipal>;
-type Use = NonNullable<ReturnType<typeof canvasAt>>;
+type Use = NonNullable<ReturnType<typeof gridAt>>;
 
-const SPACE = agentKind(CanvasKind.name);
-/** The canvas as its agents use it. */
-const canvasAt = (held: Held) => withTicks(held.ref, "use");
-const deskAt = (held: Held): Desk | null => canvasAt(held)?.desk.value ?? null;
+const SPACE = agentKind(GridKind.name);
+/** The grid as its agents use it. */
+const gridAt = (held: Held) => withTicks(held.ref, "use");
+const deskAt = (held: Held): Desk | null => gridAt(held)?.desk.value ?? null;
 
 export default defineFacet((_host, self) => {
-	thingTools(self, CanvasKind, {
-		description: "Relay canvases: several agents side by side, joined by links, on parallel git tracks.",
+	thingTools(self, GridKind, {
+		description: "Kurowire grids: several agents side by side, joined by uplinks, in parallel git sectors.",
 		tools: ({ here }) => [makeTool(here), beginTool()],
 	});
-	thingHarness(self, CanvasKind, (things) => {
-		const uses = things.map(canvasAt).filter((use) => use !== undefined);
+	thingHarness(self, GridKind, (things) => {
+		const uses = things.map(gridAt).filter((use) => use !== undefined);
 		const again = againWhen(
 			uses.map((use) => use.desk),
-			(desk) => (desk === null ? "off" : desk.me.lead ? (desk.leadsLand ? "lands" : "lead") : "on"),
+			(desk) => (desk === null ? "off" : desk.me.operator ? (desk.operatorsMerge ? "merges" : "operator") : "on"),
 		);
-		// The nearest canvas this session is on.
+		// The nearest grid this session is on.
 		const held = things.findLast((each) => deskAt(each) !== null);
 		if (held === undefined) return { again };
 		const desk = deskAt(held)!;
 		return {
 			again,
-			tools: [...sharedTools(held), ...(desk.me.lead ? leadTools(held, desk.leadsLand) : [])],
+			tools: [...sharedTools(held), ...(desk.me.operator ? operatorTools(held, desk.operatorsMerge) : [])],
 			prompt: [
 				{
-					key: "relay",
+					key: "kurowire",
 					render: () => {
 						const now = deskAt(held);
 						return now === null ? undefined : briefing(now, SPACE);
@@ -79,16 +79,16 @@ export default defineFacet((_host, self) => {
 	});
 });
 
-/** A tool's work on the canvas, with the agent's desk as it is now; or the refusal. */
-function onCanvas<T>(
+/** A tool's work on the grid, with the agent's desk as it is now; or the refusal. */
+function onGrid<T>(
 	held: Held,
 	context: Parameters<typeof chord>[1],
 	run: (use: Use, desk: Desk, ctx: Root) => Promise<T>,
 ): Promise<T> {
 	return chord(async (ctx) => {
-		const use = canvasAt(held);
+		const use = gridAt(held);
 		const desk = use?.desk.value ?? null;
-		if (use === undefined || desk === null) throw invalid("args", "relay: you are not on the canvas any more");
+		if (use === undefined || desk === null) throw invalid("args", "kurowire: you are not on the grid any more");
 		return run(use, desk, ctx);
 	}, context);
 }
@@ -101,17 +101,17 @@ const names = (list: readonly { readonly name: string }[]) =>
 function peerNamed(desk: Desk, name: string): SessionId {
 	const peer = desk.peers.find((each) => folded(each.name) === folded(name));
 	if (peer !== undefined) return peer.id;
-	if (folded(name) === folded(desk.me.name)) throw invalid("args", "relay: that is you");
-	throw invalid("args", `relay: you reach no agent named ${name}. You reach: ${names(desk.peers)}`);
+	if (folded(name) === folded(desk.me.name)) throw invalid("args", "kurowire: that is you");
+	throw invalid("args", `kurowire: you reach no agent named ${name}. You reach: ${names(desk.peers)}`);
 }
 
-function trackNamed(desk: Desk, name: string): string {
-	const track = desk.tracks.find(
+function sectorNamed(desk: Desk, name: string): string {
+	const sector = desk.sectors.find(
 		(each) => folded(each.name) === folded(name) || each.branch === name || each.id === name,
 	);
-	if (track === undefined)
-		throw invalid("args", `relay: there is no track named ${name}. There are: ${names(desk.tracks)}`);
-	return track.id;
+	if (sector === undefined)
+		throw invalid("args", `kurowire: there is no sector named ${name}. There are: ${names(desk.sectors)}`);
+	return sector.id;
 }
 
 /** An end of a link by its name: an agent, the calling one, or a note. */
@@ -120,19 +120,19 @@ function endNamed(desk: Desk, name: string): SessionId {
 }
 
 const AgentName = described(Name, "The agent's name, as you were told it.");
-const TrackName = described(str({ min: 1, max: 200 }), "The track's name.");
+const SectorName = described(str({ min: 1, max: 200 }), "The sector's name.");
 
 function makeTool(here: SessionObjects["here"]) {
 	return defineTool({
 		name: "make",
 		description:
-			`Makes an empty canvas in a place that holds sessions, such as a project (${WORKSPACE_FROM}; never a session). ` +
-			`Then start it from a blueprint with begin. Answers \`{ canvas }\`. ${MAKER_NOTE}`,
+			`Makes an empty grid in a place that holds sessions, such as a project (${WORKSPACE_FROM}; never a session). ` +
+			`Then start it from a protocol with begin. Answers \`{ grid }\`. ${MAKER_NOTE}`,
 		parameters: obj({ workspace: WorkspaceId, name: str({ min: 1, max: 200 }) }),
-		structuredOutputSchema: obj({ canvas: str() }),
+		structuredOutputSchema: obj({ grid: str() }),
 		execute: async ({ workspace, name }, _api, context) =>
 			answered({
-				canvas: await chord((ctx) => makeAsAgents(here, workspace, CanvasKind, { name, input: {} }, ctx), context),
+				grid: await chord((ctx) => makeAsAgents(here, workspace, GridKind, { name, input: {} }, ctx), context),
 			}),
 	});
 }
@@ -141,18 +141,18 @@ function beginTool() {
 	return defineTool({
 		name: "begin",
 		description:
-			"Starts an empty canvas (`canvas` from make's answer) from a blueprint, for a project you may make sessions in: its agents, " +
-			`links and notes. \`relay:build-review\` a lead, a builder and a reviewer; \`relay:parallel\` a lead who gives each feature ` +
-			"its own git track; `relay:research` three researchers, an editor and a writer; `relay:bug` a debugger and a tester; or one a " +
-			"person saved. `task` is told to its lead, who takes it from there and reports on the canvas.",
-		parameters: obj({ canvas: str({ min: 1, max: 100 }), blueprint: str({ min: 1, max: 80 }), task: opt(Words) }),
+			"Starts an empty grid (`grid` from make's answer) from a protocol, for a project you may make sessions in: its agents, " +
+			`uplinks and notes. \`kurowire:build-review\` an operator, a builder and a reviewer; \`kurowire:parallel\` an operator who gives each feature ` +
+			"its own git sector; `kurowire:research` three researchers, an editor and a writer; `kurowire:bug` a debugger and a tester; or one a " +
+			"person saved. `task` is told to its operator, who takes it from there and reports on the grid.",
+		parameters: obj({ grid: str({ min: 1, max: 100 }), protocol: str({ min: 1, max: 80 }), task: opt(Words) }),
 		structuredOutputSchema: obj({ agents: arr(obj({ session: str(), name: str() })), told: str() }),
-		execute: async ({ canvas, blueprint, task }, api, context) =>
+		execute: async ({ grid, protocol, task }, api, context) =>
 			answered(
 				await chord(async (ctx) => {
-					const use = await getThingWith(CanvasKind, canvas as never, "use", ctx);
+					const use = await getThingWith(GridKind, grid as never, "use", ctx);
 					const begun = await use.begin(
-						{ blueprint, call: String(api.taskId), ...(task === undefined ? {} : { task }) },
+						{ protocol, call: String(api.taskId), ...(task === undefined ? {} : { task }) },
 						ctx,
 					);
 					return {
@@ -168,11 +168,11 @@ function beginTool() {
 function sharedTools(held: Held): HarnessTool[] {
 	return [
 		defineTool({
-			name: TOOLS.handOff,
+			name: TOOLS.assign,
 			direct: true,
 			scope: "main",
 			description:
-				"Hands work to one or more agents you reach. Answers at once; each agent's final answer comes back to you by itself " +
+				"Assigns work to one or more agents you reach. Answers at once; each agent's final answer comes back to you by itself " +
 				"as a later input, so end your turn after it. They know nothing of your conversation: put in all they need. With " +
 				"several tasks, `gather: true` brings the answers back together once all are there, else each comes as it is done.",
 			parameters: obj({
@@ -180,19 +180,19 @@ function sharedTools(held: Held): HarnessTool[] {
 					obj({
 						to: AgentName,
 						title: described(str({ min: 1, max: 200 }), "The task in a few words, shown to the person."),
-						task: described(Words, "What to do, what is known already, and what the answer should hold."),
+						details: described(Words, "What to do, what is known already, and what the answer should hold."),
 					}),
 					{ min: 1, max: 50 },
 				),
 				gather: opt(bool()),
 			}),
-			structuredOutputSchema: obj({ handoffs: arr(str()) }),
+			structuredOutputSchema: obj({ tasks: arr(str()) }),
 			execute: async ({ tasks, gather }, api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) =>
-						use.handOff(
+					await onGrid(held, context, (use, desk, ctx) =>
+						use.assign(
 							{
-								tasks: tasks.map(({ to, title, task }) => ({ to: peerNamed(desk, to), title, task })),
+								tasks: tasks.map(({ to, title, details }) => ({ to: peerNamed(desk, to), title, details })),
 								gather: gather ?? false,
 								call: String(api.taskId),
 							},
@@ -207,11 +207,11 @@ function sharedTools(held: Held): HarnessTool[] {
 			scope: "main",
 			description:
 				"Tells an agent you reach something it should know now. It reads it at its next step. Nothing comes back: to get an " +
-				`answer, use ${TOOLS.handOff}.`,
+				`answer, use ${TOOLS.assign}.`,
 			parameters: obj({ to: AgentName, message: Words }),
 			structuredOutputSchema: obj({ sentTo: str() }),
 			execute: async ({ to, message }, api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
+				await onGrid(held, context, (use, desk, ctx) =>
 					use.message({ to: peerNamed(desk, to), text: message, call: String(api.taskId) }, ctx),
 				);
 				return answered({ sentTo: to });
@@ -222,7 +222,7 @@ function sharedTools(held: Held): HarnessTool[] {
 			direct: true,
 			scope: "main",
 			description:
-				"Says where the work on your track stands, in one short line the person reads at a glance. `blocked` when you need " +
+				"Says where the work in your sector stands, in one short line the person reads at a glance. `blocked` when you need " +
 				"the person, `review` when it is ready to look at, `done` when nothing is left.",
 			parameters: obj({
 				text: str({ min: 1, max: 160 }),
@@ -231,74 +231,74 @@ function sharedTools(held: Held): HarnessTool[] {
 			}),
 			structuredOutputSchema: obj({}),
 			execute: async (args, _api, context) => {
-				await onCanvas(held, context, (use, _desk, ctx) => use.report(args, ctx));
+				await onGrid(held, context, (use, _desk, ctx) => use.report(args, ctx));
 				return answered({});
 			},
 		}),
 	];
 }
 
-/** A lead's own: two at hand, the rest in scripts. */
-function leadTools(held: Held, lands: boolean): HarnessTool[] {
-	const scripted = (verb: string) => ({ name: agentTool(CanvasKind.name, verb), scope: "main" as const });
+/** An operator's own: two at hand, the rest in scripts. */
+function operatorTools(held: Held, merges: boolean): HarnessTool[] {
+	const scripted = (verb: string) => ({ name: agentTool(GridKind.name, verb), scope: "main" as const });
 	const done = {};
 	return [
 		defineTool({
-			name: TOOLS.recruit,
+			name: TOOLS.spawn,
 			direct: true,
 			scope: "main",
 			description:
-				"Adds an agent to the canvas, linked to you: a session of its own on `track` (yours when left out). With `task` it " +
-				"starts at once, and its answer comes back to you as a handoff's does.",
+				"Spawns an agent on the grid, with an uplink to you: a session of its own in `sector` (yours when left out). With `task` it " +
+				"starts at once, and its answer comes back to you as a task's does.",
 			parameters: obj({
-				name: described(Name, "A name no agent on the canvas has."),
+				name: described(Name, "A name no agent on the grid has."),
 				role: described(
 					str({ max: 60 }),
-					"Lead, Builder, Reviewer, Tester, Researcher, Writer, Designer, Debugger, or one of your own.",
+					"Operator, Builder, Reviewer, Tester, Researcher, Writer, Designer, Debugger, or one of your own.",
 				),
 				brief: opt(described(Brief, "Standing instructions, kept for all its work; left out: the role's own.")),
-				track: opt(TrackName),
-				lead: opt(described(bool(), "Whether it may recruit and open tracks itself.")),
+				sector: opt(SectorName),
+				operator: opt(described(bool(), "Whether it may spawn and open sectors itself.")),
 				task: opt(described(Words, "Its first task, with everything it needs to know.")),
 				title: opt(described(str({ min: 1, max: 200 }), "The task in a few words.")),
 			}),
-			structuredOutputSchema: obj({ name: str(), handoff: str() }),
-			execute: async ({ name, role, brief, track, lead, task, title }, api, context) =>
+			structuredOutputSchema: obj({ name: str(), task: str() }),
+			execute: async ({ name, role, brief, sector, operator, task, title }, api, context) =>
 				answered(
-					await onCanvas(held, context, async (use, desk, ctx) => {
+					await onGrid(held, context, async (use, desk, ctx) => {
 						const { id } = await use.addAgent(
 							{
 								name,
 								role,
 								...(brief === undefined ? {} : { brief }),
-								...(lead === undefined ? {} : { lead }),
-								...(track === undefined ? {} : { track: trackNamed(desk, track) }),
+								...(operator === undefined ? {} : { operator }),
+								...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }),
 							},
 							ctx,
 						);
-						if (task === undefined) return { name, handoff: "" };
-						const { handoffs } = await use.handOff(
+						if (task === undefined) return { name, task: "" };
+						const { tasks } = await use.assign(
 							{
-								tasks: [{ to: id, title: title ?? `${role}'s first task`, task }],
+								tasks: [{ to: id, title: title ?? `${role}'s first task`, details: task }],
 								gather: false,
 								call: String(api.taskId),
 							},
 							ctx,
 						);
-						return { name, handoff: handoffs[0]! };
+						return { name, task: tasks[0]! };
 					}),
 				),
 		}),
 		defineTool({
-			name: TOOLS.openTrack,
+			name: TOOLS.openSector,
 			direct: true,
 			scope: "main",
 			description:
-				"Opens a track: a line of work with its own git branch and worktree, ready to run, so agents there change files " +
-				"without touching anyone else's. Answers once it is ready. Then recruit agents on it.",
+				"Opens a sector: a line of work with its own git branch and worktree, ready to run, so agents there change files " +
+				"without touching anyone else's. Answers once it is ready. Then spawn agents in it.",
 			parameters: obj({
 				name: described(Name, "What the work is, in a few words."),
-				branch: opt(described(str({ min: 1, max: 200 }), "The branch's name; left out: made from the track's.")),
+				branch: opt(described(str({ min: 1, max: 200 }), "The branch's name; left out: made from the sector's.")),
 				from: opt(
 					described(
 						str({ min: 1, max: 200 }),
@@ -310,8 +310,8 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			structuredOutputSchema: obj({ name: str(), branch: str(), folder: str(), problem: str() }),
 			execute: async ({ name, branch, from, sharesFolder }, _api, context) =>
 				answered(
-					await onCanvas(held, context, async (use, _desk, ctx) => {
-						const track = await use.openTrack(
+					await onGrid(held, context, async (use, _desk, ctx) => {
+						const sector = await use.openSector(
 							{
 								name,
 								kind: sharesFolder === true ? "shared" : "worktree",
@@ -320,32 +320,34 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 							},
 							ctx,
 						);
-						return { name: track.name, branch: track.branch, folder: track.workdir, problem: track.problem };
+						return { name: sector.name, branch: sector.branch, folder: sector.workdir, problem: sector.problem };
 					}),
 				),
 		}),
 		defineTool({
 			...scripted("roster"),
 			description:
-				"Lists every agent you reach, with its role, track, team and whether a link joins you, and every track.",
+				"Lists every agent you reach, with its role, sector, cell and whether an uplink joins you, and every sector.",
 			parameters: obj({}),
 			structuredOutputSchema: obj({
-				agents: arr(obj({ name: str(), role: str(), lead: bool(), track: str(), team: str(), linked: bool() })),
-				tracks: arr(obj({ name: str(), branch: str(), state: str(), report: str() })),
+				agents: arr(
+					obj({ name: str(), role: str(), operator: bool(), sector: str(), cell: str(), linked: bool() }),
+				),
+				sectors: arr(obj({ name: str(), branch: str(), state: str(), report: str() })),
 			}),
 			replay: "safe",
 			execute: async (_args, _api, context) =>
 				answered(
-					await onCanvas(held, context, async (_use, { peers, tracks }) => ({
-						agents: peers.map(({ name, role, lead, track, team, linked }) => ({
+					await onGrid(held, context, async (_use, { peers, sectors }) => ({
+						agents: peers.map(({ name, role, operator, sector, cell, linked }) => ({
 							name,
 							role,
-							lead,
-							track,
-							team,
+							operator,
+							sector,
+							cell,
 							linked,
 						})),
-						tracks: tracks.map(({ name, branch, state, report }) => ({ name, branch, state, report })),
+						sectors: sectors.map(({ name, branch, state, report }) => ({ name, branch, state, report })),
 					})),
 				),
 		}),
@@ -353,33 +355,33 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 			...scripted("check"),
 			description:
 				"What an agent does now (`working`, `idle`, `failed`, `stopped`, `new`), whom it waits on, and its newest answer. To see how things " +
-				"stand when the person asks; a handoff's answer comes by itself.",
+				"stand when the person asks; a task's answer comes by itself.",
 			parameters: obj({ agent: AgentName }),
 			structuredOutputSchema: obj({ state: str(), answer: str(), waitingOn: arr(str()) }),
 			replay: "safe",
 			execute: async ({ agent }, _api, context) =>
-				answered(await onCanvas(held, context, (use, desk, ctx) => use.check({ id: peerNamed(desk, agent) }, ctx))),
+				answered(await onGrid(held, context, (use, desk, ctx) => use.check({ id: peerNamed(desk, agent) }, ctx))),
 		}),
 		defineTool({
-			...scripted("link"),
+			...scripted("add_uplink"),
 			description:
-				"Links two agents, so each may hand off to and message the other. A link a person took off stays off.",
+				"Adds an uplink between two agents, so each may assign tasks to and message the other. One a person cut stays cut.",
 			parameters: obj({ a: AgentName, b: AgentName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
+				await onGrid(held, context, (use, desk, ctx) =>
 					use.link({ a: endNamed(desk, a), b: endNamed(desk, b) }, ctx),
 				);
 				return answered(done);
 			},
 		}),
 		defineTool({
-			...scripted("unlink"),
-			description: "Takes the link between two agents off.",
+			...scripted("cut_uplink"),
+			description: "Cuts the uplink between two agents.",
 			parameters: obj({ a: AgentName, b: AgentName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
+				await onGrid(held, context, (use, desk, ctx) =>
 					use.unlink({ a: endNamed(desk, a), b: endNamed(desk, b) }, ctx),
 				);
 				return answered(done);
@@ -388,17 +390,17 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("change_agent"),
 			description:
-				"Changes an agent's name, role, brief or whether it leads: only what you give. It reads the new brief at its next step.",
+				"Changes an agent's name, role, brief or whether it is an operator: only what you give. It reads the new brief at its next step.",
 			parameters: obj({
 				agent: AgentName,
 				name: opt(Name),
 				role: opt(str({ max: 60 })),
 				brief: opt(Brief),
-				lead: opt(bool()),
+				operator: opt(bool()),
 			}),
 			structuredOutputSchema: obj({}),
 			execute: async ({ agent, ...change }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
+				await onGrid(held, context, (use, desk, ctx) =>
 					use.updateAgent({ id: peerNamed(desk, agent), ...change }, ctx),
 				);
 				return answered(done);
@@ -406,12 +408,12 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("move_agent"),
-			description: "Moves an agent to another track: it works in that track's folder from its next step.",
-			parameters: obj({ agent: AgentName, track: TrackName }),
+			description: "Moves an agent to another sector: it works in that sector's folder from its next step.",
+			parameters: obj({ agent: AgentName, sector: SectorName }),
 			structuredOutputSchema: obj({}),
-			execute: async ({ agent, track }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
-					use.moveAgents({ ids: [peerNamed(desk, agent)], track: trackNamed(desk, track) }, ctx),
+			execute: async ({ agent, sector }, _api, context) => {
+				await onGrid(held, context, (use, desk, ctx) =>
+					use.moveAgents({ ids: [peerNamed(desk, agent)], sector: sectorNamed(desk, sector) }, ctx),
 				);
 				return answered(done);
 			},
@@ -419,25 +421,25 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("dismiss"),
 			description:
-				"Takes agents off the canvas and archives their sessions (a person can restore them). Only ones whose work is done.",
+				"Takes agents off the grid and archives their sessions (a person can restore them). Only ones whose work is done.",
 			parameters: obj({ agents: arr(AgentName, { min: 1, max: 100 }) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ agents }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
+				await onGrid(held, context, (use, desk, ctx) =>
 					use.remove({ ids: agents.map((agent) => peerNamed(desk, agent)), archive: true }, ctx),
 				);
 				return answered(done);
 			},
 		}),
 		defineTool({
-			...scripted("make_team"),
+			...scripted("make_cell"),
 			description:
-				"Groups agents of one track into a team: they all reach each other, and a link to the team reaches every one.",
+				"Groups agents of one sector into a cell: they all reach each other, and an uplink to the cell reaches every one.",
 			parameters: obj({ name: Name, members: arr(AgentName, { min: 1, max: 100 }), hue: opt(Hue) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ name, members, hue }, _api, context) => {
-				await onCanvas(held, context, (use, desk, ctx) =>
-					use.makeTeam(
+				await onGrid(held, context, (use, desk, ctx) =>
+					use.makeCell(
 						{ name, members: members.map((each) => endNamed(desk, each)), ...(hue === undefined ? {} : { hue }) },
 						ctx,
 					),
@@ -448,18 +450,18 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("add_note"),
 			description:
-				"Makes a shared note, a Markdown document of the project shown on the canvas and linked to you: a spec, findings, a plan. " +
+				"Makes a shared note, a Markdown document of the project shown on the grid with an uplink to you: a spec, findings, a plan. " +
 				"Answers its `document` id, for the document tools.",
-			parameters: obj({ name: Name, text: opt(str({ max: 200_000 })), track: opt(TrackName) }),
+			parameters: obj({ name: Name, text: opt(str({ max: 200_000 })), sector: opt(SectorName) }),
 			structuredOutputSchema: obj({ document: str() }),
-			execute: async ({ name, text, track }, _api, context) =>
+			execute: async ({ name, text, sector }, _api, context) =>
 				answered(
-					await onCanvas(held, context, async (use, desk, ctx) => {
+					await onGrid(held, context, async (use, desk, ctx) => {
 						const { thing } = await use.addNote(
 							{
 								name,
 								...(text === undefined ? {} : { text }),
-								...(track === undefined ? {} : { track: trackNamed(desk, track) }),
+								...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }),
 							},
 							ctx,
 						);
@@ -470,87 +472,90 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("inspect"),
 			description:
-				"How tracks stand in git: commits ahead of and behind the project's branch, uncommitted files, lines changed, and the " +
-				"files that would conflict if it landed now. Every track, or the one named.",
-			parameters: obj({ track: opt(TrackName) }),
+				"How sectors stand in git: commits ahead of and behind the project's branch, uncommitted files, lines changed, and the " +
+				"files that would conflict if it were merged now. Every sector, or the one named.",
+			parameters: obj({ sector: opt(SectorName) }),
 			structuredOutputSchema: arr(GitState),
 			replay: "safe",
-			execute: async ({ track }, _api, context) =>
+			execute: async ({ sector }, _api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) =>
-						use.inspect(track === undefined ? {} : { tracks: [trackNamed(desk, track)] }, ctx),
+					await onGrid(held, context, (use, desk, ctx) =>
+						use.inspect(sector === undefined ? {} : { sectors: [sectorNamed(desk, sector)] }, ctx),
 					),
 				),
 		}),
 		defineTool({
 			...scripted("commit"),
-			description: "Commits everything uncommitted on a track, for when its agents left work behind.",
-			parameters: obj({ track: TrackName, message: str({ min: 1, max: 5_000 }) }),
+			description: "Commits everything uncommitted in a sector, for when its agents left work behind.",
+			parameters: obj({ sector: SectorName, message: str({ min: 1, max: 5_000 }) }),
 			structuredOutputSchema: obj({ commit: str() }),
-			execute: async ({ track, message }, _api, context) =>
+			execute: async ({ sector, message }, _api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) =>
-						use.commitTrack({ id: trackNamed(desk, track), message }, ctx),
+					await onGrid(held, context, (use, desk, ctx) =>
+						use.commitSector({ id: sectorNamed(desk, sector), message }, ctx),
 					),
 				),
 		}),
 		defineTool({
-			...scripted("close_track"),
+			...scripted("close_sector"),
 			description:
-				"Closes a track: its worktree and branch go, its agents are archived. Refused while it has work that isn't landed, unless " +
+				"Closes a sector: its worktree and branch go, its agents are archived. Refused while it has work that isn't merged, unless " +
 				"`discard: true`; that work is then kept under the git ref answered as `recovery`.",
-			parameters: obj({ track: TrackName, discard: opt(bool()) }),
+			parameters: obj({ sector: SectorName, discard: opt(bool()) }),
 			structuredOutputSchema: obj({ recovery: str() }),
-			execute: async ({ track, discard }, _api, context) =>
+			execute: async ({ sector, discard }, _api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) =>
-						use.closeTrack({ id: trackNamed(desk, track), ...(discard === undefined ? {} : { discard }) }, ctx),
+					await onGrid(held, context, (use, desk, ctx) =>
+						use.closeSector(
+							{ id: sectorNamed(desk, sector), ...(discard === undefined ? {} : { discard }) },
+							ctx,
+						),
 					),
 				),
 		}),
-		...(lands
+		...(merges
 			? [
 					defineTool({
-						...scripted("land_track"),
+						...scripted("merge_sector"),
 						description:
-							"Merges a track into the project's branch. Refused, changing nothing, with uncommitted work or a conflict. " +
-							"`squash`: as one commit; `close`: closes the track after. Never pushes.",
+							"Merges a sector into the project's branch. Refused, changing nothing, with uncommitted work or a conflict. " +
+							"`squash`: as one commit; `close`: closes the sector after. Never pushes.",
 						parameters: obj({
-							track: TrackName,
+							sector: SectorName,
 							message: opt(str({ max: 5_000 })),
 							squash: opt(bool()),
 							close: opt(bool()),
 						}),
 						structuredOutputSchema: obj({ commit: str(), into: str(), closed: bool() }),
-						execute: async ({ track, ...rest }, _api, context) =>
+						execute: async ({ sector, ...rest }, _api, context) =>
 							answered(
-								await onCanvas(held, context, (use, desk, ctx) =>
-									use.landTrack({ id: trackNamed(desk, track), ...rest }, ctx),
+								await onGrid(held, context, (use, desk, ctx) =>
+									use.mergeSector({ id: sectorNamed(desk, sector), ...rest }, ctx),
 								),
 							),
 					}),
 				]
 			: []),
 		defineTool({
-			...scripted("blueprints"),
-			description: "Lists the saved arrangements of agents `apply_blueprint` puts on the canvas.",
+			...scripted("protocols"),
+			description: "Lists the saved arrangements of agents `run_protocol` puts on the grid.",
 			parameters: obj({}),
 			structuredOutputSchema: arr(obj({ id: str(), name: str(), description: str() })),
 			replay: "safe",
 			execute: async (_args, _api, context) =>
-				answered(await onCanvas(held, context, (use, _desk, ctx) => use.blueprints({}, ctx))),
+				answered(await onGrid(held, context, (use, _desk, ctx) => use.protocols({}, ctx))),
 		}),
 		defineTool({
-			...scripted("apply_blueprint"),
+			...scripted("run_protocol"),
 			description:
-				"Puts a blueprint's agents, teams, notes and links on a track (yours when left out), each agent linked to you.",
-			parameters: obj({ blueprint: described(str(), "An `id` from blueprints."), track: opt(TrackName) }),
+				"Puts a protocol's agents, cells, notes and uplinks in a sector (yours when left out), each agent with an uplink to you.",
+			parameters: obj({ protocol: described(str(), "An `id` from protocols."), sector: opt(SectorName) }),
 			structuredOutputSchema: obj({ agents: arr(str()) }),
-			execute: async ({ blueprint, track }, _api, context) =>
+			execute: async ({ protocol, sector }, _api, context) =>
 				answered(
-					await onCanvas(held, context, async (use, desk, ctx) => {
-						const { agents } = await use.applyBlueprint(
-							{ blueprint, ...(track === undefined ? {} : { track: trackNamed(desk, track) }) },
+					await onGrid(held, context, async (use, desk, ctx) => {
+						const { agents } = await use.applyProtocol(
+							{ protocol, ...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }) },
 							ctx,
 						);
 						return { agents: agents.map(({ name }) => name) };
@@ -558,42 +563,42 @@ function leadTools(held: Held, lands: boolean): HarnessTool[] {
 				),
 		}),
 		defineTool({
-			...scripted("schedule"),
+			...scripted("start_daemon"),
 			description:
-				"Sends an agent, or you, a prompt by the clock: `every` so many `minutes`, `weekly` on `days` (0 Sunday to 6 Saturday) `at` " +
+				"Starts a daemon, which sends an agent, or you, a prompt by the clock: `every` so many `minutes`, `weekly` on `days` (0 Sunday to 6 Saturday) `at` " +
 				'"09:00", or `once` `at` a time in milliseconds. Answers its `id`.',
 			parameters: obj({
 				name: Name,
 				prompt: Words,
 				agent: AgentName,
-				rule: ScheduleRule,
+				rule: DaemonRule,
 				skipBusy: opt(described(bool(), "Left out while the agent works (true when not given).")),
 			}),
 			structuredOutputSchema: obj({ id: str() }),
-			execute: async ({ agent, ...schedule }, _api, context) =>
+			execute: async ({ agent, ...daemon }, _api, context) =>
 				answered(
-					await onCanvas(held, context, (use, desk, ctx) =>
-						use.putSchedule({ ...schedule, to: endNamed(desk, agent) }, ctx),
+					await onGrid(held, context, (use, desk, ctx) =>
+						use.putDaemon({ ...daemon, to: endNamed(desk, agent) }, ctx),
 					),
 				),
 		}),
 		defineTool({
-			...scripted("unschedule"),
-			description: "Removes a schedule by the `id` it was made with.",
+			...scripted("end_daemon"),
+			description: "Ends a daemon, by the `id` it was started with.",
 			parameters: obj({ id: str({ min: 1, max: 80 }) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ id }, _api, context) => {
-				await onCanvas(held, context, (use, _desk, ctx) => use.removeSchedule({ id }, ctx));
+				await onGrid(held, context, (use, _desk, ctx) => use.removeDaemon({ id }, ctx));
 				return answered(done);
 			},
 		}),
 		defineTool({
 			...scripted("take_back"),
-			description: "Takes a handoff of yours back before it is answered, by the id it was given with.",
-			parameters: obj({ handoff: str({ min: 1, max: 80 }) }),
+			description: "Takes a task of yours back before it is answered, by the id it was assigned with.",
+			parameters: obj({ task: str({ min: 1, max: 80 }) }),
 			structuredOutputSchema: obj({}),
-			execute: async ({ handoff }, _api, context) => {
-				await onCanvas(held, context, (use, _desk, ctx) => use.cancelHandoff({ id: handoff }, ctx));
+			execute: async ({ task }, _api, context) => {
+				await onGrid(held, context, (use, _desk, ctx) => use.takeBack({ id: task }, ctx));
 				return answered(done);
 			},
 		}),

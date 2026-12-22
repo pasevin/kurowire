@@ -1,30 +1,30 @@
-// The teams: a frame around each one's cards, moving with them. A card dropped in it joins; one dragged out leaves.
+// The cells: a frame around each one's cards, moving with them. A card dropped in it joins; one dragged out leaves.
 
 import { IconButton, Menu } from "@earendil-works/elanor-react";
 import { MoreHorizIcon } from "@earendil-works/pi-roam/v1/web";
 import { useMemo, useState } from "react";
-import type { Agent, Team } from "./contract.ts";
+import type { Agent, Cell } from "./contract.ts";
 import { boundsOf, type Placed } from "./geometry.ts";
-import { TeamItems } from "./menus.tsx";
-import styles from "./relay.module.css";
-import { useRelay } from "./relay.ts";
+import styles from "./kurowire.module.css";
+import { useKurowire } from "./kurowire.ts";
+import { CellItems } from "./menus.tsx";
 import { useBoxes } from "./stores.ts";
 
 /** How far a frame stands off its cards, and its head's height. */
 const PAD = 24;
 const HEAD = 44;
 
-/** Each team's frame, from where its cards are; `without`: cards that don't count (being dragged out). */
-export function teamBoxes(
-	teams: readonly Team[],
+/** Each cell's frame, from where its cards are; `without`: cards that don't count (being dragged out). */
+export function cellBoxes(
+	cells: readonly Cell[],
 	agents: readonly Agent[],
 	boxes: readonly Placed[],
 	without: ReadonlySet<string> = new Set(),
 ): Placed[] {
 	const byId = new Map(boxes.map((box) => [box.id, box]));
-	return teams.flatMap((team) => {
-		const members = agents.filter((agent) => agent.team === team.id);
-		// The whole team on the move takes its frame along.
+	return cells.flatMap((cell) => {
+		const members = agents.filter((agent) => agent.cell === cell.id);
+		// The whole cell on the move takes its frame along.
 		const staying = members.filter((agent) => !without.has(agent.id));
 		const inside = (staying.length === 0 ? members : staying)
 			.map((agent) => byId.get(agent.id))
@@ -33,7 +33,7 @@ export function teamBoxes(
 		if (bounds === undefined) return [];
 		return [
 			{
-				id: team.id,
+				id: cell.id,
 				x: bounds.x - PAD,
 				y: bounds.y - PAD - HEAD,
 				w: bounds.w + PAD * 2,
@@ -43,66 +43,66 @@ export function teamBoxes(
 	});
 }
 
-export function Teams({
+export function Cells({
 	leaving,
 	target,
 }: {
 	readonly leaving: ReadonlySet<string>;
 	readonly target: string | undefined;
 }) {
-	const { data, boxes, track, mayEdit } = useRelay();
+	const { data, boxes, sector, mayEdit } = useKurowire();
 	const version = useBoxes(boxes);
-	const teams = useMemo(() => data.teams.filter((team) => team.track === track), [data.teams, track]);
+	const cells = useMemo(() => data.cells.filter((cell) => cell.sector === sector), [data.cells, sector]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what `boxes` holds.
 	const frames = useMemo(
-		() => teamBoxes(teams, data.agents, boxes.all(), leaving),
-		[teams, data.agents, boxes, version, leaving],
+		() => cellBoxes(cells, data.agents, boxes.all(), leaving),
+		[cells, data.agents, boxes, version, leaving],
 	);
 	return frames.map((frame) => {
-		const team = teams.find((each) => each.id === frame.id)!;
-		const size = data.agents.filter((agent) => agent.team === team.id).length;
+		const cell = cells.find((each) => each.id === frame.id)!;
+		const size = data.agents.filter((agent) => agent.cell === cell.id).length;
 		return (
-			<Frame frame={frame} key={team.id} mayEdit={mayEdit} size={size} target={target === team.id} team={team} />
+			<Frame frame={frame} key={cell.id} mayEdit={mayEdit} size={size} target={target === cell.id} cell={cell} />
 		);
 	});
 }
 
 function Frame({
-	team,
+	cell,
 	frame,
 	size,
 	target,
 	mayEdit,
 }: {
-	readonly team: Team;
+	readonly cell: Cell;
 	readonly frame: Placed;
 	readonly size: number;
 	readonly target: boolean;
 	readonly mayEdit: boolean;
 }) {
-	const { acts } = useRelay();
+	const { acts } = useKurowire();
 	const [naming, setNaming] = useState(false);
 	return (
 		<div
-			className={styles.team}
-			data-hue={team.hue}
-			data-relay-team={team.id}
+			className={styles.cell}
+			data-hue={cell.hue}
+			data-kurowire-cell={cell.id}
 			data-target={target ? "" : undefined}
 			style={{ transform: `translate(${frame.x}px, ${frame.y}px)`, width: frame.w, height: frame.h }}
 		>
-			<header className={styles.teamHead} onPointerDown={(event) => acts.grab({ kind: "team", id: team.id }, event)}>
+			<header className={styles.cellHead} onPointerDown={(event) => acts.grab({ kind: "cell", id: cell.id }, event)}>
 				{naming ? (
 					<input
 						// biome-ignore lint/a11y/noAutofocus: the person asked to rename it.
 						autoFocus
 						className={styles.rename}
-						defaultValue={team.name}
+						defaultValue={cell.name}
 						maxLength={60}
 						onBlur={(event) => {
 							setNaming(false);
 							const name = event.target.value.trim();
-							if (name !== "" && name !== team.name)
-								void acts.run((edit, ctx) => edit.updateTeam({ id: team.id, name }, ctx));
+							if (name !== "" && name !== cell.name)
+								void acts.run((edit, ctx) => edit.updateCell({ id: cell.id, name }, ctx));
 						}}
 						onKeyDown={(event) => {
 							event.stopPropagation();
@@ -113,13 +113,13 @@ function Frame({
 					/>
 				) : (
 					<button
-						className={styles.teamName}
+						className={styles.cellName}
 						disabled={!mayEdit}
 						onDoubleClick={() => setNaming(true)}
 						title={mayEdit ? "Double-click to rename" : undefined}
 						type="button"
 					>
-						{team.name}
+						{cell.name}
 					</button>
 				)}
 				<span className={styles.count}>{size}</span>
@@ -128,16 +128,16 @@ function Frame({
 						<Menu.Root>
 							<Menu.Trigger
 								render={
-									<IconButton aria-label={`${team.name}'s menu`}>
+									<IconButton aria-label={`${cell.name}'s menu`}>
 										<MoreHorizIcon />
 									</IconButton>
 								}
 							/>
 							<Menu.Portal>
 								<Menu.Positioner align="end">
-									<Menu.Popup className={styles.menu}>
+									<Menu.Popup className={styles.menu} data-kurowire-look="">
 										<Menu.Item onClick={() => setNaming(true)}>Rename</Menu.Item>
-										<TeamItems menu={Menu} team={team} />
+										<CellItems menu={Menu} cell={cell} />
 									</Menu.Popup>
 								</Menu.Positioner>
 							</Menu.Portal>

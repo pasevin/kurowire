@@ -1,25 +1,25 @@
-// The library's own page: the roles and blueprints every canvas offers, and the way to delete the ones saved here.
+// The library's own page: the roles and protocols every grid offers, and the way to delete the ones saved here.
 
 import { type ThingViewProps, useAction } from "@earendil-works/pi-roam/v1/web";
 import type { LibraryKind } from "./contract.ts";
 import { Sketch } from "./dialogs.tsx";
-import styles from "./relay.module.css";
+import styles from "./kurowire.module.css";
 
-export const LIBRARY_READ = ["roles", "blueprints"] as const;
+export const LIBRARY_READ = ["roles", "protocols"] as const;
 
 export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeof LIBRARY_READ>) {
-	const { roles, blueprints } = held.data;
+	const { roles, protocols } = held.data;
 	const edit = held.can.edit;
 	const action = useAction(held);
-	const mine = (id: string) => edit !== undefined && !id.startsWith("relay:");
+	const mine = (id: string) => edit !== undefined && !id.startsWith("kurowire:");
 	return (
-		<div className={styles.library}>
+		<div className={styles.library} data-kurowire-library="">
 			<p className={styles.muted}>
-				Every Relay canvas offers these. Save a role from an agent's dialog, and a blueprint from a canvas.
+				Every Kurowire grid offers these. Save a role from an agent's dialog, and a protocol from a grid.
 			</p>
-			<h2>Blueprints</h2>
+			<h2>Protocols</h2>
 			<div className={styles.gallery}>
-				{blueprints.map((plan) => (
+				{protocols.map((plan) => (
 					<article className={styles.plan} key={plan.id}>
 						<div className={styles.planPress}>
 							<Sketch plan={plan} />
@@ -29,7 +29,7 @@ export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeo
 						{mine(plan.id) ? (
 							<button
 								className={styles.textButton}
-								onClick={() => action.run((ctx) => edit!.removeBlueprint({ id: plan.id }, ctx))}
+								onClick={() => action.run((ctx) => edit!.removeProtocol({ id: plan.id }, ctx))}
 								type="button"
 							>
 								Delete
@@ -43,7 +43,7 @@ export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeo
 				{roles.map((role) => (
 					<li key={role.id}>
 						<strong>
-							{role.name} {role.lead ? <span className={styles.lead}>Lead</span> : null}
+							{role.name} {role.operator ? <span className={styles.operator}>Operator</span> : null}
 						</strong>
 						<p className={styles.muted}>{role.brief}</p>
 						{mine(role.id) ? (

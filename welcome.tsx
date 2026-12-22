@@ -1,38 +1,38 @@
-// What an empty track offers: a blueprint to start from, or one agent.
+// What an empty sector offers: a protocol to start from, or one agent.
 
 import { Button } from "@earendil-works/elanor-react";
 import { AddIcon } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
-import { type Blueprint, MAIN } from "./contract.ts";
+import { CORE, type Protocol } from "./contract.ts";
 import { Sketch } from "./dialogs.tsx";
-import styles from "./relay.module.css";
-import { useRelay } from "./relay.ts";
+import styles from "./kurowire.module.css";
+import { useKurowire } from "./kurowire.ts";
 
-export function Welcome({ blueprints }: { readonly blueprints: readonly Blueprint[] }) {
-	const { acts, track, data, mayEdit } = useRelay();
+export function Welcome({ protocols }: { readonly protocols: readonly Protocol[] }) {
+	const { acts, sector, data, mayEdit } = useKurowire();
 	const [applying, setApplying] = useState<string>();
-	const main = track === MAIN;
-	const name = data.tracks.find((each) => each.id === track)?.name ?? "";
-	if (!mayEdit) return <p className={styles.welcome}>There is nothing on this track yet.</p>;
+	const core = sector === CORE;
+	const name = data.sectors.find((each) => each.id === sector)?.name ?? "";
+	if (!mayEdit) return <p className={styles.welcome}>There is nothing in this sector yet.</p>;
 	return (
-		<section className={styles.welcome} data-relay-welcome="">
-			<h2>{main ? "Put your agents to work together" : `${name} is ready for agents`}</h2>
+		<section className={styles.welcome} data-kurowire-welcome="">
+			<h2>{core ? "Put your agents to work together" : `${name} is ready for agents`}</h2>
 			<p>
-				{main
-					? "Each card is a live agent. Link two and they can hand work to each other; its answer comes back by itself."
-					: "What you add here works on this track's own branch and folder. Agents on other tracks can still be linked to it."}
+				{core
+					? "Each card is a live agent. Uplink two and they can give each other tasks; the answer comes back by itself."
+					: "What you add here works in this sector's own branch and folder. Agents in other sectors can still have uplinks to it."}
 			</p>
 			<div className={styles.starters}>
-				{blueprints.slice(0, 4).map((plan) => (
+				{protocols.slice(0, 4).map((plan) => (
 					<button
 						className={styles.planPress}
-						data-relay-start={plan.name}
+						data-kurowire-start={plan.name}
 						disabled={applying !== undefined}
 						key={plan.id}
 						onClick={() => {
 							setApplying(plan.id);
 							void acts
-								.run((edit, ctx) => edit.applyBlueprint({ blueprint: plan.id, track }, ctx))
+								.run((edit, ctx) => edit.applyProtocol({ protocol: plan.id, sector }, ctx))
 								.then(() => {
 									setApplying(undefined);
 									acts.fit();
@@ -47,7 +47,7 @@ export function Welcome({ blueprints }: { readonly blueprints: readonly Blueprin
 				))}
 			</div>
 			<Button hierarchy="secondary" iconStart={<AddIcon />} onClick={() => acts.open({ kind: "agent" })}>
-				Or add a single agent
+				Or spawn a single agent
 			</Button>
 		</section>
 	);

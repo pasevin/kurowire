@@ -1,4 +1,4 @@
-// The tracks, down the canvas's side: each with where its work stands, who is on it and how its branch does. A press
+// The sectors, down the grid's side: each with where its work stands, who is on it and how its branch does. A press
 // shows one; a card dropped on one moves there, and a link held over one goes on there.
 
 import { Button, IconButton, Menu } from "@earendil-works/elanor-react";
@@ -14,10 +14,10 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import { StatusDot } from "./cards.tsx";
-import type { GitState, Track } from "./contract.ts";
+import type { GitState, Sector } from "./contract.ts";
+import styles from "./kurowire.module.css";
+import { doing, useKurowire } from "./kurowire.ts";
 import { Keys } from "./menus.tsx";
-import styles from "./relay.module.css";
-import { doing, useRelay } from "./relay.ts";
 import { useStatuses } from "./stores.ts";
 
 const STATE_WORDS = { working: "Working", blocked: "Blocked", review: "Ready to review", done: "Done" } as const;
@@ -29,45 +29,45 @@ export function Rail({
 }: {
 	readonly folded: boolean;
 	readonly onFold: () => void;
-	/** The track a drag is over. */
+	/** The sector a drag is over. */
 	readonly over: string | undefined;
 }) {
-	const { data, acts, mayEdit } = useRelay();
+	const { data, acts, mayEdit } = useKurowire();
 	return (
-		<nav aria-label="Tracks" className={styles.rail} data-folded={folded ? "" : undefined} data-relay-rail="">
+		<nav aria-label="Sectors" className={styles.rail} data-folded={folded ? "" : undefined} data-kurowire-rail="">
 			<header className={styles.railHead}>
-				{folded ? null : <h2>Tracks</h2>}
+				{folded ? null : <h2>Sectors</h2>}
 				<IconButton
 					aria-expanded={!folded}
-					aria-label={folded ? "Show the tracks" : "Fold the tracks"}
+					aria-label={folded ? "Show the sectors" : "Fold the sectors"}
 					onClick={onFold}
 				>
 					<DockToRightIcon />
 				</IconButton>
 			</header>
-			<ul className={styles.tracks}>
-				{data.tracks.map((track) => (
-					<TrackRow folded={folded} key={track.id} over={over === track.id} track={track} />
+			<ul className={styles.sectors}>
+				{data.sectors.map((sector) => (
+					<SectorRow folded={folded} key={sector.id} over={over === sector.id} sector={sector} />
 				))}
 			</ul>
 			{mayEdit ? (
 				folded ? (
 					<IconButton
-						aria-label="New track"
-						className={styles.newTrack}
-						onClick={() => acts.open({ kind: "track" })}
+						aria-label="New sector"
+						className={styles.newSector}
+						onClick={() => acts.open({ kind: "sector" })}
 					>
 						<AddIcon />
 					</IconButton>
 				) : (
 					<Button
-						className={styles.newTrack}
-						data-relay-new-track=""
+						className={styles.newSector}
+						data-kurowire-new-sector=""
 						hierarchy="tertiary"
 						iconStart={<AddIcon />}
-						onClick={() => acts.open({ kind: "track" })}
+						onClick={() => acts.open({ kind: "sector" })}
 					>
-						New track <Keys of="openTrack" />
+						New sector <Keys of="openSector" />
 					</Button>
 				)
 			) : null}
@@ -75,67 +75,67 @@ export function Rail({
 	);
 }
 
-function TrackRow({
-	track,
+function SectorRow({
+	sector,
 	folded,
 	over,
 }: {
-	readonly track: Track;
+	readonly sector: Sector;
 	readonly folded: boolean;
 	readonly over: boolean;
 }) {
-	const relay = useRelay();
-	useStatuses(relay.statuses);
-	const { data, acts, git, mayEdit } = relay;
+	const kurowire = useKurowire();
+	useStatuses(kurowire.statuses);
+	const { data, acts, git, mayEdit } = kurowire;
 	const [naming, setNaming] = useState(false);
-	const agents = data.agents.filter((agent) => agent.track === track.id);
-	const tones = agents.map((agent) => ({ agent, ...doing(relay, agent.id) }));
+	const agents = data.agents.filter((agent) => agent.sector === sector.id);
+	const tones = agents.map((agent) => ({ agent, ...doing(kurowire, agent.id) }));
 	const needs = tones.filter(({ tone }) => tone === "needs" || tone === "failed").length;
 	const fresh = tones.filter(({ tone }) => tone === "answered").length;
-	const shown = relay.track === track.id;
-	const state = git.get(track.id);
-	const { report } = track;
+	const shown = kurowire.sector === sector.id;
+	const state = git.get(sector.id);
+	const { report } = sector;
 	// What it said while it worked says little once nobody does.
 	const old = report?.state === "working" && !tones.some(({ tone }) => tone === "working" || tone === "waiting");
 	const rename = (name: string) => {
 		setNaming(false);
-		if (name !== "" && name !== track.name)
-			void acts.run((edit, ctx) => edit.updateTrack({ id: track.id, name }, ctx));
+		if (name !== "" && name !== sector.name)
+			void acts.run((edit, ctx) => edit.updateSector({ id: sector.id, name }, ctx));
 	};
 	return (
 		<li
-			className={styles.track}
-			data-hue={track.hue}
+			className={styles.sector}
+			data-hue={sector.hue}
 			data-over={over ? "" : undefined}
-			data-relay-to-track={track.id}
+			data-kurowire-to-sector={sector.id}
 			data-shown={shown ? "" : undefined}
-			data-state={track.state}
+			data-state={sector.state}
 		>
 			<button
 				aria-current={shown ? "true" : undefined}
-				className={styles.trackPress}
-				data-relay-show-track={track.name}
-				onClick={() => acts.show(track.id)}
-				onDoubleClick={() => mayEdit && track.kind !== "main" && setNaming(true)}
-				title={folded ? track.name : undefined}
+				className={styles.sectorPress}
+				data-kurowire-show-sector={sector.name}
+				onClick={() => acts.show(sector.id)}
+				onDoubleClick={() => mayEdit && sector.kind !== "core" && setNaming(true)}
+				title={folded ? sector.name : undefined}
 				type="button"
 			>
-				<span className={styles.trackIcon}>{track.kind === "main" ? <HomeIcon /> : <CallSplitIcon />}</span>
+				<span className={styles.sectorIcon}>{sector.kind === "core" ? <HomeIcon /> : <CallSplitIcon />}</span>
 				{folded ? (
 					needs + fresh > 0 ? (
 						<StatusDot tone={needs > 0 ? "needs" : "answered"} />
 					) : null
 				) : (
-					<span className={styles.trackWords}>
-						<span className={styles.trackName}>
-							{naming ? null : track.name}
+					<span className={styles.sectorWords}>
+						<span className={styles.sectorName}>
+							{naming ? null : sector.name}
 							{needs > 0 ? (
 								<b data-tone="needs">{needs}</b>
 							) : fresh > 0 ? (
 								<b data-tone="answered">{fresh}</b>
 							) : null}
 						</span>
-						{track.state === "ready" ? (
+						{sector.state === "ready" ? (
 							report === null ? null : (
 								<span
 									className={styles.report}
@@ -148,7 +148,7 @@ function TrackRow({
 							)
 						) : (
 							<span className={styles.report}>
-								{track.state === "preparing" ? "Preparing its folder…" : "Closing…"}
+								{sector.state === "preparing" ? "Preparing its folder…" : "Closing…"}
 							</span>
 						)}
 						{report?.progress == null || old ? null : (
@@ -156,7 +156,7 @@ function TrackRow({
 								<span style={{ inlineSize: `${Math.round(report.progress * 100)}%` }} />
 							</span>
 						)}
-						<span className={styles.trackFoot}>
+						<span className={styles.sectorFoot}>
 							<span className={styles.dots}>
 								{tones.slice(0, 12).map(({ agent, tone, words }) => (
 									<span
@@ -168,7 +168,7 @@ function TrackRow({
 								))}
 								{agents.length === 0 ? <span className={styles.muted}>No agents</span> : null}
 							</span>
-							<GitLine state={state} track={track} />
+							<GitLine state={state} sector={sector} />
 						</span>
 					</span>
 				)}
@@ -177,8 +177,8 @@ function TrackRow({
 				<input
 					// biome-ignore lint/a11y/noAutofocus: the person asked to rename it.
 					autoFocus
-					className={styles.renameTrack}
-					defaultValue={track.name}
+					className={styles.renameSector}
+					defaultValue={sector.name}
 					maxLength={60}
 					onBlur={(event) => rename(event.target.value.trim())}
 					onKeyDown={(event) => {
@@ -188,36 +188,36 @@ function TrackRow({
 					}}
 				/>
 			) : null}
-			{folded || !mayEdit || track.kind === "main" || track.state !== "ready" ? null : (
-				<div className={styles.trackMenu}>
+			{folded || !mayEdit || sector.kind === "core" || sector.state !== "ready" ? null : (
+				<div className={styles.sectorMenu}>
 					<Menu.Root>
 						<Menu.Trigger
 							render={
-								<IconButton aria-label={`${track.name}'s menu`} data-relay-track-menu={track.name}>
+								<IconButton aria-label={`${sector.name}'s menu`} data-kurowire-sector-menu={sector.name}>
 									<MoreHorizIcon />
 								</IconButton>
 							}
 						/>
 						<Menu.Portal>
 							<Menu.Positioner align="start">
-								<Menu.Popup className={styles.menu}>
+								<Menu.Popup className={styles.menu} data-kurowire-look="">
 									<Menu.Item icon={<EditIcon />} onClick={() => setNaming(true)}>
 										Rename
 									</Menu.Item>
-									{track.kind === "worktree" ? (
+									{sector.kind === "worktree" ? (
 										<Menu.Item
 											icon={<PublishedWithChangesIcon />}
-											onClick={() => acts.open({ kind: "land", track: track.id })}
+											onClick={() => acts.open({ kind: "merge", sector: sector.id })}
 										>
-											Land…
+											Merge…
 										</Menu.Item>
 									) : null}
 									<Menu.Separator />
 									<Menu.Item
 										icon={<CloseIcon />}
-										onClick={() => acts.open({ kind: "close", track: track.id })}
+										onClick={() => acts.open({ kind: "close", sector: sector.id })}
 									>
-										Close track…
+										Close sector…
 									</Menu.Item>
 								</Menu.Popup>
 							</Menu.Positioner>
@@ -229,10 +229,10 @@ function TrackRow({
 	);
 }
 
-function GitLine({ state, track }: { readonly state: GitState | undefined; readonly track: Track }) {
+function GitLine({ state, sector }: { readonly state: GitState | undefined; readonly sector: Sector }) {
 	if (state === undefined || !state.repo) return null;
 	const parts = [
-		state.ahead > 0 ? { text: `↑${state.ahead}`, title: `${state.ahead} commits to land` } : undefined,
+		state.ahead > 0 ? { text: `↑${state.ahead}`, title: `${state.ahead} commits to merge` } : undefined,
 		state.behind > 0
 			? { text: `↓${state.behind}`, title: `${state.behind} commits behind ${state.base}` }
 			: undefined,
@@ -241,7 +241,7 @@ function GitLine({ state, track }: { readonly state: GitState | undefined; reado
 	return (
 		<span className={styles.gitLine} data-conflict={state.conflicts.length > 0 ? "" : undefined}>
 			{parts.length === 0
-				? track.kind === "main"
+				? sector.kind === "core"
 					? state.branch
 					: "up to date"
 				: parts.map(({ text, title }) => (

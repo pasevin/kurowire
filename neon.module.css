@@ -1,0 +1,124 @@
+/* The neon theme: a dark grid, sharp edges, uplinks that glow while work goes over them. It names Elanor's tokens anew,
+   so what the grid hosts (conversations, composers, notes) wears it too; the rest is in `kurowire.module.css`, under
+   the same attribute. Tokens made from others are named each: they were worked out at the page's root already. */
+
+:root[data-kurowire-neon] [data-kurowire-look] {
+	color-scheme: dark;
+
+	--semantic-color-background-canvas: #05070b;
+	--semantic-color-background-surface: #0a0f17;
+	--semantic-color-background-activity: rgb(53 220 255 / 5%);
+	--semantic-color-background-skeleton: #16202e;
+	--semantic-color-background-media: #000;
+
+	--semantic-color-background-fill-secondary: #111a26;
+	--semantic-color-background-fill-secondary-hover: #162231;
+	--semantic-color-background-fill-secondary-active: #1c2b3d;
+	--semantic-color-background-fill-secondary-information: #0c2a36;
+	--semantic-color-background-fill-secondary-information-hover: #103544;
+	--semantic-color-background-fill-secondary-information-active: #144254;
+	--semantic-color-background-fill-secondary-negative: #33101b;
+	--semantic-color-background-fill-secondary-negative-hover: #431524;
+	--semantic-color-background-fill-secondary-negative-active: #541b2e;
+	--semantic-color-background-fill-secondary-positive: #0b2c20;
+	--semantic-color-background-fill-secondary-warning: #33240a;
+
+	--semantic-color-background-fill-primary: #35dcff;
+	--semantic-color-background-fill-primary-hover: #7be9ff;
+	--semantic-color-background-fill-primary-active: #1fb9da;
+	--semantic-color-background-fill-primary-information: #35dcff;
+	--semantic-color-background-fill-primary-information-hover: #7be9ff;
+	--semantic-color-background-fill-primary-information-active: #1fb9da;
+	--semantic-color-background-fill-primary-negative: #ff4365;
+	--semantic-color-background-fill-primary-negative-hover: #ff7189;
+	--semantic-color-background-fill-primary-negative-active: #d92c4d;
+	--semantic-color-background-fill-primary-neutral: #90a5ba;
+	--semantic-color-background-fill-primary-positive: #37f5a0;
+	--semantic-color-background-fill-primary-warning: #ffb62e;
+
+	--semantic-color-background-fill-ghost: transparent;
+	--semantic-color-background-fill-ghost-hover: rgb(53 220 255 / 10%);
+	--semantic-color-background-fill-ghost-active: rgb(53 220 255 / 18%);
+	--semantic-color-background-fill-ghost-information-hover: rgb(53 220 255 / 10%);
+	--semantic-color-background-fill-ghost-information-active: rgb(53 220 255 / 18%);
+	--semantic-color-background-fill-ghost-negative-hover: rgb(255 67 101 / 12%);
+	--semantic-color-background-fill-ghost-negative-active: rgb(255 67 101 / 20%);
+	--semantic-color-background-fill-ghost-neutral-hover: rgb(190 220 245 / 9%);
+	--semantic-color-background-fill-ghost-neutral-active: rgb(190 220 245 / 16%);
+
+	--semantic-color-background-fill-selected: #35dcff;
+	--semantic-color-background-fill-selected-hover: #7be9ff;
+	--semantic-color-background-fill-selected-active: #1fb9da;
+	--semantic-color-background-fill-inverse: #dcecf7;
+	--semantic-color-background-fill-inverse-hover: #fff;
+	--semantic-color-background-fill-inverse-active: #b9cddc;
+	--semantic-color-background-switch: #2c3d50;
+	--semantic-color-background-switch-knob: #05070b;
+	--semantic-color-background-switch-selected: #35dcff;
+	--semantic-color-background-checkbox-hover: rgb(190 220 245 / 9%);
+	--semantic-color-background-checkbox-selected: #35dcff;
+	--semantic-color-background-radio-hover: rgb(190 220 245 / 9%);
+	--semantic-color-background-radio-selected: #35dcff;
+
+	--semantic-color-border-primary: #43586f;
+	--semantic-color-border-secondary: #1b2838;
+	--semantic-color-border-edge: rgb(150 200 235 / 14%);
+	--semantic-color-border-information: #35dcff;
+	--semantic-color-border-negative: #ff4365;
+	--semantic-color-border-positive: #37f5a0;
+	--semantic-color-border-warning: #ffb62e;
+	--semantic-color-focus-ring: #35dcff;
+	--semantic-color-focus-halo: rgb(53 220 255 / 30%);
+
+	--semantic-color-text-primary: #dcecf7;
+	--semantic-color-text-secondary: #8298ad;
+	--semantic-color-text-information: #35dcff;
+	--semantic-color-text-link: #35dcff;
+	--semantic-color-text-negative: #ff6680;
+	--semantic-color-text-positive: #37f5a0;
+	--semantic-color-text-warning: #ffb62e;
+	--semantic-color-text-on-inverse-fill: #05070b;
+	--semantic-color-text-on-primary-fill: #031218;
+	--semantic-color-text-on-secondary-fill: #b7c9d9;
+	--semantic-color-text-on-secondary-fill-information: #7be9ff;
+	--semantic-color-text-on-secondary-fill-negative: #ff8fa2;
+	--semantic-color-text-on-secondary-fill-positive: #37f5a0;
+	--semantic-color-text-on-secondary-fill-warning: #ffb62e;
+
+	--semantic-color-icon-primary: #dcecf7;
+	--semantic-color-icon-secondary: #8298ad;
+	--semantic-color-icon-information: #35dcff;
+	--semantic-color-icon-link: #35dcff;
+	--semantic-color-icon-negative: #ff6680;
+	--semantic-color-icon-positive: #37f5a0;
+	--semantic-color-icon-warning: #ffb62e;
+	--semantic-color-icon-on-primary-fill: #031218;
+	--semantic-color-icon-on-secondary-fill: #b7c9d9;
+	--semantic-color-icon-on-inverse-fill: #05070b;
+	--semantic-color-icon-on-selected-fill: #031218;
+	--semantic-color-icon-checkbox-indicator: #031218;
+	--semantic-color-icon-radio-indicator: #031218;
+
+	--semantic-color-text-code: #c4d8e8;
+	--semantic-color-text-code-comment: #6f869c;
+	--semantic-color-text-code-function: #ffc65c;
+	--semantic-color-text-code-keyword: #35dcff;
+	--semantic-color-text-code-number: #37f5a0;
+	--semantic-color-text-code-punctuation: #7f95aa;
+	--semantic-color-text-code-string: #ff8fa2;
+	--semantic-color-text-code-type: #b79bff;
+	--semantic-color-text-code-variable: #9fd2ff;
+
+	--semantic-color-text-message-sender-1: #58b7ff;
+	--semantic-color-text-message-sender-2: #ff5f7e;
+	--semantic-color-text-message-sender-3: #3df2a2;
+	--semantic-color-text-message-sender-4: #b18cff;
+	--semantic-color-text-message-sender-5: #2ae8dc;
+	--semantic-color-text-message-sender-6: #ffbf47;
+
+	--semantic-dimension-radius-small: 1px;
+	--semantic-dimension-radius-default: 2px;
+	--semantic-dimension-radius-medium: 2px;
+	--semantic-dimension-radius-large: 3px;
+	--semantic-shadow-popup: 0 0 0 1px rgb(53 220 255 / 22%), 0 12px 40px rgb(0 0 0 / 70%);
+}

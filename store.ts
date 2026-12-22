@@ -1,6 +1,6 @@
-// Relay's rows on the server: a canvas's board, one row each, and every canvas's handoffs and traffic, which the engine
-// reads across canvases. A board is written whole over the revision it was read at (`edit`), so two changes at once
-// both hold. Nothing here checks a caller: the canvas's methods do.
+// Kurowire's rows on the server: a grid's board, one row each, and every grid's tasks and traffic, which the engine
+// reads across grids. A board is written whole over the revision it was read at (`edit`), so two changes at once
+// both hold. Nothing here checks a caller: the grid's methods do.
 
 import {
 	arr,
@@ -24,93 +24,93 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Board, emptyBoard } from "./board.ts";
-import { Handoff, Traffic } from "./contract.ts";
-import { relayPlugin } from "./plugin.ts";
+import { Task, Traffic } from "./contract.ts";
+import { kurowirePlugin } from "./plugin.ts";
 
-/** How much of a canvas's past its page shows. */
+/** How much of a grid's past its page shows. */
 export const TRAFFIC_SHOWN = 200;
-export const HANDOFFS_SHOWN = 200;
+export const TASKS_SHOWN = 200;
 
-const BoardRow = obj({ canvas: ThingId, place: WorkspaceId, revision: int(), board: Board });
-const HandoffRow = obj({ canvas: ThingId, delivered: bool(), handoff: Handoff });
+const BoardRow = obj({ grid: ThingId, place: WorkspaceId, revision: int(), board: Board });
+const TaskRow = obj({ grid: ThingId, delivered: bool(), task: Task });
 
-const Boards = relayPlugin.table("boards", {
+const Boards = kurowirePlugin.table("boards", {
 	version: 1,
-	columns: { canvas: ThingId, place: WorkspaceId, revision: int(), board: json(Board, { version: 1 }) },
-	key: ["canvas"],
+	columns: { grid: ThingId, place: WorkspaceId, revision: int(), board: json(Board, { version: 1 }) },
+	key: ["grid"],
 });
 
 /** `live`: open, or ended with its answer not brought back yet. */
-const Handoffs = relayPlugin.table("handoffs", {
+const Tasks = kurowirePlugin.table("tasks", {
 	version: 1,
 	columns: {
 		id: str(),
-		canvas: ThingId,
+		grid: ThingId,
 		live: bool(),
 		at: EpochMs,
 		delivered: bool(),
-		handoff: json(Handoff, { version: 1 }),
+		task: json(Task, { version: 1 }),
 	},
 	key: ["id"],
-	indexes: { by_live: ["live", "at"], by_canvas: ["canvas", "at"] },
+	indexes: { by_live: ["live", "at"], by_grid: ["grid", "at"] },
 });
 
-const Traffics = relayPlugin.table("traffic", {
+const Traffics = kurowirePlugin.table("traffic", {
 	version: 1,
-	columns: { id: str(), canvas: ThingId, at: EpochMs, traffic: json(Traffic, { version: 1 }) },
+	columns: { id: str(), grid: ThingId, at: EpochMs, traffic: json(Traffic, { version: 1 }) },
 	key: ["id"],
-	indexes: { by_canvas: ["canvas", "at"] },
+	indexes: { by_grid: ["grid", "at"] },
 });
 
-export const RelayStore = relayPlugin.local("store", {
+export const KurowireStore = kurowirePlugin.local("store", {
 	version: 1,
 	params: {},
 	members: {
-		boards: queries(BoardRow, { one: obj({ canvas: ThingId }), all: obj({}) }),
-		handoffs: queries(HandoffRow, { live: obj({}), of: obj({ canvas: ThingId }) }),
-		traffic: queries(Traffic, { of: obj({ canvas: ThingId }) }),
-		start: method(obj({ canvas: ThingId, place: WorkspaceId, at: EpochMs })),
-		read: method(obj({ canvas: ThingId }), union([BoardRow, nul()])),
+		boards: queries(BoardRow, { one: obj({ grid: ThingId }), all: obj({}) }),
+		tasks: queries(TaskRow, { live: obj({}), of: obj({ grid: ThingId }) }),
+		traffic: queries(Traffic, { of: obj({ grid: ThingId }) }),
+		start: method(obj({ grid: ThingId, place: WorkspaceId, at: EpochMs })),
+		read: method(obj({ grid: ThingId }), union([BoardRow, nul()])),
 		/** Writes `board` over revision `revision`; `false`: another change came first. */
-		write: method(obj({ canvas: ThingId, revision: int(), board: Board }), bool()),
-		putHandoffs: method(obj({ canvas: ThingId, handoffs: arr(Handoff), delivered: bool() })),
-		handoff: method(obj({ id: str() }), union([HandoffRow, nul()])),
-		note: method(obj({ canvas: ThingId, traffic: Traffic })),
-		drop: method(obj({ canvas: ThingId })),
+		write: method(obj({ grid: ThingId, revision: int(), board: Board }), bool()),
+		putTasks: method(obj({ grid: ThingId, tasks: arr(Task), delivered: bool() })),
+		task: method(obj({ id: str() }), union([TaskRow, nul()])),
+		note: method(obj({ grid: ThingId, traffic: Traffic })),
+		drop: method(obj({ grid: ThingId })),
 	},
 });
 
 export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
-	host.serve(RelayStore, (_params, self) => {
+	host.serve(KurowireStore, (_params, self) => {
 		const boards = self.table(Boards);
-		const handoffs = self.table(Handoffs);
+		const tasks = self.table(Tasks);
 		const traffics = self.table(Traffics);
 		return {
 			boards: self.queries(
 				boards,
 				{
-					map: ({ canvas, place, revision, board }) => ({ canvas, place, revision, board }),
-					reads: ["canvas", "place", "revision", "board"],
+					map: ({ grid, place, revision, board }) => ({ grid, place, revision, board }),
+					reads: ["grid", "place", "revision", "board"],
 				},
 				{
-					one: ({ canvas }: { canvas: ThingId }) => query(Boards).where((row) => eq(row.canvas, canvas)),
-					all: (_none: Record<never, never>) => query(Boards).orderBy((row) => row.canvas, "asc"),
+					one: ({ grid }: { grid: ThingId }) => query(Boards).where((row) => eq(row.grid, grid)),
+					all: (_none: Record<never, never>) => query(Boards).orderBy((row) => row.grid, "asc"),
 				},
 			),
-			handoffs: self.queries(
-				handoffs,
+			tasks: self.queries(
+				tasks,
 				{
-					map: ({ canvas, delivered, handoff }) => ({ canvas, delivered, handoff }),
-					reads: ["canvas", "delivered", "handoff"],
+					map: ({ grid, delivered, task }) => ({ grid, delivered, task }),
+					reads: ["grid", "delivered", "task"],
 				},
 				{
 					live: (_none: Record<never, never>) =>
-						query(Handoffs)
+						query(Tasks)
 							.where((row) => eq(row.live, true))
 							.orderBy((row) => row.at, "asc"),
-					of: ({ canvas }: { canvas: ThingId }) =>
-						query(Handoffs)
-							.where((row) => eq(row.canvas, canvas))
+					of: ({ grid }: { grid: ThingId }) =>
+						query(Tasks)
+							.where((row) => eq(row.grid, grid))
 							.orderBy((row) => row.at, "desc"),
 				},
 			),
@@ -118,85 +118,81 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				traffics,
 				{ map: ({ traffic }) => traffic, reads: ["traffic"] },
 				{
-					of: ({ canvas }: { canvas: ThingId }) =>
+					of: ({ grid }: { grid: ThingId }) =>
 						query(Traffics)
-							.where((row) => eq(row.canvas, canvas))
+							.where((row) => eq(row.grid, grid))
 							.orderBy((row) => row.at, "desc"),
 				},
 			),
-			start: ({ canvas, place, at }, ctx) =>
+			start: ({ grid, place, at }, ctx) =>
 				self.tx(async (tx) => {
-					tx.put(boards, { canvas, place, revision: 0, board: emptyBoard(at) });
+					tx.put(boards, { grid, place, revision: 0, board: emptyBoard(at) });
 					return null;
 				}, ctx),
-			read: ({ canvas }, ctx) =>
+			read: ({ grid }, ctx) =>
 				self.tx(async (tx) => {
-					const row = await tx.get(boards, { canvas });
+					const row = await tx.get(boards, { grid });
 					return row === undefined
 						? null
-						: { canvas: row.canvas, place: row.place, revision: row.revision, board: row.board };
+						: { grid: row.grid, place: row.place, revision: row.revision, board: row.board };
 				}, ctx),
-			write: ({ canvas, revision, board }, ctx) =>
+			write: ({ grid, revision, board }, ctx) =>
 				self.tx(async (tx) => {
-					const row = await tx.get(boards, { canvas });
+					const row = await tx.get(boards, { grid });
 					if (row === undefined || row.revision !== revision) return false;
-					tx.update(boards, { canvas }, { revision: revision + 1, board });
+					tx.update(boards, { grid }, { revision: revision + 1, board });
 					return true;
 				}, ctx),
-			putHandoffs: ({ canvas, handoffs: rows, delivered }, ctx) =>
+			putTasks: ({ grid, tasks: rows, delivered }, ctx) =>
 				self.tx(async (tx) => {
-					for (const handoff of rows)
-						tx.put(handoffs, {
-							id: handoff.id,
-							canvas,
-							live: handoff.state === "open" || !delivered,
-							at: handoff.at,
+					for (const task of rows)
+						tx.put(tasks, {
+							id: task.id,
+							grid,
+							live: task.state === "open" || !delivered,
+							at: task.at,
 							delivered,
-							handoff,
+							task,
 						});
 					return null;
 				}, ctx),
-			handoff: ({ id }, ctx) =>
+			task: ({ id }, ctx) =>
 				self.tx(async (tx) => {
-					const row = await tx.get(handoffs, { id });
-					return row === undefined ? null : { canvas: row.canvas, delivered: row.delivered, handoff: row.handoff };
+					const row = await tx.get(tasks, { id });
+					return row === undefined ? null : { grid: row.grid, delivered: row.delivered, task: row.task };
 				}, ctx),
-			note: ({ canvas, traffic }, ctx) =>
+			note: ({ grid, traffic }, ctx) =>
 				self.tx(async (tx) => {
-					tx.put(traffics, { id: traffic.id, canvas, at: traffic.at, traffic });
+					tx.put(traffics, { id: traffic.id, grid, at: traffic.at, traffic });
 					return null;
 				}, ctx),
-			drop: ({ canvas }, ctx) =>
+			drop: ({ grid }, ctx) =>
 				self.tx(async (tx) => {
-					tx.delete(boards, { canvas });
-					tx.deleteWhere(handoffs, (row) => eq(row.canvas, canvas));
-					tx.deleteWhere(traffics, (row) => eq(row.canvas, canvas));
+					tx.delete(boards, { grid });
+					tx.deleteWhere(tasks, (row) => eq(row.grid, grid));
+					tx.deleteWhere(traffics, (row) => eq(row.grid, grid));
 					return null;
 				}, ctx),
 		};
 	});
 }
 
-/** Canvas `canvas`'s row now; refused once it is gone. */
-export async function boardOf(canvas: ThingId, root: Ctx<PiRoamPrincipal>) {
-	const row = await (await root.get(RelayStore, {})).read({ canvas }, root);
-	if (row === null) throw forbidden("relay: this canvas is gone");
+/** Grid `grid`'s row now; refused once it is gone. */
+export async function boardOf(grid: ThingId, root: Ctx<PiRoamPrincipal>) {
+	const row = await (await root.get(KurowireStore, {})).read({ grid }, root);
+	if (row === null) throw forbidden("kurowire: this grid is gone");
 	return row;
 }
 
 /**
- * Changes canvas `canvas`'s board by `change`, run again over the newer board when another change came first; the board
+ * Changes grid `grid`'s board by `change`, run again over the newer board when another change came first; the board
  * as it stands then. The same board answered writes nothing.
  */
-export async function edit(
-	canvas: ThingId,
-	change: (board: Board) => Board,
-	root: Ctx<PiRoamPrincipal>,
-): Promise<Board> {
-	const store = await root.get(RelayStore, {});
+export async function edit(grid: ThingId, change: (board: Board) => Board, root: Ctx<PiRoamPrincipal>): Promise<Board> {
+	const store = await root.get(KurowireStore, {});
 	for (;;) {
-		const { board, revision } = await boardOf(canvas, root);
+		const { board, revision } = await boardOf(grid, root);
 		const next = change(board);
-		if (next === board || (await store.write({ canvas, revision, board: next }, root))) return next;
+		if (next === board || (await store.write({ grid, revision, board: next }, root))) return next;
 	}
 }

@@ -1,4 +1,4 @@
-// The canvas in a browser, on a Pi of its own with a scripted model: what a person does, start to end. Runs when asked:
+// The grid in a browser, on a Pi of its own with a scripted model: what a person does, start to end. Runs when asked:
 // PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -17,16 +17,16 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { Agent, Link } from "../contract.ts";
-import { call, handOff, pluginCopy, type World, world } from "./kit.ts";
+import { assign, call, pluginCopy, type World, world } from "./kit.ts";
 
-describe("the canvas", { skip: BROWSER_SKIP }, () => {
+describe("the grid", { skip: BROWSER_SKIP }, () => {
 	let page: OpenedPage;
 	let w: World;
 	let plugin: string;
-	const shot = (name: string) => page.browser.screenshot(join(SHOTS, `relay-${name}.png`));
+	const shot = (name: string) => page.browser.screenshot(join(SHOTS, `kurowire-${name}.png`));
 	const q = (selector: string) => JSON.stringify(selector);
 	const count = (selector: string) => `document.querySelectorAll(${q(selector)}).length`;
-	const card = (name: string) => `[data-relay-name="${name}"]`;
+	const card = (name: string) => `[data-kurowire-name="${name}"]`;
 	const see = (expression: string) => page.browser.wait(expression);
 	const click = (selector: string) => page.browser.click(selector);
 	const text = (selector: string) =>
@@ -37,7 +37,7 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 		await page.browser.evaluate(`${found}.click()`);
 	};
 	const key = async (name: string, code: string, modifiers = 0, keyCode = 0) => {
-		await page.browser.evaluate(`document.querySelector("[data-relay-stage]").focus()`);
+		await page.browser.evaluate(`document.querySelector("[data-kurowire-stage]").focus()`);
 		const press = {
 			key: name,
 			code,
@@ -82,12 +82,12 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 				as: owner,
 				viewport: { width: 1680, height: 980, phone: false },
 				idleMs: 60_000,
-				colorScheme: process.env.RELAY_DARK === "1" ? "dark" : "light",
+				colorScheme: process.env.KUROWIRE_DARK === "1" ? "dark" : "light",
 			},
 			context,
 		);
 		w = await world(page.server);
-		await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.canvas }));
+		await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
 	});
 	after(async () => {
 		await page?.close(context);
@@ -95,41 +95,45 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 		await rm(plugin, { recursive: true, force: true });
 	});
 
-	it("starts from a blueprint on an empty canvas", async () => {
-		await see(`${count("[data-relay-start]")} === 4`);
+	it("starts from a protocol on an empty grid", async () => {
+		if (process.env.KUROWIRE_NEON === "1") {
+			await see(`${count("[data-kurowire-stage]")} === 1`);
+			await key("N", "KeyN", 8, 78);
+		}
+		await see(`${count("[data-kurowire-start]")} === 4`);
 		await shot("01-empty");
-		await click('[data-relay-start="Build and review"]');
-		await see(`${count("[data-relay-card]")} === 3 && ${count("[data-relay-link]")} === 3`);
-		await see(`${count("[data-relay-card] [data-composer-field]")} === 3`);
-		await shot("02-team");
+		await click('[data-kurowire-start="Build and review"]');
+		await see(`${count("[data-kurowire-card]")} === 3 && ${count("[data-kurowire-link]")} === 3`);
+		await see(`${count("[data-kurowire-card] [data-composer-field]")} === 3`);
+		await shot("02-cell");
 	});
 
 	it("shows a job going round, and who waits on whom", { timeout: 60_000 }, async () => {
 		const id = async (name: string) => (await w.agent(name)).id;
-		await w.scripted(await id("Lead"), [
-			handOff([{ to: "Builder", title: "Write slugify", task: "Write slugify(text) and have it reviewed." }]),
+		await w.scripted(await id("Operator"), [
+			assign([{ to: "Builder", title: "Write slugify", details: "Write slugify(text) and have it reviewed." }]),
 			"Builder is on it.",
 			"slugify is written and reviewed.",
 		]);
 		await w.scripted(await id("Builder"), [
 			call("report_status", { text: "Writing slugify", state: "working", progress: 0.4 }),
-			handOff([{ to: "Reviewer", title: "Review slugify", task: "Look at slugify." }]),
+			assign([{ to: "Reviewer", title: "Review slugify", details: "Look at slugify." }]),
 			"Waiting for the review.",
 			"slugify is done. The review found nothing.",
 		]);
 		await w.scripted(await id("Reviewer"), [call("bash", { command: "sleep 3" }), "No findings."]);
-		await tell("Lead", "Build a slugify function");
-		await see(`${count("[data-relay-flow]")} === 2`);
+		await tell("Operator", "Build a slugify function");
+		await see(`${count("[data-kurowire-flow]")} === 2`);
 		await new Promise((next) => setTimeout(next, 700));
 		await shot("03-working");
 		assert.match(await text(`${card("Builder")} header`), /Waiting on Reviewer/);
-		assert.match(await text('[data-relay-show-track="Main"]'), /Writing slugify/);
-		await see(`${count("[data-relay-flow]")} === 0`);
-		await see(`document.querySelector(${q(card("Lead"))}).textContent.includes("written and reviewed")`);
-		await click("[data-relay-activity]");
-		await see(`${count("[data-relay-handoff]")} === 2`);
+		assert.match(await text('[data-kurowire-show-sector="Core"]'), /Writing slugify/);
+		await see(`${count("[data-kurowire-flow]")} === 0`);
+		await see(`document.querySelector(${q(card("Operator"))}).textContent.includes("written and reviewed")`);
+		await click("[data-kurowire-activity]");
+		await see(`${count("[data-kurowire-task]")} === 2`);
 		await shot("04-activity");
-		await click("[data-relay-activity]");
+		await click("[data-kurowire-activity]");
 	});
 
 	it("moves a card, snapping, and takes it back", async () => {
@@ -145,52 +149,56 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 	});
 
 	it("removes a link and draws it again from a port", async () => {
-		const [lead, reviewer] = [(await w.agent("Lead")).id, (await w.agent("Reviewer")).id];
-		const wire = [lead, reviewer].sort().join(" ");
+		const [operator, reviewer] = [(await w.agent("Operator")).id, (await w.agent("Reviewer")).id];
+		const wire = [operator, reviewer].sort().join(" ");
 		await page.browser.evaluate(
-			`document.querySelector('[data-relay-link="${wire}"]').dispatchEvent(new MouseEvent("click", { bubbles: true }))`,
+			`document.querySelector('[data-kurowire-link="${wire}"]').dispatchEvent(new MouseEvent("click", { bubbles: true }))`,
 		);
-		await see(`${count("[data-relay-unlink]")} === 1`);
+		await see(`${count("[data-kurowire-cut]")} === 1`);
 		await shot("05-link");
-		await click("[data-relay-unlink]");
+		await click("[data-kurowire-cut]");
 		await links(2);
 		const to = await middle(`${card("Reviewer")} header`);
 		await page.browser.evaluate(
-			`document.querySelector(${q(`${card("Lead")} [data-relay-port="right"]`)}).style.opacity = 1`,
+			`document.querySelector(${q(`${card("Operator")} [data-kurowire-port="right"]`)}).style.opacity = 1`,
 		);
-		await page.browser.drag(`${card("Lead")} [data-relay-port="right"]`, to.x, to.y + 60, () => shot("06-linking"));
+		await page.browser.drag(`${card("Operator")} [data-kurowire-port="right"]`, to.x, to.y + 60, () =>
+			shot("06-linking"),
+		);
 		await links(3);
 	});
 
-	it("groups agents into a team, and the menu offers what one can do", async () => {
+	it("groups agents into a cell, and the menu offers what one can do", async () => {
 		await click(`${card("Builder")} header strong`);
 		await page.browser.evaluate(
 			`document.querySelector(${q(`${card("Reviewer")} header`)}).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, shiftKey: true, button: 0, pointerId: 1 }))`,
 		);
-		await see(`${count("[data-relay-card][data-selected]")} === 2`);
+		await see(`${count("[data-kurowire-card][data-selected]")} === 2`);
 		await key("g", "KeyG", 4, 71);
-		await see(`${count("[data-relay-team]")} === 1`);
+		await see(`${count("[data-kurowire-cell]")} === 1`);
 		await key("Escape", "Escape", 0, 27);
-		await click(`${card("Builder")} [data-relay-menu]`);
+		await click(`${card("Builder")} [data-kurowire-menu]`);
 		await see(`${count('[role="menuitem"]')} > 4`);
-		await shot("07-team-menu");
+		await shot("07-cell-menu");
 		await page.browser.escape();
 	});
 
-	it("opens a track on a branch of its own, works there, and lands it", { timeout: 60_000 }, async () => {
+	it("opens a sector on a branch of its own, works there, and merges it", { timeout: 60_000 }, async () => {
 		await key("t", "KeyT", 0, 84);
-		await see(`${count('[data-relay-dialog="track"]')} === 1`);
-		await fill('[data-relay-field="track"]', "Fix login");
-		await shot("08-track");
+		await see(`${count('[data-kurowire-dialog="sector"]')} === 1`);
+		await fill('[data-kurowire-field="sector"]', "Fix login");
+		await shot("08-sector");
 		await page.browser.enter();
-		await see(`${count('[data-relay-show-track="Fix login"]')} === 1 && ${count("[data-relay-track-bar]")} === 1`);
-		await shot("09-track-empty");
-		await click("[data-relay-add-agent]");
-		await see(`${count('[data-relay-dialog="agent"]')} === 1`);
-		await click('[data-relay-role="Builder"]');
-		await fill('[data-relay-field="name"]', "Fixer");
+		await see(
+			`${count('[data-kurowire-show-sector="Fix login"]')} === 1 && ${count("[data-kurowire-sector-bar]")} === 1`,
+		);
+		await shot("09-sector-empty");
+		await click("[data-kurowire-add-agent]");
+		await see(`${count('[data-kurowire-dialog="agent"]')} === 1`);
+		await click('[data-kurowire-role="Builder"]');
+		await fill('[data-kurowire-field="name"]', "Fixer");
 		await shot("10-agent");
-		await click('[data-relay-dialog="agent"] [data-relay-submit]');
+		await click('[data-kurowire-dialog="agent"] [data-kurowire-submit]');
 		await see(`${count(card("Fixer"))} === 1`);
 		const fixer = await w.agent("Fixer");
 		await w.scripted(fixer.id, [
@@ -199,19 +207,19 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 			"The redirect is fixed.",
 		]);
 		await tell("Fixer", "Fix the login redirect");
-		await see(`document.querySelector("[data-relay-track-bar]").textContent.includes("2 uncommitted")`);
-		await shot("11-track-working");
-		await click("[data-relay-land]");
-		await see(`${count("[data-relay-commit]")} === 1`);
-		await shot("12-land");
-		await click("[data-relay-commit]");
-		await see(`${count("[data-relay-commit]")} === 0`);
-		await see(`!document.querySelector('[data-relay-dialog="land"] [data-relay-submit]').disabled`);
-		await click('[data-relay-dialog="land"] [data-relay-submit]');
-		await see(`${count('[data-relay-show-track="Fix login"]')} === 0`);
+		await see(`document.querySelector("[data-kurowire-sector-bar]").textContent.includes("2 uncommitted")`);
+		await shot("11-sector-working");
+		await click("[data-kurowire-merge]");
+		await see(`${count("[data-kurowire-commit]")} === 1`);
+		await shot("12-merge");
+		await click("[data-kurowire-commit]");
+		await see(`${count("[data-kurowire-commit]")} === 0`);
+		await see(`!document.querySelector('[data-kurowire-dialog="merge"] [data-kurowire-submit]').disabled`);
+		await click('[data-kurowire-dialog="merge"] [data-kurowire-submit]');
+		await see(`${count('[data-kurowire-show-sector="Fix login"]')} === 0`);
 		assert.equal(await readFile(join(w.folder, "a.txt"), "utf8"), "fixed\n");
 		assert.ok(existsSync(join(w.folder, "b.txt")));
-		await see(`${count("[data-relay-card]")} === 3`);
+		await see(`${count("[data-kurowire-card]")} === 3`);
 	});
 
 	it("says who is who from far away, and tidies up", async () => {
@@ -219,66 +227,87 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 		await new Promise((next) => setTimeout(next, 600));
 		await shot("13-tidy");
 		for (let n = 0; n < 5; n++) await key("-", "Minus", 0, 189);
-		await see(`${count("[data-relay-card][data-far]")} === 3`);
+		await see(`${count("[data-kurowire-card][data-far]")} === 3`);
 		await new Promise((next) => setTimeout(next, 300));
 		await shot("14-far");
 		await key("!", "Digit1", 8, 49);
-		await see(`${count("[data-relay-card][data-far]")} === 0`);
+		await see(`${count("[data-kurowire-card][data-far]")} === 0`);
 	});
 
 	it("takes an agent off, and puts it back as it was", async () => {
 		await click(`${card("Reviewer")} header strong`);
 		await key("Backspace", "Backspace", 0, 8);
-		const undo = `[...document.querySelectorAll("[data-relay-toast] button")].find((each) => each.textContent === "Undo")`;
-		await see(`${count("[data-relay-card]")} === 2 && ${undo} !== undefined`);
+		const undo = `[...document.querySelectorAll("[data-kurowire-toast] button")].find((each) => each.textContent === "Undo")`;
+		await see(`${count("[data-kurowire-card]")} === 2 && ${undo} !== undefined`);
 		await shot("15-removed");
 		await page.browser.evaluate(`${undo}.click()`);
-		await see(`${count("[data-relay-card]")} === 3`);
+		await see(`${count("[data-kurowire-card]")} === 3`);
 		await links(3);
 	});
 
 	it("opens an agent large, and adds a note both can write in", async () => {
-		await click(`${card("Lead")} header strong`);
+		await click(`${card("Operator")} header strong`);
 		await key("f", "KeyF", 0, 70);
-		await see(`${count("[data-relay-large] [data-composer-field]")} === 1`);
+		await see(`${count("[data-kurowire-large] [data-composer-field]")} === 1`);
 		await shot("16-large");
 		await key("Escape", "Escape", 0, 27);
-		await see(`${count("[data-relay-large]")} === 0`);
+		await see(`${count("[data-kurowire-large]")} === 0`);
 		await key("n", "KeyN", 0, 78);
-		await see(`${count('[data-relay-dialog="note"]')} === 1`);
+		await see(`${count('[data-kurowire-dialog="note"]')} === 1`);
 		await page.browser.enter();
-		await see(`${count('[data-relay-card][data-kind="pin"]')} === 1`);
+		await see(`${count('[data-kurowire-card][data-kind="pin"]')} === 1`);
 		await new Promise((next) => setTimeout(next, 700));
 		await shot("17-note");
 		assert.equal((await state((read) => read.pins.value)).length, 1);
 	});
 
-	it("offers blueprints, schedules and settings", async () => {
+	it("offers protocols, daemons and settings", async () => {
 		await key("b", "KeyB", 0, 66);
-		await see(`${count("[data-relay-blueprint]")} === 4`);
-		await shot("18-blueprints");
+		await see(`${count("[data-kurowire-protocol]")} === 4`);
+		await shot("18-protocols");
 		await page.browser.escape();
-		await see(`${count("[data-relay-dialog]")} === 0`);
-		await click("[data-relay-more]");
-		await item("Schedules");
-		await see(`${count('[data-relay-dialog="schedules"]')} === 1`);
-		await shot("19-schedules");
+		await see(`${count("[data-kurowire-dialog]")} === 0`);
+		await click("[data-kurowire-more]");
+		await item("Daemons");
+		await see(`${count('[data-kurowire-dialog="daemons"]')} === 1`);
+		await shot("19-daemons");
 		await page.browser.escape();
-		await see(`${count("[data-relay-dialog]")} === 0`);
-		await click("[data-relay-more]");
-		await item("Canvas settings");
-		await see(`${count('[data-relay-toggle="leads-land"]')} === 1`);
+		await see(`${count("[data-kurowire-dialog]")} === 0`);
+		await click("[data-kurowire-more]");
+		await item("Grid settings");
+		await see(`${count('[data-kurowire-toggle="operators-merge"]')} === 1`);
 		await shot("20-settings");
-		await click('[data-relay-toggle="leads-land"]');
+		await click('[data-kurowire-toggle="operators-merge"]');
 		await w.as(async ({ read }, ctx) =>
-			until(read.settings, ({ leadsLand }) => leadsLand, within("the setting", ctx)),
+			until(read.settings, ({ operatorsMerge }) => operatorsMerge, within("the setting", ctx)),
 		);
+	});
+
+	it("wears the neon theme when asked, and takes it off", async () => {
+		await page.browser.escape();
+		await see(`${count("[data-kurowire-dialog]")} === 0`);
+		const ground = `getComputedStyle(document.querySelector("[data-kurowire-stage]")).backgroundColor`;
+		const before = await page.browser.evaluate<string>(ground);
+		await key("N", "KeyN", 8, 78);
+		await see(`document.documentElement.hasAttribute("data-kurowire-neon")`);
+		assert.equal(await page.browser.evaluate(ground), "rgb(5, 7, 11)");
+		// What the grid hosts wears it too.
+		const words = `getComputedStyle(document.querySelector("[data-kurowire-card] [data-composer-field]")).color`;
+		assert.equal(await page.browser.evaluate(words), "rgb(220, 236, 247)");
+		await new Promise((next) => setTimeout(next, 400));
+		await shot("21-neon");
+		await click("[data-kurowire-more]");
+		await see(`${count("[data-kurowire-neon-toggle]")} === 1`);
+		await shot("22-neon-menu");
+		await click("[data-kurowire-neon-toggle]");
+		await see(`!document.documentElement.hasAttribute("data-kurowire-neon")`);
+		assert.equal(await page.browser.evaluate(ground), before);
 	});
 
 	it("keeps the caret where the person writes while many other agents arrive", { timeout: 60_000 }, async () => {
 		await page.browser.escape();
-		await see(`${count("[data-relay-dialog]")} === 0`);
-		const field = `${card("Lead")} [data-composer-field] [contenteditable]`;
+		await see(`${count("[data-kurowire-dialog]")} === 0`);
+		const field = `${card("Operator")} [data-composer-field] [contenteditable]`;
 		await key("!", "Digit1", 8, 49);
 		// The dialog gives the focus back as it goes; the person presses after that.
 		await new Promise((next) => setTimeout(next, 500));
@@ -288,15 +317,15 @@ describe("the canvas", { skip: BROWSER_SKIP }, () => {
 		await page.browser.call("Input.insertText", { text: "Half a sent" });
 		// The press that put it there is long past: what comes now is not the person's doing.
 		await new Promise((next) => setTimeout(next, 900));
-		const lead = await w.agent("Lead");
+		const operator = await w.agent("Operator");
 		await w.as(async ({ edit }, ctx) => {
 			for (let n = 0; n < 12; n++)
 				await edit.addAgent(
-					{ name: `Extra ${n}`, x: lead.x + (n % 4) * 460, y: lead.y + 560 + Math.floor(n / 4) * 560 },
+					{ name: `Extra ${n}`, x: operator.x + (n % 4) * 460, y: operator.y + 560 + Math.floor(n / 4) * 560 },
 					ctx,
 				);
 		});
-		await see(`${count("[data-relay-card]")} >= 15`);
+		await see(`${count("[data-kurowire-card]")} >= 15`);
 		await new Promise((next) => setTimeout(next, 1_500));
 		assert.ok(await page.browser.evaluate(writing), "the caret left the field");
 		await page.browser.call("Input.insertText", { text: "ence" });

@@ -1,4 +1,4 @@
-// Tracks on a real repository, made for each test in a temporary folder.
+// Sectors on a real repository, made for each test in a temporary folder.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -13,7 +13,7 @@ import {
 	commitAll,
 	conflictsOf,
 	freeBranch,
-	land,
+	merge,
 	type Repository,
 	removeWorktree,
 	repositoryOf,
@@ -41,7 +41,7 @@ const open = (branch: string, more: { base?: string; carry?: boolean } = {}) =>
 	addWorktree(shell, { repository, branch, base: more.base, carry: more.carry ?? false });
 
 beforeEach(async () => {
-	base = await realpath(await mkdtemp(join(tmpdir(), "relay-git-")));
+	base = await realpath(await mkdtemp(join(tmpdir(), "kurowire-git-")));
 	root = join(base, "shop");
 	await mkdir(root);
 	await git("init", "-q", "-b", "main");
@@ -58,11 +58,11 @@ beforeEach(async () => {
 });
 afterEach(() => rm(base, { recursive: true, force: true }));
 
-describe("opening a track", () => {
+describe("opening a sector", () => {
 	it("gives it a worktree beside the project, ready to run, its builds its own", async () => {
 		assert.deepEqual(repository, { root, below: "app" });
 		const { folder, workdir, problem } = await open("fix-login");
-		assert.equal(folder, join(base, ".relay", "shop", "fix-login"));
+		assert.equal(folder, join(base, ".kurowire", "shop", "fix-login"));
 		assert.equal(workdir, join(folder, "app"));
 		assert.equal(problem, "");
 		assert.equal(await branchIn(shell, folder), "fix-login");
@@ -88,18 +88,18 @@ describe("opening a track", () => {
 	});
 });
 
-describe("landing a track", () => {
-	const landed = (branch: string, folder: string, squash = false) =>
-		land(shell, { root, folder, branch, message: `Land ${branch}`, squash });
+describe("merging a sector", () => {
+	const merged = (branch: string, folder: string, squash = false) =>
+		merge(shell, { root, folder, branch, message: `Merge ${branch}`, squash });
 	it("merges it into the project's branch", async () => {
 		const { folder, workdir } = await open("feature");
 		await writeFile(join(workdir, "b.txt"), "b\n");
 		await commitAll(shell, folder, "Add b");
-		const state = await stateOf(shell, { track: "t", root, folder, branch: "feature" });
+		const state = await stateOf(shell, { sector: "t", root, folder, branch: "feature" });
 		assert.deepEqual([state.ahead, state.behind, state.added, state.removed, state.base], [1, 0, 1, 0, "main"]);
-		assert.equal((await landed("feature", folder)).into, "main");
+		assert.equal((await merged("feature", folder)).into, "main");
 		assert.equal(await readFile(at("app", "b.txt"), "utf8"), "b\n");
-		assert.equal(await git("log", "-1", "--format=%s"), "Land feature");
+		assert.equal(await git("log", "-1", "--format=%s"), "Merge feature");
 		assert.equal(await removeWorktree(shell, { root, folder, branch: "feature", squashed: false }), "");
 		assert.ok(!existsSync(folder));
 		assert.equal(await git("branch", "--list", "feature"), "");
@@ -110,18 +110,18 @@ describe("landing a track", () => {
 			await writeFile(join(workdir, name), name);
 			await commitAll(shell, folder, name);
 		}
-		await landed("many", folder, true);
+		await merged("many", folder, true);
 		assert.equal(await git("rev-list", "--count", "HEAD"), "2");
 		assert.ok(existsSync(at("app", "c")));
 	});
 	it("refuses uncommitted work on either side, and changes nothing", async () => {
 		const { folder, workdir } = await open("feature");
 		await writeFile(join(workdir, "b.txt"), "b\n");
-		await assert.rejects(landed("feature", folder), /track has uncommitted changes \(app\/b\.txt\)/);
+		await assert.rejects(merged("feature", folder), /sector has uncommitted changes \(app\/b\.txt\)/);
 		await commitAll(shell, folder, "Add b");
 		await write(at("app", "a.txt"), "mine\n");
 		const before = await git("rev-parse", "HEAD");
-		await assert.rejects(landed("feature", folder), /project has uncommitted changes on main \(app\/a\.txt\)/);
+		await assert.rejects(merged("feature", folder), /project has uncommitted changes on main \(app\/a\.txt\)/);
 		assert.equal(await git("rev-parse", "HEAD"), before);
 		assert.equal(await readFile(at("app", "a.txt"), "utf8"), "mine\n");
 	});
@@ -133,34 +133,34 @@ describe("landing a track", () => {
 		await git("commit", "-qam", "Ours");
 		assert.deepEqual(await conflictsOf(shell, root, "feature"), ["app/a.txt"]);
 		const before = await git("rev-parse", "HEAD");
-		await assert.rejects(landed("feature", folder), /conflict with main in app\/a\.txt/);
+		await assert.rejects(merged("feature", folder), /conflict with main in app\/a\.txt/);
 		assert.equal(await git("rev-parse", "HEAD"), before);
 		assert.deepEqual(await changesIn(shell, root), []);
-		assert.deepEqual((await stateOf(shell, { track: "t", root, folder, branch: "feature" })).conflicts, [
+		assert.deepEqual((await stateOf(shell, { sector: "t", root, folder, branch: "feature" })).conflicts, [
 			"app/a.txt",
 		]);
 	});
-	it("says so when there is nothing to land", async () => {
+	it("says so when there is nothing to merge", async () => {
 		const { folder } = await open("idle");
-		await assert.rejects(landed("idle", folder), /nothing to land/);
+		await assert.rejects(merged("idle", folder), /nothing to merge/);
 	});
 	it("backs out of a merge an untracked file is in the way of", async () => {
 		const { folder, workdir } = await open("feature");
 		await writeFile(join(workdir, "b.txt"), "b\n");
 		await commitAll(shell, folder, "Add b");
 		await write(at("app", "b.txt"), "untracked, mine\n");
-		await assert.rejects(landed("feature", folder), /couldn't merge/);
+		await assert.rejects(merged("feature", folder), /couldn't merge/);
 		assert.equal(await readFile(at("app", "b.txt"), "utf8"), "untracked, mine\n");
 	});
 });
 
-it("keeps what wasn't landed under a recovery ref, uncommitted files too", async () => {
+it("keeps what wasn't merged under a recovery ref, uncommitted files too", async () => {
 	const { folder, workdir } = await open("lost");
 	await writeFile(join(workdir, "b.txt"), "committed\n");
 	await commitAll(shell, folder, "Add b");
 	await writeFile(join(workdir, "c.txt"), "not committed\n");
 	const recovery = await removeWorktree(shell, { root, folder, branch: "lost", squashed: false });
-	assert.match(recovery, /^refs\/relay\/closed\/lost-/);
+	assert.match(recovery, /^refs\/kurowire\/closed\/lost-/);
 	assert.equal(await git("show", `${recovery}:app/b.txt`), "committed");
 	assert.equal(await git("show", `${recovery}:app/c.txt`), "not committed");
 	await assert.rejects(readFile(join(folder, ".git"), "utf8"));
@@ -172,7 +172,7 @@ it("reads the names of changed files as they are", async () => {
 	await git("mv", "app/a.txt", "app/z.txt");
 	const files = await changesIn(shell, root);
 	assert.deepEqual(files.map(({ path }) => path).sort(), ["app/z.txt", "app/über uns.txt"]);
-	const plain = await mkdtemp(join(tmpdir(), "relay-plain-"));
+	const plain = await mkdtemp(join(tmpdir(), "kurowire-plain-"));
 	assert.equal(await repositoryOf(shell, plain), undefined);
 	await rm(plain, { recursive: true });
 });

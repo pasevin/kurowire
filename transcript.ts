@@ -35,7 +35,7 @@ export async function runNow(session: SessionId, root: Ctx<PiRoamPrincipal>): Pr
 }
 
 const PAGE = 100;
-/** How far back a handoff's input is looked for. */
+/** How far back a task's input is looked for. */
 const PAGES = 6;
 
 type Entry = {

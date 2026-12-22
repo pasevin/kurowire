@@ -1,4 +1,4 @@
-// A Pi of the test's own with Relay on it: a project in a git repository, a canvas, agents on a scripted model.
+// A Pi of the test's own with Kurowire on it: a project in a git repository, a grid, agents on a scripted model.
 import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,14 +30,14 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type Agent, CanvasKind, type Handoff } from "../contract.ts";
+import { type Agent, GridKind, type Task } from "../contract.ts";
 import { saidIn } from "../transcript.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-/** Relay without its node_modules: Pi Roam's own plugins in there would be plugins inside this one. */
+/** Kurowire without its node_modules: Pi Roam's own plugins in there would be plugins inside this one. */
 export async function pluginCopy(): Promise<string> {
-	const to = await mkdtemp(join(tmpdir(), "relay-plugin-"));
+	const to = await mkdtemp(join(tmpdir(), "kurowire-plugin-"));
 	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|test)$/.test(path) });
 	return to;
 }
@@ -49,20 +49,20 @@ export const run = (cwd: string, ...argv: string[]) =>
 		),
 	);
 
-export type CanvasRef = NonNullable<Awaited<ReturnType<typeof canvasAs>>>;
+export type GridRef = NonNullable<Awaited<ReturnType<typeof gridAs>>>;
 
-async function canvasAs(ctx: Ctx<PiRoamPrincipal>, home: WorkspaceId, canvas: CanvasId) {
-	const ref = await ctx.get(CanvasKind.contract, { workspace: home, thing: canvas });
+async function gridAs(ctx: Ctx<PiRoamPrincipal>, home: WorkspaceId, grid: GridId) {
+	const ref = await ctx.get(GridKind.contract, { workspace: home, thing: grid });
 	return { read: withTicks(ref, "read")!, edit: withTicks(ref, "edit")! };
 }
-type CanvasId = NonNullable<ReturnType<typeof idOf<typeof CanvasKind>>>;
+type GridId = NonNullable<ReturnType<typeof idOf<typeof GridKind>>>;
 
 export type World = Awaited<ReturnType<typeof world>>;
 
-/** Sets a project and a canvas up on server `t`, for its owner. */
+/** Sets a project and a grid up on server `t`, for its owner. */
 export async function world(t: TestServer) {
 	const owner: PagePerson = await machineOwner(t, context);
-	const base = await realpath(await mkdtemp(join(tmpdir(), "relay-world-")));
+	const base = await realpath(await mkdtemp(join(tmpdir(), "kurowire-world-")));
 	const folder = join(base, "shop");
 	await mkdir(folder);
 	await run(folder, "git", "init", "-q", "-b", "main");
@@ -75,7 +75,7 @@ export async function world(t: TestServer) {
 	await run(folder, "git", "commit", "-qm", "First");
 	const by = { kind: "person", person: owner.person } as const;
 	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => t.host.root(fn, context);
-	const { pi, home, canvas } = await asServer(async (ctx) => {
+	const { pi, home, grid } = await asServer(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const pi = await things.pi({}, ctx);
 		const { workspace } = await makeWorkspace(
@@ -84,23 +84,23 @@ export async function world(t: TestServer) {
 			{ workspace: pi, name: "Shop", input: { folder: folder as FolderPath }, by },
 			ctx,
 		);
-		const { thing } = await makeThing(things, CanvasKind, { workspace, name: "Relay", input: {}, by }, ctx);
-		return { pi, home: workspace, canvas: thing };
+		const { thing } = await makeThing(things, GridKind, { workspace, name: "Kurowire", input: {}, by }, ctx);
+		return { pi, home: workspace, grid: thing };
 	});
 	const link = await t.client(owner, context);
-	const as = <T>(fn: (canvas: CanvasRef, ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
-		link.root(async (ctx) => fn(await canvasAs(ctx, home, canvas), ctx), context);
+	const as = <T>(fn: (grid: GridRef, ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
+		link.root(async (ctx) => fn(await gridAs(ctx, home, grid), ctx), context);
 	const agents = () => as(async ({ read }, ctx) => until(read.agents, () => true, ctx));
 	const agent = async (name: string): Promise<Agent> => {
 		const found = (await agents()).find((each) => each.name === name);
 		if (found === undefined) throw new Error(`no agent ${name}`);
 		return found;
 	};
-	/** Waits until the canvas's handoffs say `done`; what it answered. */
-	const handoffs = <T>(done: (all: readonly Handoff[]) => T | undefined | false) =>
+	/** Waits until the grid's tasks say `done`; what it answered. */
+	const tasks = <T>(done: (all: readonly Task[]) => T | undefined | false) =>
 		as(async ({ read }, ctx) => {
-			await until(read.handoffs, (all) => Boolean(done(all)), within("the handoffs", ctx));
-			return done(read.handoffs.value) as T;
+			await until(read.tasks, (all) => Boolean(done(all)), within("the tasks", ctx));
+			return done(read.tasks.value) as T;
 		});
 	/** Gives agent `id` a model of its own that answers `script`. */
 	const scripted = async (id: SessionId, script: readonly string[]) => {
@@ -117,7 +117,7 @@ export async function world(t: TestServer) {
 	const add = async (
 		name: string,
 		script: readonly string[],
-		more: Partial<Parameters<CanvasRef["edit"]["addAgent"]>[0]> = {},
+		more: Partial<Parameters<GridRef["edit"]["addAgent"]>[0]> = {},
 	) => {
 		const { id } = await as(({ edit }, ctx) => edit.addAgent({ name, ...more }, ctx));
 		await scripted(id, script);
@@ -131,14 +131,14 @@ export async function world(t: TestServer) {
 		owner,
 		pi,
 		home,
-		canvas,
+		grid,
 		folder,
 		base,
 		as,
 		asServer,
 		agents,
 		agent,
-		handoffs,
+		tasks,
 		add,
 		scripted,
 		said,
@@ -147,7 +147,7 @@ export async function world(t: TestServer) {
 	};
 }
 
-export async function relayServer(): Promise<{ t: TestServer; close: () => Promise<void> }> {
+export async function kurowireServer(): Promise<{ t: TestServer; close: () => Promise<void> }> {
 	const plugin = await pluginCopy();
 	const t = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER], idleMs: 60_000 }, context);
 	return {
@@ -159,7 +159,7 @@ export async function relayServer(): Promise<{ t: TestServer; close: () => Promi
 	};
 }
 
-export const handOff = (tasks: { to: string; title: string; task: string }[], gather = false) =>
-	callAnswer("hand_off", { tasks, gather });
+export const assign = (tasks: { to: string; title: string; details: string }[], gather = false) =>
+	callAnswer("assign_task", { tasks, gather });
 export const call = callAnswer;
 export const script = (code: string) => callAnswer("codemode", { code });

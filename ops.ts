@@ -1,5 +1,5 @@
-// What a person or a lead does to a canvas, once it is known they may (`server.ts`): agents made, moved and taken off,
-// tracks opened, landed and closed, notes, blueprints. All of it runs as the server, for who asked.
+// What a person or an operator does to a grid, once it is known they may (`server.ts`): agents made, moved and taken off,
+// sectors opened, merged and closed, notes, protocols. All of it runs as the server, for who asked.
 
 import {
 	BACKGROUND_CONTEXT,
@@ -33,25 +33,25 @@ import {
 	type Board,
 	branchName,
 	CARD,
+	cellOf,
 	checkName,
 	freeName,
 	freeSpot,
 	NOTE,
-	teamOf,
-	trackOf,
+	sectorOf,
 	withLink,
 	without,
 } from "./board.ts";
 import {
 	type Agent,
-	type Blueprint,
-	CanvasKind,
+	CORE,
 	type GitState,
+	GridKind,
 	type Hue,
-	MAIN,
 	type Pin,
+	type Protocol,
+	type Sector,
 	type Sponsor,
-	type Track,
 } from "./contract.ts";
 import { newId } from "./deliver.ts";
 import {
@@ -60,26 +60,26 @@ import {
 	commitAll,
 	freeBranch,
 	hasCommits,
-	land,
+	merge,
 	removeWorktree,
 	repositoryOf,
 	stateOf,
-	unlandedIn,
+	unmergedIn,
 } from "./git.ts";
 import { type Project, projectAt } from "./machine.ts";
 import { boardOf, edit } from "./store.ts";
 
-/** Who asks: the caller, whom it is made for, and whether it is a lead (and which). */
+/** Who asks: the caller, whom it is made for, and whether it is an operator (and which). */
 export type Actor = {
 	readonly caller: Caller;
 	readonly sponsor: Sponsor;
-	readonly lead: Agent | null;
+	readonly operator: Agent | null;
 	/** Where the caller is let in: a person at the project, an agent at its session. */
 	readonly from: WorkspaceId;
 };
 
 export type Desk = {
-	readonly canvas: ThingId;
+	readonly grid: ThingId;
 	readonly place: WorkspaceId;
 	readonly keep: MachineKeep;
 	readonly root: Ctx<PiRoamPrincipal>;
@@ -87,15 +87,15 @@ export type Desk = {
 
 type Root = Ctx<PiRoamPrincipal>;
 
-export const actorKind = (actor: Actor) => (actor.lead === null ? "person" : "lead");
+export const actorKind = (actor: Actor) => (actor.operator === null ? "person" : "operator");
 
-const readyTrack = (board: Board, id: string): Track => {
-	const track = trackOf(board, id);
-	if (track === undefined) throw invalid("args", "relay: that track is closed");
-	if (track.state === "preparing") throw invalid("args", `relay: ${track.name} is still being prepared`);
-	if (track.state !== "ready")
-		throw invalid("args", `relay: ${track.name} can't be used: ${track.problem || track.state}`);
-	return track;
+const readySector = (board: Board, id: string): Sector => {
+	const sector = sectorOf(board, id);
+	if (sector === undefined) throw invalid("args", "kurowire: that sector is closed");
+	if (sector.state === "preparing") throw invalid("args", `kurowire: ${sector.name} is still being prepared`);
+	if (sector.state !== "ready")
+		throw invalid("args", `kurowire: ${sector.name} can't be used: ${sector.problem || sector.state}`);
+	return sector;
 };
 
 // Agents
@@ -104,24 +104,25 @@ export type NewAgent = {
 	readonly name: string;
 	readonly role: string;
 	readonly brief: string;
-	readonly lead: boolean;
-	readonly track: string;
-	readonly team: string | null;
+	readonly operator: boolean;
+	readonly sector: string;
+	readonly cell: string | null;
 	readonly model: ModelChoice | undefined;
 	readonly at: { readonly x: number; readonly y: number } | undefined;
 	readonly size: { readonly w: number; readonly h: number };
 	readonly linkTo: readonly string[];
 };
 
-/** Makes agent `wanted`: a session of the project's, working in its track's folder, and its card. */
+/** Makes agent `wanted`: a session of the project's, working in its sector's folder, and its card. */
 export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Promise<Agent> {
-	const { canvas, place, keep, root } = desk;
-	const { board } = await boardOf(canvas, root);
+	const { grid, place, keep, root } = desk;
+	const { board } = await boardOf(grid, root);
 	checkName(board, wanted.name);
-	const track = readyTrack(board, wanted.track);
-	const team = teamOf(board, wanted.team);
-	if (wanted.team !== null && team?.track !== track.id) throw invalid("args", "relay: that team isn't on this track");
-	const project = track.workdir === "" ? undefined : await projectAt(place, actor.caller, actor.from, keep, root);
+	const sector = readySector(board, wanted.sector);
+	const cell = cellOf(board, wanted.cell);
+	if (wanted.cell !== null && cell?.sector !== sector.id)
+		throw invalid("args", "kurowire: that cell isn't in this sector");
+	const project = sector.workdir === "" ? undefined : await projectAt(place, actor.caller, actor.from, keep, root);
 	const things = await root.get(Things, {});
 	const by = actor.sponsor;
 	const { workspace } = await makeWorkspace(
@@ -137,7 +138,7 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 					: {
 							location: {
 								kind: "folder",
-								location: { machine: project.machine, folder: track.workdir as never },
+								location: { machine: project.machine, folder: sector.workdir as never },
 							},
 						}),
 			},
@@ -151,24 +152,25 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 		name: wanted.name,
 		role: wanted.role,
 		brief: wanted.brief,
-		lead: wanted.lead,
-		track: track.id,
-		team: wanted.team,
+		operator: wanted.operator,
+		sector: sector.id,
+		cell: wanted.cell,
 		x: 0,
 		y: 0,
 		...wanted.size,
-		recruiter: actor.lead?.id ?? null,
-		sponsor: wanted.lead ? actor.sponsor : null,
+		spawner: actor.operator?.id ?? null,
+		sponsor: wanted.operator ? actor.sponsor : null,
 		fence: await fenced(session, actor.sponsor, root),
 	};
 	try {
 		const after = await edit(
-			canvas,
+			grid,
 			(now) => {
 				checkName(now, wanted.name);
-				readyTrack(now, track.id);
-				const near = actor.lead === null ? undefined : agentOf(now, actor.lead.id);
-				const spot = wanted.at ?? freeSpot(now, track.id, wanted.size, near?.track === track.id ? near : undefined);
+				readySector(now, sector.id);
+				const near = actor.operator === null ? undefined : agentOf(now, actor.operator.id);
+				const spot =
+					wanted.at ?? freeSpot(now, sector.id, wanted.size, near?.sector === sector.id ? near : undefined);
 				const added = { ...now, agents: [...now.agents, { ...agent, ...spot }] };
 				return wanted.linkTo.reduce((linked, other) => withLink(linked, session, other, actorKind(actor)), added);
 			},
@@ -183,7 +185,7 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 }
 
 /**
- * Closes session `session`'s own messaging to other sessions, so links are the one way: the thing that does; `null`
+ * Closes session `session`'s own messaging to other sessions, so uplinks are the one way: the thing that does; `null`
  * where its session has one of its own already.
  */
 async function fenced(session: SessionId, by: Sponsor, root: Root): Promise<ThingId | null> {
@@ -194,7 +196,7 @@ async function fenced(session: SessionId, by: Sponsor, root: Root): Promise<Thin
 			MessagesKind,
 			{
 				workspace: session,
-				name: "Relay links only",
+				name: "Kurowire uplinks only",
 				input: { disabled: [...A2A_SWITCHES, MANAGE] },
 				by,
 			},
@@ -206,7 +208,7 @@ async function fenced(session: SessionId, by: Sponsor, root: Root): Promise<Thin
 	}
 }
 
-/** Opens `agents`' own messaging again, as it was before they were on the canvas. */
+/** Opens `agents`' own messaging again, as it was before they were on the grid. */
 export async function unfence(agents: readonly Agent[], root: Root): Promise<void> {
 	const things = await root.get(Things, {});
 	for (const { fence } of agents) if (fence !== null) await things.remove({ thing: fence }, root).catch(() => {});
@@ -218,29 +220,29 @@ export async function setAway(place: WorkspaceId, session: SessionId, archived: 
 	await move?.archiveWorkspace({ workspace: session, archived }, root);
 }
 
-/** Puts a session that is in the project already on the canvas, for a person who may change it. */
+/** Puts a session that is in the project already on the grid, for a person who may change it. */
 export async function adopt(
 	desk: Desk,
 	actor: Actor,
 	{
 		session,
 		name,
-		track,
+		sector,
 		at,
-	}: { session: SessionId; name: string; track: string; at: { x: number; y: number } | undefined },
+	}: { session: SessionId; name: string; sector: string; at: { x: number; y: number } | undefined },
 ): Promise<void> {
-	const { canvas, root } = desk;
+	const { grid, root } = desk;
 	await checkMayChange(session, actor.caller, root);
-	const listed = await root.get(ThingsList, { workspace: session, kind: CanvasKind.name, from: "" });
+	const listed = await root.get(ThingsList, { workspace: session, kind: GridKind.name, from: "" });
 	const rows = (await until(listed.list, () => true, root)).rows;
-	if (!rows.some((row) => row.thing === canvas))
-		throw invalid("args", "relay: that session isn't in this canvas's project");
-	const { board } = await boardOf(canvas, root);
-	if (agentOf(board, session) !== undefined) throw invalid("args", "relay: that session is on the canvas already");
-	readyTrack(board, track);
+	if (!rows.some((row) => row.thing === grid))
+		throw invalid("args", "kurowire: that session isn't in this grid's project");
+	const { board } = await boardOf(grid, root);
+	if (agentOf(board, session) !== undefined) throw invalid("args", "kurowire: that session is on the grid already");
+	readySector(board, sector);
 	const fence = await fenced(session, actor.sponsor, root);
 	await edit(
-		canvas,
+		grid,
 		(now) => ({
 			...now,
 			agents: [
@@ -253,12 +255,12 @@ export async function adopt(
 					),
 					role: "",
 					brief: "",
-					lead: false,
-					track,
-					team: null,
-					...(at ?? freeSpot(now, track, CARD)),
+					operator: false,
+					sector,
+					cell: null,
+					...(at ?? freeSpot(now, sector, CARD)),
 					...CARD,
-					recruiter: null,
+					spawner: null,
 					sponsor: null,
 					fence,
 				},
@@ -268,41 +270,41 @@ export async function adopt(
 	);
 }
 
-/** Refuses a person who may not change session `session` itself (Editor there): the canvas acts for them, not past them. */
+/** Refuses a person who may not change session `session` itself (Editor there): the grid acts for them, not past them. */
 async function checkMayChange(session: SessionId, caller: Caller, root: Root): Promise<void> {
 	const things = await root.get(Things, {});
 	const answer = await things.answerOf({ workspace: session, thing: session, callerKey: callerKeyOf(caller) }, root);
-	if (answer?.ticks.includes("rename") !== true) throw forbidden("relay: that session isn't yours to change");
+	if (answer?.ticks.includes("rename") !== true) throw forbidden("kurowire: that session isn't yours to change");
 }
 
-/** Moves agents to track `to`: their sessions work in its folder from their next step. */
+/** Moves agents to sector `to`: their sessions work in its folder from their next step. */
 export async function moveAgents(desk: Desk, actor: Actor, ids: readonly SessionId[], to: string): Promise<void> {
-	const { canvas, place, keep, root } = desk;
-	const { board } = await boardOf(canvas, root);
-	const track = readyTrack(board, to);
-	const moving = ids.filter((id) => (agentOf(board, id)?.track ?? to) !== to);
+	const { grid, place, keep, root } = desk;
+	const { board } = await boardOf(grid, root);
+	const sector = readySector(board, to);
+	const moving = ids.filter((id) => (agentOf(board, id)?.sector ?? to) !== to);
 	if (moving.length === 0) return;
 	const project = await projectAt(place, actor.caller, actor.from, keep, root);
-	if (project !== undefined) for (const id of moving) await relocated(id, project, track, root);
+	if (project !== undefined) for (const id of moving) await relocated(id, project, sector, root);
 	await edit(
-		canvas,
+		grid,
 		(now) => {
-			readyTrack(now, to);
+			readySector(now, to);
 			let next = now;
 			for (const id of moving) {
 				const agent = agentOf(next, id);
 				if (agent === undefined) continue;
 				const others = { ...next, agents: next.agents.filter((each) => each.id !== id) };
 				const spot = freeSpot(others, to, agent);
-				next = { ...others, agents: [...others.agents, { ...agent, ...spot, track: to, team: null }] };
+				next = { ...others, agents: [...others.agents, { ...agent, ...spot, sector: to, cell: null }] };
 			}
-			return withoutEmptyTeams(next);
+			return withoutEmptyCells(next);
 		},
 		root,
 	);
 }
 
-async function relocated(session: SessionId, project: Project, track: Track, root: Root): Promise<void> {
+async function relocated(session: SessionId, project: Project, sector: Sector, root: Root): Promise<void> {
 	const listed = await root.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
 	const rows = (await until(listed.list, (list) => list.rows.length > 0, root)).rows;
 	const own = rows.find((row) => row.from === null);
@@ -310,33 +312,33 @@ async function relocated(session: SessionId, project: Project, track: Track, roo
 	if (thing === undefined) return;
 	const agent = await root.get(AgentKind.contract, { workspace: session, thing });
 	const main = await until(agent.main, (key) => key !== null, root);
-	const folder = track.workdir === "" ? project.folder : track.workdir;
+	const folder = sector.workdir === "" ? project.folder : sector.workdir;
 	await withTicks(agent, "configure")?.moveLocation(
 		{ conversation: main!, location: { machine: project.machine, folder: folder as never } },
 		root,
 	);
 }
 
-export function withoutEmptyTeams(board: Board): Board {
-	const teams = board.teams.filter((team) => board.agents.some((agent) => agent.team === team.id));
-	if (teams.length === board.teams.length) return board;
-	const gone = new Set(board.teams.filter((team) => !teams.includes(team)).map((team) => team.id));
+export function withoutEmptyCells(board: Board): Board {
+	const cells = board.cells.filter((cell) => board.agents.some((agent) => agent.cell === cell.id));
+	if (cells.length === board.cells.length) return board;
+	const gone = new Set(board.cells.filter((cell) => !cells.includes(cell)).map((cell) => cell.id));
 	const kept = (link: { a: string; b: string }) => !gone.has(link.a) && !gone.has(link.b);
-	return { ...board, teams, links: board.links.filter(kept), severed: board.severed.filter(kept) };
+	return { ...board, cells, links: board.links.filter(kept), severed: board.severed.filter(kept) };
 }
 
-/** Takes `ids` off the canvas; `archive`: their sessions put away. */
+/** Takes `ids` off the grid; `archive`: their sessions put away. */
 export async function remove(desk: Desk, ids: readonly string[], archive: boolean): Promise<void> {
-	const { canvas, place, root } = desk;
-	const { board } = await boardOf(canvas, root);
+	const { grid, place, root } = desk;
+	const { board } = await boardOf(grid, root);
 	const agents = board.agents.filter((agent) => ids.includes(agent.id));
-	await edit(canvas, (now) => without(now, ids), root);
+	await edit(grid, (now) => without(now, ids), root);
 	if (archive) {
 		for (const agent of agents) {
 			// Put away while it works, it would go on unseen.
 			await stop(agent.id, root).catch(() => false);
 			await setAway(place, agent.id, true, root).catch((error) =>
-				reportError("relay: archiving a session", error, root),
+				reportError("kurowire: archiving a session", error, root),
 			);
 		}
 	} else await unfence(agents, root);
@@ -352,19 +354,19 @@ export async function putBack(
 		links,
 	}: { agents: readonly Agent[]; pins: readonly Pin[]; links: readonly { a: string; b: string }[] },
 ): Promise<void> {
-	const { canvas, place, root } = desk;
+	const { grid, place, root } = desk;
 	const back: Agent[] = [];
 	for (const agent of agents) {
 		await setAway(place, agent.id, false, root).catch(() => {});
 		await checkMayChange(agent.id, actor.caller, root);
-		// What the page says of itself counts for nothing: who it leads for is this person.
+		// What the page says of itself counts for nothing: whom it is an operator for is this person.
 		const fence = (await fenced(agent.id, actor.sponsor, root)) ?? agent.fence;
-		back.push({ ...agent, fence, sponsor: agent.lead ? actor.sponsor : null });
+		back.push({ ...agent, fence, sponsor: agent.operator ? actor.sponsor : null });
 	}
 	await edit(
-		canvas,
+		grid,
 		(now) => {
-			const track = (id: string) => (trackOf(now, id)?.state === "ready" ? id : MAIN);
+			const sector = (id: string) => (sectorOf(now, id)?.state === "ready" ? id : CORE);
 			const fresh = back.filter((agent) => agentOf(now, agent.id) === undefined);
 			const names = now.agents.map((agent) => agent.name);
 			let next: Board = {
@@ -374,14 +376,14 @@ export async function putBack(
 					...fresh.map((agent) => {
 						const name = freeName(names, agent.name);
 						names.push(name);
-						return { ...agent, name, track: track(agent.track), team: teamOf(now, agent.team)?.id ?? null };
+						return { ...agent, name, sector: sector(agent.sector), cell: cellOf(now, agent.cell)?.id ?? null };
 					}),
 				],
 				pins: [
 					...now.pins,
 					...pins
 						.filter((pin) => !now.pins.some((each) => each.id === pin.id))
-						.map((pin) => ({ ...pin, track: track(pin.track) })),
+						.map((pin) => ({ ...pin, sector: sector(pin.sector) })),
 				],
 			};
 			for (const { a, b } of links) next = withLink(next, a, b, "person");
@@ -404,12 +406,12 @@ export async function addNote(
 	wanted: {
 		name: string;
 		text: string;
-		track: string;
+		sector: string;
 		at: { x: number; y: number } | undefined;
 		size?: { w: number; h: number };
 	},
 ): Promise<Pin> {
-	const { canvas, place, root } = desk;
+	const { grid, place, root } = desk;
 	const things = await root.get(Things, {});
 	const { thing } = await makeThing(
 		things,
@@ -425,32 +427,33 @@ export async function addNote(
 	const id = `pin-${newId()}`;
 	const size = wanted.size ?? NOTE;
 	const board = await edit(
-		canvas,
+		grid,
 		(now) => {
-			const near = actor.lead === null ? undefined : agentOf(now, actor.lead.id);
-			const spot = wanted.at ?? freeSpot(now, wanted.track, size, near?.track === wanted.track ? near : undefined);
+			const near = actor.operator === null ? undefined : agentOf(now, actor.operator.id);
+			const spot =
+				wanted.at ?? freeSpot(now, wanted.sector, size, near?.sector === wanted.sector ? near : undefined);
 			const pin: Pin = {
 				id,
 				thing,
 				kind: DocumentKind.name,
 				name: wanted.name,
-				track: wanted.track,
+				sector: wanted.sector,
 				...spot,
 				...size,
 			};
 			const added = { ...now, pins: [...now.pins, pin] };
-			return actor.lead === null ? added : withLink(added, id, actor.lead.id, "lead");
+			return actor.operator === null ? added : withLink(added, id, actor.operator.id, "operator");
 		},
 		root,
 	);
 	return board.pins.find((pin) => pin.id === id)!;
 }
 
-// Tracks
+// Sectors
 
 const HUES: readonly Hue[] = ["green", "violet", "amber", "teal", "red", "blue"];
 
-export type NewTrack = {
+export type NewSector = {
 	readonly name: string;
 	readonly kind: "worktree" | "shared";
 	readonly branch: string | undefined;
@@ -459,31 +462,34 @@ export type NewTrack = {
 	readonly seed: boolean;
 };
 
-/** Opens a track: shown at once, and usable once its worktree is there (the answer waits for it). */
-export async function openTrack(desk: Desk, actor: Actor, wanted: NewTrack): Promise<Track> {
-	const { canvas, place, keep, root } = desk;
+/** Opens a sector: shown at once, and usable once its worktree is there (the answer waits for it). */
+export async function openSector(desk: Desk, actor: Actor, wanted: NewSector): Promise<Sector> {
+	const { grid, place, keep, root } = desk;
 	const project = await projectAt(place, actor.caller, actor.from, keep, root);
-	const id = `track-${newId()}`;
-	const put = (change: Partial<Track>) =>
+	const id = `sector-${newId()}`;
+	const put = (change: Partial<Sector>) =>
 		edit(
-			canvas,
-			(now) => ({ ...now, tracks: now.tracks.map((track) => (track.id === id ? { ...track, ...change } : track)) }),
-			root,
-		);
-	const start = (more: Partial<Track>) =>
-		edit(
-			canvas,
+			grid,
 			(now) => ({
 				...now,
-				tracks: [
-					...now.tracks,
+				sectors: now.sectors.map((sector) => (sector.id === id ? { ...sector, ...change } : sector)),
+			}),
+			root,
+		);
+	const start = (more: Partial<Sector>) =>
+		edit(
+			grid,
+			(now) => ({
+				...now,
+				sectors: [
+					...now.sectors,
 					{
 						id,
 						name: freeName(
-							now.tracks.map((track) => track.name),
+							now.sectors.map((sector) => sector.name),
 							wanted.name,
 						),
-						hue: HUES[(now.tracks.length - 1) % HUES.length]!,
+						hue: HUES[(now.sectors.length - 1) % HUES.length]!,
 						kind: wanted.kind,
 						branch: "",
 						folder: "",
@@ -498,67 +504,67 @@ export async function openTrack(desk: Desk, actor: Actor, wanted: NewTrack): Pro
 			}),
 			root,
 		);
-	if (wanted.kind === "shared") return trackOf(await start({}), id)!;
+	if (wanted.kind === "shared") return sectorOf(await start({}), id)!;
 	if (project === undefined)
 		throw invalid(
 			"args",
-			"relay: this project has no folder of its own, so a track can't have a worktree; make it share the folder",
+			"kurowire: this project has no folder of its own, so a sector can't have a worktree; make it share the folder",
 		);
 	const { shell, folder } = project;
 	const repository = await repositoryOf(shell, folder);
 	if (repository === undefined)
 		throw invalid(
 			"args",
-			`relay: ${folder} is not in a git repository. Run git init there, or make the track share the folder`,
+			`kurowire: ${folder} is not in a git repository. Run git init there, or make the sector share the folder`,
 		);
 	if (!(await hasCommits(shell, repository.root))) {
 		if (!wanted.seed)
 			throw invalid(
 				"args",
-				"relay: the repository has no commit yet, and a branch starts from one. Make a first commit, or ask for an empty one",
+				"kurowire: the repository has no commit yet, and a branch starts from one. Make a first commit, or ask for an empty one",
 			);
 		const made = await shell(["git", "commit", "--allow-empty", "-m", "Initial commit"], repository.root);
 		if (made.code !== 0)
-			throw invalid("args", `relay: git couldn't make a first commit: ${made.err.trim().slice(0, 300)}`);
+			throw invalid("args", `kurowire: git couldn't make a first commit: ${made.err.trim().slice(0, 300)}`);
 	}
 	const branch = wanted.branch ?? (await freeBranch(shell, repository.root, branchName(wanted.name)));
 	await start({ branch, state: "preparing" });
 	try {
 		const made = await addWorktree(shell, { repository, branch, base: wanted.base, carry: wanted.carry });
 		const board = await put({ state: "ready", folder: made.folder, workdir: made.workdir, problem: made.problem });
-		return trackOf(board, id)!;
+		return sectorOf(board, id)!;
 	} catch (error) {
-		// Nothing half made stays on the canvas: the refusal says why.
-		await edit(canvas, (now) => ({ ...now, tracks: now.tracks.filter((track) => track.id !== id) }), root);
+		// Nothing half made stays on the grid: the refusal says why.
+		await edit(grid, (now) => ({ ...now, sectors: now.sectors.filter((sector) => sector.id !== id) }), root);
 		throw error;
 	}
 }
 
-/** What a worktree track's git commands need; refused for one without a worktree. */
+/** What a worktree sector's git commands need; refused for one without a worktree. */
 async function worktreeOf(desk: Desk, actor: Actor, id: string) {
-	const { board } = await boardOf(desk.canvas, desk.root);
-	const track = trackOf(board, id);
-	if (track === undefined) throw invalid("args", "relay: that track is closed already");
+	const { board } = await boardOf(desk.grid, desk.root);
+	const sector = sectorOf(board, id);
+	if (sector === undefined) throw invalid("args", "kurowire: that sector is closed already");
 	const project = await projectAt(desk.place, actor.caller, actor.from, desk.keep, desk.root);
 	const repository = project === undefined ? undefined : await repositoryOf(project.shell, project.folder);
-	return { track, project, repository, board };
+	return { sector, project, repository, board };
 }
 
-/** Closes a track: its worktree and branch go, its agents' sessions are put away. Work not landed is kept in a ref. */
-export async function closeTrack(
+/** Closes a sector: its worktree and branch go, its agents' sessions are put away. Work not merged is kept in a ref. */
+export async function closeSector(
 	desk: Desk,
 	actor: Actor,
 	id: string,
 	discard: boolean,
 	squashed = false,
 ): Promise<string> {
-	const { canvas, root } = desk;
-	if (id === MAIN) throw invalid("args", "relay: Main is the project itself; it stays");
-	const { track, project, repository } = await worktreeOf(desk, actor, id);
-	if (track.state === "preparing") throw invalid("args", `relay: ${track.name} is still being prepared`);
-	const own = track.kind === "worktree" && track.folder !== "";
+	const { grid, root } = desk;
+	if (id === CORE) throw invalid("args", "kurowire: Core is the project itself; it stays");
+	const { sector, project, repository } = await worktreeOf(desk, actor, id);
+	if (sector.state === "preparing") throw invalid("args", `kurowire: ${sector.name} is still being prepared`);
+	const own = sector.kind === "worktree" && sector.folder !== "";
 	if (own && project !== undefined && repository !== undefined && !discard && !squashed) {
-		const { commits, files } = await unlandedIn(project.shell, { ...track, root: repository.root });
+		const { commits, files } = await unmergedIn(project.shell, { ...sector, root: repository.root });
 		const lost = [
 			commits > 0 ? `${commits} commit${commits === 1 ? "" : "s"}` : "",
 			files.length > 0 ? `${files.length} uncommitted file${files.length === 1 ? "" : "s"}` : "",
@@ -566,36 +572,36 @@ export async function closeTrack(
 		if (lost.length > 0)
 			throw invalid(
 				"args",
-				`relay: ${track.name} has work that isn't landed (${lost.join(" and ")}). Land it, or close it with discard`,
+				`kurowire: ${sector.name} has work that isn't merged (${lost.join(" and ")}). Merge it, or close it with discard`,
 			);
 	}
 	const board = await edit(
-		canvas,
+		grid,
 		(now) => ({
 			...now,
-			tracks: now.tracks.map((each) => (each.id === id ? { ...each, state: "closing" as const } : each)),
+			sectors: now.sectors.map((each) => (each.id === id ? { ...each, state: "closing" as const } : each)),
 		}),
 		root,
 	);
 	try {
 		// Its agents first: nothing writes in a folder that goes.
 		const ids = [
-			...board.agents.filter((agent) => agent.track === id).map((agent) => agent.id as string),
-			...board.pins.filter((pin) => pin.track === id).map((pin) => pin.id),
+			...board.agents.filter((agent) => agent.sector === id).map((agent) => agent.id as string),
+			...board.pins.filter((pin) => pin.sector === id).map((pin) => pin.id),
 		];
 		await remove(desk, ids, true);
 		let recovery = "";
 		if (own && project !== undefined && repository !== undefined)
-			recovery = await removeWorktree(project.shell, { ...track, root: repository.root, squashed });
-		await edit(canvas, (now) => ({ ...now, tracks: now.tracks.filter((each) => each.id !== id) }), root);
+			recovery = await removeWorktree(project.shell, { ...sector, root: repository.root, squashed });
+		await edit(grid, (now) => ({ ...now, sectors: now.sectors.filter((each) => each.id !== id) }), root);
 		return recovery;
 	} catch (error) {
 		const problem = `It couldn't be closed: ${error instanceof Error ? error.message : String(error)}`;
 		await edit(
-			canvas,
+			grid,
 			(now) => ({
 				...now,
-				tracks: now.tracks.map((each) => (each.id === id ? { ...each, state: "ready" as const, problem } : each)),
+				sectors: now.sectors.map((each) => (each.id === id ? { ...each, state: "ready" as const, problem } : each)),
 			}),
 			root,
 		);
@@ -603,29 +609,29 @@ export async function closeTrack(
 	}
 }
 
-export async function landTrack(
+export async function mergeSector(
 	desk: Desk,
 	actor: Actor,
 	{ id, message, squash, close }: { id: string; message: string | undefined; squash: boolean; close: boolean },
 ): Promise<{ commit: string; into: string; closed: boolean }> {
-	const { track, project, repository } = await worktreeOf(desk, actor, id);
-	if (track.kind !== "worktree" || project === undefined || repository === undefined)
-		throw invalid("args", `relay: ${track.name} works in the project's own folder; there is nothing to land`);
-	const words = message === undefined || message.trim() === "" ? `Land ${track.name}` : message;
-	const landed = await land(project.shell, { ...track, root: repository.root, message: words, squash });
-	if (close) await closeTrack(desk, actor, id, false, squash);
-	return { ...landed, closed: close };
+	const { sector, project, repository } = await worktreeOf(desk, actor, id);
+	if (sector.kind !== "worktree" || project === undefined || repository === undefined)
+		throw invalid("args", `kurowire: ${sector.name} works in the project's own folder; there is nothing to merge`);
+	const words = message === undefined || message.trim() === "" ? `Merge ${sector.name}` : message;
+	const merged = await merge(project.shell, { ...sector, root: repository.root, message: words, squash });
+	if (close) await closeSector(desk, actor, id, false, squash);
+	return { ...merged, closed: close };
 }
 
-export async function commitTrack(desk: Desk, actor: Actor, id: string, message: string): Promise<string> {
-	const { track, project, repository } = await worktreeOf(desk, actor, id);
+export async function commitSector(desk: Desk, actor: Actor, id: string, message: string): Promise<string> {
+	const { sector, project, repository } = await worktreeOf(desk, actor, id);
 	if (project === undefined || repository === undefined)
-		throw invalid("args", "relay: there is no git repository here");
-	return commitAll(project.shell, track.kind === "worktree" ? track.folder : repository.root, message);
+		throw invalid("args", "kurowire: there is no git repository here");
+	return commitAll(project.shell, sector.kind === "worktree" ? sector.folder : repository.root, message);
 }
 
 export async function inspect(desk: Desk, actor: Actor, only: readonly string[] | undefined): Promise<GitState[]> {
-	const { board } = await boardOf(desk.canvas, desk.root);
+	const { board } = await boardOf(desk.grid, desk.root);
 	const blank = {
 		branch: "",
 		base: "",
@@ -637,44 +643,44 @@ export async function inspect(desk: Desk, actor: Actor, only: readonly string[] 
 		removed: 0,
 		conflicts: [],
 	};
-	const tracks = board.tracks.filter((track) => track.state === "ready" && only?.includes(track.id) !== false);
+	const sectors = board.sectors.filter((sector) => sector.state === "ready" && only?.includes(sector.id) !== false);
 	const project = await projectAt(desk.place, actor.caller, actor.from, desk.keep, desk.root);
 	const repository = project === undefined ? undefined : await repositoryOf(project.shell, project.folder);
 	if (project === undefined || repository === undefined)
-		return tracks.map((track) => ({ ...blank, track: track.id, repo: false, problem: "" }));
+		return sectors.map((sector) => ({ ...blank, sector: sector.id, repo: false, problem: "" }));
 	const { root } = repository;
 	return Promise.all(
-		tracks.map(async (track) => {
-			const own = track.kind === "worktree";
+		sectors.map(async (sector) => {
+			const own = sector.kind === "worktree";
 			try {
-				const branch = own ? track.branch : await branchIn(project.shell, root);
+				const branch = own ? sector.branch : await branchIn(project.shell, root);
 				return await stateOf(project.shell, {
-					track: track.id,
+					sector: sector.id,
 					root,
-					folder: own ? track.folder : root,
+					folder: own ? sector.folder : root,
 					branch: own ? branch : "",
 				});
 			} catch (error) {
 				const problem = error instanceof Error ? error.message : String(error);
-				return { ...blank, track: track.id, repo: true, problem };
+				return { ...blank, sector: sector.id, repo: true, problem };
 			}
 		}),
 	);
 }
 
-// Blueprints
+// Protocols
 
-/** Puts blueprint `plan` on track `track`: its teams, agents, notes and links. */
-export async function applyBlueprint(
+/** Puts protocol `plan` in sector `sector`: its cells, agents, notes and links. */
+export async function applyProtocol(
 	desk: Desk,
 	actor: Actor,
-	plan: Blueprint,
-	track: string,
+	plan: Protocol,
+	sector: string,
 	at: { x: number; y: number } | undefined,
 ): Promise<{ id: SessionId; name: string }[]> {
-	const { canvas, root } = desk;
-	const { board } = await boardOf(canvas, root);
-	readyTrack(board, track);
+	const { grid, root } = desk;
+	const { board } = await boardOf(grid, root);
+	readySector(board, sector);
 	const boxes = [...plan.agents, ...plan.notes];
 	if (boxes.length === 0) return [];
 	const [left, top] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
@@ -682,27 +688,27 @@ export async function applyBlueprint(
 		w: Math.max(...boxes.map((box) => box.x + box.w)) - left,
 		h: Math.max(...boxes.map((box) => box.y + box.h)) - top,
 	};
-	const spot = at ?? freeSpot(board, track, size);
+	const spot = at ?? freeSpot(board, sector, size);
 	const place = (box: { x: number; y: number }) => ({ x: spot.x + box.x - left, y: spot.y + box.y - top });
-	// Each key's id on this canvas.
+	// Each key's id on this grid.
 	const ids = new Map<string, string>();
 	await edit(
-		canvas,
+		grid,
 		(now) => ({
 			...now,
-			teams: [
-				...now.teams,
-				...plan.teams.map((team) => {
-					const id = ids.get(team.key) ?? `team-${newId()}`;
-					ids.set(team.key, id);
+			cells: [
+				...now.cells,
+				...plan.cells.map((cell) => {
+					const id = ids.get(cell.key) ?? `cell-${newId()}`;
+					ids.set(cell.key, id);
 					return {
 						id,
 						name: freeName(
-							now.teams.map((each) => each.name),
-							team.name,
+							now.cells.map((each) => each.name),
+							cell.name,
 						),
-						hue: team.hue,
-						track,
+						hue: cell.hue,
+						sector,
 					};
 				}),
 			],
@@ -711,7 +717,7 @@ export async function applyBlueprint(
 	);
 	const made: { id: SessionId; name: string }[] = [];
 	for (const agent of plan.agents) {
-		const { board: now } = await boardOf(canvas, root);
+		const { board: now } = await boardOf(grid, root);
 		const name = freeName(
 			now.agents.map((each) => each.name),
 			agent.name,
@@ -720,9 +726,9 @@ export async function applyBlueprint(
 			name,
 			role: agent.role,
 			brief: agent.brief,
-			lead: agent.lead,
-			track,
-			team: agent.team === null ? null : (ids.get(agent.team) ?? null),
+			operator: agent.operator,
+			sector,
+			cell: agent.cell === null ? null : (ids.get(agent.cell) ?? null),
 			model: undefined,
 			at: place(agent),
 			size: { w: agent.w, h: agent.h },
@@ -734,13 +740,13 @@ export async function applyBlueprint(
 	for (const note of plan.notes) {
 		const pin = await addNote(
 			desk,
-			{ ...actor, lead: null },
-			{ name: note.name, text: note.text, track, at: place(note), size: { w: note.w, h: note.h } },
+			{ ...actor, operator: null },
+			{ name: note.name, text: note.text, sector, at: place(note), size: { w: note.w, h: note.h } },
 		);
 		ids.set(note.key, pin.id);
 	}
 	await edit(
-		canvas,
+		grid,
 		(now) =>
 			plan.links.reduce((linked, { a, b }) => {
 				const [from, to] = [ids.get(a), ids.get(b)];
@@ -751,21 +757,21 @@ export async function applyBlueprint(
 	return made;
 }
 
-/** Saves what `ids` name on the canvas as a blueprint; notes with their words now. */
-export async function blueprintOf(
+/** Saves what `ids` name on the grid as a protocol; notes with their words now. */
+export async function protocolOf(
 	desk: Desk,
 	ids: readonly string[],
 	name: string,
 	description: string,
-): Promise<Blueprint> {
-	const { board } = await boardOf(desk.canvas, desk.root);
+): Promise<Protocol> {
+	const { board } = await boardOf(desk.grid, desk.root);
 	const agents = board.agents.filter((agent) => ids.includes(agent.id));
 	const pins = board.pins.filter((pin) => ids.includes(pin.id) && pin.kind === DocumentKind.name);
-	const teams = board.teams.filter((team) => agents.some((agent) => agent.team === team.id));
+	const cells = board.cells.filter((cell) => agents.some((agent) => agent.cell === cell.id));
 	const keys = new Set([
 		...agents.map(({ id }) => id as string),
 		...pins.map(({ id }) => id),
-		...teams.map(({ id }) => id),
+		...cells.map(({ id }) => id),
 	]);
 	const notes = await Promise.all(
 		pins.map(async ({ id, thing, name: title, x, y, w, h }) => {
@@ -775,22 +781,22 @@ export async function blueprintOf(
 		}),
 	);
 	return {
-		id: `blueprint-${newId()}`,
+		id: `protocol-${newId()}`,
 		name,
 		description,
-		agents: agents.map(({ id, name: called, role, brief, lead, team, x, y, w, h }) => ({
+		agents: agents.map(({ id, name: called, role, brief, operator, cell, x, y, w, h }) => ({
 			key: id,
 			name: called,
 			role,
 			brief,
-			lead,
-			team,
+			operator,
+			cell,
 			x,
 			y,
 			w,
 			h,
 		})),
-		teams: teams.map(({ id, name: called, hue }) => ({ key: id, name: called, hue })),
+		cells: cells.map(({ id, name: called, hue }) => ({ key: id, name: called, hue })),
 		notes,
 		links: board.links.filter((link) => keys.has(link.a) && keys.has(link.b)),
 	};

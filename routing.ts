@@ -1,5 +1,5 @@
 // The links' lines: right angles only, around the cards rather than under them, links sharing a side spread along it.
-// Pure. A route is searched on the lines the cards themselves give (their edges, a margin off), so a canvas of a few
+// Pure. A route is searched on the lines the cards themselves give (their edges, a margin off), so a grid of a few
 // dozen cards takes a few milliseconds; while a card is dragged its links take the direct elbow (`direct`).
 
 import { type Box, centreOf, type Placed, type Point, type Side } from "./geometry.ts";

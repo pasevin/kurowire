@@ -9,7 +9,7 @@ import {
 	type Placed,
 	snapped,
 	tidied,
-	toCanvas,
+	toGrid,
 	zoomedTo,
 } from "../geometry.ts";
 import { type Route, routed } from "../routing.ts";
@@ -103,19 +103,23 @@ describe("snapping", () => {
 
 it("zooms about the pointer, and fits clear of the controls", () => {
 	const zoomed = zoomedTo({ x: 10, y: 20, zoom: 1 }, 0.5, { x: 100, y: 80 });
-	assert.deepEqual(toCanvas(zoomed, { x: 100, y: 80 }), { x: 110, y: 100 });
+	assert.deepEqual(toGrid(zoomed, { x: 100, y: 80 }), { x: 110, y: 100 });
 	const cards = [card("a", 0, 0), card("b", 2000, 900)];
 	const camera = fitted(cards, 1200, 800, { top: 60, right: 40, bottom: 90, left: 40 });
-	assert.ok(toCanvas(camera, { x: 40, y: 60 }).x <= 0 && toCanvas(camera, { x: 40, y: 60 }).y <= 0);
-	assert.ok(toCanvas(camera, { x: 1160, y: 710 }).x >= 2420 && toCanvas(camera, { x: 1160, y: 710 }).y >= 1420);
+	assert.ok(toGrid(camera, { x: 40, y: 60 }).x <= 0 && toGrid(camera, { x: 40, y: 60 }).y <= 0);
+	assert.ok(toGrid(camera, { x: 1160, y: 710 }).x >= 2420 && toGrid(camera, { x: 1160, y: 710 }).y >= 1420);
 });
 
-it("tidies into columns from the lead, nothing overlapping", () => {
-	const cards = ["lead", "a", "b", "c", "d", "alone"].map((id, n) => card(id, n * 37, n * 11));
-	const at = tidied(cards, [wire("lead", "a"), wire("lead", "b"), wire("a", "c"), wire("b", "d")], new Set(["lead"]));
+it("tidies into columns from the operator, nothing overlapping", () => {
+	const cards = ["operator", "a", "b", "c", "d", "alone"].map((id, n) => card(id, n * 37, n * 11));
+	const at = tidied(
+		cards,
+		[wire("operator", "a"), wire("operator", "b"), wire("a", "c"), wire("b", "d")],
+		new Set(["operator"]),
+	);
 	const placed = cards.map((each) => ({ ...each, ...at.get(each.id)! }));
 	for (const [index, one] of placed.entries())
 		for (const two of placed.slice(index + 1)) assert.ok(!overlapping(one, two), `${one.id} over ${two.id}`);
 	const x = (id: string) => centreOf(placed.find((each) => each.id === id)!).x;
-	assert.ok(x("lead") < x("a") && x("a") === x("b") && x("a") < x("c"));
+	assert.ok(x("operator") < x("a") && x("a") === x("b") && x("a") < x("c"));
 });

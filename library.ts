@@ -1,18 +1,18 @@
-// The roles and blueprints Relay comes with. What people save is added to these in the library, never over them.
+// The roles and protocols Kurowire comes with. What people save is added to these in the library, never over them.
 
-import type { Blueprint, Role } from "./contract.ts";
+import type { Protocol, Role } from "./contract.ts";
 
-const role = (id: string, name: string, brief: string, lead = false): Role => ({
-	id: `relay:${id}`,
+const role = (id: string, name: string, brief: string, operator = false): Role => ({
+	id: `kurowire:${id}`,
 	name,
 	brief,
-	lead,
+	operator,
 });
 
 export const ROLES: readonly Role[] = [
 	role(
-		"lead",
-		"Lead",
+		"operator",
+		"Operator",
 		"Turn what the person asks into pieces of work, hand each to the agent it suits, and bring the answers together into one result. Ask the person when a decision is theirs. Check what comes back against what was asked before you report it. Leave the work itself to the others unless it is quicker said than handed off.",
 		true,
 	),
@@ -56,7 +56,7 @@ export const ROLES: readonly Role[] = [
 export const roleNamed = (name: string) => ROLES.find((each) => each.name.toLowerCase() === name.trim().toLowerCase());
 
 const CARD = { w: 420, h: 520 };
-type AgentPart = Blueprint["agents"][number];
+type AgentPart = Protocol["agents"][number];
 const part = (
 	key: string,
 	name: string,
@@ -66,62 +66,73 @@ const part = (
 	more: Partial<AgentPart> = {},
 ): AgentPart => {
 	const from = roleNamed(of)!;
-	return { key, name, role: from.name, brief: from.brief, lead: from.lead, team: null, x, y, ...CARD, ...more };
+	return {
+		key,
+		name,
+		role: from.name,
+		brief: from.brief,
+		operator: from.operator,
+		cell: null,
+		x,
+		y,
+		...CARD,
+		...more,
+	};
 };
 const links = (...pairs: readonly (readonly [string, string])[]) => pairs.map(([a, b]) => ({ a, b }));
 
-export const BLUEPRINTS: readonly Blueprint[] = [
+export const PROTOCOLS: readonly Protocol[] = [
 	{
-		id: "relay:build-review",
+		id: "kurowire:build-review",
 		name: "Build and review",
-		description: "A lead who plans, a builder and a reviewer. The place to start.",
+		description: "An operator who plans, a builder and a reviewer. The place to start.",
 		agents: [
-			part("lead", "Lead", "Lead", 0, 280),
+			part("operator", "Operator", "Operator", 0, 280),
 			part("builder", "Builder", "Builder", 560, 0),
 			part("reviewer", "Reviewer", "Reviewer", 560, 580),
 		],
-		teams: [],
+		cells: [],
 		notes: [],
-		links: links(["lead", "builder"], ["lead", "reviewer"], ["builder", "reviewer"]),
+		links: links(["operator", "builder"], ["operator", "reviewer"], ["builder", "reviewer"]),
 	},
 	{
-		id: "relay:parallel",
-		name: "Parallel tracks",
+		id: "kurowire:parallel",
+		name: "Parallel sectors",
 		description:
-			"A lead who opens a track per feature, each with a builder on its own branch, and a reviewer for all.",
+			"An operator who opens a sector per feature, each with a builder on its own branch, and a reviewer for all.",
 		agents: [
-			part("lead", "Lead", "Lead", 0, 0, {
-				brief: "Split the person's request into features that don't touch the same files. For each, open a track and recruit a builder on it with its task. When a builder is done, have Reviewer look at that track's branch, then tell the person which tracks are ready to land.",
+			part("operator", "Operator", "Operator", 0, 0, {
+				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder on it with its task. When a builder is done, have Reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
 			}),
 			part("reviewer", "Reviewer", "Reviewer", 560, 0),
 		],
-		teams: [],
+		cells: [],
 		notes: [],
-		links: links(["lead", "reviewer"]),
+		links: links(["operator", "reviewer"]),
 	},
 	{
-		id: "relay:research",
+		id: "kurowire:research",
 		name: "Research desk",
-		description: "Three researchers who compare notes as a team, and a writer who turns it into one report.",
+		description: "Three researchers who compare notes as a cell, and a writer who turns it into one report.",
 		agents: [
-			part("lead", "Editor", "Lead", 0, 0, {
+			part("operator", "Editor", "Operator", 0, 0, {
 				brief: "Split the question into three angles that don't overlap and hand one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
 			}),
-			part("one", "Researcher 1", "Researcher", 620, -580, { team: "desk" }),
-			part("two", "Researcher 2", "Researcher", 620, 0, { team: "desk" }),
-			part("three", "Researcher 3", "Researcher", 620, 580, { team: "desk" }),
+			part("one", "Researcher 1", "Researcher", 620, -580, { cell: "desk" }),
+			part("two", "Researcher 2", "Researcher", 620, 0, { cell: "desk" }),
+			part("three", "Researcher 3", "Researcher", 620, 580, { cell: "desk" }),
 			part("writer", "Writer", "Writer", 0, 580),
 		],
-		teams: [{ key: "desk", name: "Researchers", hue: "violet" }],
+		cells: [{ key: "desk", name: "Researchers", hue: "violet" }],
 		notes: [],
-		links: links(["lead", "desk"], ["lead", "writer"]),
+		links: links(["operator", "desk"], ["operator", "writer"]),
 	},
 	{
-		id: "relay:bug",
+		id: "kurowire:bug",
 		name: "Bug hunt",
 		description: "One agent finds the cause, one tries to break the fix, with a shared note of what is known.",
 		agents: [part("debugger", "Debugger", "Debugger", 0, 0), part("tester", "Tester", "Tester", 560, 0)],
-		teams: [],
+		cells: [],
 		notes: [
 			{
 				key: "facts",

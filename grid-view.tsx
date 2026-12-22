@@ -1,4 +1,4 @@
-// The canvas: the tracks at its side, the shown track's cards on an endless stage, the controls floating over it. This
+// The grid: the sectors at its side, the shown sector's cards on an endless stage, the controls floating over it. This
 // file holds what the person does with the pointer and the keys, and turns it into calls; what is drawn is in the files
 // it places. A gesture paints through the stores and reaches the server once, at its end.
 
@@ -17,12 +17,12 @@ import {
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { memo, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Activity } from "./activity.tsx";
-import { CARD, GRID } from "./board.ts";
+import { CARD, UNIT } from "./board.ts";
 import { AgentCard, PinCard } from "./cards.tsx";
 import { COMMANDS } from "./commands.ts";
-import { type CanvasKind, type GitState, LibraryKind, MAIN, type Role } from "./contract.ts";
+import { CORE, type GitState, type GridKind, LibraryKind, type Role } from "./contract.ts";
 import { Dialogs, worded } from "./dialogs.tsx";
-import { Dock, TopControls, TrackBar, ZoomControls } from "./dock.tsx";
+import { Dock, SectorBar, TopControls, ZoomControls } from "./dock.tsx";
 import {
 	type Box,
 	between,
@@ -36,13 +36,14 @@ import {
 	type Side,
 	snapped,
 	tidied,
-	toCanvas,
+	toGrid,
 } from "./geometry.ts";
-import { BLUEPRINTS, ROLES } from "./library.ts";
+import { PROTOCOLS, ROLES } from "./library.ts";
 import { Links } from "./links.tsx";
-import { AgentItems, CanvasItems, Keys, LinkItems, PinItems, TeamItems } from "./menus.tsx";
-import { Rail } from "./rail.tsx";
-import styles from "./relay.module.css";
+import { setNeon, useNeon } from "./look.ts";
+import "./neon.module.css";
+import { Cells, cellBoxes } from "./cells.tsx";
+import styles from "./kurowire.module.css";
 import {
 	type Acts,
 	type Data,
@@ -50,11 +51,13 @@ import {
 	doing,
 	type Edit,
 	type Grab,
+	type Kurowire,
+	KurowireContext,
 	type Read,
-	type Relay,
-	RelayContext,
 	type Tool,
-} from "./relay.ts";
+} from "./kurowire.ts";
+import { AgentItems, CellItems, GridItems, Keys, LinkItems, PinItems } from "./menus.tsx";
+import { Rail } from "./rail.tsx";
 import { elbow, routeOf } from "./routing.ts";
 import {
 	BoxStore,
@@ -66,18 +69,17 @@ import {
 	type Step,
 	UndoStack,
 } from "./stores.ts";
-import { Teams, teamBoxes } from "./teams.tsx";
 import { Welcome } from "./welcome.tsx";
 
-export const CANVAS_READ = [
+export const GRID_READ = [
 	"agents",
 	"pins",
-	"teams",
-	"tracks",
+	"cells",
+	"sectors",
 	"links",
-	"schedules",
+	"daemons",
 	"settings",
-	"handoffs",
+	"tasks",
 	"traffic",
 ] as const;
 
@@ -103,7 +105,7 @@ type Gesture =
 			readonly kind: "link";
 			readonly id: string;
 			readonly side: Side;
-			readonly track: string;
+			readonly sector: string;
 			hold?: ReturnType<typeof setTimeout>;
 			held?: string;
 	  };
@@ -116,7 +118,7 @@ type Toast = {
 	readonly bad?: boolean;
 };
 
-export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof CanvasKind, typeof CANVAS_READ>) {
+export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof GridKind, typeof GRID_READ>) {
 	const data: Data = held.data;
 	const edit = held.can.edit;
 	const read = held.can.read;
@@ -126,14 +128,14 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	const [statuses] = useState(() => new StatusStore());
 	const [live] = useState(() => new LiveStore());
 	const [history] = useState(() => new UndoStack());
-	const [track, setTrack] = useState(() => lastTrack(thing) ?? MAIN);
+	const [sector, setSector] = useState(() => lastSector(thing) ?? CORE);
 	const [selected, setSelected] = useState<ReadonlySet<string>>(NONE);
 	const [tool, setTool] = useState<Tool>("select");
 	const [dialog, setDialog] = useState<Dialog>();
 	const [focused, setFocused] = useState<string>();
 	const [picked, setPicked] = useState<string>();
 	const [activity, setActivity] = useState(false);
-	const [folded, setFolded] = useState(() => localStorage.getItem("ghost.relay.rail") === "folded");
+	const [folded, setFolded] = useState(() => localStorage.getItem("ghost.kurowire.rail") === "folded");
 	const [toasts, setToasts] = useState<readonly Toast[]>([]);
 	const stage = useRef<HTMLDivElement>(null);
 	const world = useRef<HTMLDivElement>(null);
@@ -145,30 +147,30 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	const [guides, setGuides] = useState<readonly Guide[]>([]);
 	const [marquee, setMarquee] = useState<Box>();
 	const [loose, setLoose] = useState<{ readonly path: string; readonly target: string | undefined }>();
-	const [overTeam, setOverTeam] = useState<string>();
-	const [overTrack, setOverTrack] = useState<string>();
+	const [overCell, setOverCell] = useState<string>();
+	const [overSector, setOverSector] = useState<string>();
 	const [leaving, setLeaving] = useState<ReadonlySet<string>>(NONE);
 	const [panning, setPanning] = useState(false);
 	const [menuAt, setMenuAt] = useState<{ readonly on: string; readonly id: string; readonly at: Point }>({
-		on: "canvas",
+		on: "grid",
 		id: "",
 		at: { x: 0, y: 0 },
 	});
 
-	const shownTrack = data.tracks.some((each) => each.id === track) ? track : MAIN;
+	const shownSector = data.sectors.some((each) => each.id === sector) ? sector : CORE;
 	const here = useMemo(
-		() => [...data.agents, ...data.pins].filter((each) => each.track === shownTrack),
-		[data.agents, data.pins, shownTrack],
+		() => [...data.agents, ...data.pins].filter((each) => each.sector === shownSector),
+		[data.agents, data.pins, shownSector],
 	);
-	// Before the paint: a card is never drawn where the canvas no longer has it.
+	// Before the paint: a card is never drawn where the grid no longer has it.
 	useLayoutEffect(() => boxes.base(here), [boxes, here]);
 
 	const library = useLibrary();
 	const roles = library.roles;
-	const blueprints = library.blueprints;
+	const protocols = library.protocols;
 
-	// What every handler reads as it is when it runs, so `acts` stays one object for the canvas's life.
-	const now = { data, edit, read, track: shownTrack, selected, focused, here, host };
+	// What every handler reads as it is when it runs, so `acts` stays one object for the grid's life.
+	const now = { data, edit, read, sector: shownSector, selected, focused, here, host };
 	const latest = useRef(now);
 	latest.current = now;
 
@@ -193,7 +195,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			const { width, height } = camera.size;
 			const framed =
 				ids === undefined
-					? [...all, ...teamBoxes(latest.current.data.teams, latest.current.data.agents, all)]
+					? [...all, ...cellBoxes(latest.current.data.cells, latest.current.data.agents, all)]
 					: all;
 			// Clear of the map in the corner: beside it or above it, whichever shows the cards larger.
 			const beside = fitted(framed, width, height, { ...INSETS, right: 230 });
@@ -224,15 +226,15 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		const step = (label: string, doIt: () => Promise<boolean>, undo: () => Promise<unknown>) =>
 			history.do({ label, undo, redo: doIt } satisfies Step);
 		const show = (to: string, at?: string) => {
-			const { track: from } = latest.current;
+			const { sector: from } = latest.current;
 			setFocused(undefined);
-			if (to !== from) setTrack(to);
+			if (to !== from) setSector(to);
 			if (at === undefined) return;
 			setSelected(new Set([at]));
-			// Once its cards are there: a new one arrives with the canvas's next state.
+			// Once its cards are there: a new one arrives with the grid's next state.
 			let tries = 0;
 			const look = () => {
-				const box = latest.current.track === to ? boxes.of(at) : undefined;
+				const box = latest.current.sector === to ? boxes.of(at) : undefined;
 				if (box === undefined) {
 					if (tries++ < 90) requestAnimationFrame(look);
 					return;
@@ -257,7 +259,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			open: setDialog,
 			focus: setFocused,
 			look: git.look,
-			// Two frames on: the canvas's new state is drawn by then.
+			// Two frames on: the grid's new state is drawn by then.
 			fit: () => requestAnimationFrame(() => requestAnimationFrame(() => fit())),
 			show,
 			select: (ids, add) => {
@@ -294,24 +296,24 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			},
 			link: (a, b) =>
 				void step(
-					"Link",
+					"Uplink",
 					() => run((may, ctx) => may.link({ a, b }, ctx)),
 					() => run((may, ctx) => may.unlink({ a, b }, ctx)),
 				),
 			unlink: (a, b) =>
 				void step(
-					"Remove link",
+					"Cut uplink",
 					() => run((may, ctx) => may.unlink({ a, b }, ctx)),
 					() => run((may, ctx) => may.link({ a, b }, ctx)),
 				),
 			move: (ids, to) => {
 				const { data: all } = latest.current;
-				const from = all.agents.find((agent) => agent.id === ids[0])?.track ?? MAIN;
-				const name = all.tracks.find((each) => each.id === to)?.name ?? "the track";
+				const from = all.agents.find((agent) => agent.id === ids[0])?.sector ?? CORE;
+				const name = all.sectors.find((each) => each.id === to)?.name ?? "the sector";
 				void step(
-					"Move to track",
-					() => run((may, ctx) => may.moveAgents({ ids: [...ids], track: to }, ctx)),
-					() => run((may, ctx) => may.moveAgents({ ids: [...ids], track: from }, ctx)),
+					"Move to sector",
+					() => run((may, ctx) => may.moveAgents({ ids: [...ids], sector: to }, ctx)),
+					() => run((may, ctx) => may.moveAgents({ ids: [...ids], sector: from }, ctx)),
 				).then((done) => {
 					if (done)
 						say(
@@ -322,34 +324,34 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 						);
 				});
 			},
-			team: (ids) => {
+			cell: (ids) => {
 				if (ids.length === 0) return;
 				const { data: all } = latest.current;
-				const names = new Set(all.teams.map((team) => team.name));
-				let n = all.teams.length + 1;
-				while (names.has(`Team ${n}`)) n++;
+				const names = new Set(all.cells.map((cell) => cell.name));
+				let n = all.cells.length + 1;
+				while (names.has(`Cell ${n}`)) n++;
 				let made: string | undefined;
 				void step(
-					"Group into a team",
+					"Group into a cell",
 					() =>
 						run(async (may, ctx) => {
-							({ id: made } = await may.makeTeam(
-								{ name: `Team ${n}`, members: [...ids], hue: HUES[n % HUES.length]! },
+							({ id: made } = await may.makeCell(
+								{ name: `Cell ${n}`, members: [...ids], hue: HUES[n % HUES.length]! },
 								ctx,
 							));
 						}),
-					() => run((may, ctx) => may.dissolveTeam({ id: made! }, ctx)),
+					() => run((may, ctx) => may.dissolveCell({ id: made! }, ctx)),
 				);
 			},
-			ungroup: (team) => {
+			ungroup: (cell) => {
 				const { data: all } = latest.current;
-				const was = all.teams.find((each) => each.id === team);
-				const members = all.agents.filter((agent) => agent.team === team).map((agent) => agent.id);
+				const was = all.cells.find((each) => each.id === cell);
+				const members = all.agents.filter((agent) => agent.cell === cell).map((agent) => agent.id);
 				if (was === undefined) return;
 				void step(
-					"Dissolve the team",
-					() => run((may, ctx) => may.dissolveTeam({ id: team }, ctx)),
-					() => run((may, ctx) => may.makeTeam({ name: was.name, hue: was.hue, members }, ctx)),
+					"Dissolve the cell",
+					() => run((may, ctx) => may.dissolveCell({ id: cell }, ctx)),
+					() => run((may, ctx) => may.makeCell({ name: was.name, hue: was.hue, members }, ctx)),
 				);
 			},
 			stop: (ids) =>
@@ -358,12 +360,12 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 					ids.length === 1 ? "Stopped" : `${ids.length} agents stopped`,
 				),
 			write: (id) => {
-				show(latest.current.track, id);
+				show(latest.current.sector, id);
 				// Its conversation may only now be drawn.
 				let tries = 0;
 				const look = () => {
 					const field = document.querySelector<HTMLElement>(
-						`[data-relay-card="${CSS.escape(id)}"] [data-composer-field] [contenteditable]`,
+						`[data-kurowire-card="${CSS.escape(id)}"] [data-composer-field] [contenteditable]`,
 					);
 					if (field === null) {
 						if (tries++ < 60) requestAnimationFrame(look);
@@ -385,17 +387,17 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 
 	const pointAt = (event: { clientX: number; clientY: number }): Point => {
 		const view = stage.current!.getBoundingClientRect();
-		return toCanvas(camera.value, { x: event.clientX - view.left, y: event.clientY - view.top });
+		return toGrid(camera.value, { x: event.clientX - view.left, y: event.clientY - view.top });
 	};
-	const trackUnder = (event: { clientX: number; clientY: number }) =>
+	const sectorUnder = (event: { clientX: number; clientY: number }) =>
 		document
 			.elementsFromPoint(event.clientX, event.clientY)
-			.map((element) => element.closest<HTMLElement>("[data-relay-to-track]")?.dataset.relayToTrack)
+			.map((element) => element.closest<HTMLElement>("[data-kurowire-to-sector]")?.dataset.kurowireToSector)
 			.find((id) => id !== undefined);
 
-	/** A press on a card, a team or a port. */
+	/** A press on a card, a cell or a port. */
 	function start(grab: Grab, event: PointerEvent): void {
-		const { edit: may, data: all, selected: chosen, track: on } = latest.current;
+		const { edit: may, data: all, selected: chosen, sector: on } = latest.current;
 		if (event.button !== 0 || tool === "hand") return;
 		event.stopPropagation();
 		if (may === undefined) return;
@@ -406,21 +408,21 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		const from = pointAt(event);
 		switch (grab.kind) {
 			case "link":
-				gesture.current = { kind: "link", id: grab.id, side: grab.side, track: on };
+				gesture.current = { kind: "link", id: grab.id, side: grab.side, sector: on };
 				return;
 			case "size":
 				gesture.current = { kind: "size", from, box: boxes.of(grab.id)!, moved: false };
 				return;
-			case "team":
+			case "cell":
 			case "move": {
 				let ids: readonly string[];
-				if (grab.kind === "team")
-					ids = all.agents.filter((agent) => agent.team === grab.id).map((agent) => agent.id);
+				if (grab.kind === "cell")
+					ids = all.agents.filter((agent) => agent.cell === grab.id).map((agent) => agent.id);
 				else if (event.shiftKey) {
 					acts.select([grab.id], true);
 					return;
 				} else ids = chosen.has(grab.id) ? [...chosen] : [grab.id];
-				if (grab.kind === "team" || !chosen.has(grab.id)) setSelected(new Set(ids));
+				if (grab.kind === "cell" || !chosen.has(grab.id)) setSelected(new Set(ids));
 				const moving = boxes.all().filter((box) => ids.includes(box.id));
 				const others = boxes.all().filter((box) => !ids.includes(box.id));
 				gesture.current = { kind: "move", from, boxes: moving, others, press: grab.id, moved: false };
@@ -433,7 +435,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		const hand = tool === "hand" || event.button === 1 || spaceHeld.current;
 		if (
 			event.button > 1 ||
-			(!hand && target.closest("[data-relay-solid], [data-relay-card], [data-relay-team] header") !== null)
+			(!hand && target.closest("[data-kurowire-solid], [data-kurowire-card], [data-kurowire-cell] header") !== null)
 		)
 			return;
 		event.preventDefault();
@@ -472,19 +474,19 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		}
 		const { zoom } = camera.value;
 		if (doingNow.kind === "link") {
-			const onRow = trackUnder(event);
+			const onRow = sectorUnder(event);
 			if (onRow !== doingNow.held) {
 				clearTimeout(doingNow.hold);
 				doingNow.held = onRow;
-				setOverTrack(onRow);
-				// Held over another track, the link goes on there.
-				if (onRow !== undefined && onRow !== latest.current.track)
-					doingNow.hold = setTimeout(() => setTrack(onRow), 450);
+				setOverSector(onRow);
+				// Held over another sector, the link goes on there.
+				if (onRow !== undefined && onRow !== latest.current.sector)
+					doingNow.hold = setTimeout(() => setSector(onRow), 450);
 			}
 			const target = endAt(at, doingNow.id);
-			const source = latest.current.track === doingNow.track ? endBox(doingNow.id) : undefined;
+			const source = latest.current.sector === doingNow.sector ? endBox(doingNow.id) : undefined;
 			const view = camera.view();
-			// From another track, it comes in from the side.
+			// From another sector, it comes in from the side.
 			const from =
 				source === undefined
 					? { side: "right" as const, at: { x: view.x, y: view.y + view.h / 2 } }
@@ -503,7 +505,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		if (doingNow.kind === "size") {
 			const { box } = doingNow;
 			const free = event.altKey;
-			const round = (value: number) => (free ? Math.round(value) : Math.round(value / GRID) * GRID);
+			const round = (value: number) => (free ? Math.round(value) : Math.round(value / UNIT) * UNIT);
 			boxes.drag([
 				{ ...box, w: Math.max(SMALLEST.w, round(box.w + dx)), h: Math.max(SMALLEST.h, round(box.h + dy)) },
 			]);
@@ -517,7 +519,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			: snapped(
 					free,
 					doingNow.others.filter((box) => overlapping(box, camera.view())),
-					GRID,
+					UNIT,
 					SNAP / zoom,
 				);
 		setGuides(near.guides);
@@ -530,10 +532,10 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		);
 		const moving = new Set(doingNow.boxes.map((box) => box.id));
 		if (leaving.size !== moving.size) setLeaving(moving);
-		const row = trackUnder(event);
+		const row = sectorUnder(event);
 		const agentsOnly = [...moving].every((id) => latest.current.data.agents.some((agent) => agent.id === id));
-		setOverTrack(agentsOnly && row !== latest.current.track ? row : undefined);
-		setOverTeam(row === undefined ? teamUnder(at, moving) : undefined);
+		setOverSector(agentsOnly && row !== latest.current.sector ? row : undefined);
+		setOverCell(row === undefined ? cellUnder(at, moving) : undefined);
 	};
 
 	const onPointerUp = (event: PointerEvent) => {
@@ -543,17 +545,17 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		setMarquee(undefined);
 		setGuides([]);
 		setLoose(undefined);
-		setOverTeam(undefined);
-		setOverTrack(undefined);
+		setOverCell(undefined);
+		setOverSector(undefined);
 		setLeaving(NONE);
 		if (was === undefined || was.kind === "pan" || was.kind === "marquee") return;
 		if (was.kind === "link") {
 			clearTimeout(was.hold);
 			const at = pointAt(event);
 			const target = endAt(at, was.id);
-			const row = trackUnder(event);
+			const row = sectorUnder(event);
 			if (target !== undefined) acts.link(was.id, target);
-			// Let go over the empty canvas: something new, linked.
+			// Let go over the empty grid: something new, linked.
 			else if (
 				row === undefined &&
 				Math.hypot(
@@ -563,7 +565,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			)
 				setDialog({
 					kind: "agent",
-					at: { x: Math.round(at.x / GRID) * GRID, y: Math.round((at.y - 60) / GRID) * GRID },
+					at: { x: Math.round(at.x / UNIT) * UNIT, y: Math.round((at.y - 60) / UNIT) * UNIT },
 					linkTo: was.id,
 				});
 			return;
@@ -577,17 +579,17 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		const placed = (was.kind === "size" ? [was.box] : was.boxes).map((box) => boxes.of(box.id)!);
 		const before = was.kind === "size" ? [was.box] : was.boxes;
 		if (was.kind === "move") {
-			const row = trackUnder(event);
+			const row = sectorUnder(event);
 			const agents = placed
 				.map((box) => box.id)
 				.filter((id) => data.agents.some((agent) => agent.id === id)) as SessionId[];
-			if (row !== undefined && row !== shownTrack && agents.length === placed.length) {
+			if (row !== undefined && row !== shownSector && agents.length === placed.length) {
 				boxes.drop();
 				acts.move(agents, row);
 				return;
 			}
 			const moving = new Set(placed.map((box) => box.id));
-			void place(placed, before, "Move").then(() => settleTeams(moving, pointAt(event)));
+			void place(placed, before, "Move").then(() => settleCells(moving, pointAt(event)));
 			return;
 		}
 		void place(placed, before, "Resize");
@@ -601,8 +603,8 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		setMarquee(undefined);
 		setGuides([]);
 		setLoose(undefined);
-		setOverTeam(undefined);
-		setOverTrack(undefined);
+		setOverCell(undefined);
+		setOverSector(undefined);
 		setLeaving(NONE);
 		boxes.drop();
 	};
@@ -616,53 +618,53 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		boxes.drop(to.map((box) => box.id));
 	};
 
-	/** Agents dropped in a team's frame join it; those dragged out of theirs leave. */
-	const settleTeams = async (moving: ReadonlySet<string>, at: Point) => {
+	/** Agents dropped in a cell's frame join it; those dragged out of theirs leave. */
+	const settleCells = async (moving: ReadonlySet<string>, at: Point) => {
 		const { data: all } = latest.current;
-		const into = teamUnder(at, moving);
+		const into = cellUnder(at, moving);
 		const agents = all.agents.filter((agent) => moving.has(agent.id));
 		const changes = agents.filter((agent) => {
-			if (agent.team === (into ?? null)) return false;
-			// A whole team moved together stays one, wherever it goes.
+			if (agent.cell === (into ?? null)) return false;
+			// A whole cell moved together stays one, wherever it goes.
 			const whole =
-				agent.team !== null && all.agents.every((each) => each.team !== agent.team || moving.has(each.id));
+				agent.cell !== null && all.agents.every((each) => each.cell !== agent.cell || moving.has(each.id));
 			return into !== undefined || !whole;
 		});
 		if (changes.length === 0) return;
 		const put = (to: (agent: (typeof changes)[number]) => string | null) =>
 			acts.run(async (may, ctx) => {
-				for (const agent of changes) await may.updateAgent({ id: agent.id, team: to(agent) }, ctx);
+				for (const agent of changes) await may.updateAgent({ id: agent.id, cell: to(agent) }, ctx);
 			});
-		const label = into === undefined ? "Leave the team" : "Join the team";
-		if (await history.do({ label, undo: () => put((agent) => agent.team), redo: () => put(() => into ?? null) })) {
-			const team = all.teams.find((each) => each.id === (into ?? changes[0]!.team));
-			if (team !== undefined)
+		const label = into === undefined ? "Leave the cell" : "Join the cell";
+		if (await history.do({ label, undo: () => put((agent) => agent.cell), redo: () => put(() => into ?? null) })) {
+			const cell = all.cells.find((each) => each.id === (into ?? changes[0]!.cell));
+			if (cell !== undefined)
 				say(
-					`${changes.length === 1 ? changes[0]!.name : `${changes.length} agents`} ${into === undefined ? "left" : "joined"} ${team.name}`,
+					`${changes.length === 1 ? changes[0]!.name : `${changes.length} agents`} ${into === undefined ? "left" : "joined"} ${cell.name}`,
 				);
 		}
 	};
 
-	/** The team whose frame holds `at`, as it is without what moves. */
-	const teamUnder = (at: Point, moving: ReadonlySet<string>): string | undefined => {
-		const { data: all, track: on } = latest.current;
+	/** The cell whose frame holds `at`, as it is without what moves. */
+	const cellUnder = (at: Point, moving: ReadonlySet<string>): string | undefined => {
+		const { data: all, sector: on } = latest.current;
 		if (![...moving].every((id) => all.agents.some((agent) => agent.id === id))) return undefined;
-		const teams = all.teams.filter(
-			(team) => team.track === on && all.agents.some((agent) => agent.team === team.id && !moving.has(agent.id)),
+		const cells = all.cells.filter(
+			(cell) => cell.sector === on && all.agents.some((agent) => agent.cell === cell.id && !moving.has(agent.id)),
 		);
-		return teamBoxes(teams, all.agents, boxes.all(), moving).find((frame) => inside(frame, at))?.id;
+		return cellBoxes(cells, all.agents, boxes.all(), moving).find((frame) => inside(frame, at))?.id;
 	};
 	const endBox = (id: string): Box | undefined =>
 		boxes.of(id) ??
-		teamBoxes(latest.current.data.teams, latest.current.data.agents, boxes.all()).find((frame) => frame.id === id);
-	/** What a link let go at `at` would join: a card, else a team by its frame. */
+		cellBoxes(latest.current.data.cells, latest.current.data.agents, boxes.all()).find((frame) => frame.id === id);
+	/** What a link let go at `at` would join: a card, else a cell by its frame. */
 	const endAt = (at: Point, from: string): string | undefined => {
 		const card = boxes.all().findLast((box) => box.id !== from && inside(box, at));
 		if (card !== undefined) return card.id;
-		const { data: all, track: on } = latest.current;
-		const mine = all.agents.find((agent) => agent.id === from)?.team;
-		return teamBoxes(
-			all.teams.filter((team) => team.track === on && team.id !== mine),
+		const { data: all, sector: on } = latest.current;
+		const mine = all.agents.find((agent) => agent.id === from)?.cell;
+		return cellBoxes(
+			all.cells.filter((cell) => cell.sector === on && cell.id !== mine),
 			all.agents,
 			boxes.all(),
 		).find((frame) => inside(frame, at))?.id;
@@ -674,10 +676,10 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			const { x, y, zoom } = camera.value;
 			if (world.current !== null) world.current.style.transform = `scale(${zoom}) translate(${-x}px, ${-y}px)`;
 			if (stage.current === null) return;
-			const step = GRID * (zoom < 0.35 ? 4 : zoom < 0.7 ? 2 : 1) * zoom;
+			const step = UNIT * (zoom < 0.35 ? 4 : zoom < 0.7 ? 2 : 1) * zoom;
 			stage.current.style.backgroundSize = `${step}px ${step}px`;
 			stage.current.style.backgroundPosition = `${-x * zoom}px ${-y * zoom}px`;
-			stage.current.style.setProperty("--relay-unzoom", String(1 / zoom));
+			stage.current.style.setProperty("--kurowire-unzoom", String(1 / zoom));
 		};
 		const stop = camera.subscribe(paint);
 		const measure = new ResizeObserver(([entry]) => {
@@ -696,22 +698,22 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		};
 	}, [camera]);
 
-	// Each track as it was left; one never seen, or emptied since, fitted to what is on it.
+	// Each sector as it was left; one never seen, or emptied since, fitted to what is on it.
 	const opened = useRef<string>(undefined);
 	const any = here.length > 0;
 	useLayoutEffect(() => {
-		const key = `${thing}.${shownTrack}`;
-		rememberTrack(thing, shownTrack);
+		const key = `${thing}.${shownSector}`;
+		rememberSector(thing, shownSector);
 		if (opened.current === key) return;
 		if (opened.current !== undefined && gesture.current === undefined)
 			setSelected((before) => (before.size === 1 ? before : NONE));
 		const kept = camera.open(key);
 		if (!kept && any) fit(undefined, false);
-		// The first card goes to the canvas's origin: in the middle of the view.
+		// The first card goes to the grid's origin: in the middle of the view.
 		else if (!kept)
 			camera.set({ x: (CARD.w - camera.size.width) / 2, y: (CARD.h - camera.size.height) / 2, zoom: 1 });
 		if (kept || any) opened.current = key;
-	}, [camera, thing, shownTrack, any, fit]);
+	}, [camera, thing, shownSector, any, fit]);
 
 	useWheel(stage, camera);
 	useKeptFocus(root, stage, intent);
@@ -730,16 +732,16 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	const tidy = async () => {
 		const all = boxes.all();
 		if (all.length < 2) return;
-		// A team counts by its members' links; its members keep together by being each other's.
+		// A cell counts by its members' links; its members keep together by being each other's.
 		const links = data.links.flatMap(({ a, b }) => {
 			const ends = (id: string) =>
 				boxes.of(id) === undefined
-					? data.agents.filter((agent) => agent.team === id).map((agent) => agent.id as string)
+					? data.agents.filter((agent) => agent.cell === id).map((agent) => agent.id as string)
 					: [id];
 			return ends(a).flatMap((from) => ends(b).map((to) => ({ a: from, b: to })));
 		});
-		const leads = new Set(data.agents.filter((agent) => agent.lead).map((agent) => agent.id as string));
-		const to = tidied(all, links, leads);
+		const operators = new Set(data.agents.filter((agent) => agent.operator).map((agent) => agent.id as string));
+		const to = tidied(all, links, operators);
 		const placed = all.map((box) => ({ ...box, ...to.get(box.id)! }));
 		await place(placed, all, "Tidy up");
 		fit();
@@ -751,11 +753,11 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		if (order.length === 0) return say("No agent needs you now");
 		const at = order.findIndex(({ agent }) => selected.has(agent.id));
 		const { agent } = order[(at + 1) % order.length]!;
-		acts.show(agent.track, agent.id);
+		acts.show(agent.sector, agent.id);
 	};
-	const stepTrack = (by: number) => {
-		const at = data.tracks.findIndex((each) => each.id === shownTrack);
-		setTrack(data.tracks[(at + by + data.tracks.length) % data.tracks.length]!.id);
+	const stepSector = (by: number) => {
+		const at = data.sectors.findIndex((each) => each.id === shownSector);
+		setSector(data.sectors[(at + by + data.sectors.length) % data.sectors.length]!.id);
 	};
 	const chosenAgents = data.agents.filter((agent) => selected.has(agent.id)).map((agent) => agent.id);
 	const linkSelected = () => {
@@ -774,16 +776,16 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		on(may, () => setDialog({ kind: "note" })),
 	);
 	useCommand(
-		COMMANDS.openTrack,
-		on(may, () => setDialog({ kind: "track" })),
+		COMMANDS.openSector,
+		on(may, () => setDialog({ kind: "sector" })),
 	);
 	useCommand(
-		COMMANDS.blueprints,
-		on(may, () => setDialog({ kind: "blueprints" })),
+		COMMANDS.protocols,
+		on(may, () => setDialog({ kind: "protocols" })),
 	);
 	useCommand(
-		COMMANDS.schedules,
-		on(may, () => setDialog({ kind: "schedules" })),
+		COMMANDS.daemons,
+		on(may, () => setDialog({ kind: "daemons" })),
 	);
 	useCommand(
 		COMMANDS.findAgent,
@@ -794,13 +796,13 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	useCommand(COMMANDS.hand, () => setTool("hand"));
 	useCommand(COMMANDS.link, on(may && selected.size > 1, linkSelected));
 	useCommand(
-		COMMANDS.team,
-		on(may && chosenAgents.length > 0, () => acts.team(chosenAgents)),
+		COMMANDS.cell,
+		on(may && chosenAgents.length > 0, () => acts.cell(chosenAgents)),
 	);
-	const itsTeam = data.agents.find((agent) => agent.id === chosenAgents[0])?.team;
+	const itsCell = data.agents.find((agent) => agent.id === chosenAgents[0])?.cell;
 	useCommand(
 		COMMANDS.ungroup,
-		on(may && itsTeam != null, () => acts.ungroup(itsTeam!)),
+		on(may && itsCell != null, () => acts.ungroup(itsCell!)),
 	);
 	useCommand(
 		COMMANDS.undo,
@@ -846,32 +848,34 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	);
 	useCommand(COMMANDS.nextWaiting, nextWaiting);
 	useCommand(
-		COMMANDS.nextTrack,
-		on(data.tracks.length > 1, () => stepTrack(1)),
+		COMMANDS.nextSector,
+		on(data.sectors.length > 1, () => stepSector(1)),
 	);
 	useCommand(
-		COMMANDS.previousTrack,
-		on(data.tracks.length > 1, () => stepTrack(-1)),
+		COMMANDS.previousSector,
+		on(data.sectors.length > 1, () => stepSector(-1)),
 	);
 	useCommand(
 		COMMANDS.nudgeLeft,
-		on(focused === undefined, () => nudge(-GRID, 0)),
+		on(focused === undefined, () => nudge(-UNIT, 0)),
 	);
 	useCommand(
 		COMMANDS.nudgeRight,
-		on(focused === undefined, () => nudge(GRID, 0)),
+		on(focused === undefined, () => nudge(UNIT, 0)),
 	);
 	useCommand(
 		COMMANDS.nudgeUp,
-		on(focused === undefined, () => nudge(0, -GRID)),
+		on(focused === undefined, () => nudge(0, -UNIT)),
 	);
 	useCommand(
 		COMMANDS.nudgeDown,
-		on(focused === undefined, () => nudge(0, GRID)),
+		on(focused === undefined, () => nudge(0, UNIT)),
 	);
+	const neon = useNeon();
+	useCommand(COMMANDS.neon, () => setNeon(!neon));
 	useCommand(
-		COMMANDS.pause,
-		on(may, () => void acts.run((it, ctx) => it.setSettings({ paused: !data.settings.paused }, ctx))),
+		COMMANDS.freeze,
+		on(may, () => void acts.run((it, ctx) => it.setSettings({ frozen: !data.settings.frozen }, ctx))),
 	);
 
 	/** Sends the person's own words to agents, as each one's composer would. */
@@ -894,13 +898,13 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 		[say, statuses],
 	);
 
-	const relay = useMemo(
-		(): Relay => ({
+	const kurowire = useMemo(
+		(): Kurowire => ({
 			workspace,
-			canvas: thing,
+			grid: thing,
 			data,
 			mayEdit: edit !== undefined,
-			track: shownTrack,
+			sector: shownSector,
 			selected,
 			git: git.states,
 			acts,
@@ -909,29 +913,32 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			statuses,
 			live,
 		}),
-		[workspace, thing, data, edit, shownTrack, selected, git.states, acts, boxes, camera, statuses, live],
+		[workspace, thing, data, edit, shownSector, selected, git.states, acts, boxes, camera, statuses, live],
 	);
 
 	const onMenu = (event: React.MouseEvent) => {
 		const target = event.target as Element;
 		// In a conversation or a note the browser's own menu stays: copy, look up, paste.
-		if (target.closest("[data-relay-scrolls], input, textarea, [data-relay-solid]:not([data-relay-link])") !== null) {
+		if (
+			target.closest("[data-kurowire-scrolls], input, textarea, [data-kurowire-solid]:not([data-kurowire-link])") !==
+			null
+		) {
 			event.stopPropagation();
 			return;
 		}
 		const at = pointAt(event);
-		const link = target.closest<HTMLElement>("[data-relay-link]")?.dataset.relayLink;
-		const card = target.closest<HTMLElement>("[data-relay-card]")?.dataset.relayCard;
-		const team = target.closest<HTMLElement>("[data-relay-team] header")?.parentElement?.dataset.relayTeam;
+		const link = target.closest<HTMLElement>("[data-kurowire-link]")?.dataset.kurowireLink;
+		const card = target.closest<HTMLElement>("[data-kurowire-card]")?.dataset.kurowireCard;
+		const cell = target.closest<HTMLElement>("[data-kurowire-cell] header")?.parentElement?.dataset.kurowireCell;
 		if (card !== undefined && !selected.has(card)) setSelected(new Set([card]));
 		setMenuAt(
 			link !== undefined
 				? { on: "link", id: link, at }
 				: card !== undefined
 					? { on: "card", id: card, at }
-					: team !== undefined
-						? { on: "team", id: team, at }
-						: { on: "canvas", id: "", at },
+					: cell !== undefined
+						? { on: "cell", id: cell, at }
+						: { on: "grid", id: "", at },
 		);
 	};
 	const menuItems = () => {
@@ -941,9 +948,9 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			const pin = data.pins.find((each) => each.id === menuAt.id);
 			if (pin !== undefined) return <PinItems menu={ContextMenu} pin={pin} />;
 		}
-		if (menuAt.on === "team") {
-			const team = data.teams.find((each) => each.id === menuAt.id);
-			if (team !== undefined) return <TeamItems menu={ContextMenu} team={team} />;
+		if (menuAt.on === "cell") {
+			const cell = data.cells.find((each) => each.id === menuAt.id);
+			if (cell !== undefined) return <CellItems menu={ContextMenu} cell={cell} />;
 		}
 		if (menuAt.on === "link") {
 			const [a, b] = menuAt.id.split(" ");
@@ -951,15 +958,15 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 			if (link !== undefined) return <LinkItems link={link} menu={ContextMenu} />;
 		}
 		return (
-			<CanvasItems
-				at={{ x: Math.round(menuAt.at.x / GRID) * GRID, y: Math.round(menuAt.at.y / GRID) * GRID }}
+			<GridItems
+				at={{ x: Math.round(menuAt.at.x / UNIT) * UNIT, y: Math.round(menuAt.at.y / UNIT) * UNIT }}
 				extra={
 					<>
 						<ContextMenu.Item endAdornment={<Keys of="tidy" />} onClick={() => void tidy()}>
 							Tidy up
 						</ContextMenu.Item>
 						<ContextMenu.Item endAdornment={<Keys of="fit" />} onClick={() => fit()}>
-							Fit the track
+							Fit the sector
 						</ContextMenu.Item>
 					</>
 				}
@@ -971,13 +978,14 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	const focusedAgent = data.agents.find((agent) => agent.id === focused);
 	const focusedPin = data.pins.find((pin) => pin.id === focused);
 	return (
-		<RelayContext.Provider value={relay}>
+		<KurowireContext.Provider value={kurowire}>
 			<Tooltip.Provider delay={450}>
 				<div
-					className={styles.relay}
-					data-relay={thing}
+					className={styles.kurowire}
+					data-kurowire-look=""
+					data-kurowire={thing}
 					onKeyDownCapture={(event) => {
-						// Any key but the canvas's own: a menu's Enter may give the focus back to its composer.
+						// Any key but the grid's own: a menu's Enter may give the focus back to its composer.
 						if (event.target !== stage.current) intent.current = performance.now();
 					}}
 					onPointerDownCapture={() => {
@@ -991,10 +999,10 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 					<Rail
 						folded={folded}
 						onFold={() => {
-							localStorage.setItem("ghost.relay.rail", folded ? "" : "folded");
+							localStorage.setItem("ghost.kurowire.rail", folded ? "" : "folded");
 							setFolded(!folded);
 						}}
-						over={overTrack}
+						over={overSector}
 					/>
 					<div className={styles.middle}>
 						<ContextMenu.Root disabled={edit === undefined}>
@@ -1004,7 +1012,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 									<div
 										className={styles.stage}
 										data-panning={panning ? "" : undefined}
-										data-relay-stage=""
+										data-kurowire-stage=""
 										data-tool={tool}
 										onContextMenuCapture={onMenu}
 										onDoubleClick={(event) => {
@@ -1013,8 +1021,8 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 											setDialog({
 												kind: "agent",
 												at: {
-													x: Math.round((at.x - 210) / GRID) * GRID,
-													y: Math.round((at.y - 40) / GRID) * GRID,
+													x: Math.round((at.x - 210) / UNIT) * UNIT,
+													y: Math.round((at.y - 40) / UNIT) * UNIT,
 												},
 											});
 										}}
@@ -1023,13 +1031,13 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 										onPointerMove={onPointerMove}
 										onPointerUp={onPointerUp}
 										ref={stage}
-										// biome-ignore lint/a11y/noNoninteractiveTabindex: it takes the canvas's keys.
+										// biome-ignore lint/a11y/noNoninteractiveTabindex: it takes the grid's keys.
 										tabIndex={0}
 									/>
 								}
 							>
 								<div className={styles.world} data-linking={loose === undefined ? undefined : ""} ref={world}>
-									<Teams leaving={leaving} target={overTeam ?? loose?.target} />
+									<Cells leaving={leaving} target={overCell ?? loose?.target} />
 									<Links loose={loose?.path} onPick={setPicked} picked={picked} />
 									<Cards here={here} />
 									{loose?.target === undefined ? null : <TargetRing box={endBox(loose.target)} />}
@@ -1054,14 +1062,18 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 							</ContextMenu.Trigger>
 							<ContextMenu.Portal>
 								<ContextMenu.Positioner>
-									<ContextMenu.Popup className={styles.menu} data-relay-context-menu="">
+									<ContextMenu.Popup
+										className={styles.menu}
+										data-kurowire-context-menu=""
+										data-kurowire-look=""
+									>
 										{menuItems()}
 									</ContextMenu.Popup>
 								</ContextMenu.Positioner>
 							</ContextMenu.Portal>
 						</ContextMenu.Root>
-						{any ? null : <Welcome blueprints={blueprints} />}
-						<TrackBar />
+						{any ? null : <Welcome protocols={protocols} />}
+						<SectorBar />
 						<TopControls activity={activity} onActivity={() => setActivity(!activity)} onNext={nextWaiting} />
 						<Dock canLink={selected.size > 1} onLink={linkSelected} onTool={setTool} roles={roles} tool={tool} />
 						{any ? <ZoomControls onFit={() => fit()} onTidy={() => void tidy()} /> : null}
@@ -1072,7 +1084,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 						{focusedAgent === undefined && focusedPin === undefined ? null : (
 							<div
 								className={styles.large}
-								data-relay-large=""
+								data-kurowire-large=""
 								onPointerDown={(event) => event.target === event.currentTarget && setFocused(undefined)}
 							>
 								<div className={styles.largeCard}>
@@ -1088,10 +1100,10 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 					{activity ? <Activity onClose={() => setActivity(false)} /> : null}
 					{dialog === undefined ? null : (
 						<Dialogs
-							blueprints={blueprints}
+							protocols={protocols}
 							dialog={dialog}
 							onClose={() => setDialog(undefined)}
-							removeBlueprint={library.removeBlueprint}
+							removeProtocol={library.removeProtocol}
 							roles={roles}
 							saveRole={library.saveRole}
 							write={write}
@@ -1099,7 +1111,7 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 					)}
 				</div>
 			</Tooltip.Provider>
-		</RelayContext.Provider>
+		</KurowireContext.Provider>
 	);
 }
 
@@ -1128,7 +1140,7 @@ const boundsOfAll = (boxes: readonly Box[]): Box => {
 	};
 };
 
-/** The shown track's cards: rendered for the cards themselves, never for a pan or a drag. */
+/** The shown sector's cards: rendered for the cards themselves, never for a pan or a drag. */
 const Cards = memo(function Cards({
 	here,
 }: {
@@ -1152,7 +1164,7 @@ function Large({
 	workspace,
 }: {
 	readonly thing: Data["pins"][number]["thing"];
-	readonly workspace: Relay["workspace"];
+	readonly workspace: Kurowire["workspace"];
 }) {
 	const [piece, setPiece] = useState<readonly string[]>([]);
 	return (
@@ -1169,7 +1181,7 @@ function Toasts({ toasts, onClose }: { readonly toasts: readonly Toast[]; readon
 				<div
 					className={styles.toast}
 					data-bad={toast.bad === true ? "" : undefined}
-					data-relay-toast=""
+					data-kurowire-toast=""
 					key={toast.id}
 				>
 					<span>{toast.text}</span>
@@ -1222,7 +1234,7 @@ const Watch = memo(function Watch({ id, statuses }: { readonly id: SessionId; re
 	return null;
 });
 
-/** The tracks' git state: read when the canvas opens, when agents finish or tracks change, and now and then. */
+/** The sectors' git state: read when the grid opens, when agents finish or sectors change, and now and then. */
 function useGit(read: Read | undefined, statuses: StatusStore, data: Data) {
 	const [states, setStates] = useState<ReadonlyMap<string, GitState>>(new Map());
 	const reading = useRef(false);
@@ -1240,7 +1252,7 @@ function useGit(read: Read | undefined, statuses: StatusStore, data: Data) {
 				again.current = false;
 				try {
 					const found = await latest.current?.inspect({}, BACKGROUND_CONTEXT);
-					if (found !== undefined) setStates(new Map(found.map((state) => [state.track, state])));
+					if (found !== undefined) setStates(new Map(found.map((state) => [state.sector, state])));
 				} catch {
 					// Shown as it was; the next look tries again.
 				}
@@ -1248,9 +1260,9 @@ function useGit(read: Read | undefined, statuses: StatusStore, data: Data) {
 			reading.current = false;
 		})();
 	}, []);
-	const tracks = data.tracks.map((track) => `${track.id} ${track.state}`).join();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a track opened, landed or closed is looked at again.
-	useEffect(look, [look, tracks]);
+	const sectors = data.sectors.map((sector) => `${sector.id} ${sector.state}`).join();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a sector opened, merged or closed is looked at again.
+	useEffect(look, [look, sectors]);
 	useEffect(() => {
 		let working = 0;
 		let due: ReturnType<typeof setTimeout> | undefined;
@@ -1274,9 +1286,9 @@ function useGit(read: Read | undefined, statuses: StatusStore, data: Data) {
 	return { states, look };
 }
 
-const LIBRARY = ["roles", "blueprints"] as const;
+const LIBRARY = ["roles", "protocols"] as const;
 
-/** The Pi's library: its roles and blueprints, Relay's own while it isn't there. */
+/** The Pi's library: its roles and protocols, Kurowire's own while it isn't there. */
 function useLibrary() {
 	const listed = useThings(PI_WORKSPACE, { kind: LibraryKind });
 	const row = listed.kind === "ready" ? listed.rows.at(-1) : undefined;
@@ -1285,16 +1297,16 @@ function useLibrary() {
 	const edit = ready?.can.edit;
 	return {
 		roles: ready?.data.roles ?? ROLES,
-		blueprints: ready?.data.blueprints ?? BLUEPRINTS,
+		protocols: ready?.data.protocols ?? PROTOCOLS,
 		saveRole: edit === undefined ? undefined : (role: Role) => edit.putRole(role, BACKGROUND_CONTEXT),
-		removeBlueprint:
-			edit === undefined ? undefined : (id: string) => void edit.removeBlueprint({ id }, BACKGROUND_CONTEXT),
+		removeProtocol:
+			edit === undefined ? undefined : (id: string) => void edit.removeProtocol({ id }, BACKGROUND_CONTEXT),
 	};
 }
 
 /**
  * Keeps the focus where the person put it. A conversation's composer takes it as it is drawn: here several are, at any
- * time, and the keys are the canvas's or those of the field the person writes in. A listener of its own: React hears no
+ * time, and the keys are the grid's or those of the field the person writes in. A listener of its own: React hears no
  * focus while it draws, which is when they take it.
  */
 function useKeptFocus(
@@ -1308,7 +1320,7 @@ function useKeptFocus(
 		let restoring = false;
 		const onFocus = (event: FocusEvent) => {
 			const field = event.target as HTMLElement;
-			if (restoring || field.closest("[data-relay-card] [data-composer-field]") === null) return;
+			if (restoring || field.closest("[data-kurowire-card] [data-composer-field]") === null) return;
 			if (performance.now() - intent.current < 600) return;
 			const before = event.relatedTarget as HTMLElement | null;
 			// Giving it back is no taking of its own: without this two composers would pass it on for good.
@@ -1331,7 +1343,7 @@ function useWheel(stage: { readonly current: HTMLDivElement | null }, camera: Ca
 		const onWheel = (event: WheelEvent) => {
 			const zooming = event.ctrlKey || event.metaKey;
 			const over =
-				event.target instanceof Element ? event.target.closest<HTMLElement>("[data-relay-scrolls]") : null;
+				event.target instanceof Element ? event.target.closest<HTMLElement>("[data-kurowire-scrolls]") : null;
 			// Over a conversation the wheel is the conversation's, while its card is selected or it can scroll that way.
 			if (!zooming && over !== null && !over.inert) return;
 			event.preventDefault();
@@ -1350,7 +1362,7 @@ function useWheel(stage: { readonly current: HTMLDivElement | null }, camera: Ca
 	}, [stage, camera]);
 }
 
-/** Whether Space is held over the canvas: a press then moves it, whatever the tool. */
+/** Whether Space is held over the grid: a press then moves it, whatever the tool. */
 function useSpace(stage: { readonly current: HTMLDivElement | null }, onHeld: (held: boolean) => void) {
 	const held = useRef(false);
 	useEffect(() => {
@@ -1378,5 +1390,5 @@ function useSpace(stage: { readonly current: HTMLDivElement | null }, onHeld: (h
 	return held;
 }
 
-const lastTrack = (canvas: string) => localStorage.getItem(`ghost.relay.track.${canvas}`) ?? undefined;
-const rememberTrack = (canvas: string, track: string) => localStorage.setItem(`ghost.relay.track.${canvas}`, track);
+const lastSector = (grid: string) => localStorage.getItem(`ghost.kurowire.sector.${grid}`) ?? undefined;
+const rememberSector = (grid: string, sector: string) => localStorage.setItem(`ghost.kurowire.sector.${grid}`, sector);

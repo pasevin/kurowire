@@ -1,4 +1,4 @@
-// The project a canvas is in, as its server code works on it: where its agents work, and commands on that machine.
+// The project a grid is in, as its server code works on it: where its agents work, and commands on that machine.
 
 import {
 	type Caller,
@@ -39,9 +39,9 @@ export async function projectAt(
 	const things = await root.get(Things, {});
 	checkMachine(machine, caller, await machineAnswer(things, from, machine, caller, root));
 	const host = await reachMachine(things, keep, place, machine, root);
-	if (host === undefined) throw forbidden("relay: the project's machine can't be reached");
+	if (host === undefined) throw forbidden("kurowire: the project's machine can't be reached");
 	if (host.platform !== "posix")
-		return { machine, folder, shell: async () => ({ code: 1, out: "", err: "Tracks need macOS or Linux" }) };
+		return { machine, folder, shell: async () => ({ code: 1, out: "", err: "Sectors need macOS or Linux" }) };
 	const shell: Shell = async (argv, cwd, options) => {
 		let [out, err] = ["", ""];
 		const done = await host.env.exec(
