@@ -173,13 +173,19 @@ export class Hands {
 export type Desk = { readonly h: Hands; readonly w: World; readonly close: () => Promise<void> };
 
 /** A page on a grid of its own. */
-export async function desk({ looksOnly = false }: { looksOnly?: boolean } = {}): Promise<Desk> {
+export async function desk({
+	looksOnly = false,
+	phone = false,
+}: {
+	looksOnly?: boolean;
+	phone?: boolean;
+} = {}): Promise<Desk> {
 	const plugin = await pluginCopy();
 	const page = await openPage(
 		{
 			plugins: [plugin, TEST_MODEL_PROVIDER],
 			as: looksOnly ? (server, ctx) => person(server, { name: "Mo" }, ctx) : owner,
-			viewport: { width: 1680, height: 980, phone: false },
+			viewport: phone ? { width: 390, height: 844, phone } : { width: 1680, height: 980, phone },
 			idleMs: 60_000,
 		},
 		context,

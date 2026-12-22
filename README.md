@@ -56,6 +56,14 @@ on a small model, and a shared note").
 
 Every key can be changed in Pi's own settings, and every command is in ⌘K under "Kurowire".
 
+## In Pi's sidebar
+
+A grid is a folder there. Its chevron opens its notes and agents below it: operators first, then the rest, with a cell's
+or a sector's agents under its name once there are two. The project's own list keeps to its grids and to sessions on no
+grid. A folded grid shows how many agents are on it, and a mark when one works, failed or answered something you haven't
+seen. The rows are Pi's own, menu and all; an agent's menu also has **Show on its grid**. A pinned agent moves to Pinned,
+as anywhere in Pi.
+
 ## The neon theme
 
 Off by default: the grid follows Pi's own light or dark theme. **⇧N**, or **⋯ → Neon theme on**, gives it a dark grid
@@ -89,7 +97,7 @@ An agent on a grid is told at each request who it is, where it works and whom it
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
 `engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
+rendering · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.
 

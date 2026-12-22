@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0]
+
+- In Pi's sidebar each grid is a folder: its agents and notes open below it, a cell's or a sector's under its name, and
+  the project's list keeps to its grids and to who is on none. Folded, a grid shows how many agents are on it and a mark
+  when one works, failed or answered. Folds are kept on each device. Projects without a grid look as before.
+- An agent's menu in the sidebar has "Show on its grid".
+
 ## [0.3.0]
 
 - Pi's own controls in a card work: the model and the effort, figures, menus. Their presses no longer reach the grid.

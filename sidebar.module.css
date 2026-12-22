@@ -1,0 +1,176 @@
+/* A grid as a folder in Pi's sidebar (sidebar.tsx). The rows are Pi's; what is ours stands on their grid: one height,
+   one lead, one indent a level, by the measures the sidebar sets (`--rail-row-start`, `--rail-step`). */
+
+/* The folder stays below its grid's row, also where Pi draws that row anew. */
+:has(> .folder) {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+}
+.folder {
+	order: 1;
+	min-inline-size: 0;
+}
+.level {
+	gap: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.lead,
+.rest,
+.chevron,
+.caret {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+	color: var(--semantic-color-icon-secondary);
+}
+:is(.lead, .rest, .chevron, .caret) > svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+/* As a project's: the icon at rest, a chevron while the row is pointed at or the fold has the keys, and always where
+   nothing can be pointed at. Pressed in a wider box than it is drawn in. */
+.fold {
+	position: relative;
+	display: inline-flex;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.fold::after {
+	content: "";
+	position: absolute;
+	inset: -6px;
+}
+.fold:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 2px;
+}
+.chevron {
+	display: none;
+}
+.chevron,
+.caret {
+	transition: rotate var(--semantic-transition-movement-disclosure);
+}
+[aria-expanded="false"] > .chevron,
+[aria-expanded="false"] .caret {
+	rotate: -90deg;
+}
+.fold:focus-visible > .rest {
+	display: none;
+}
+.fold:focus-visible > .chevron {
+	display: inline-flex;
+}
+@media (hover: hover) {
+	:hover > * > .lead > .fold > .rest {
+		display: none;
+	}
+	:hover > * > .lead > .fold > .chevron {
+		display: inline-flex;
+	}
+}
+@media (hover: none) {
+	.fold > .rest {
+		display: none;
+	}
+	.fold > .chevron {
+		display: inline-flex;
+	}
+}
+@media (width < 48rem) {
+	.fold::after {
+		inset: -10px -14px;
+	}
+}
+
+.end {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.working {
+	display: inline-flex;
+	color: var(--semantic-color-icon-secondary);
+}
+.unseen {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* A cell's or a sector's line, as Pi draws a line that folds what is below it. */
+.group {
+	display: grid;
+	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-control-gap-large);
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-block: 0;
+	padding-inline: calc(var(--rail-row-start) + var(--rail-depth, 0) * var(--rail-step, 0px)) var(--rail-row-end);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+@media (hover: hover) {
+	.group:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+.group .lead {
+	color: var(--hue, var(--semantic-color-icon-secondary));
+}
+.cell {
+	inline-size: 9px;
+	block-size: 9px;
+	border: 2px solid currentcolor;
+	border-radius: 3px;
+	box-sizing: border-box;
+}
+.name {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.groupEnd {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.count {
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+.quiet {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline-start: calc(var(--rail-row-start) + (var(--rail-depth, 0) + 1) * var(--rail-step, 0px));
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+@media (width < 48rem) {
+	.group,
+	.quiet {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+	.group {
+		font: var(--semantic-typography-ui-primary);
+	}
+}

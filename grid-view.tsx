@@ -15,7 +15,17 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
-import { memo, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type PointerEvent,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { Activity } from "./activity.tsx";
 import { CARD, UNIT } from "./board.ts";
 import { AgentCard, PinCard } from "./cards.tsx";
@@ -43,6 +53,7 @@ import { Links } from "./links.tsx";
 import { setNeon, useNeon } from "./look.ts";
 import "./neon.module.css";
 import { Cells, cellBoxes } from "./cells.tsx";
+import { folders } from "./folders.ts";
 import styles from "./kurowire.module.css";
 import {
 	type Acts,
@@ -236,7 +247,8 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			// Once its cards are there: a new one arrives with the grid's next state.
 			let tries = 0;
 			const look = () => {
-				const box = latest.current.sector === to ? boxes.of(at) : undefined;
+				// No size yet: the grid itself is only being opened.
+				const box = latest.current.sector === to && camera.size.width > 0 ? boxes.of(at) : undefined;
 				if (box === undefined) {
 					if (tries++ < 90) requestAnimationFrame(look);
 					return;
@@ -701,6 +713,15 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			camera.stop();
 		};
 	}, [camera]);
+
+	// An agent the sidebar asks to be shown, once the grid is and has it.
+	const asked = useSyncExternalStore(folders.subscribe, () => folders.asked);
+	const wanted = asked?.grid === thing ? data.agents.find((agent) => agent.id === asked.agent) : undefined;
+	useEffect(() => {
+		if (wanted === undefined) return;
+		folders.ask(undefined);
+		acts.show(wanted.sector, wanted.id);
+	}, [wanted, acts]);
 
 	// Each sector as it was left; one never seen, or emptied since, fitted to what is on it.
 	const opened = useRef<string>(undefined);
