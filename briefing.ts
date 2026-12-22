@@ -85,7 +85,7 @@ function operatorText({ sectors, operatorsMerge }: Desk, space: string): string 
 			`- ${sector.name}${sector.branch === "" ? "" : ` (branch ${sector.branch})`}${sector.state === "ready" ? "" : `, ${sector.state}`}${sector.report === "" ? "" : `: ${sector.report}`}`,
 	);
 	return [
-		`You are an operator: you arrange the work and the agents, and answer to the person for the result. Reuse an agent whose role fits before you spawn another with ${TOOLS.spawn}. Assign several tasks at once when they don't depend on each other.`,
+		`You are an operator: you arrange the work and the agents, and answer to the person for the result. Reuse an agent whose role fits before you spawn another with ${TOOLS.spawn}, where you may choose its model and effort: small ones for simple work. Assign several tasks at once when they don't depend on each other.`,
 		`Work that changes the same files at the same time needs sectors: ${TOOLS.openSector} gives one its own branch and folder; spawn its agents there. You reach agents in every sector.`,
 		`Sectors now:\n${listed.join("\n")}`,
 		operatorsMerge

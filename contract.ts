@@ -24,7 +24,7 @@ import {
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
-import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { ModelChoice, ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
@@ -195,13 +195,27 @@ export type Traffic = Static<typeof Traffic>;
 export const Role = obj({ id: Id, name: Name, brief: Brief, operator: bool() });
 export type Role = Static<typeof Role>;
 
+/** A model and an effort in an agent's words; either left out stays as it is. */
+export const ModelWish = obj({ model: opt(str({ min: 1, max: 200 })), effort: opt(ThinkingLevel) });
+export type ModelWish = Static<typeof ModelWish>;
+
 /** A saved arrangement of agents, cells, notes and links, by keys of its own. */
 export const Protocol = obj({
 	id: Id,
 	name: Name,
 	description: str({ max: 400 }),
 	agents: arr(
-		obj({ key: Id, name: Name, role: str({ max: 60 }), brief: Brief, operator: bool(), cell: orNull(Id), ...BOX }),
+		obj({
+			key: Id,
+			name: Name,
+			role: str({ max: 60 }),
+			brief: Brief,
+			operator: bool(),
+			cell: orNull(Id),
+			/** What it runs on; left out: the project's own. */
+			wish: opt(ModelWish),
+			...BOX,
+		}),
 		{ max: 200 },
 	),
 	cells: arr(obj({ key: Id, name: Name, hue: Hue }), { max: 100 }),
@@ -273,6 +287,8 @@ const NewAgent = {
 	sector: opt(Id),
 	cell: opt(Id),
 	model: opt(ModelChoice),
+	/** The model as an operator asks for it, in words. */
+	wish: opt(ModelWish),
 	/** Where its card goes; left out: a free spot. */
 	x: opt(Coordinate),
 	y: opt(Coordinate),
@@ -309,6 +325,8 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				brief: opt(Brief),
 				operator: opt(bool()),
 				cell: opt(orNull(Id)),
+				/** What it runs on from its next step. */
+				wish: opt(ModelWish),
 			}),
 		),
 		/** Moves agents to another sector: their sessions work in its folder from their next step. */
@@ -404,9 +422,9 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		),
 
 		// An agent's alone.
-		/** Starts an empty grid from a protocol, for an agent that may make sessions in its project itself. */
+		/** Starts an empty grid from a protocol or a plan of the agent's own, for an agent that may make sessions in its project itself. */
 		begin: method(
-			obj({ protocol: Id, task: opt(Words), call: str({ max: 150 }) }),
+			obj({ protocol: opt(Id), plan: opt(Protocol), task: opt(Words), call: str({ max: 150 }) }),
 			obj({ agents: arr(obj({ id: SessionId, name: str() })), told: str() }),
 		),
 		message: method(obj({ to: SessionId, text: Words, call: str({ max: 150 }) })),
@@ -426,7 +444,10 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({ text: str({ min: 1, max: 160 }), state: ReportState, progress: opt(num({ min: 0, max: 1 })) }),
 		),
 		/** What an agent it reaches does now, and its newest answer. */
-		check: method(obj({ id: SessionId }), obj({ state: str(), answer: str(), waitingOn: arr(str()) })),
+		check: method(
+			obj({ id: SessionId }),
+			obj({ state: str(), answer: str(), waitingOn: arr(str()), model: str(), effort: str() }),
+		),
 		protocols: method(obj({}), arr(obj({ id: Id, name: str(), description: str() }))),
 	},
 	ticks: {

@@ -27,6 +27,7 @@ import { MANAGE } from "@earendil-works/pi-roam/v1/harness";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
+import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	agentOf,
@@ -67,6 +68,7 @@ import {
 	unmergedIn,
 } from "./git.ts";
 import { type Project, projectAt } from "./machine.ts";
+import { modelForNew, modelOf } from "./models.ts";
 import { boardOf, edit } from "./store.ts";
 
 /** Who asks: the caller, whom it is made for, and whether it is an operator (and which). */
@@ -729,7 +731,14 @@ export async function applyProtocol(
 			operator: agent.operator,
 			sector,
 			cell: agent.cell === null ? null : (ids.get(agent.cell) ?? null),
-			model: undefined,
+			// A model this Pi hasn't doesn't keep a crew saved on another from being put on: the project's own does.
+			model:
+				agent.wish === undefined
+					? undefined
+					: await modelForNew(agent.wish, desk.place, root).catch((error) => {
+							if (plan.id === "crew") throw error;
+							return undefined;
+						}),
 			at: place(agent),
 			size: { w: agent.w, h: agent.h },
 			linkTo: [],
@@ -780,6 +789,17 @@ export async function protocolOf(
 			return { key: id, name: title.slice(0, 60), text: text.slice(0, 50_000), x, y, w, h };
 		}),
 	);
+	// Whose model isn't the project's own keeps it.
+	const usual = (await nearestDefaults(desk.place, desk.root)).model;
+	const wishes = new Map(
+		await Promise.all(
+			agents.map(async ({ id }) => {
+				const model = await modelOf(id, desk.root).catch(() => null);
+				const same = model === null || (model.model === usual?.model && model.thinking === usual.thinking);
+				return [id, same ? {} : { wish: { model: model.model as string, effort: model.thinking } }] as const;
+			}),
+		),
+	);
 	return {
 		id: `protocol-${newId()}`,
 		name,
@@ -791,6 +811,7 @@ export async function protocolOf(
 			brief,
 			operator,
 			cell,
+			...wishes.get(id),
 			x,
 			y,
 			w,

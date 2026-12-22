@@ -23,7 +23,9 @@ import {
 	withoutLink,
 } from "../board.ts";
 import { type Agent, CORE, type Pin } from "../contract.ts";
+import { planOf } from "../crew.ts";
 import { overlapping } from "../geometry.ts";
+import { modelNamed } from "../models.ts";
 
 const id = (name: string) => sessionOf(name as WorkspaceId);
 const agent = (name: string, more: Partial<Agent> = {}): Agent => ({
@@ -197,4 +199,75 @@ describe("a daemon's next time", () => {
 it("makes a branch name of any sector name", () => {
 	assert.equal(branchName("Fix login — étape 2!"), "fix-login-etape-2");
 	assert.equal(branchName("日本"), "sector");
+});
+
+describe("a model named in words", () => {
+	const offer = (provider: string, model: string, name: string) => ({ provider, model, name, reasoning: true });
+	const offers = [
+		offer("a", "claude-haiku-4-5", "Claude Haiku 4.5"),
+		offer("a", "claude-haiku-5-5", "Claude Haiku 5.5"),
+		offer("b", "claude-haiku-5-5", "Claude Haiku 5.5"),
+		offer("b", "gpt-6-luna", "GPT 6 Luna"),
+	];
+	it("is found by its id, its name or its words, from the provider in use", () => {
+		assert.equal(modelNamed(offers, "gpt-6-luna").provider, "b");
+		assert.equal(modelNamed(offers, "Claude Haiku 5.5").provider, "a");
+		assert.equal(modelNamed(offers, "haiku 5.5", "b").provider, "b");
+		assert.equal(modelNamed(offers, "luna").model, "gpt-6-luna");
+	});
+	it("is refused with what there is when none or several fit", () => {
+		assert.throws(() => modelNamed(offers, "haiku"), /several models .*claude-haiku-4-5.*claude-haiku-5-5/);
+		assert.throws(() => modelNamed(offers, "opus"), /no model here is named opus\. There are: Claude Haiku 4\.5/);
+	});
+});
+
+describe("a crew described by names", () => {
+	const plan = planOf({
+		agents: [
+			{ name: "Mayor", role: "Operator" },
+			...["North", "South"].flatMap((cell) =>
+				[1, 2, 3].map((n) => ({
+					name: `${cell} ${n}`,
+					role: "Councillor",
+					brief: "Speak up.",
+					cell,
+					effort: "low" as const,
+				})),
+			),
+		],
+		notes: [{ name: "Agenda", text: "# Agenda" }],
+		uplinks: [
+			["Mayor", "north"],
+			["Mayor", "South"],
+			["Agenda", "Mayor"],
+		],
+	});
+	it("is laid out with no card on another, each cell together", () => {
+		const boxes = [...plan.agents, ...plan.notes];
+		for (const [index, one] of boxes.entries())
+			for (const other of boxes.slice(index + 1))
+				assert.ok(!overlapping(one, other), `${one.name} and ${other.name}`);
+		const frame = (cell: string) => {
+			const cards = plan.agents.filter((each) => each.cell === cell);
+			const [x, y] = [Math.min(...cards.map((each) => each.x)), Math.min(...cards.map((each) => each.y))];
+			return {
+				x: x - 24,
+				y: y - 68,
+				w: Math.max(...cards.map((each) => each.x + each.w)) - x + 48,
+				h: Math.max(...cards.map((each) => each.y + each.h)) - y + 92,
+			};
+		};
+		assert.ok(!overlapping(frame("north"), frame("south")));
+	});
+	it("takes a role's own brief, whatever case a name is in, and keeps what each runs on", () => {
+		const [mayor, north] = plan.agents;
+		assert.deepEqual([mayor!.operator, mayor!.brief.length > 0, north!.operator], [true, true, false]);
+		assert.deepEqual(north!.wish, { effort: "low" });
+		assert.deepEqual(plan.links[0], { a: "mayor", b: "north" });
+	});
+	it("refuses a name used twice, and one nobody has", () => {
+		const ann = { name: "Ann", role: "" };
+		assert.throws(() => planOf({ agents: [ann, { ...ann, name: "ann" }] }), /two of the crew are named/);
+		assert.throws(() => planOf({ agents: [ann], uplinks: [["Ann", "Bob"]] }), /nobody and nothing named Bob/);
+	});
 });

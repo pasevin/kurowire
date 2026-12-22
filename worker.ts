@@ -21,6 +21,7 @@ import {
 	WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import {
 	againWhen,
@@ -37,7 +38,19 @@ import {
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { briefing, TOOLS } from "./briefing.ts";
-import { Brief, DaemonRule, type Desk, GitState, GridKind, Hue, Name, ReportState, Words } from "./contract.ts";
+import {
+	Brief,
+	DaemonRule,
+	type Desk,
+	GitState,
+	GridKind,
+	Hue,
+	type ModelWish,
+	Name,
+	ReportState,
+	Words,
+} from "./contract.ts";
+import { Crew, planOf } from "./crew.ts";
 
 type Held = HeldThing<typeof GridKind>;
 type Root = Ctx<PiRoamPrincipal>;
@@ -120,6 +133,17 @@ function endNamed(desk: Desk, name: string): SessionId {
 }
 
 const AgentName = described(Name, "The agent's name, as you were told it.");
+const ModelName = described(
+	str({ min: 1, max: 200 }),
+	"The model it runs on, by name or id (scripts list them: pi__providers__model_provider__models); left out: the project's own. " +
+		"A small one does for simple work, and costs the person less.",
+);
+const Effort = described(ThinkingLevel, "How hard it thinks; left out: as the project's own.");
+/** A model and an effort as the grid takes them. */
+const wished = (model: string | undefined, effort: ModelWish["effort"]) =>
+	model === undefined && effort === undefined
+		? {}
+		: { wish: { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) } };
 const SectorName = described(str({ min: 1, max: 200 }), "The sector's name.");
 
 function makeTool(here: SessionObjects["here"]) {
@@ -141,18 +165,32 @@ function beginTool() {
 	return defineTool({
 		name: "begin",
 		description:
-			"Starts an empty grid (`grid` from make's answer) from a protocol, for a project you may make sessions in: its agents, " +
-			`uplinks and notes. \`kurowire:build-review\` an operator, a builder and a reviewer; \`kurowire:parallel\` an operator who gives each feature ` +
+			"Starts an empty grid (`grid` from make's answer) for a project you may make sessions in, with a `crew` you describe or from a " +
+			"`protocol`, one of them. A crew: its `agents` (a built-in role brings its brief: Operator, Builder, Reviewer, Tester, Researcher, " +
+			"Writer, Designer, Debugger; `operator: true` lets one spawn others and open git sectors; `cell` groups those who all reach each " +
+			"other; `model` and `effort` where the project's own aren't wanted), `notes` they share, and `uplinks`, pairs of names of agents, " +
+			"cells and notes that reach each other (left out: each operator with everyone). It is laid out for you. Protocols: " +
+			"`kurowire:build-review` an operator, a builder and a reviewer; `kurowire:parallel` an operator who gives each feature " +
 			"its own git sector; `kurowire:research` three researchers, an editor and a writer; `kurowire:bug` a debugger and a tester; or one a " +
-			"person saved. `task` is told to its operator, who takes it from there and reports on the grid.",
-		parameters: obj({ grid: str({ min: 1, max: 100 }), protocol: str({ min: 1, max: 80 }), task: opt(Words) }),
+			"person saved. `task` is told to its first operator, who takes it from there and reports on the grid.",
+		parameters: obj({
+			grid: str({ min: 1, max: 100 }),
+			protocol: opt(str({ min: 1, max: 80 })),
+			crew: opt(Crew),
+			task: opt(Words),
+		}),
 		structuredOutputSchema: obj({ agents: arr(obj({ session: str(), name: str() })), told: str() }),
-		execute: async ({ grid, protocol, task }, api, context) =>
+		execute: async ({ grid, protocol, crew, task }, api, context) =>
 			answered(
 				await chord(async (ctx) => {
 					const use = await getThingWith(GridKind, grid as never, "use", ctx);
 					const begun = await use.begin(
-						{ protocol, call: String(api.taskId), ...(task === undefined ? {} : { task }) },
+						{
+							...(protocol === undefined ? {} : { protocol }),
+							...(crew === undefined ? {} : { plan: planOf(crew) }),
+							call: String(api.taskId),
+							...(task === undefined ? {} : { task }),
+						},
 						ctx,
 					);
 					return {
@@ -259,11 +297,13 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 				brief: opt(described(Brief, "Standing instructions, kept for all its work; left out: the role's own.")),
 				sector: opt(SectorName),
 				operator: opt(described(bool(), "Whether it may spawn and open sectors itself.")),
+				model: opt(ModelName),
+				effort: opt(Effort),
 				task: opt(described(Words, "Its first task, with everything it needs to know.")),
 				title: opt(described(str({ min: 1, max: 200 }), "The task in a few words.")),
 			}),
 			structuredOutputSchema: obj({ name: str(), task: str() }),
-			execute: async ({ name, role, brief, sector, operator, task, title }, api, context) =>
+			execute: async ({ name, role, brief, sector, operator, model, effort, task, title }, api, context) =>
 				answered(
 					await onGrid(held, context, async (use, desk, ctx) => {
 						const { id } = await use.addAgent(
@@ -273,6 +313,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 								...(brief === undefined ? {} : { brief }),
 								...(operator === undefined ? {} : { operator }),
 								...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }),
+								...wished(model, effort),
 							},
 							ctx,
 						);
@@ -354,10 +395,16 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("check"),
 			description:
-				"What an agent does now (`working`, `idle`, `failed`, `stopped`, `new`), whom it waits on, and its newest answer. To see how things " +
+				"What an agent does now (`working`, `idle`, `failed`, `stopped`, `new`), whom it waits on, its newest answer, and its model and effort. To see how things " +
 				"stand when the person asks; a task's answer comes by itself.",
 			parameters: obj({ agent: AgentName }),
-			structuredOutputSchema: obj({ state: str(), answer: str(), waitingOn: arr(str()) }),
+			structuredOutputSchema: obj({
+				state: str(),
+				answer: str(),
+				waitingOn: arr(str()),
+				model: str(),
+				effort: str(),
+			}),
 			replay: "safe",
 			execute: async ({ agent }, _api, context) =>
 				answered(await onGrid(held, context, (use, desk, ctx) => use.check({ id: peerNamed(desk, agent) }, ctx))),
@@ -390,18 +437,21 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("change_agent"),
 			description:
-				"Changes an agent's name, role, brief or whether it is an operator: only what you give. It reads the new brief at its next step.",
+				"Changes an agent's name, role, brief, model, effort or whether it is an operator: only what you give. It goes on that way from its " +
+				"next step.",
 			parameters: obj({
 				agent: AgentName,
 				name: opt(Name),
 				role: opt(str({ max: 60 })),
 				brief: opt(Brief),
 				operator: opt(bool()),
+				model: opt(ModelName),
+				effort: opt(Effort),
 			}),
 			structuredOutputSchema: obj({}),
-			execute: async ({ agent, ...change }, _api, context) => {
+			execute: async ({ agent, model, effort, ...change }, _api, context) => {
 				await onGrid(held, context, (use, desk, ctx) =>
-					use.updateAgent({ id: peerNamed(desk, agent), ...change }, ctx),
+					use.updateAgent({ id: peerNamed(desk, agent), ...change, ...wished(model, effort) }, ctx),
 				);
 				return answered(done);
 			},

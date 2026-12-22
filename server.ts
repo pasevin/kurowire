@@ -16,6 +16,7 @@ import {
 	obj,
 	type PiRoamPrincipal,
 	type SessionId,
+	until,
 	type Watchable,
 	Workspace,
 	type WorkspaceId,
@@ -51,6 +52,7 @@ import {
 import { ended, give, newId, say, show } from "./deliver.ts";
 import { fire, serveEngine } from "./engine.ts";
 import { PROTOCOLS, ROLES, roleNamed } from "./library.ts";
+import { changeModel, modelForNew, modelOf } from "./models.ts";
 import * as ops from "./ops.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { boardOf, edit, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
@@ -176,7 +178,9 @@ export default defineFacet((host) => {
 							operator: args.operator ?? known?.operator ?? false,
 							sector: args.sector ?? actor.operator?.sector ?? CORE,
 							cell: args.cell ?? null,
-							model: args.model,
+							model:
+								args.model ??
+								(args.wish === undefined ? undefined : await modelForNew(args.wish, desk.place, desk.root)),
 							at: spotOf(args),
 							size: CARD,
 							// An operator's spawn is linked to it: how else would it hear of its work.
@@ -185,8 +189,10 @@ export default defineFacet((host) => {
 						void board;
 						return { id: agent.id };
 					}),
-				updateAgent: ({ id, ...change }, ctx) =>
-					asked(ctx, async ({ root }, actor) => {
+				updateAgent: ({ id, wish, ...change }, ctx) =>
+					asked(ctx, async ({ root }, actor, board) => {
+						// First: a model that isn't there refuses the whole change.
+						if (wish !== undefined && agentOf(board, id) !== undefined) await changeModel(wish, id, root);
 						await edit(
 							grid,
 							(board) => {
@@ -448,7 +454,7 @@ export default defineFacet((host) => {
 						return { id: plan.id };
 					}),
 
-				begin: ({ protocol, task, call }, ctx) =>
+				begin: ({ protocol, plan, task, call }, ctx) =>
 					asServer(ctx, async (root) => {
 						const session = sessionOfAgent(caller);
 						const { board, place } = await boardOf(grid, root);
@@ -466,12 +472,15 @@ export default defineFacet((host) => {
 							throw invalid("args", "kurowire: that grid has agents already; its operator takes it from there");
 						const desk: ops.Desk = { grid, place, keep: connections.value, root };
 						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), operator: null, from: place };
-						const agents = await ops.applyProtocol(desk, actor, await planNamed(protocol, root), CORE, undefined);
+						if ((protocol === undefined) === (plan === undefined))
+							throw invalid("args", "kurowire: give a protocol or a crew, one of them");
+						const wanted = plan ?? (await planNamed(protocol!, root));
+						const agents = await ops.applyProtocol(desk, actor, wanted, CORE, undefined);
 						const { board: after } = await boardOf(grid, root);
 						const operator = after.agents.find((agent) => agent.operator) ?? after.agents[0];
 						if (task === undefined || operator === undefined) return { agents, told: "" };
-						const name =
-							(await things.nameOf({ thing: session as never }, root).catch(() => null)) ?? "Another session";
+						const asker = await root.get(Workspace, { workspace: session });
+						const { name } = await until(asker.info, () => true, root);
 						await say(
 							operator.id,
 							task,
@@ -564,7 +573,14 @@ export default defineFacet((host) => {
 							live.filter((task) => task.state === "open"),
 							target.id,
 						).map((task) => agentOf(board, task.to)?.name ?? "?");
-						return { state: run.state, answer: answer.slice(0, 8_000), waitingOn };
+						const model = await modelOf(target.id, root);
+						return {
+							state: run.state,
+							answer: answer.slice(0, 8_000),
+							waitingOn,
+							model: model?.model ?? "",
+							effort: model?.thinking ?? "",
+						};
 					}),
 				protocols: (_args, ctx) =>
 					asServer(ctx, async (root) => {

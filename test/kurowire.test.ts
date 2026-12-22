@@ -8,6 +8,7 @@ import { BACKGROUND_CONTEXT as context, until, Workspace, withTicks } from "@ear
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { CORE } from "../contract.ts";
+import { modelOf } from "../models.ts";
 import { assign, call, kurowireServer, run, script, type World, world } from "./kit.ts";
 
 let server: Awaited<ReturnType<typeof kurowireServer>>;
@@ -38,6 +39,16 @@ const heard = async (id: string, words: RegExp) => {
 	}
 	throw new Error(`never heard ${words}: ${await spoken(id)}`);
 };
+/** Who wrote to agent `id`, as its conversation names them. */
+const authorsIn = (id: string) =>
+	w.asServer(async (root) => {
+		const { AgentConversation } = await import("@earendil-works/pi-roam/v1/sessions");
+		const feed = withTicks(
+			await root.get(AgentConversation, { session: id as never, conversation: "1" as never }),
+			"read",
+		)!;
+		return JSON.stringify((await feed.entries({ order: "ascending", limit: 5 }, root)).items);
+	});
 const linkAll = (...pairs: [string, string][]) =>
 	w.as(async ({ edit }, ctx) => {
 		for (const [a, b] of pairs) await edit.link({ a, b }, ctx);
@@ -213,6 +224,35 @@ describe("an operator", () => {
 		},
 	);
 
+	it("chooses the model and the effort of who it spawns, and changes them", async () => {
+		const operator = await w.add(
+			"Operator",
+			[
+				call("spawn_agent", { name: "Small", role: "Writer", model: "faux thinking", effort: "low" }),
+				"Small is here.",
+				script(`
+				const grid = "ghost__kurowire__grid__";
+				const before = await tools[grid + "check"]({ agent: "Small" });
+				await tools[grid + "change_agent"]({ agent: "Small", effort: "high" });
+				const after = await tools[grid + "check"]({ agent: "Small" });
+				const refused = await tools[grid + "change_agent"]({ agent: "Small", model: "gpt-0" }).catch((error) => String(error));
+				const vague = await tools[grid + "change_agent"]({ agent: "Small", model: "faux" }).catch((error) => String(error));
+				return [before.model, before.effort, after.effort, refused, vague].join(" | ");`),
+				"Changed.",
+			],
+			{ operator: true },
+		);
+		await prompt(operator, "Spawn a small one");
+		await heard(operator, /Small is here/);
+		await prompt(operator, "Make it think");
+		await heard(operator, /Changed\./);
+		const small = await w.agent("Small");
+		assert.deepEqual(
+			await w.asServer((root) => modelOf(small.id, root)).then((model) => [model?.model, model?.thinking]),
+			["faux-thinking", "high"],
+		);
+	});
+
 	it("may not merge by default, and an agent that isn't one may do nothing of it", async () => {
 		const operator = await w.add(
 			"Operator",
@@ -284,6 +324,69 @@ it("is started by an agent only where it may make sessions itself", async () => 
 	const operator = await w.agent("Operator");
 	assert.deepEqual(operator.sponsor, { kind: "agent", session: asker });
 	await heard(operator.id, /Build it/);
+	// Who asked is named, as in any session.
+	assert.match(await authorsIn(operator.id), /Asker/);
+});
+
+it("is started by an agent with a crew it describes, each on the model it says", async () => {
+	const { SessionWorkspace } = await import("@earendil-works/pi-roam/v1/sessions");
+	const { makeWorkspace, Things } = await import("@earendil-works/pi-roam/v1/server");
+	const made = await w.asServer(async (ctx) =>
+		makeWorkspace(
+			await ctx.get(Things, {}),
+			SessionWorkspace,
+			{ workspace: w.home, name: "Asker", input: {}, by: { kind: "person", person: w.owner.person } },
+			ctx,
+		),
+	);
+	const asker = made.workspace as string as Parameters<World["scripted"]>[0];
+	const crew = {
+		agents: [
+			{ name: "Chief", role: "Operator" },
+			{ name: "Left", role: "Writer", cell: "Desk", model: "faux-thinking", effort: "low" },
+			{ name: "Right", role: "Writer", cell: "Desk", model: "faux-1" },
+		],
+		notes: [{ name: "Plan", text: "# Plan" }],
+		uplinks: [
+			["Chief", "Desk"],
+			["Plan", "Desk"],
+		],
+	};
+	await w.scripted(asker, [
+		script(`return await tools.ghost__kurowire__grid__begin({ grid: "${w.grid}", crew: ${JSON.stringify(crew)} });`),
+		"Started.",
+	]);
+	await w.link.root(async (ctx) => {
+		const share = withTicks(await ctx.get(Workspace, { workspace: w.home }), "share")!;
+		await share.setRole({ party: { kind: "agent", session: asker }, role: "editor" }, ctx);
+	}, context);
+	await prompt(asker, "Start it");
+	await heard(asker, /Started\./);
+	const names = (await w.agents()).map(({ name }) => name).sort();
+	assert.deepEqual(names, ["Chief", "Left", "Right"], await spoken(asker));
+	const [left, right] = [await w.agent("Left"), await w.agent("Right")];
+	assert.ok(left.cell !== null && left.cell === right.cell);
+	const runs = async (id: typeof left.id) => {
+		const model = await w.asServer((root) => modelOf(id, root));
+		return [model?.model, model?.thinking];
+	};
+	assert.deepEqual(
+		[await runs(left.id), await runs(right.id)],
+		[
+			["faux-thinking", "low"],
+			["faux-1", "off"],
+		],
+	);
+	// Saved as a protocol and put on again, each goes on what it did.
+	const again = await w.as(async ({ read, edit }, ctx) => {
+		await until(read.links, (links) => links.length === 2, within("the uplinks", ctx));
+		const { id } = await edit.saveProtocol(
+			{ name: "Desk crew", description: "", ids: read.agents.value.map((each) => each.id) },
+			ctx,
+		);
+		return edit.applyProtocol({ protocol: id }, ctx);
+	});
+	assert.deepEqual(await runs(again.agents.find(({ name }) => name === "Left 2")!.id), ["faux-thinking", "low"]);
 });
 
 describe("a person", () => {

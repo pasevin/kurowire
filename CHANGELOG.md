@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0]
+
+- Pi's own controls in a card work: the model and the effort, figures, menus. Their presses no longer reach the grid.
+- A double click counts only when both presses were on the same thing: on a card's head it opens it large, on a cell's
+  name it renames it.
+- Moving an agent to a sector where another stands no longer stops the Pi.
+- The grid's keys leave you alone while you write, in a note's editor too, Undo and Select all included.
+- Enter writes to the selected agent from however far away; merging and closing look at git again as they open.
+- Operators choose the model and effort of the agents they spawn, and change them later. Protocols keep them.
+- An agent outside a grid may start one with a crew it describes: agents, cells, notes, uplinks, models.
+
 ## [0.2.0]
 
 - The name is Kurowire, with words of its own: grids, sectors, operators, uplinks, tasks, cells, protocols, daemons.

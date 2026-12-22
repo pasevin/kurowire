@@ -9,8 +9,9 @@ and that lights up when work goes over it.
 ## Start
 
 In a project: **New → Kurowire grid**. An empty grid offers four protocols; **Build and review** is a good first one.
-Write to the Operator in its card. Or ask any Pi session with Editor in the project: "Start a Kurowire grid from the
-build-review protocol and have it do …".
+Write to the Operator in its card. Or ask any Pi session with Editor in the project, for a protocol ("Start a Kurowire
+grid from build-review and have it do …") or a crew of your own ("Start a grid with an operator, three writers in a cell
+on a small model, and a shared note").
 
 ## The words
 
@@ -80,7 +81,8 @@ with uplinks that glow. It is yours alone, on this device, and covers the grid a
 
 An agent on a grid is told at each request who it is, where it works and whom it reaches. It has `assign_task`,
 `message_agent` and `report_status`; an operator also `spawn_agent` and `open_sector`, and in scripts the rest under
-`ghost__kurowire__grid`. Its session's own agent-to-agent messaging is switched off while it is on the grid.
+`ghost__kurowire__grid`. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
+"low"`) and may change both later. Agents that aren't operators spawn nobody. Its session's own agent-to-agent messaging is switched off while it is on the grid.
 
 ## How it is built
 
@@ -88,6 +90,8 @@ An agent on a grid is told at each request who it is, where it works and whom it
 `engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
 rendering · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
+
+While you write in a card or a note, the keys are that field's: Undo and Select all too.
 
 `npm test` runs everything but the browser; `PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test` runs that too,
 each on a Pi and a repository of its own. Node 26.15.1.
