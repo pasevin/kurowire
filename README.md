@@ -87,7 +87,7 @@ An agent on a grid is told at each request who it is, where it works and whom it
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
 `engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `look.ts`, `neon.module.css` the neon theme · `site/` the website.
+rendering · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
 
 `npm test` runs everything but the browser; `PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test` runs that too,
 each on a Pi and a repository of its own. Node 26.15.1.

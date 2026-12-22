@@ -34,5 +34,6 @@ brings me back one answer. That's Kurowire.
 ## Before you publish
 
 - The page's **Get started** section says to add Kurowire on Pi's Plugins page. Once it has a public address, put it there.
-- Set `og:image` in `../index.html` to the card's full web address, or link previews won't show it.
+- The site is at https://kurowire.fly.dev. If it moves to a domain of its own, change that address in `../index.html`
+  (`og:url`, `og:image`, `canonical`), or link previews will point to the old one.
 - The name's domains, npm and GitHub were checked on 22 December. Trademarks were not.

@@ -1,0 +1,24 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	}
+	@kept path /assets/* /fonts/* /press/*
+	header @kept Cache-Control "public, max-age=86400"
+	@page path / /index.html /style.css /app.js
+	header @page Cache-Control "no-cache"
+	file_server
+	handle_errors {
+		respond "Nothing here. The site is at /" {err.status_code}
+	}
+}

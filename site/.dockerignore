@@ -1,0 +1,10 @@
+*
+!Caddyfile
+!index.html
+!style.css
+!app.js
+!assets
+!fonts/*.woff2
+!fonts/*.txt
+!press/kurowire-icon.svg
+!press/social-card.png
