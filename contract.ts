@@ -39,7 +39,7 @@ export const Words = str({ min: 1, max: 50_000 });
 const Coordinate = num({ min: -1_000_000, max: 1_000_000 });
 const Extent = num({ min: 40, max: 10_000 });
 /** An id the grid gives: a pin's, a cell's, a sector's, a daemon's. */
-const Id = str({ min: 1, max: 80 });
+export const Id = str({ min: 1, max: 80 });
 
 /** A colour by name: the page draws it in the reader's theme. */
 export const Hue = oneOf("blue", "green", "violet", "amber", "red", "teal");
@@ -80,8 +80,11 @@ export type Agent = Static<typeof Agent>;
 export const Pin = obj({ id: Id, thing: ThingId, kind: KindName, name: str({ max: 200 }), sector: Id, ...BOX });
 export type Pin = Static<typeof Pin>;
 
-/** Agents of one sector that all reach each other; a link to a cell reaches every member. */
-export const Cell = obj({ id: Id, name: Name, hue: Hue, sector: Id });
+/**
+ * Agents of one sector that all reach each other; a link to a cell reaches every member. It stays when the last one
+ * leaves, until it is dissolved: `x` and `y` are where its frame stands while nobody is in it.
+ */
+export const Cell = obj({ id: Id, name: Name, hue: Hue, sector: Id, x: Coordinate, y: Coordinate });
 export type Cell = Static<typeof Cell>;
 
 export const ReportState = oneOf("working", "blocked", "review", "done");
@@ -335,8 +338,16 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		remove: method(obj({ ids: arr(str(), { min: 1, max: 1_000 }), archive: bool() })),
 		link: method(obj({ a: str(), b: str() })),
 		unlink: method(obj({ a: str(), b: str() })),
+		/** Groups agents of one sector; with no members an empty cell, in `sector` at the spot given. */
 		makeCell: method(
-			obj({ name: Name, hue: opt(Hue), members: arr(SessionId, { min: 1, max: 500 }) }),
+			obj({
+				name: Name,
+				hue: opt(Hue),
+				members: arr(SessionId, { max: 500 }),
+				sector: opt(Id),
+				x: opt(Coordinate),
+				y: opt(Coordinate),
+			}),
 			obj({ id: Id }),
 		),
 		updateCell: method(obj({ id: Id, name: opt(Name), hue: opt(Hue) })),

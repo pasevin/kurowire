@@ -507,3 +507,39 @@ it("goes on with an open task after a restart", { timeout: 90_000 }, async () =>
 		await mine.close();
 	}
 });
+
+it("keeps a cell nobody is in, puts new agents in it, and lets it go when it is dissolved", async () => {
+	const { id: cell } = await w.as(({ edit }, ctx) =>
+		edit.makeCell({ name: "Waiting", members: [], x: 4_000, y: 4_000 }, ctx),
+	);
+	const cells = () => w.as(async ({ read }, ctx) => until(read.cells, () => true, ctx));
+	const waiting = async () => (await cells()).find((each) => each.id === cell);
+	assert.deepEqual([(await waiting())?.sector, (await waiting())?.x], ["core", 4_000]);
+	const { id: one } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "First in", cell }, ctx));
+	const first = await w.agent("First in");
+	assert.ok(first.cell === cell && first.x > 4_000 && first.y > 4_000 && first.x < 4_100, JSON.stringify(first));
+	await w.as(({ edit }, ctx) => edit.place({ boxes: [{ id: one, x: 4_400, y: 4_200 }] }, ctx));
+	await w.as(({ edit }, ctx) => edit.remove({ ids: [one], archive: true }, ctx));
+	assert.ok(Math.abs((await waiting())!.x - 4_376) < 1, JSON.stringify(await waiting()));
+	await w.as(({ edit }, ctx) => edit.place({ boxes: [{ id: cell, x: 5_000, y: 5_000 }] }, ctx));
+	assert.equal((await waiting())?.x, 5_000);
+	await w.as(({ edit }, ctx) => edit.dissolveCell({ id: cell }, ctx));
+	assert.equal(await waiting(), undefined);
+	// Everyone of a cell grouped anew: no empty one is left under it.
+	const { id: two } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "Two" }, ctx));
+	const old = await w.as(({ edit }, ctx) => edit.makeCell({ name: "Old", members: [two] }, ctx));
+	await w.as(({ edit }, ctx) => edit.makeCell({ name: "New", members: [two] }, ctx));
+	assert.equal(
+		(await cells()).some((each) => each.id === old.id),
+		false,
+	);
+	// A sector's cells go with it.
+	const side = await w.as(({ edit }, ctx) => edit.openSector({ name: "Side", kind: "shared" }, ctx));
+	await w.as(({ edit }, ctx) => edit.makeCell({ name: "There", members: [], sector: side.id }, ctx));
+	await w.as(({ edit }, ctx) => edit.closeSector({ id: side.id }, ctx));
+	assert.equal(
+		(await cells()).some((each) => each.sector === side.id),
+		false,
+	);
+	await w.as(({ edit }, ctx) => edit.remove({ ids: [two], archive: true }, ctx));
+});

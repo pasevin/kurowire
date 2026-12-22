@@ -31,10 +31,13 @@ import {
 	CARD,
 	checkName,
 	deskOf,
+	EMPTY_CELL,
+	freeSpot,
 	nextTime,
 	reached,
 	waitsOn,
 	withLink,
+	withoutCells,
 	withoutLink,
 } from "./board.ts";
 import {
@@ -214,10 +217,7 @@ export default defineFacet((host) => {
 									operator,
 									sponsor: operator ? (agent.sponsor ?? actor.sponsor) : null,
 								};
-								return ops.withoutEmptyCells({
-									...board,
-									agents: board.agents.map((each) => (each.id === id ? next : each)),
-								});
+								return { ...board, agents: board.agents.map((each) => (each.id === id ? next : each)) };
 							},
 							root,
 						);
@@ -238,20 +238,28 @@ export default defineFacet((host) => {
 					}),
 				link: ({ a, b }, ctx) => changed(ctx, (board, by) => withLink(board, a, b, by)),
 				unlink: ({ a, b }, ctx) => changed(ctx, (board, by) => withoutLink(board, a, b, by)),
-				makeCell: ({ name, hue, members }, ctx) =>
-					asked(ctx, async ({ root }) => {
+				makeCell: ({ name, hue, members, ...wanted }, ctx) =>
+					asked(ctx, async ({ root }, actor) => {
 						const id = `cell-${newId()}`;
 						await edit(
 							grid,
 							(board) => {
-								const first = agentOf(board, members[0]!);
-								if (first === undefined)
+								const first = members.length === 0 ? undefined : agentOf(board, members[0]!);
+								if (members.length > 0 && first === undefined)
 									throw invalid("args", "kurowire: those agents are not on the grid any more");
-								const agents = board.agents.map((agent) =>
-									members.includes(agent.id) && agent.sector === first.sector ? { ...agent, cell: id } : agent,
+								const sector = first?.sector ?? wanted.sector ?? actor.operator?.sector ?? CORE;
+								if (!board.sectors.some((each) => each.id === sector))
+									throw invalid("args", "kurowire: that sector is closed");
+								const joins = (agent: Agent) => members.includes(agent.id) && agent.sector === sector;
+								const agents = board.agents.map((agent) => (joins(agent) ? { ...agent, cell: id } : agent));
+								const spot = spotOf(wanted) ?? freeSpot(board, sector, EMPTY_CELL);
+								const cell = { id, name, hue: hue ?? "violet", sector, ...spot };
+								// A cell all of whose agents are in this one now was only regrouped.
+								const left = new Set(agents.map((agent) => agent.cell));
+								const regrouped = board.agents.flatMap((agent) =>
+									joins(agent) && agent.cell !== null && !left.has(agent.cell) ? [agent.cell] : [],
 								);
-								const cell = { id, name, hue: hue ?? "violet", sector: first.sector };
-								return ops.withoutEmptyCells({ ...board, agents, cells: [...board.cells, cell] });
+								return withoutCells({ ...board, agents, cells: [...board.cells, cell] }, regrouped);
 							},
 							root,
 						);
@@ -262,13 +270,7 @@ export default defineFacet((host) => {
 						...board,
 						cells: board.cells.map((cell) => (cell.id === id ? { ...cell, ...change } : cell)),
 					})),
-				dissolveCell: ({ id }, ctx) =>
-					changed(ctx, (board) =>
-						ops.withoutEmptyCells({
-							...board,
-							agents: board.agents.map((agent) => (agent.cell === id ? { ...agent, cell: null } : agent)),
-						}),
-					),
+				dissolveCell: ({ id }, ctx) => changed(ctx, (board) => withoutCells(board, [id])),
 				addNote: (args, ctx) =>
 					asked(ctx, async (desk, actor) => {
 						const { id, thing } = await ops.addNote(desk, actor, {
@@ -425,7 +427,11 @@ export default defineFacet((host) => {
 							const box = to.get(one.id);
 							return box === undefined ? one : { ...one, ...box };
 						};
-						return { ...board, agents: board.agents.map(placed), pins: board.pins.map(placed) };
+						const cells = board.cells.map((cell) => {
+							const box = to.get(cell.id);
+							return box === undefined ? cell : { ...cell, x: box.x, y: box.y };
+						});
+						return { ...board, agents: board.agents.map(placed), pins: board.pins.map(placed), cells };
 					}),
 				putBack: (args, ctx) =>
 					asked(ctx, async (desk, actor) => {

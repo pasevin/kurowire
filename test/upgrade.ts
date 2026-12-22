@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as context, ThingsList, until } from "@earendil-works/pi-roam/v1";
 import { TEST_MODEL_PROVIDER, testServer } from "@earendil-works/pi-roam/v1/testing";
-import { LibraryKind } from "../contract.ts";
+import { GridKind, LibraryKind } from "../contract.ts";
 import { pluginCopy } from "./kit.ts";
 
 const [commit = "HEAD"] = process.argv.slice(2);
@@ -22,6 +22,7 @@ const old = await testServer({ plugins: [dir, TEST_MODEL_PROVIDER], idleMs: 60_0
 const w = await world(old);
 await w.add("Ann", ["ok"], { x: 0, y: 0 });
 await w.as(async ({ read, edit }, ctx) => {
+	await edit.makeCell({ name: "Old cell", members: read.agents.value.map(({ id }) => id) }, ctx);
 	await edit.saveProtocol({ name: "Old crew", description: "", ids: read.agents.value.map(({ id }) => id) }, ctx);
 });
 const now = await pluginCopy();
@@ -34,7 +35,13 @@ const names = await again.host.root(async (ctx) => {
 	const library = await ctx.get(LibraryKind.contract, { workspace: w.pi, thing: row.thing as never });
 	return (await until(library.protocols!, (all) => all.length > 0, ctx)).map(({ name }) => name);
 }, context);
-console.log(names.includes("Old crew") ? "Old crew is there" : `LOST: ${names.join(", ")}`);
+const cells = await again.host.root(async (ctx) => {
+	const grid = await ctx.get(GridKind.contract, { workspace: w.home, thing: w.grid });
+	const agents = await until(grid.agents!, (all) => all.length > 0, ctx);
+	return (await until(grid.cells!, () => true, ctx)).filter((cell) => agents.some((agent) => agent.cell === cell.id));
+}, context);
+const kept = names.includes("Old crew") && cells.some(({ name, x }) => name === "Old cell" && x === 0);
+console.log(kept ? "Old crew and Old cell are there" : `LOST: ${JSON.stringify({ names, cells })}`);
 await again.close(context);
 await w.close();
-process.exit(names.includes("Old crew") ? 0 : 1);
+process.exit(kept ? 0 : 1);

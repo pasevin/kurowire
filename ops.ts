@@ -40,8 +40,10 @@ import {
 	freeSpot,
 	NOTE,
 	sectorOf,
+	spotIn,
 	withLink,
 	without,
+	withoutCells,
 } from "./board.ts";
 import {
 	type Agent,
@@ -172,7 +174,10 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 				readySector(now, sector.id);
 				const near = actor.operator === null ? undefined : agentOf(now, actor.operator.id);
 				const spot =
-					wanted.at ?? freeSpot(now, sector.id, wanted.size, near?.sector === sector.id ? near : undefined);
+					wanted.at ??
+					(cellOf(now, wanted.cell) === undefined
+						? freeSpot(now, sector.id, wanted.size, near?.sector === sector.id ? near : undefined)
+						: spotIn(now, wanted.cell!, wanted.size));
 				const added = { ...now, agents: [...now.agents, { ...agent, ...spot }] };
 				return wanted.linkTo.reduce((linked, other) => withLink(linked, session, other, actorKind(actor)), added);
 			},
@@ -300,7 +305,7 @@ export async function moveAgents(desk: Desk, actor: Actor, ids: readonly Session
 				const spot = freeSpot(others, to, agent);
 				next = { ...others, agents: [...others.agents, { ...agent, ...spot, sector: to, cell: null }] };
 			}
-			return withoutEmptyCells(next);
+			return next;
 		},
 		root,
 	);
@@ -319,14 +324,6 @@ async function relocated(session: SessionId, project: Project, sector: Sector, r
 		{ conversation: main!, location: { machine: project.machine, folder: folder as never } },
 		root,
 	);
-}
-
-export function withoutEmptyCells(board: Board): Board {
-	const cells = board.cells.filter((cell) => board.agents.some((agent) => agent.cell === cell.id));
-	if (cells.length === board.cells.length) return board;
-	const gone = new Set(board.cells.filter((cell) => !cells.includes(cell)).map((cell) => cell.id));
-	const kept = (link: { a: string; b: string }) => !gone.has(link.a) && !gone.has(link.b);
-	return { ...board, cells, links: board.links.filter(kept), severed: board.severed.filter(kept) };
 }
 
 /** Takes `ids` off the grid; `archive`: their sessions put away. */
@@ -595,7 +592,17 @@ export async function closeSector(
 		let recovery = "";
 		if (own && project !== undefined && repository !== undefined)
 			recovery = await removeWorktree(project.shell, { ...sector, root: repository.root, squashed });
-		await edit(grid, (now) => ({ ...now, sectors: now.sectors.filter((each) => each.id !== id) }), root);
+		await edit(
+			grid,
+			(now) => ({
+				...withoutCells(
+					now,
+					now.cells.filter((cell) => cell.sector === id).map((cell) => cell.id),
+				),
+				sectors: now.sectors.filter((each) => each.id !== id),
+			}),
+			root,
+		);
 		return recovery;
 	} catch (error) {
 		const problem = `It couldn't be closed: ${error instanceof Error ? error.message : String(error)}`;
@@ -711,6 +718,7 @@ export async function applyProtocol(
 						),
 						hue: cell.hue,
 						sector,
+						...spot,
 					};
 				}),
 			],

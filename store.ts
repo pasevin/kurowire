@@ -8,6 +8,7 @@ import {
 	type Ctx,
 	EpochMs,
 	eq,
+	evolveTable,
 	type FacetHost,
 	forbidden,
 	int,
@@ -18,12 +19,13 @@ import {
 	type PiRoamPrincipal,
 	queries,
 	query,
+	type Static,
 	str,
 	ThingId,
 	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Board, emptyBoard } from "./board.ts";
+import { Board, BoardV1, emptied, emptyBoard } from "./board.ts";
 import { Task, Traffic } from "./contract.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
@@ -34,11 +36,26 @@ export const TASKS_SHOWN = 200;
 const BoardRow = obj({ grid: ThingId, place: WorkspaceId, revision: int(), board: Board });
 const TaskRow = obj({ grid: ThingId, delivered: bool(), task: Task });
 
-const Boards = kurowirePlugin.table("boards", {
+/** Boards as they were stored first. A change of anything a board holds is another version, this one left as it is. */
+const BoardsV1 = kurowirePlugin.table("boards", {
 	version: 1,
-	columns: { grid: ThingId, place: WorkspaceId, revision: int(), board: json(Board, { version: 1 }) },
+	columns: { grid: ThingId, place: WorkspaceId, revision: int(), board: json(BoardV1, { version: 1 }) },
 	key: ["grid"],
 });
+
+/** Version 2: a cell says where its frame stands while nobody is in it; before, a cell without agents was gone. */
+const Boards = evolveTable(BoardsV1, (t) =>
+	t.json(
+		"board",
+		json(Board, {
+			version: 2,
+			migrate: (old) => {
+				const board = old as unknown as Static<typeof BoardV1>;
+				return { ...board, cells: board.cells.map((cell) => ({ ...cell, x: 0, y: 0 })) };
+			},
+		}),
+	),
+);
 
 /** `live`: open, or ended with its answer not brought back yet. */
 const Tasks = kurowirePlugin.table("tasks", {
@@ -192,7 +209,7 @@ export async function edit(grid: ThingId, change: (board: Board) => Board, root:
 	const store = await root.get(KurowireStore, {});
 	for (;;) {
 		const { board, revision } = await boardOf(grid, root);
-		const next = change(board);
+		const next = emptied(board, change(board));
 		if (next === board || (await store.write({ grid, revision, board: next }, root))) return next;
 	}
 }

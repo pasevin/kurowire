@@ -6,6 +6,7 @@ import {
 	forbidden,
 	invalid,
 	obj,
+	type Schema,
 	type SessionId,
 	type Static,
 	type WorkspaceId,
@@ -17,25 +18,33 @@ import {
 	Daemon,
 	type DaemonRule,
 	type Desk,
+	Hue,
+	Id,
 	Link,
+	Name,
 	Pin,
 	Sector,
 	Settings,
 	type Task,
 } from "./contract.ts";
 
+const boardOf = <C>(cell: Schema<C>) =>
+	obj({
+		agents: arr(Agent),
+		pins: arr(Pin),
+		cells: arr(cell),
+		sectors: arr(Sector),
+		links: arr(Link),
+		/** Pairs a person took a link off: an operator doesn't put it back. */
+		severed: arr(Link),
+		daemons: arr(Daemon),
+		settings: Settings,
+	});
+
 /** A grid as stored. */
-export const Board = obj({
-	agents: arr(Agent),
-	pins: arr(Pin),
-	cells: arr(Cell),
-	sectors: arr(Sector),
-	links: arr(Link),
-	/** Pairs a person took a link off: an operator doesn't put it back. */
-	severed: arr(Link),
-	daemons: arr(Daemon),
-	settings: Settings,
-});
+export const Board = boardOf(Cell);
+/** A grid as its first version stored it. */
+export const BoardV1 = boardOf(obj({ id: Id, name: Name, hue: Hue, sector: Id }));
 export type Board = Static<typeof Board>;
 
 export const emptyBoard = (at: EpochMs): Board => ({
@@ -67,6 +76,10 @@ export const CARD = { w: 420, h: 520 };
 export const NOTE = { w: 340, h: 300 };
 export const UNIT = 20;
 const GAP = 100;
+/** How far a cell's frame stands off its cards, its head's height, and its size while nobody is in it. */
+export const CELL_PAD = 24;
+export const CELL_HEAD = 44;
+export const EMPTY_CELL = { w: 360, h: 200 };
 
 type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
@@ -205,24 +218,57 @@ export function withoutLink(board: Board, a: string, b: string, by: "person" | "
 	return { ...board, links, severed: by === "person" ? [...board.severed, { a, b }] : board.severed };
 }
 
-/** `board` without the agents and pins `ids`, their links and daemons; a cell left empty goes too. */
+/** `board` without the agents and pins `ids`, their links and daemons; a cell left empty stays. */
 export function without(board: Board, ids: readonly string[]): Board {
 	const gone = new Set(ids);
 	const agents = board.agents.filter((agent) => !gone.has(agent.id));
-	const cells = board.cells.filter((cell) => agents.some((agent) => agent.cell === cell.id));
-	const left = new Set([...agents.map(({ id }) => id as string), ...cells.map(({ id }) => id)]);
+	const left = new Set([...agents.map(({ id }) => id as string), ...board.cells.map(({ id }) => id)]);
 	const pins = board.pins.filter((pin) => !gone.has(pin.id));
 	for (const pin of pins) left.add(pin.id);
 	const kept = (link: Link) => left.has(link.a) && left.has(link.b);
 	return {
 		...board,
 		agents,
-		cells,
 		pins,
 		links: board.links.filter(kept),
 		severed: board.severed.filter(kept),
 		daemons: board.daemons.filter((daemon) => left.has(daemon.to)),
 	};
+}
+
+/** `board` without the cells `ids` and their links; who was in one is in none. */
+export function withoutCells(board: Board, ids: readonly string[]): Board {
+	if (!board.cells.some((cell) => ids.includes(cell.id))) return board;
+	const kept = (link: Link) => !ids.includes(link.a) && !ids.includes(link.b);
+	return {
+		...board,
+		agents: board.agents.map((agent) =>
+			agent.cell !== null && ids.includes(agent.cell) ? { ...agent, cell: null } : agent,
+		),
+		cells: board.cells.filter((cell) => !ids.includes(cell.id)),
+		links: board.links.filter(kept),
+		severed: board.severed.filter(kept),
+	};
+}
+
+const membersOf = (board: Board, cell: string) => board.agents.filter((agent) => agent.cell === cell);
+
+/** `after`, a change of `before`, with each cell it emptied standing where its last members did. */
+export function emptied(before: Board, after: Board): Board {
+	if (before === after || after.cells.length === 0 || before.agents === after.agents) return after;
+	let changed = false;
+	const cells = after.cells.map((cell) => {
+		if (membersOf(after, cell.id).length > 0) return cell;
+		const were = membersOf(before, cell.id);
+		if (were.length === 0) return cell;
+		changed = true;
+		return {
+			...cell,
+			x: Math.min(...were.map((agent) => agent.x)) - CELL_PAD,
+			y: Math.min(...were.map((agent) => agent.y)) - CELL_PAD - CELL_HEAD,
+		};
+	});
+	return changed ? { ...after, cells } : after;
 }
 
 const overlaps = (a: Box, b: Box, gap: number) =>
@@ -253,6 +299,17 @@ export function freeSpot(board: Board, sector: string, size: { w: number; h: num
 			if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
 		}
 	}
+}
+
+/** Where a new card of `size` goes in cell `id`: beside its members; in an empty one, in its frame. */
+export function spotIn(board: Board, id: string, size: { w: number; h: number }) {
+	const cell = cellOf(board, id)!;
+	const near = membersOf(board, id).at(-1);
+	if (near !== undefined) return freeSpot(board, cell.sector, size, near);
+	const inside = { ...size, x: cell.x + CELL_PAD, y: cell.y + CELL_PAD + CELL_HEAD };
+	return boxesOn(board, cell.sector).some((box) => overlaps(box, inside, 0))
+		? freeSpot(board, cell.sector, size, inside)
+		: { x: inside.x, y: inside.y };
 }
 
 /** Which open tasks keep `session` from being done: those it gave whose taker isn't itself waiting on it. */

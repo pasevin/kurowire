@@ -7,8 +7,12 @@ import {
 	type Board,
 	boxesOn,
 	branchName,
+	CARD,
+	CELL_HEAD,
+	CELL_PAD,
 	checkName,
 	deskOf,
+	emptied,
 	emptyBoard,
 	freeName,
 	freeSpot,
@@ -17,9 +21,11 @@ import {
 	nextTime,
 	reached,
 	type Said,
+	spotIn,
 	waitsOn,
 	withLink,
 	without,
+	withoutCells,
 	withoutLink,
 } from "../board.ts";
 import { type Agent, CORE, type Pin } from "../contract.ts";
@@ -75,7 +81,7 @@ describe("reach", () => {
 	it("joins a cell's members, and a link to the cell reaches each", () => {
 		const on = {
 			...board(agent("Ann", { cell: "cell" }), agent("Bob", { cell: "cell" }), agent("Cy")),
-			cells: [{ id: "cell", name: "Web", hue: "blue" as const, sector: CORE }],
+			cells: [{ id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0 }],
 		};
 		assert.ok(joined(on, id("Ann"), id("Bob")));
 		assert.ok(!joined(on, id("Ann"), id("Cy")));
@@ -144,6 +150,38 @@ describe("a task's answer", () => {
 	it("isn't there yet, or was never asked", () => {
 		assert.equal(answerTo([ask("h1")], "h1", none), null);
 		assert.equal(answerTo([answer("x")], "h1", none), undefined);
+	});
+});
+
+describe("a cell nobody is in", () => {
+	const cell = { id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0 };
+	const full = {
+		...board(agent("Ann", { cell: "cell", x: 600, y: 200 }), agent("Bob", { cell: "cell", x: 1_120, y: 260 })),
+		cells: [cell],
+	};
+	it("stays where its last agents were, with its links", () => {
+		const linkedTo = { ...full, links: [{ a: "cell", b: note.id }] };
+		const [one] = emptied(linkedTo, without(linkedTo, [id("Bob")])).cells;
+		assert.deepEqual(one, cell, "with one left its agents say where it is");
+		const none = emptied(linkedTo, without(linkedTo, [id("Ann"), id("Bob")]));
+		assert.deepEqual(none.cells, [{ ...cell, x: 600 - CELL_PAD, y: 200 - CELL_PAD - CELL_HEAD }]);
+		assert.equal(none.links.length, 1);
+	});
+	it("takes a new agent in its frame, the next one beside it", () => {
+		const none = { ...full, agents: [], cells: [{ ...cell, x: 1_000, y: 100 }] };
+		const first = spotIn(none, "cell", CARD);
+		assert.deepEqual(first, { x: 1_000 + CELL_PAD, y: 100 + CELL_PAD + CELL_HEAD });
+		const one = { ...none, agents: [agent("Ann", { cell: "cell", ...first })] };
+		const next = spotIn(one, "cell", CARD);
+		assert.ok(next.x >= first.x + CARD.w && next.y === Math.round(first.y / 20) * 20, JSON.stringify(next));
+	});
+	it("goes when it is dissolved, and lets who is in it stay", () => {
+		const gone = withoutCells({ ...full, links: [{ a: "cell", b: id("Cy") }] }, ["cell"]);
+		assert.deepEqual([gone.cells, gone.links], [[], []]);
+		assert.deepEqual(
+			gone.agents.map((each) => each.cell),
+			[null, null],
+		);
 	});
 });
 
