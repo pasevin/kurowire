@@ -5,7 +5,7 @@ import { arr, bool, invalid, obj, opt, type Static, str } from "@earendil-works/
 import { ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import { CARD, NOTE } from "./board.ts";
 import { Brief, Name, type Protocol } from "./contract.ts";
-import { type Placed, tidied } from "./geometry.ts";
+import { type Placed, type Point, tidied } from "./geometry.ts";
 import { roleNamed } from "./library.ts";
 
 export const Crew = obj({
@@ -85,16 +85,9 @@ export function planOf(crew: Crew): Protocol {
 		const cell = crew.agents.find(({ name }) => fold(name) === end)?.cell;
 		return cell === undefined ? end : fold(cell);
 	};
-	const roots = new Set(free.filter(operates).map(({ name }) => fold(name)));
-	const at = tidied(
-		blocks,
-		links.map(({ a, b }) => ({ a: blockOf(a), b: blockOf(b) })).filter(({ a, b }) => a !== b),
-		roots,
-		{
-			x: 220,
-			y: 80,
-		},
-	);
+	const joins = links.map(({ a, b }) => ({ a: blockOf(a), b: blockOf(b) })).filter(({ a, b }) => a !== b);
+	const roots = free.filter(operates).map(({ name }) => fold(name));
+	const at = around(blocks, joins, roots) ?? tidied(blocks, joins, new Set(roots), { x: 220, y: 80 });
 	const placeOf = (agent: Crew["agents"][number]) => {
 		if (agent.cell === undefined) return at.get(fold(agent.name))!;
 		const block = at.get(fold(agent.cell))!;
@@ -134,4 +127,51 @@ export function planOf(crew: Crew): Protocol {
 		notes: notes.map(({ name, text }) => ({ key: fold(name), name, text, ...at.get(fold(name))!, ...NOTE })),
 		links,
 	};
+}
+
+/** How tall what stands beside an operator may get before it goes on its other side too. */
+const TALL = 1_700;
+
+/**
+ * Where `blocks` go around the one operator every link starts from: beside it on the right, and on the left as well once
+ * that gets tall, what nothing joins below it. None: another shape, with links of its own among the others.
+ */
+function around(
+	blocks: readonly Placed[],
+	joins: readonly { readonly a: string; readonly b: string }[],
+	roots: readonly string[],
+): Map<string, Point> | undefined {
+	const [root] = roots;
+	const middle = blocks.find(({ id }) => id === root);
+	const near = new Set(joins.flatMap(({ a, b }) => (a === root ? [b] : b === root ? [a] : [])));
+	if (roots.length !== 1 || middle === undefined || near.size < 3) return undefined;
+	if (joins.some(({ a, b }) => !near.has(a) && a !== root && !near.has(b) && b !== root)) return undefined;
+	const [gapX, gapY] = [220, 80];
+	const beside = blocks.filter(({ id }) => near.has(id));
+	const height = (side: readonly Placed[]) => side.reduce((sum, { h }) => sum + h + gapY, -gapY);
+	const [left, right]: [Placed[], Placed[]] = [[], []];
+	const both = height(beside) > TALL;
+	for (const block of beside) (both && height(left) < height(right) ? left : right).push(block);
+	const at = new Map<string, Point>([[middle.id, { x: 0, y: -middle.h / 2 }]]);
+	const stack = (side: readonly Placed[], x: (block: Placed) => number) => {
+		let y = -height(side) / 2;
+		for (const block of side) {
+			at.set(block.id, { x: x(block), y });
+			y += block.h + gapY;
+		}
+	};
+	stack(right, () => middle.w + gapX);
+	stack(left, ({ w }) => -gapX - w);
+	let y = middle.h / 2 + gapY;
+	for (const block of blocks) {
+		if (at.has(block.id)) continue;
+		at.set(block.id, { x: 0, y });
+		y += block.h + gapY;
+	}
+	return new Map(
+		[...at].map(([id, { x: across, y: down }]) => [
+			id,
+			{ x: Math.round(across / 20) * 20, y: Math.round(down / 20) * 20 },
+		]),
+	);
 }

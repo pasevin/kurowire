@@ -259,6 +259,28 @@ describe("a crew described by names", () => {
 		};
 		assert.ok(!overlapping(frame("north"), frame("south")));
 	});
+	it("stands a large crew on both sides of its operator, what nothing joins below", () => {
+		const large = planOf({
+			agents: [
+				{ name: "Chief", role: "Operator" },
+				...["A", "B", "C", "D"].flatMap((cell) => [1, 2, 3].map((n) => ({ name: `${cell}${n}`, role: "", cell }))),
+			],
+			notes: [{ name: "Loose", text: "" }],
+			uplinks: ["A", "B", "C", "D"].map((cell) => ["Chief", cell]),
+		});
+		const [chief, ...others] = large.agents;
+		assert.ok(others.some(({ x }) => x < chief!.x) && others.some(({ x }) => x > chief!.x));
+		const boxes = [...large.agents, ...large.notes];
+		const [w, h] = [
+			Math.max(...boxes.map((each) => each.x + each.w)) - Math.min(...boxes.map((each) => each.x)),
+			Math.max(...boxes.map((each) => each.y + each.h)) - Math.min(...boxes.map((each) => each.y)),
+		];
+		assert.ok(w / h > 0.8 && w / h < 2.4, `${w} by ${h}`);
+		assert.ok(large.notes[0]!.y > chief!.y + chief!.h);
+		for (const [index, one] of boxes.entries())
+			for (const other of boxes.slice(index + 1))
+				assert.ok(!overlapping(one, other), `${one.name} and ${other.name}`);
+	});
 	it("takes a role's own brief, whatever case a name is in, and keeps what each runs on", () => {
 		const [mayor, north] = plan.agents;
 		assert.deepEqual([mayor!.operator, mayor!.brief.length > 0, north!.operator], [true, true, false]);

@@ -106,6 +106,11 @@ function onGrid<T>(
 	}, context);
 }
 
+/** The first words of a task, for one nobody gave a title. */
+const inShort = (task: string) => {
+	const line = task.trim().split(/\n|(?<=[.!?]) /)[0]!;
+	return line.length > 60 ? `${line.slice(0, 57).trimEnd()}…` : line;
+};
 const folded = (name: string) => name.trim().toLowerCase();
 const names = (list: readonly { readonly name: string }[]) =>
 	list.length === 0 ? "none" : list.map(({ name }) => name).join(", ");
@@ -320,7 +325,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 						if (task === undefined) return { name, task: "" };
 						const { tasks } = await use.assign(
 							{
-								tasks: [{ to: id, title: title ?? `${role}'s first task`, details: task }],
+								tasks: [{ to: id, title: title ?? inShort(task), details: task }],
 								gather: false,
 								call: String(api.taskId),
 							},
