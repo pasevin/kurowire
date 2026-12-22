@@ -32,8 +32,14 @@
 }
 
 /* The canvas reaches its pane's edges: the wrappers right around it give up the room they keep around other views. */
-:is(:has(> .relay.relay), :has(> * > .relay.relay), :has(> * > * > .relay.relay)) {
-	gap: 0;
+:is(
+		:has(> .relay.relay),
+		:has(> * > .relay.relay),
+		:has(> * > * > .relay.relay),
+		:has(> * > * > * > .relay.relay),
+		:has(> * > * > * > * > .relay.relay),
+		:has(> * > * > * > * > * > .relay.relay)
+	) {
 	margin: 0;
 	padding: 0;
 }
@@ -250,6 +256,11 @@
 .report[data-report="review"] i,
 .report[data-report="done"] i {
 	color: var(--good);
+}
+
+.report[data-old] i {
+	color: inherit;
+	font-weight: 400;
 }
 
 .progress {
@@ -589,7 +600,8 @@
 }
 .farName {
 	overflow: hidden;
-	font-size: 46px;
+	/* Never smaller on the screen than can be read, as long as the card holds it. */
+	font-size: clamp(40px, calc(15px * var(--relay-unzoom, 1)), 74px);
 	font-weight: 700;
 	letter-spacing: -0.02em;
 	line-height: 1.1;
@@ -597,7 +609,7 @@
 }
 .farRole {
 	color: var(--quiet);
-	font-size: 28px;
+	font-size: clamp(26px, calc(11px * var(--relay-unzoom, 1)), 50px);
 	line-height: 1.2;
 }
 .farWords {
@@ -606,7 +618,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
 	color: var(--quiet);
-	font-size: 28px;
+	font-size: clamp(26px, calc(11px * var(--relay-unzoom, 1)), 50px);
 	font-weight: 600;
 	line-height: 1.25;
 }

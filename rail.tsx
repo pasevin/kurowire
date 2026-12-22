@@ -95,6 +95,8 @@ function TrackRow({
 	const shown = relay.track === track.id;
 	const state = git.get(track.id);
 	const { report } = track;
+	// What it said while it worked says little once nobody does.
+	const old = report?.state === "working" && !tones.some(({ tone }) => tone === "working" || tone === "waiting");
 	const rename = (name: string) => {
 		setNaming(false);
 		if (name !== "" && name !== track.name)
@@ -137,10 +139,11 @@ function TrackRow({
 							report === null ? null : (
 								<span
 									className={styles.report}
+									data-old={old ? "" : undefined}
 									data-report={report.state}
 									title={`${report.by}: ${report.text}`}
 								>
-									<i>{STATE_WORDS[report.state]}</i> {report.text}
+									<i>{old ? "Last:" : STATE_WORDS[report.state]}</i> {report.text}
 								</span>
 							)
 						) : (
@@ -148,7 +151,7 @@ function TrackRow({
 								{track.state === "preparing" ? "Preparing its folder…" : "Closing…"}
 							</span>
 						)}
-						{report?.progress == null ? null : (
+						{report?.progress == null || old ? null : (
 							<span className={styles.progress}>
 								<span style={{ inlineSize: `${Math.round(report.progress * 100)}%` }} />
 							</span>

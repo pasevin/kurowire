@@ -108,7 +108,13 @@ type Gesture =
 			held?: string;
 	  };
 
-type Toast = { readonly id: number; readonly text: string; readonly undo?: () => void; readonly bad?: boolean };
+type Toast = {
+	readonly id: number;
+	readonly text: string;
+	readonly undo?: () => void;
+	readonly act?: string;
+	readonly bad?: boolean;
+};
 
 export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof CanvasKind, typeof CANVAS_READ>) {
 	const data: Data = held.data;
@@ -165,11 +171,11 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 	const latest = useRef(now);
 	latest.current = now;
 
-	const say = useCallback((text: string, undo?: () => void, bad?: boolean) => {
+	const say = useCallback((text: string, undo?: () => void, bad?: boolean, act = "Undo") => {
 		const id = Date.now() + Math.random();
 		setToasts((all) => [
 			...all.slice(-2),
-			{ id, text, ...(undo === undefined ? {} : { undo }), ...(bad === true ? { bad } : {}) },
+			{ id, text, ...(undo === undefined ? {} : { undo, act }), ...(bad === true ? { bad } : {}) },
 		]);
 		setTimeout(
 			() => setToasts((all) => all.filter((toast) => toast.id !== id)),
@@ -304,8 +310,11 @@ export function CanvasScreen({ workspace, thing, held }: ThingViewProps<typeof C
 					() => run((may, ctx) => may.moveAgents({ ids: [...ids], track: from }, ctx)),
 				).then((done) => {
 					if (done)
-						say(`${ids.length === 1 ? "Moved" : `${ids.length} agents moved`} to ${name}`, () =>
-							show(to, ids[0]),
+						say(
+							`${ids.length === 1 ? "Moved" : `${ids.length} agents moved`} to ${name}`,
+							() => show(to, ids[0]),
+							false,
+							"Show",
 						);
 				});
 			},
@@ -1173,7 +1182,7 @@ function Toasts({ toasts, onClose }: { readonly toasts: readonly Toast[]; readon
 							}}
 							type="button"
 						>
-							{toast.text.includes("moved") || toast.text.startsWith("Moved") ? "Show" : "Undo"}
+							{toast.act}
 						</button>
 					)}
 					<button aria-label="Dismiss" onClick={() => onClose(toast.id)} type="button">
