@@ -9,38 +9,46 @@ const agent = (id: string, more: Partial<Agent> = {}) =>
 	({ id, name: id, operator: false, sector: "core", cell: null, ...more }) as unknown as Agent;
 const cell = (id: string) => ({ id, name: id, hue: "blue", sector: "core" }) as Cell;
 const sector = (id: string, kind: Sector["kind"] = "worktree") => ({ id, name: id, hue: "red", kind }) as Sector;
-const listed = (...given: Parameters<typeof arranged>) => {
-	const { loose, groups } = arranged(...given);
-	return [
-		loose.map((each) => each.id),
-		...groups.map((group) => [group.name, ...group.agents.map((each) => each.id)]),
-	];
-};
+const cellIn = (id: string, at: string) => ({ ...cell(id), sector: at });
+/** Each sector as `[name, those in no cell, [cell, those in it], ...]`. */
+const listed = (...given: Parameters<typeof arranged>) =>
+	arranged(...given).map(({ sector: at, agents, cells }) => [
+		at.name,
+		agents.map((each) => each.id),
+		...cells.map(({ cell: one, agents: members }) => [one.name, ...members.map((each) => each.id)]),
+	]);
 
 describe("a grid's folder", () => {
 	it("starts with the operators, the others as they came on the grid", () => {
 		assert.deepEqual(
 			listed([agent("b"), agent("a"), agent("boss", { operator: true })], [], [sector("core", "core")]),
-			[["boss", "b", "a"]],
+			[["core", ["boss", "b", "a"]]],
 		);
 	});
-	it("gathers a cell, then a sector, each of two agents or more, everyone once", () => {
+	it("lists every sector and every cell in it, one with a single agent and one with none too", () => {
 		const agents = [
 			agent("one", { cell: "duo" }),
-			agent("two", { cell: "duo", sector: "pay" }),
-			agent("three", { sector: "pay" }),
+			agent("two", { cell: "duo" }),
+			agent("three", { sector: "pay", cell: "alone" }),
 			agent("four", { sector: "pay" }),
-			agent("five", { cell: "alone" }),
-			agent("six", { sector: "docs" }),
 		];
 		assert.deepEqual(
-			listed(agents, [cell("duo"), cell("alone")], [sector("core", "core"), sector("pay"), sector("docs")]),
+			listed(
+				agents,
+				[cell("duo"), cellIn("alone", "pay"), cell("empty")],
+				[sector("core", "core"), sector("pay"), sector("docs")],
+			),
 			[
-				["five", "six"],
-				["duo", "one", "two"],
-				["pay", "three", "four"],
+				["core", [], ["duo", "one", "two"], ["empty"]],
+				["pay", ["four"], ["alone", "three"]],
+				["docs", []],
 			],
 		);
+	});
+	it("loses nobody whose cell is in another sector", () => {
+		assert.deepEqual(listed([agent("one", { cell: "far" })], [cellIn("far", "pay")], [sector("core", "core")]), [
+			["core", ["one"]],
+		]);
 	});
 	it("shows the mark that most needs a look", () => {
 		assert.equal(mostUrgent([]), "idle");

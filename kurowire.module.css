@@ -32,15 +32,10 @@
 	list-style: none;
 }
 
-/* The grid reaches its pane's edges: the wrappers right around it give up the room they keep around other views. */
-:is(
-		:has(> .kurowire.kurowire),
-		:has(> * > .kurowire.kurowire),
-		:has(> * > * > .kurowire.kurowire),
-		:has(> * > * > * > .kurowire.kurowire),
-		:has(> * > * > * > * > .kurowire.kurowire),
-		:has(> * > * > * > * > * > .kurowire.kurowire)
-	) {
+/* The grid reaches its pane's edges: the wrappers right around it, marked as it mounts (`useEdges`), give up the room
+   they keep around other views. Marked, not found by a `:has()`: that would be looked for around every element of the
+   page, at every change of any conversation. */
+[data-kurowire-edges] {
 	margin: 0;
 	padding: 0;
 }
@@ -435,8 +430,7 @@
 .card[data-far]:not([data-selected]) {
 	box-shadow: 0 0 0 calc(1px * var(--kurowire-unzoom, 1)) color-mix(in srgb, var(--quiet) 45%, transparent);
 }
-.card[data-far]:not([data-selected])[data-tone="working"],
-.card[data-far]:not([data-selected])[data-tone="waiting"] {
+.card[data-far]:not([data-selected]):is([data-tone="working"], [data-tone="waiting"]) {
 	box-shadow: 0 0 0 calc(2px * var(--kurowire-unzoom, 1)) var(--accent);
 }
 .card[data-far]:not([data-selected])[data-tone="needs"] {
@@ -448,6 +442,7 @@
 .card[data-far]:not([data-selected])[data-tone="answered"] {
 	box-shadow: 0 0 0 calc(2px * var(--kurowire-unzoom, 1)) var(--good);
 }
+
 .card[data-tone="working"] {
 	border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
@@ -499,10 +494,13 @@
 	flex: 1;
 	align-items: center;
 	gap: 8px;
-	overflow: hidden;
+	min-inline-size: 0;
 	font-weight: 650;
-	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.name > span:first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .operator {
 	padding: 0 6px;
@@ -570,8 +568,35 @@
 	overflow: hidden;
 	border-radius: 0 0 14px 14px;
 }
-.card[data-far] .body {
+/* What nobody can read from here costs nothing, and hears nothing of the zoom. */
+.body,
+.largeCard {
+	--kurowire-unzoom: 1;
+}
+.card[data-far] .body,
+.body:not([data-shows="shown"]) {
 	content-visibility: hidden;
+}
+.body[data-shows="none"] {
+	display: none;
+}
+.small[data-cover] {
+	flex: none;
+	block-size: 120px;
+}
+.card[data-collapsed] .head {
+	border-block-end-color: transparent;
+}
+.small {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+.small:active {
+	cursor: grabbing;
 }
 .placeholder {
 	flex: 1;
@@ -593,69 +618,6 @@
 	min-block-size: 0;
 	overflow: auto;
 	padding: 6px 12px 12px;
-}
-
-/* Zoomed out, a card says who it is in letters that can still be read. */
-.far {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 12px;
-	padding: 32px;
-	border-radius: inherit;
-	background: var(--paper);
-	cursor: grab;
-	touch-action: none;
-	user-select: none;
-	animation: fade 140ms;
-}
-@keyframes fade {
-	from {
-		opacity: 0;
-	}
-}
-.farName {
-	overflow: hidden;
-	/* Never smaller on the screen than can be read, as long as the card holds it. */
-	font-size: clamp(40px, calc(15px * var(--kurowire-unzoom, 1)), 74px);
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	line-height: 1.1;
-	overflow-wrap: anywhere;
-}
-.farRole {
-	color: var(--quiet);
-	font-size: clamp(26px, calc(11px * var(--kurowire-unzoom, 1)), 50px);
-	line-height: 1.2;
-}
-.farWords {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
-	color: var(--quiet);
-	font-size: clamp(26px, calc(11px * var(--kurowire-unzoom, 1)), 50px);
-	font-weight: 600;
-	line-height: 1.25;
-}
-.farWords:is([data-tone="working"], [data-tone="waiting"]) {
-	color: var(--accent);
-}
-.farWords[data-tone="needs"] {
-	color: var(--warn);
-}
-.farWords[data-tone="failed"] {
-	color: var(--bad);
-}
-.farWords[data-tone="answered"] {
-	color: var(--good);
-}
-.farLast {
-	color: var(--quiet);
-	font-size: 24px;
-	line-height: 1.3;
 }
 
 .port {
@@ -787,6 +749,31 @@
 	pointer-events: auto;
 	touch-action: none;
 	user-select: none;
+}
+.cellHead > svg {
+	flex: none;
+	inline-size: 1.3em;
+	block-size: 1.3em;
+	color: var(--hue);
+}
+/* Zoomed out its name stays as large as its head allows. */
+.stage .cellHead {
+	font-size: clamp(15px, calc(11px * var(--kurowire-unzoom, 1)), 32px);
+}
+.cell[data-empty] {
+	border-style: dashed;
+}
+.nobody {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	block-size: calc(100% - 68px);
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-secondary);
+}
+.nobody > button {
+	pointer-events: auto;
 }
 .cellName {
 	padding: 0;
@@ -1699,7 +1686,7 @@ g:not([data-own]) > .wire {
 		background: #070b11;
 	}
 
-	:is(.railHead h2, .activityBody h3, .count, .sectorFoot, .line, .farRole, .farWords, .farLast) {
+	:is(.railHead h2, .activityBody h3, .count, .sectorFoot, .line) {
 		font-family: var(--semantic-font-family-code);
 	}
 	:is(.railHead h2, .activityBody h3) {

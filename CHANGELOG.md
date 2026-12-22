@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0]
+
+- Cards collapse: to a small card that says live what its agent does, what it answered last, its model, how full its
+  context is and what it cost. One by the button on its head, those selected with **C**, a cell from its menu, every
+  agent, new ones too, with **⇧C**, the button by the zoom or Grid settings. For you, on your device.
+- Zoomed out, cards say the same in letters that can be read, sized to the card.
+- A large grid is smooth: conversations load where they can be read, one a frame, never while you move about. With 30
+  agents, zooming out no longer stops the page for two seconds. Collapsed, an idle agent's session may sleep.
+- A cell stays when nobody is in it, until it is dissolved: drop agents in it, spawn them there, move it. **New cell** on
+  a right click makes an empty one.
+- In Pi's sidebar a press on an agent shows its card on the grid; its session opens from its menu. Every sector and cell
+  has a line of its own, with who is in it and a **+** for a new agent there; notes stand under Notes; agents have an
+  icon. A press on a sector or a cell shows it on the grid.
+- Cards that open or load no longer take the caret from where you are.
+
 ## [0.4.0]
 
 - In Pi's sidebar each grid is a folder: its agents and notes open below it, a cell's or a sector's under its name, and

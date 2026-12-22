@@ -38,7 +38,9 @@ export function Links({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what `boxes` holds.
 	const placed = useMemo((): Placed[] => {
 		const here = boxes.all();
-		return [...here, ...cellBoxes(cells, agents, here)];
+		// A cell nobody is in is a box already.
+		const frames = cellBoxes(cells, agents, here).filter((frame) => boxes.of(frame.id) === undefined);
+		return [...here, ...frames];
 	}, [boxes, cells, agents, version]);
 
 	/** The link between two agents, their cells' included; none (a cell's own, another sector's): a line of its own. */

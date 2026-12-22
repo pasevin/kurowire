@@ -15,6 +15,7 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import {
 	memo,
 	type PointerEvent,
@@ -27,8 +28,9 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { Activity } from "./activity.tsx";
-import { CARD, UNIT } from "./board.ts";
+import { CARD, EMPTY_CELL, UNIT } from "./board.ts";
 import { AgentCard, PinCard } from "./cards.tsx";
+import { collapse, collapseAll, isCollapsed, SMALL, useAllCollapsed, useCollapses } from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
 import { CORE, type GitState, type GridKind, LibraryKind, type Role } from "./contract.ts";
 import { Dialogs, worded } from "./dialogs.tsx";
@@ -48,6 +50,7 @@ import {
 	tidied,
 	toGrid,
 } from "./geometry.ts";
+import { Turns } from "./glimpses.ts";
 import { PROTOCOLS, ROLES } from "./library.ts";
 import { Links } from "./links.tsx";
 import { setNeon, useNeon } from "./look.ts";
@@ -65,6 +68,8 @@ import {
 	type Kurowire,
 	KurowireContext,
 	type Read,
+	type Still,
+	StillContext,
 	type Tool,
 } from "./kurowire.ts";
 import { AgentItems, CellItems, GridItems, Keys, LinkItems, PinItems } from "./menus.tsx";
@@ -74,12 +79,15 @@ import { elbow, routeOf } from "./routing.ts";
 import {
 	BoxStore,
 	CameraStore,
+	GlimpseStore,
 	INSETS,
 	LiveStore,
+	NowStore,
 	type Activity as Run,
 	StatusStore,
 	type Step,
 	UndoStack,
+	useCamera,
 } from "./stores.ts";
 import { Welcome } from "./welcome.tsx";
 import { useWriting } from "./writing.ts";
@@ -139,7 +147,9 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	const [boxes] = useState(() => new BoxStore());
 	const [camera] = useState(() => new CameraStore());
 	const [statuses] = useState(() => new StatusStore());
-	const [live] = useState(() => new LiveStore());
+	const [live] = useState(() => new LiveStore(() => camera.moving));
+	const [glimpses] = useState(() => new GlimpseStore());
+	const [turns] = useState(() => new Turns());
 	const [history] = useState(() => new UndoStack());
 	const [sector, setSector] = useState(() => lastSector(thing) ?? CORE);
 	const [selected, setSelected] = useState<ReadonlySet<string>>(NONE);
@@ -153,8 +163,8 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	const stage = useRef<HTMLDivElement>(null);
 	const world = useRef<HTMLDivElement>(null);
 	const gesture = useRef<Gesture>(undefined);
-	/** When the person last pressed or tabbed: a field focused without that did it itself. */
-	const intent = useRef(0);
+	/** What the person last pressed or typed in: a field focused without that did it itself. */
+	const intent = useRef<Intent>(NO_INTENT);
 	const root = useRef<HTMLDivElement>(null);
 	// What a drag shows: the guides it aligned with, the marquee, the link being drawn, what it is over.
 	const [guides, setGuides] = useState<readonly Guide[]>([]);
@@ -175,8 +185,28 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		() => [...data.agents, ...data.pins].filter((each) => each.sector === shownSector),
 		[data.agents, data.pins, shownSector],
 	);
+	const collapses = useCollapses();
+	const allCollapsed = useAllCollapsed();
+	/** The boxes on the grid: each card as this person has it, and the cells nobody is in. */
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `collapses` stands for what is collapsed.
+	const drawn = useMemo(
+		(): readonly Placed[] => [
+			...here.map((each) => {
+				const kind = "thing" in each ? "pin" : "agent";
+				return isCollapsed({ id: each.id, kind }) ? { ...each, ...SMALL[kind] } : each;
+			}),
+			...data.cells
+				.filter((cell) => cell.sector === shownSector && !data.agents.some((agent) => agent.cell === cell.id))
+				.map(({ id, x, y }) => ({ id, x, y, ...EMPTY_CELL })),
+		],
+		[here, collapses, data.cells, data.agents, shownSector],
+	);
 	// Before the paint: a card is never drawn where the grid no longer has it.
-	useLayoutEffect(() => boxes.base(here), [boxes, here]);
+	useLayoutEffect(() => boxes.base(drawn), [boxes, drawn]);
+	const [nowOn] = useState(() => new NowStore<Still["now"]["value"]>({ data, selected }));
+	useLayoutEffect(() => nowOn.set({ data, selected }), [nowOn, data, selected]);
+	const offered = useSessionModels(workspace, "new");
+	const models = offered.kind === "ready" ? offered.rows : undefined;
 
 	const library = useLibrary();
 	const roles = library.roles;
@@ -215,12 +245,13 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			const above = fitted(framed, width, height, { ...INSETS, bottom: 190 });
 			const to = beside.zoom >= above.zoom ? beside : above;
 			if (glide) camera.glide(to);
-			else camera.set(to);
+			else camera.jump(to);
 		},
 		[boxes, camera],
 	);
 
 	const undoRef = useRef<() => Promise<void>>(async () => {});
+	const tidyRef = useRef<() => Promise<void>>(async () => {});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: every handler reads `latest`; what is listed never changes.
 	const acts = useMemo((): Acts => {
 		const run = async (call: (edit: Edit, context: typeof BACKGROUND_CONTEXT) => Promise<unknown>, done?: string) => {
@@ -250,7 +281,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 				// No size yet: the grid itself is only being opened.
 				const box = latest.current.sector === to && camera.size.width > 0 ? boxes.of(at) : undefined;
 				if (box === undefined) {
-					if (tries++ < 90) requestAnimationFrame(look);
+					if (tries++ < PATIENCE) requestAnimationFrame(look);
 					return;
 				}
 				const { width, height } = camera.size;
@@ -267,7 +298,53 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			};
 			requestAnimationFrame(look);
 		};
+		/** Opened, `ids` may reach over their neighbours: says so, with the way out. */
+		const opened = (ids: (id: string) => boolean) =>
+			requestAnimationFrame(() =>
+				requestAnimationFrame(() => {
+					const all = boxes.all();
+					const over = all.some(
+						(box) => ids(box.id) && all.some((other) => other.id !== box.id && overlapping(box, other)),
+					);
+					if (over && latest.current.edit !== undefined)
+						say("Cards lie over each other now", () => void tidyRef.current(), false, "Tidy up");
+				}),
+			);
 		return {
+			collapse: (ids, collapsed) => {
+				const { data: all } = latest.current;
+				const which = [
+					...all.agents.filter(({ id }) => ids.includes(id)).map(({ id }) => ({ id, kind: "agent" as const })),
+					...all.pins.filter(({ id }) => ids.includes(id)).map(({ id }) => ({ id, kind: "pin" as const })),
+				];
+				collapse(which, collapsed);
+				// Opened to be read: none of them takes the caret as it comes.
+				intent.current = NO_INTENT;
+				// The caret may have been in what is gone now.
+				if (collapsed) stage.current?.focus({ preventScroll: true });
+				else opened((id) => ids.includes(id));
+			},
+			collapseAll: (collapsed) => {
+				collapseAll(collapsed);
+				intent.current = NO_INTENT;
+				if (!collapsed) opened(() => true);
+			},
+			newCell: (at) => {
+				const { data: all, sector: on } = latest.current;
+				const name = freeCell(all.cells);
+				let made: string | undefined;
+				void step(
+					"New cell",
+					() =>
+						run(async (may, ctx) => {
+							({ id: made } = await may.makeCell(
+								{ name, members: [], sector: on, hue: hueOf(all.cells), ...at },
+								ctx,
+							));
+						}),
+					() => run((may, ctx) => may.dissolveCell({ id: made! }, ctx)),
+				);
+			},
 			run: (call, done) => run(call as Parameters<typeof run>[0], done),
 			say: (text, undo) => say(text, undo),
 			open: setDialog,
@@ -341,16 +418,13 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			cell: (ids) => {
 				if (ids.length === 0) return;
 				const { data: all } = latest.current;
-				const names = new Set(all.cells.map((cell) => cell.name));
-				let n = all.cells.length + 1;
-				while (names.has(`Cell ${n}`)) n++;
 				let made: string | undefined;
 				void step(
 					"Group into a cell",
 					() =>
 						run(async (may, ctx) => {
 							({ id: made } = await may.makeCell(
-								{ name: `Cell ${n}`, members: [...ids], hue: HUES[n % HUES.length]! },
+								{ name: freeCell(all.cells), members: [...ids], hue: hueOf(all.cells) },
 								ctx,
 							));
 						}),
@@ -374,12 +448,14 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 					ids.length === 1 ? "Stopped" : `${ids.length} agents stopped`,
 				),
 			write: (id) => {
+				// A collapsed card has nothing to write in: its session opens large.
+				if (isCollapsed({ id, kind: "agent" })) return setFocused(id);
 				show(latest.current.sector, id);
 				// Its conversation may only now be loaded; a press meanwhile says the person went on to something else.
 				const asked = performance.now();
-				intent.current = asked;
+				intent.current = { at: asked, card: id };
 				const look = () => {
-					if (intent.current > asked || performance.now() - asked > 6_000) return;
+					if (intent.current.at > asked || performance.now() - asked > 6_000) return;
 					const field = document.querySelector<HTMLElement>(
 						`[data-kurowire-card="${CSS.escape(id)}"] [data-composer-field] [contenteditable]`,
 					);
@@ -431,9 +507,22 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			case "cell":
 			case "move": {
 				let ids: readonly string[];
-				if (grab.kind === "cell")
+				if (grab.kind === "cell") {
 					ids = all.agents.filter((agent) => agent.cell === grab.id).map((agent) => agent.id);
-				else if (event.shiftKey) {
+					// With nobody in it its frame moves by itself.
+					if (ids.length === 0) {
+						const others = boxes.all().filter((box) => box.id !== grab.id);
+						gesture.current = {
+							kind: "move",
+							from,
+							boxes: [boxes.of(grab.id)!],
+							others,
+							press: grab.id,
+							moved: false,
+						};
+						return;
+					}
+				} else if (event.shiftKey) {
 					acts.select([grab.id], true);
 					return;
 				} else ids = chosen.has(grab.id) ? [...chosen] : [grab.id];
@@ -483,7 +572,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			setMarquee(box);
 			const hit = boxes
 				.all()
-				.filter((each) => overlapping(each, box))
+				.filter((each) => overlapping(each, box) && isCard(each.id))
 				.map((each) => each.id);
 			setSelected(new Set([...doingNow.before, ...hit]));
 			return;
@@ -605,7 +694,8 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 				return;
 			}
 			const moving = new Set(placed.map((box) => box.id));
-			void place(placed, before, "Move").then(() => settleCells(moving, pointAt(event)));
+			const at = pointAt(event);
+			void place(placed, before, "Move").then(() => settleCells(moving, at, before));
 			return;
 		}
 		void place(placed, before, "Resize");
@@ -626,16 +716,22 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	};
 
 	/** Puts cards where they were dragged, for good; shown there meanwhile. */
-	const place = async (to: readonly Placed[], from: readonly Placed[], label: string) => {
+	const place = async (to: readonly Placed[], from: readonly Placed[], label: "Move" | "Resize" | "Tidy up") => {
+		// Its size goes along only where that is what changed: a collapsed card keeps the one it opens at.
 		const put = (all: readonly Placed[]) =>
-			acts.run((may, ctx) => may.place({ boxes: all.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) }, ctx));
+			acts.run((may, ctx) =>
+				may.place(
+					{ boxes: all.map(({ id, x, y, w, h }) => (label === "Resize" ? { id, x, y, w, h } : { id, x, y })) },
+					ctx,
+				),
+			);
 		boxes.drag(to);
 		await history.do({ label, undo: () => put(from), redo: () => put(to) });
 		boxes.drop(to.map((box) => box.id));
 	};
 
 	/** Agents dropped in a cell's frame join it; those dragged out of theirs leave. */
-	const settleCells = async (moving: ReadonlySet<string>, at: Point) => {
+	const settleCells = async (moving: ReadonlySet<string>, at: Point, before: readonly Placed[]) => {
 		const { data: all } = latest.current;
 		const into = cellUnder(at, moving);
 		const agents = all.agents.filter((agent) => moving.has(agent.id));
@@ -647,9 +743,21 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			return into !== undefined || !whole;
 		});
 		if (changes.length === 0) return;
+		// A cell they all leave for another stays where it was, not where they were dropped.
+		const left = cellBoxes(
+			all.cells.filter(
+				(cell) =>
+					cell.id !== into &&
+					changes.some((agent) => agent.cell === cell.id) &&
+					all.agents.every((agent) => agent.cell !== cell.id || moving.has(agent.id)),
+			),
+			all.agents,
+			before,
+		);
 		const put = (to: (agent: (typeof changes)[number]) => string | null) =>
 			acts.run(async (may, ctx) => {
 				for (const agent of changes) await may.updateAgent({ id: agent.id, cell: to(agent) }, ctx);
+				if (left.length > 0) await may.place({ boxes: left.map(({ id, x, y }) => ({ id, x, y })) }, ctx);
 			});
 		const label = into === undefined ? "Leave the cell" : "Join the cell";
 		if (await history.do({ label, undo: () => put((agent) => agent.cell), redo: () => put(() => into ?? null) })) {
@@ -666,7 +774,10 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		const { data: all, sector: on } = latest.current;
 		if (![...moving].every((id) => all.agents.some((agent) => agent.id === id))) return undefined;
 		const cells = all.cells.filter(
-			(cell) => cell.sector === on && all.agents.some((agent) => agent.cell === cell.id && !moving.has(agent.id)),
+			(cell) =>
+				cell.sector === on &&
+				(boxes.of(cell.id) !== undefined ||
+					all.agents.some((agent) => agent.cell === cell.id && !moving.has(agent.id))),
 		);
 		return cellBoxes(cells, all.agents, boxes.all(), moving).find((frame) => inside(frame, at))?.id;
 	};
@@ -686,16 +797,23 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		).find((frame) => inside(frame, at))?.id;
 	};
 
+	const isCard = (id: string) => !latest.current.data.cells.some((cell) => cell.id === id);
+
 	// The world follows the camera without React: a pan is one style written.
 	useLayoutEffect(() => {
+		let step = Number.NaN;
 		const paint = () => {
 			const { x, y, zoom } = camera.value;
 			if (world.current !== null) world.current.style.transform = `scale(${zoom}) translate(${-x}px, ${-y}px)`;
 			if (stage.current === null) return;
-			const step = UNIT * (zoom < 0.35 ? 4 : zoom < 0.7 ? 2 : 1) * zoom;
-			stage.current.style.backgroundSize = `${step}px ${step}px`;
+			const unit = UNIT * (zoom < 0.35 ? 4 : zoom < 0.7 ? 2 : 1) * zoom;
+			stage.current.style.backgroundSize = `${unit}px ${unit}px`;
 			stage.current.style.backgroundPosition = `${-x * zoom}px ${-y * zoom}px`;
-			stage.current.style.setProperty("--kurowire-unzoom", String(1 / zoom));
+			// Every edge and letter sized by it is worked out again when it changes: in steps too small to see.
+			const next = Math.round(Math.log(1 / zoom) / UNZOOM_STEP);
+			if (next === step) return;
+			step = next;
+			stage.current.style.setProperty("--kurowire-unzoom", Math.exp(step * UNZOOM_STEP).toFixed(3));
 		};
 		const stop = camera.subscribe(paint);
 		const measure = new ResizeObserver(([entry]) => {
@@ -711,21 +829,50 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			stop();
 			measure.disconnect();
 			camera.stop();
+			live.stop();
 		};
-	}, [camera]);
+	}, [camera, live]);
 
-	// An agent the sidebar asks to be shown, once the grid is and has it.
-	const asked = useSyncExternalStore(folders.subscribe, () => folders.asked);
-	const wanted = asked?.grid === thing ? data.agents.find((agent) => agent.id === asked.agent) : undefined;
+	// What the sidebar asks for, once the grid has what it names.
+	const asked = useSyncExternalStore(folders.subscribe, () => folders.askedOf(thing));
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `showCell` reads what is there when it runs.
 	useEffect(() => {
-		if (wanted === undefined) return;
+		if (asked === undefined) return;
+		const card = [...data.agents, ...data.pins].find((each) => each.id === asked.card);
+		const cell = data.cells.find((each) => each.id === asked.cell);
+		if ((asked.card !== undefined && card === undefined) || (asked.cell !== undefined && cell === undefined)) return;
 		folders.ask(undefined);
-		acts.show(wanted.sector, wanted.id);
-	}, [wanted, acts]);
+		if (card !== undefined) return acts.show(card.sector, card.id);
+		setFocused(undefined);
+		if (asked.sector !== undefined) setSector(asked.sector);
+		if (asked.add === "note") setDialog({ kind: "note" });
+		else if (asked.add === "agent") setDialog({ kind: "agent", ...(cell === undefined ? {} : { cell: cell.id }) });
+		else if (cell !== undefined) showCell(cell);
+	}, [asked, data.agents, data.pins, data.cells, acts]);
+	/** Shows a cell with all who are in it. */
+	const showCell = ({ id, sector: on }: Data["cells"][number]) => {
+		setSector(on);
+		let tries = 0;
+		const look = () => {
+			const { data: all, sector: at } = latest.current;
+			const members = all.agents.filter((agent) => agent.cell === id).map((agent) => agent.id as string);
+			const ids = members.length === 0 ? [id] : members;
+			if (at === on && camera.size.width > 0 && ids.some((each) => boxes.of(each) !== undefined)) {
+				setSelected(new Set(members));
+				fit(ids);
+			} else if (tries++ < PATIENCE) requestAnimationFrame(look);
+		};
+		requestAnimationFrame(look);
+	};
+	// The sidebar marks the agents selected here, while this grid is the one on the page.
+	const onPage = useCamera(camera, ({ size }) => size.width > 0);
+	useEffect(() => {
+		if (onPage) folders.choose({ grid: thing, ids: selected });
+	}, [onPage, thing, selected]);
 
 	// Each sector as it was left; one never seen, or emptied since, fitted to what is on it.
 	const opened = useRef<string>(undefined);
-	const any = here.length > 0;
+	const any = drawn.length > 0;
 	useLayoutEffect(() => {
 		const key = `${thing}.${shownSector}`;
 		rememberSector(thing, shownSector);
@@ -736,10 +883,11 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		if (!kept && any) fit(undefined, false);
 		// The first card goes to the grid's origin: in the middle of the view.
 		else if (!kept)
-			camera.set({ x: (CARD.w - camera.size.width) / 2, y: (CARD.h - camera.size.height) / 2, zoom: 1 });
+			camera.jump({ x: (CARD.w - camera.size.width) / 2, y: (CARD.h - camera.size.height) / 2, zoom: 1 });
 		if (kept || any) opened.current = key;
 	}, [camera, thing, shownSector, any, fit]);
 
+	useEdges(root);
 	usePresses();
 	useWheel(stage, camera);
 	useKeptFocus(root, stage, intent);
@@ -772,6 +920,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		await place(placed, all, "Tidy up");
 		fit();
 	};
+	tidyRef.current = tidy;
 	const nextWaiting = () => {
 		const order = data.agents
 			.map((agent) => ({ agent, tone: doing({ data, statuses }, agent.id).tone }))
@@ -901,6 +1050,18 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		COMMANDS.nudgeDown,
 		on(focused === undefined, () => nudge(0, UNIT)),
 	);
+	useKey(
+		COMMANDS.collapse,
+		on(selected.size > 0 && focused === undefined, () => {
+			const ids = [...selected];
+			const kindOf = (id: string) => (data.pins.some((pin) => pin.id === id) ? "pin" : "agent");
+			acts.collapse(ids, !ids.every((id) => isCollapsed({ id, kind: kindOf(id) })));
+		}),
+	);
+	useKey(
+		COMMANDS.collapseAll,
+		on(focused === undefined, () => acts.collapseAll(!allCollapsed)),
+	);
 	const neon = useNeon();
 	useKey(COMMANDS.neon, () => setNeon(!neon));
 	useKey(
@@ -944,6 +1105,24 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			live,
 		}),
 		[workspace, thing, data, edit, shownSector, selected, git.states, acts, boxes, camera, statuses, live],
+	);
+
+	const mayEdit = edit !== undefined;
+	const still = useMemo(
+		(): Still => ({
+			workspace,
+			mayEdit,
+			acts,
+			boxes,
+			camera,
+			statuses,
+			live,
+			now: nowOn,
+			glimpses,
+			turns,
+			models,
+		}),
+		[workspace, mayEdit, acts, boxes, camera, statuses, live, nowOn, glimpses, turns, models],
 	);
 
 	const onMenu = (event: React.MouseEvent) => {
@@ -1020,10 +1199,11 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 					data-kurowire={thing}
 					onKeyDownCapture={(event) => {
 						// Any key but the grid's own: a menu's Enter may give the focus back to its composer.
-						if (event.target !== stage.current) intent.current = performance.now();
+						if (event.target !== stage.current && event.key !== "Escape")
+							intent.current = { at: performance.now(), card: pressedIn(event) };
 					}}
-					onPointerDownCapture={() => {
-						intent.current = performance.now();
+					onPointerDownCapture={(event) => {
+						intent.current = { at: performance.now(), card: pressedIn(event) };
 					}}
 					ref={root}
 				>
@@ -1078,7 +1258,9 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 								<div className={styles.world} data-linking={loose === undefined ? undefined : ""} ref={world}>
 									<Cells leaving={leaving} target={overCell ?? loose?.target} />
 									<Links loose={loose?.path} onPick={setPicked} picked={picked} />
-									<Cards here={here} />
+									<StillContext.Provider value={still}>
+										<Cards here={here} />
+									</StillContext.Provider>
 									{loose?.target === undefined ? null : <TargetRing box={endBox(loose.target)} />}
 									{guides.map((guide) => (
 										<div
@@ -1168,9 +1350,28 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 const lands = (event: { readonly currentTarget: Element; readonly target: EventTarget }) =>
 	event.currentTarget.contains(event.target as Node);
 
+/** When the person pressed or typed last, and in which card; `card` left out: in something a card opened, as a menu. */
+type Intent = { readonly at: number; readonly card?: string | undefined };
+const NO_INTENT: Intent = { at: Number.NEGATIVE_INFINITY };
+const pressedIn = (event: { readonly currentTarget: Element; readonly target: EventTarget }): string | undefined =>
+	lands(event)
+		? ((event.target as Element).closest<HTMLElement>("[data-kurowire-card]")?.dataset.kurowireCard ?? "")
+		: undefined;
+
 const NONE: ReadonlySet<string> = new Set();
 const NO_SNAP = { dx: 0, dy: 0, guides: [] };
 const EMPTY_BOX: Box = { x: 0, y: 0, w: 0, h: 0 };
+/** For how many frames a card asked for is waited for: its grid may only be opening. */
+const PATIENCE = 300;
+/** How finely the letters and edges sized against the zoom follow it: by 5%. */
+const UNZOOM_STEP = Math.log(1.05);
+const freeCell = (cells: Data["cells"]): string => {
+	const names = new Set(cells.map((cell) => cell.name));
+	let n = cells.length + 1;
+	while (names.has(`Cell ${n}`)) n++;
+	return `Cell ${n}`;
+};
+const hueOf = (cells: Data["cells"]) => HUES[(cells.length + 1) % HUES.length]!;
 const HUES = ["violet", "green", "amber", "teal", "red", "blue"] as const;
 const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
@@ -1357,6 +1558,23 @@ function useLibrary() {
 	};
 }
 
+/** How many wrappers around the grid keep room around other views. */
+const WRAPPERS = 6;
+
+/** Marks the wrappers around the grid, so it reaches its pane's edges (`kurowire.module.css`). */
+function useEdges(root: { readonly current: HTMLDivElement | null }) {
+	useLayoutEffect(() => {
+		const marked: Element[] = [];
+		for (let at = root.current?.parentElement; at != null && marked.length < WRAPPERS; at = at.parentElement) {
+			at.setAttribute("data-kurowire-edges", "");
+			marked.push(at);
+		}
+		return () => {
+			for (const each of marked) each.removeAttribute("data-kurowire-edges");
+		};
+	}, [root]);
+}
+
 /**
  * Keeps the focus where the person put it. A conversation's composer takes it as it is drawn: here several are, at any
  * time, and the keys are the grid's or those of the field the person writes in. A listener of its own: React hears no
@@ -1365,7 +1583,7 @@ function useLibrary() {
 function useKeptFocus(
 	root: { readonly current: HTMLDivElement | null },
 	stage: { readonly current: HTMLDivElement | null },
-	intent: { readonly current: number },
+	intent: { readonly current: Intent },
 ) {
 	useEffect(() => {
 		const element = root.current;
@@ -1374,7 +1592,9 @@ function useKeptFocus(
 		const onFocus = (event: FocusEvent) => {
 			const field = event.target as HTMLElement;
 			if (restoring || field.closest("[data-kurowire-card] [data-composer-field]") === null) return;
-			if (performance.now() - intent.current < 600) return;
+			const { at, card } = intent.current;
+			const mine = field.closest<HTMLElement>("[data-kurowire-card]")!.dataset.kurowireCard;
+			if (performance.now() - at < 600 && (card === undefined || card === mine)) return;
 			const before = event.relatedTarget as HTMLElement | null;
 			// Giving it back is no taking of its own: without this two composers would pass it on for good.
 			restoring = true;
@@ -1398,7 +1618,7 @@ function useWheel(stage: { readonly current: HTMLDivElement | null }, camera: Ca
 			const over =
 				event.target instanceof Element ? event.target.closest<HTMLElement>("[data-kurowire-scrolls]") : null;
 			// Over a conversation the wheel is the conversation's, while its card is selected or it can scroll that way.
-			if (!zooming && over !== null && !over.inert) return;
+			if (!zooming && over !== null) return;
 			event.preventDefault();
 			if (!zooming) {
 				const [dx, dy] = event.shiftKey && event.deltaX === 0 ? [event.deltaY, 0] : [event.deltaX, event.deltaY];

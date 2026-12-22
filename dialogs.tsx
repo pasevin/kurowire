@@ -10,6 +10,7 @@ import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { branchName, freeName } from "./board.ts";
 import { StatusDot } from "./cards.tsx";
+import { useAllCollapsed } from "./collapsed.ts";
 import { CORE, type Daemon, type DaemonRule, type Protocol, type Role } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
@@ -209,9 +210,11 @@ function AgentDialog({
 	readonly saveRole: ((role: Role) => Promise<unknown>) | undefined;
 	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
 }) {
-	const { data, workspace, sector, acts } = useKurowire();
+	const { data, workspace, sector: shown, acts } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
 	const agent = data.agents.find((each) => each.id === dialog.id);
+	const cell = data.cells.find((each) => each.id === dialog.cell);
+	const sector = cell?.sector ?? shown;
 	const taken = data.agents.map((each) => each.name);
 	const start = roles.find(
 		(each) => each.name === (dialog.role ?? (data.agents.length === 0 ? "Operator" : "Builder")),
@@ -248,6 +251,7 @@ function AgentDialog({
 					brief,
 					operator,
 					sector,
+					...(cell === undefined ? {} : { cell: cell.id }),
 					...(model === null ? {} : { model }),
 					...(dialog.at ?? {}),
 					...(dialog.linkTo === undefined ? {} : { linkTo: [dialog.linkTo] }),
@@ -260,7 +264,17 @@ function AgentDialog({
 		if (first.trim() !== "") await write([made], first.trim());
 	};
 	return (
-		<Frame name="agent" onClose={onClose} title={agent === undefined ? "Spawn an agent" : `Edit ${agent.name}`}>
+		<Frame
+			name="agent"
+			onClose={onClose}
+			title={
+				agent !== undefined
+					? `Edit ${agent.name}`
+					: cell === undefined
+						? "Spawn an agent"
+						: `Spawn an agent in ${cell.name}`
+			}
+		>
 			<form
 				className={styles.form}
 				onSubmit={(event) => {
@@ -1405,7 +1419,8 @@ function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; readonly
 }
 
 function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
-	const { data } = useKurowire();
+	const { data, acts } = useKurowire();
+	const collapsed = useAllCollapsed();
 	const { error, run } = useCalls(onClose);
 	const { settings } = data;
 	const neon = useNeon();
@@ -1420,6 +1435,13 @@ function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
 					label="Neon theme"
 					name="neon"
 					onChange={setNeon}
+				/>
+				<Toggle
+					checked={collapsed}
+					hint="Cards say how their agents do instead of showing the conversation: those here now and every new one. Any card still opens by itself (C). Only for you, on this device."
+					label="Collapse every agent"
+					name="collapsed"
+					onChange={acts.collapseAll}
 				/>
 				<Toggle
 					checked={settings.operatorsMerge}

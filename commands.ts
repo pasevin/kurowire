@@ -47,6 +47,8 @@ export const COMMANDS = {
 	nudgeRight: command("nudge-right", "nudgeRight", ["right"], REPEATS),
 	nudgeUp: command("nudge-up", "nudgeUp", ["up"], REPEATS),
 	nudgeDown: command("nudge-down", "nudgeDown", ["down"], REPEATS),
+	collapse: command("collapse", "collapse", ["c"]),
+	collapseAll: command("collapse-all", "collapseAll", ["shift+c"]),
 	freeze: command("freeze", "freeze"),
 	neon: command("neon", "neon", ["shift+n"]),
 } satisfies Record<string, Command>;

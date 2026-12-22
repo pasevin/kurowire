@@ -4,7 +4,7 @@ import { IconButton, SegmentedControl } from "@earendil-works/elanor-react";
 import { CloseIcon } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
-import { Elapsed } from "./cards.tsx";
+import { Since } from "./clock.tsx";
 import type { Task } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
@@ -74,7 +74,7 @@ function Row({ task }: { readonly task: Task }) {
 			</button>
 			<p className={styles.taskLine}>
 				<Who id={task.from} /> to <Who id={task.to} />
-				<span>{open ? <Elapsed since={task.at} /> : <TimeAgo at={task.endedAt ?? task.at} />}</span>
+				<span>{open ? <Since since={task.at} /> : <TimeAgo at={task.endedAt ?? task.at} />}</span>
 			</p>
 			{unfolded ? (
 				<div className={styles.taskBody}>

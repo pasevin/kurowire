@@ -1,6 +1,6 @@
 // The cards: an agent's live conversation under a head saying who it is and what it does; a note or another thing of
-// the project. Zoomed out, a card says the same in large. A card renders for its own box, status and data; its
-// conversation only for its session.
+// the project. Collapsed, or zoomed out, a card says how its agent does instead (`glance.tsx`). A card renders for its
+// own box, status and data; its conversation only for its session, and only where it can be read.
 
 import { IconButton, Menu } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
@@ -10,18 +10,19 @@ import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { SessionComposer, Transcript, TranscriptDock, useMarkRead } from "@earendil-works/pi-roam/v1/web/transcript";
 import { memo, type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { joined } from "./board.ts";
+import { type Kind, useCollapsed } from "./collapsed.ts";
 import type { Agent, Pin } from "./contract.ts";
 import type { Box, Side } from "./geometry.ts";
+import glances from "./glance.module.css";
+import { Far, Glance, GlanceFeed, Glyph, When } from "./glance.tsx";
+import { CollapseIcon, ExpandIcon, NotesIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
-import { doing, type Kurowire, useKurowire } from "./kurowire.ts";
+import { useDoing, useStill } from "./kurowire.ts";
 import { AgentItems, PinItems } from "./menus.tsx";
 import { twiceIn } from "./press.ts";
-import { useBox, useCamera, useIsLive, useStatus } from "./stores.ts";
+import { type Live, useBox, useCamera, useLive, useNow } from "./stores.ts";
 
 const SIDES: readonly Side[] = ["left", "right", "top", "bottom"];
-
-/** Below this zoom a card's text can't be read: it says who it is in large instead. */
-export const FAR = 0.5;
 
 function Shell({
 	id,
@@ -30,7 +31,13 @@ function Shell({
 	tone,
 	kind,
 	head,
+	menu,
 	far,
+	isFar,
+	collapsed,
+	shows,
+	cover,
+	onView,
 	children,
 	after,
 }: {
@@ -38,71 +45,113 @@ function Shell({
 	readonly box: Box;
 	readonly name: string;
 	readonly tone: string;
-	readonly kind: "agent" | "pin";
+	readonly kind: Kind;
 	readonly head: ReactNode;
+	readonly menu: ReactNode;
 	/** What it says in large, zoomed out. */
 	readonly far: ReactNode;
+	readonly isFar: boolean;
+	readonly collapsed: boolean;
+	/** How what it holds stands, and what covers it until it is shown. */
+	readonly shows: Live;
+	readonly cover: ReactNode;
+	/** Told whether it is in view. */
+	readonly onView?: (inView: boolean) => void;
 	readonly children: ReactNode;
 	/** What stands below the card. */
 	readonly after?: ReactNode;
 }) {
-	const { acts, selected, mayEdit, live, camera } = useKurowire();
-	const isFar = useCamera(camera, ({ value }) => value.zoom < FAR);
+	const { acts, mayEdit, live, now } = useStill();
+	const selected = useNow(now, (value) => value.selected.has(id));
+	const [inView, setInView] = useState(false);
 	const card = useRef<HTMLElement>(null);
 	useEffect(() => {
 		const element = card.current;
 		if (element === null) return;
-		const root = element.closest("[data-kurowire-stage]");
-		const seen = new IntersectionObserver(([entry]) => live.show(id, entry?.isIntersecting === true), {
-			root,
-			rootMargin: "240px",
-		});
+		const seen = new IntersectionObserver(
+			([entry]) => {
+				setInView(entry?.isIntersecting === true);
+				onView?.(entry?.isIntersecting === true);
+			},
+			{ root: element.closest("[data-kurowire-stage]"), rootMargin: "240px" },
+		);
 		seen.observe(element);
-		return () => {
-			seen.disconnect();
-			live.show(id, false);
-		};
-	}, [id, live]);
+		return () => seen.disconnect();
+	}, [onView]);
+	// A conversation is loaded where it can be read: not in a card collapsed or too far away.
+	const reads = inView && !isFar && !collapsed;
+	useEffect(() => {
+		if (collapsed) live.drop(id);
+		else live.want(id, reads);
+	}, [live, id, reads, collapsed]);
+	useEffect(() => () => live.drop(id), [live, id]);
 	const onDown = (event: PointerEvent) => {
 		// A popup of the card's is drawn elsewhere, though React brings its presses here.
 		if (!event.currentTarget.contains(event.target as Node)) return;
-		if (event.button !== 0 || event.shiftKey || selected.has(id)) return;
+		if (event.button !== 0 || event.shiftKey || now.value.selected.has(id)) return;
 		// A press anywhere in it selects it, without taking the press from what is under it.
 		acts.select([id]);
+	};
+	const drags = {
+		onDoubleClick: (event: { readonly currentTarget: Element }) => twiceIn(event.currentTarget) && acts.focus(id),
+		onPointerDown: (event: PointerEvent) => acts.grab({ kind: "move", id }, event),
 	};
 	return (
 		<section
 			aria-label={name}
 			className={styles.card}
+			data-collapsed={collapsed ? "" : undefined}
 			data-far={isFar ? "" : undefined}
 			data-kind={kind}
 			data-kurowire-card={id}
 			data-kurowire-name={name}
-			data-selected={selected.has(id) ? "" : undefined}
+			data-selected={selected ? "" : undefined}
 			data-tone={tone}
 			onPointerDownCapture={onDown}
 			ref={card}
 			style={{ transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: box.h }}
 		>
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: the drag has keys of its own (the arrows). */}
-			<header
-				className={styles.head}
-				data-kurowire-head=""
-				onDoubleClick={(event) => twiceIn(event.currentTarget) && acts.focus(id)}
-				onPointerDown={(event) => acts.grab({ kind: "move", id }, event)}
-			>
+			{/* The drag has keys of its own: the arrows. */}
+			<header className={styles.head} data-kurowire-head="" {...drags}>
 				{head}
-			</header>
-			<div className={styles.body} data-kurowire-scrolls="" inert={isFar}>
-				{children}
-			</div>
-			{isFar ? (
-				// biome-ignore lint/a11y/noStaticElementInteractions: the same drag as the head's.
+				{/* biome-ignore lint/a11y/noStaticElementInteractions: it only keeps presses from the card under it. */}
 				<div
-					className={styles.far}
-					onDoubleClick={(event) => twiceIn(event.currentTarget) && acts.focus(id)}
-					onPointerDown={(event) => acts.grab({ kind: "move", id }, event)}
+					className={styles.acts}
+					onDoubleClick={(event) => event.stopPropagation()}
+					onPointerDown={(event) => event.stopPropagation()}
 				>
+					<IconButton
+						aria-label={collapsed ? `Open ${name}` : `Collapse ${name}`}
+						className={styles.collapse}
+						data-kurowire-collapse=""
+						onClick={() => acts.collapse([id], !collapsed)}
+						title={collapsed ? "Open (C)" : "Collapse (C)"}
+					>
+						{collapsed ? <ExpandIcon /> : <CollapseIcon />}
+					</IconButton>
+					{menu}
+				</div>
+			</header>
+			{collapsed ? (
+				kind === "agent" ? (
+					<div className={styles.small} {...drags}>
+						{children}
+					</div>
+				) : null
+			) : (
+				<>
+					{shows === "shown" || isFar ? null : (
+						<div className={styles.small} data-cover="" {...drags}>
+							{cover}
+						</div>
+					)}
+					<div className={styles.body} data-kurowire-scrolls="" data-shows={shows}>
+						{children}
+					</div>
+				</>
+			)}
+			{isFar ? (
+				<div className={glances.far} {...drags}>
 					{far}
 				</div>
 			) : null}
@@ -120,7 +169,9 @@ function Shell({
 							type="button"
 						/>
 					))}
-					<div className={styles.corner} onPointerDown={(event) => acts.grab({ kind: "size", id }, event)} />
+					{collapsed ? null : (
+						<div className={styles.corner} onPointerDown={(event) => acts.grab({ kind: "size", id }, event)} />
+					)}
 				</>
 			) : null}
 			{after}
@@ -129,67 +180,75 @@ function Shell({
 }
 
 export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Agent }) {
-	const kurowire = useKurowire();
-	const { boxes, statuses, live, mayEdit } = kurowire;
+	const { boxes, camera, live, mayEdit } = useStill();
 	const box = useBox(boxes, agent.id);
-	const status = useStatus(statuses, agent.id);
-	const isLive = useIsLive(live, agent.id);
+	const shows = useLive(live, agent.id);
+	const isFar = useCamera(camera, ({ far }) => far);
+	const collapsed = useCollapsed({ id: agent.id, kind: "agent" });
+	const [inView, setInView] = useState(false);
+	const does = useDoing(agent.id);
 	if (box === undefined) return null;
-	const { tone, words } = doing(kurowire, agent.id);
+	const { tone, words } = does;
 	// Said once: an agent named for its role needs no second word for it.
 	const role = agent.name.toLowerCase().startsWith(agent.role.toLowerCase()) ? "" : agent.role;
 	const badge = agent.operator && ![agent.name, role].some((each) => /\boperator\b/i.test(each));
-	const last = kurowire.data.tasks.find((task) => task.to === agent.id && task.state === "done");
 	return (
-		<Shell
-			after={<Stubs agent={agent} kurowire={kurowire} />}
-			box={box}
-			far={
-				<>
-					<strong className={styles.farName}>{agent.name}</strong>
-					{role === "" ? null : <span className={styles.farRole}>{role}</span>}
-					<span className={styles.farWords} data-tone={tone}>
-						{words}
-					</span>
-					{tone === "idle" && last !== undefined ? <p className={styles.farLast}>{last.title}</p> : null}
-				</>
-			}
-			head={
-				<>
-					<StatusDot tone={tone} />
-					<div className={styles.who}>
-						<strong className={styles.name}>
-							{agent.name}
-							{badge ? <span className={styles.operator}>Operator</span> : null}
-						</strong>
-						<span className={styles.line} title={words}>
-							{role === "" ? null : <span>{role}</span>}
-							<span className={styles.words} data-tone={tone}>
-								{words}
-								{tone === "working" ? <Elapsed since={status.since} /> : null}
+		<>
+			{inView && (isFar || collapsed || shows !== "shown") ? <GlanceFeed id={agent.id} /> : null}
+			<Shell
+				after={<Stubs agent={agent} />}
+				box={box}
+				collapsed={collapsed}
+				cover={<Glance agent={agent} brief tone={tone} />}
+				far={
+					<Far agent={agent} doing={does} role={badge ? [role, "Operator"].filter(Boolean).join(" · ") : role} />
+				}
+				head={
+					<>
+						<Glyph tone={tone} />
+						<div className={styles.who}>
+							<strong className={styles.name}>
+								<span>{agent.name}</span>
+								{badge ? <span className={styles.operator}>Operator</span> : null}
+							</strong>
+							<span className={styles.line} title={words}>
+								{role === "" ? null : <span>{role}</span>}
+								<span className={styles.words} data-tone={tone}>
+									{words}
+									<When className={styles.elapsed!} id={agent.id} tone={tone} />
+								</span>
 							</span>
-						</span>
-					</div>
-					{mayEdit ? (
+						</div>
+					</>
+				}
+				id={agent.id}
+				isFar={isFar}
+				kind="agent"
+				menu={
+					mayEdit ? (
 						<CardMenu label={`${agent.name}'s menu`}>
 							<AgentItems agent={agent} menu={Menu} />
 						</CardMenu>
-					) : null}
-				</>
-			}
-			id={agent.id}
-			kind="agent"
-			name={agent.name}
-			tone={tone}
-		>
-			{isLive ? <Conversation id={agent.id} /> : <div className={styles.placeholder} />}
-		</Shell>
+					) : null
+				}
+				name={agent.name}
+				onView={setInView}
+				shows={shows}
+				tone={tone}
+			>
+				{collapsed ? (
+					<Glance agent={agent} tone={tone} />
+				) : shows === "none" ? null : (
+					<Conversation id={agent.id} />
+				)}
+			</Shell>
+		</>
 	);
 });
 
 /** The session's conversation and composer, live. */
 const Conversation = memo(function Conversation({ id }: { readonly id: SessionId }) {
-	const { statuses } = useKurowire();
+	const { statuses } = useStill();
 	const main = useMainConversation(id);
 	const { onShown } = useMarkRead(id);
 	const shown = useCallback(
@@ -224,40 +283,54 @@ const Talk = memo(function Talk({
 });
 
 export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
-	const { boxes, live, mayEdit, workspace } = useKurowire();
+	const { boxes, camera, live, mayEdit, workspace } = useStill();
 	const box = useBox(boxes, pin.id);
-	const isLive = useIsLive(live, pin.id);
+	const shows = useLive(live, pin.id);
+	const isFar = useCamera(camera, ({ far }) => far);
+	const collapsed = useCollapsed({ id: pin.id, kind: "pin" });
 	const Icon = useKindIcon()(pin.kind);
 	const [piece, setPiece] = useState<readonly string[]>([]);
 	if (box === undefined) return null;
 	return (
 		<Shell
 			box={box}
+			collapsed={collapsed}
+			cover={null}
 			far={
-				<>
-					<strong className={styles.farName}>{pin.name}</strong>
-					<span className={styles.farRole}>Note</span>
-				</>
+				<div className={glances.farIn}>
+					<div className={glances.farHead}>
+						<span className={glances.farNote}>
+							<NotesIcon />
+						</span>
+						<strong className={glances.farName}>{pin.name}</strong>
+					</div>
+				</div>
 			}
 			head={
 				<>
 					<span className={styles.pinIcon}>
 						{pin.kind === "pi.markdown-documents.document" ? <DescriptionIcon /> : <Icon />}
 					</span>
-					<strong className={styles.name}>{pin.name}</strong>
-					{mayEdit ? (
-						<CardMenu label={`${pin.name}'s menu`}>
-							<PinItems menu={Menu} pin={pin} />
-						</CardMenu>
-					) : null}
+					<strong className={styles.name}>
+						<span>{pin.name}</span>
+					</strong>
 				</>
 			}
 			id={pin.id}
+			isFar={isFar}
 			kind="pin"
+			menu={
+				mayEdit ? (
+					<CardMenu label={`${pin.name}'s menu`}>
+						<PinItems menu={Menu} pin={pin} />
+					</CardMenu>
+				) : null
+			}
 			name={pin.name}
+			shows={shows}
 			tone="idle"
 		>
-			{isLive ? (
+			{shows !== "none" && !collapsed ? (
 				<div className={styles.hosted}>
 					<HostedView onPiece={setPiece} piece={piece} target={{ kind: "thing", workspace, thing: pin.thing }} />
 				</div>
@@ -266,69 +339,77 @@ export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
 	);
 });
 
-function CardMenu({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-	return (
-		// Its press is its own: it neither moves the card nor leaves the menu's.
-		// biome-ignore lint/a11y/noStaticElementInteractions: it only keeps presses from the card under it.
-		<div
-			className={styles.acts}
-			onDoubleClick={(event) => event.stopPropagation()}
-			onPointerDown={(event) => event.stopPropagation()}
-		>
-			<Menu.Root>
-				<Menu.Trigger
-					render={
-						<IconButton aria-label={label} data-kurowire-menu="">
-							<MoreHorizIcon />
-						</IconButton>
-					}
-				/>
-				<Menu.Portal>
-					<Menu.Positioner align="end">
-						<Menu.Popup className={styles.menu} data-kurowire-look="">
-							{children}
-						</Menu.Popup>
-					</Menu.Positioner>
-				</Menu.Portal>
-			</Menu.Root>
-		</div>
-	);
-}
+const CardMenu = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
+	<Menu.Root>
+		<Menu.Trigger
+			render={
+				<IconButton aria-label={label} data-kurowire-menu="">
+					<MoreHorizIcon />
+				</IconButton>
+			}
+		/>
+		<Menu.Portal>
+			<Menu.Positioner align="end">
+				<Menu.Popup className={styles.menu} data-kurowire-look="">
+					{children}
+				</Menu.Popup>
+			</Menu.Positioner>
+		</Menu.Portal>
+	</Menu.Root>
+);
+
+type Stub = {
+	readonly id: SessionId;
+	readonly name: string;
+	readonly sector: string;
+	readonly at: string;
+	readonly open: boolean;
+};
 
 /** Below a card: the agents in other sectors it is linked to, each a way there. */
-function Stubs({ agent, kurowire }: { readonly agent: Agent; readonly kurowire: Kurowire }) {
-	const { data, acts } = kurowire;
-	const far = data.agents.filter(
-		(other) => other.sector !== agent.sector && joined({ ...data } as never, agent.id, other.id),
-	);
-	if (far.length === 0) return null;
+function Stubs({ agent }: { readonly agent: Agent }) {
+	const { now, acts } = useStill();
+	// In one word while it stays: most agents reach no other sector, and none of them renders for the grid's changes.
+	const far = useNow(now, ({ data }) => {
+		if (data.sectors.length < 2) return "[]";
+		const found = data.agents
+			.filter((other) => other.sector !== agent.sector && joined({ ...data } as never, agent.id, other.id))
+			.map(
+				(other): Stub => ({
+					id: other.id,
+					name: other.name,
+					sector: other.sector,
+					at: data.sectors.find((sector) => sector.id === other.sector)?.name ?? "",
+					open: data.tasks.some(
+						({ state, from, to }) =>
+							state === "open" &&
+							((from === agent.id && to === other.id) || (from === other.id && to === agent.id)),
+					),
+				}),
+			);
+		return JSON.stringify(found);
+	});
+	if (far === "[]") return null;
+	const stubs = JSON.parse(far) as Stub[];
 	return (
 		<div className={styles.stubs}>
-			{far.slice(0, 4).map((other) => {
-				const open = data.tasks.some(
-					(task) =>
-						task.state === "open" &&
-						((task.from === agent.id && task.to === other.id) ||
-							(task.from === other.id && task.to === agent.id)),
-				);
-				return (
-					<button
-						className={styles.stub}
-						data-open={open ? "" : undefined}
-						data-kurowire-stub={other.name}
-						key={other.id}
-						onClick={() => acts.show(other.sector, other.id)}
-						onPointerDown={(event) => event.stopPropagation()}
-						title={`Go to ${other.name}`}
-						type="button"
-					>
-						<LinkIcon />
-						{other.name}
-						<span>{data.sectors.find((sector) => sector.id === other.sector)?.name}</span>
-					</button>
-				);
-			})}
-			{far.length > 4 ? <span className={styles.stub}>+{far.length - 4}</span> : null}
+			{stubs.slice(0, 4).map((other) => (
+				<button
+					className={styles.stub}
+					data-open={other.open ? "" : undefined}
+					data-kurowire-stub={other.name}
+					key={other.id}
+					onClick={() => acts.show(other.sector, other.id)}
+					onPointerDown={(event) => event.stopPropagation()}
+					title={`Go to ${other.name}`}
+					type="button"
+				>
+					<LinkIcon />
+					{other.name}
+					<span>{other.at}</span>
+				</button>
+			))}
+			{stubs.length > 4 ? <span className={styles.stub}>+{stubs.length - 4}</span> : null}
 		</div>
 	);
 }
@@ -336,21 +417,3 @@ function Stubs({ agent, kurowire }: { readonly agent: Agent; readonly kurowire: 
 export const StatusDot = ({ tone }: { readonly tone: string }) => (
 	<span aria-hidden="true" className={styles.dot} data-tone={tone} />
 );
-
-/** How long something goes on, by the minute; seconds in its first. */
-export function Elapsed({ since }: { readonly since: number }) {
-	const [now, setNow] = useState(() => Date.now());
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 1_000);
-		return () => clearInterval(timer);
-	}, []);
-	if (since === 0) return null;
-	const seconds = Math.max(0, Math.round((now - since) / 1_000));
-	const words =
-		seconds < 60
-			? `${seconds}s`
-			: seconds < 3_600
-				? `${Math.floor(seconds / 60)}m`
-				: `${Math.floor(seconds / 3_600)}h ${Math.floor((seconds % 3_600) / 60)}m`;
-	return <span className={styles.elapsed}>{words}</span>;
-}

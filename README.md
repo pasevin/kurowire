@@ -51,18 +51,29 @@ on a small model, and a shared note").
 | I | Activity |
 | L, ⌘G, ⇧⌘G | Uplink the selection; make it a cell; dissolve |
 | ⇧T, ⇧1, ⇧2, 0 | Tidy up; fit the sector; fit the selection; 100% |
+| C, ⇧C | Collapse or open what is selected, or every agent |
 | ⇧N | Neon theme on or off |
 | ⌘Z, ⇧⌘Z | Undo, redo |
 
 Every key can be changed in Pi's own settings, and every command is in ⌘K under "Kurowire".
 
+## Collapsed cards
+
+A card you don't need to read can say how its agent does instead: whether it works and on what, as it happens, what it
+answered last, its model, how full its context is and what it cost. The button on a card's head collapses it, **C** every
+card selected, a cell's menu the whole cell. **⇧C**, the button by the zoom, or **Grid settings → Collapse every agent**
+make it how all agents start, those here now and every new one; any card still opens by itself. A double click opens the
+conversation large without opening the card. It is yours alone, kept on your device. Zoomed out, every card shows the same
+in letters that can still be read.
+
 ## In Pi's sidebar
 
-A grid is a folder there. Its chevron opens its notes and agents below it: operators first, then the rest, with a cell's
-or a sector's agents under its name once there are two. The project's own list keeps to its grids and to sessions on no
-grid. A folded grid shows how many agents are on it, and a mark when one works, failed or answered something you haven't
-seen. The rows are Pi's own, menu and all; an agent's menu also has **Show on its grid**. A pinned agent moves to Pinned,
-as anywhere in Pi.
+A grid is a folder there. Its chevron opens its sectors, each with its cells and agents (operators first, in colour), and
+its notes. A press on an agent, a cell or a sector shows it on the grid; an agent's menu has **Open its session**. The
+**+** on a sector's or a cell's line puts a new agent in it, one nobody is in too. The project's own list keeps to its
+grids and to sessions on no grid. A folded grid shows how many agents are on it, and a mark when one works, failed or
+answered something you haven't seen. The rows are Pi's own, menu and all; a pinned agent moves to Pinned, as anywhere in
+Pi, and opens its session there.
 
 ## The neon theme
 
@@ -97,9 +108,10 @@ An agent on a grid is told at each request who it is, where it works and whom it
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
 `engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
+rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.
 
 `npm test` runs everything but the browser; `PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test` runs that too,
-each on a Pi and a repository of its own. Node 26.15.1.
+each on a Pi and a repository of its own. By hand: `test/upgrade.ts` checks that what an older version stored is read, `test/perf.ts`
+measures a large grid. Node 26.15.1.

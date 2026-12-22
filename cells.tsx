@@ -1,21 +1,23 @@
-// The cells: a frame around each one's cards, moving with them. A card dropped in it joins; one dragged out leaves.
+// The cells: a frame around each one's cards, moving with them. A card dropped in it joins; one dragged out leaves. A
+// cell nobody is in keeps a frame of its own, to move about and to put agents in.
 
-import { IconButton, Menu } from "@earendil-works/elanor-react";
-import { MoreHorizIcon } from "@earendil-works/pi-roam/v1/web";
+import { Button, IconButton, Menu } from "@earendil-works/elanor-react";
+import { AddIcon, MoreHorizIcon } from "@earendil-works/pi-roam/v1/web";
 import { useMemo, useState } from "react";
+import { CELL_HEAD, CELL_PAD } from "./board.ts";
 import type { Agent, Cell } from "./contract.ts";
 import { boundsOf, type Placed } from "./geometry.ts";
+import { CellIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { CellItems } from "./menus.tsx";
 import { twiceIn } from "./press.ts";
-import { useBoxes } from "./stores.ts";
+import { useBoxes, useCamera } from "./stores.ts";
 
-/** How far a frame stands off its cards, and its head's height. */
-const PAD = 24;
-const HEAD = 44;
-
-/** Each cell's frame, from where its cards are; `without`: cards that don't count (being dragged out). */
+/**
+ * Each cell's frame, from where its cards are (`without`: cards that don't count, being dragged out); one nobody is in
+ * is among `boxes` itself.
+ */
 export function cellBoxes(
 	cells: readonly Cell[],
 	agents: readonly Agent[],
@@ -25,6 +27,8 @@ export function cellBoxes(
 	const byId = new Map(boxes.map((box) => [box.id, box]));
 	return cells.flatMap((cell) => {
 		const members = agents.filter((agent) => agent.cell === cell.id);
+		const own = byId.get(cell.id);
+		if (members.length === 0) return own === undefined ? [] : [own];
 		// The whole cell on the move takes its frame along.
 		const staying = members.filter((agent) => !without.has(agent.id));
 		const inside = (staying.length === 0 ? members : staying)
@@ -35,10 +39,10 @@ export function cellBoxes(
 		return [
 			{
 				id: cell.id,
-				x: bounds.x - PAD,
-				y: bounds.y - PAD - HEAD,
-				w: bounds.w + PAD * 2,
-				h: bounds.h + PAD * 2 + HEAD,
+				x: bounds.x - CELL_PAD,
+				y: bounds.y - CELL_PAD - CELL_HEAD,
+				w: bounds.w + CELL_PAD * 2,
+				h: bounds.h + CELL_PAD * 2 + CELL_HEAD,
 			},
 		];
 	});
@@ -81,17 +85,20 @@ function Frame({
 	readonly target: boolean;
 	readonly mayEdit: boolean;
 }) {
-	const { acts } = useKurowire();
+	const { acts, camera } = useKurowire();
+	const far = useCamera(camera, (view) => view.far);
 	const [naming, setNaming] = useState(false);
 	return (
 		<div
 			className={styles.cell}
+			data-empty={size === 0 ? "" : undefined}
 			data-hue={cell.hue}
 			data-kurowire-cell={cell.id}
 			data-target={target ? "" : undefined}
 			style={{ transform: `translate(${frame.x}px, ${frame.y}px)`, width: frame.w, height: frame.h }}
 		>
 			<header className={styles.cellHead} onPointerDown={(event) => acts.grab({ kind: "cell", id: cell.id }, event)}>
+				<CellIcon />
 				{naming ? (
 					<input
 						// biome-ignore lint/a11y/noAutofocus: the person asked to rename it.
@@ -146,6 +153,23 @@ function Frame({
 					</div>
 				) : null}
 			</header>
+			{size === 0 && !far ? (
+				<div className={styles.nobody}>
+					<span>{mayEdit ? "Drop an agent here, or" : "Nobody is in it"}</span>
+					{mayEdit ? (
+						<Button
+							data-kurowire-spawn-in={cell.name}
+							data-kurowire-solid=""
+							density="compact"
+							hierarchy="secondary"
+							iconStart={<AddIcon />}
+							onClick={() => acts.open({ kind: "agent", cell: cell.id })}
+						>
+							Spawn one
+						</Button>
+					) : null}
+				</div>
+			) : null}
 		</div>
 	);
 }

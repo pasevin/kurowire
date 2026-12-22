@@ -15,8 +15,6 @@ const LONG = Array.from(
 	(_, n) =>
 		`## Step ${n + 1}\n\nRead \`src/part-${n}.ts\` and **changed** how it counts. See the list:\n\n- one thing\n- another\n\n\`\`\`ts\nexport const part${n} = (value: number) => value * ${n};\n\`\`\`\n`,
 ).join("\n");
-if (collapsed !== undefined)
-	await h.js(`localStorage.setItem("ghost.kurowire.collapsed", JSON.stringify({ all: true, but: [] }))`);
 const across = Math.ceil(Math.sqrt(N * 1.4));
 const ids = [];
 for (let n = 0; n < N; n++)
@@ -32,6 +30,10 @@ await Promise.all(
 	),
 );
 await h.nap(9_000);
+if (collapsed !== undefined) {
+	await h.gridKey("c", { shift: true });
+	await h.see(`document.querySelectorAll("[data-collapsed]").length === ${N}`);
+}
 
 const metrics = async () => {
 	const { metrics: all } = (await h.page.browser.call("Performance.getMetrics", {})) as {
@@ -54,7 +56,7 @@ const measured = async (name: string, act: () => Promise<void>) => {
 	const before = await metrics();
 	await h.js("window.frames.length = 0");
 	await act();
-	await h.nap(250);
+	await h.nap(2_000);
 	const after = await metrics();
 	const frames = (await h.js<number[]>("window.frames")).sort((a, b) => a - b);
 	const spent = (key: string) => Math.round((after[key]! - before[key]!) * 1_000);
@@ -64,6 +66,16 @@ const measured = async (name: string, act: () => Promise<void>) => {
 	);
 };
 
+await h.gridKey("!", { shift: true });
+await h.nap(1_500);
+await measured("zoom, far all along", async () => {
+	for (let n = 0; n < 40; n++) await wheel({ deltaY: n % 20 < 10 ? 3 : -3, modifiers: 2 });
+});
+await h.gridKey("0");
+await h.nap(1_500);
+await measured("zoom, near all along", async () => {
+	for (let n = 0; n < 40; n++) await wheel({ deltaY: n % 20 < 10 ? 3 : -3, modifiers: 2 });
+});
 await h.gridKey("!", { shift: true });
 await h.nap(1_500);
 await measured("zoom in, far to near", async () => {

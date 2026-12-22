@@ -12,6 +12,7 @@ import {
 	CELL_PAD,
 	checkName,
 	deskOf,
+	EMPTY_CELL,
 	emptied,
 	emptyBoard,
 	freeName,
@@ -166,6 +167,14 @@ describe("a cell nobody is in", () => {
 		const none = emptied(linkedTo, without(linkedTo, [id("Ann"), id("Bob")]));
 		assert.deepEqual(none.cells, [{ ...cell, x: 600 - CELL_PAD, y: 200 - CELL_PAD - CELL_HEAD }]);
 		assert.equal(none.links.length, 1);
+	});
+	it("stands clear of who was only taken out of it", () => {
+		const out = { ...full, agents: full.agents.map((each) => ({ ...each, cell: null })) };
+		const [left] = emptied(full, out).cells;
+		assert.ok(
+			!out.agents.some((each) => overlapping(each, { ...EMPTY_CELL, x: left!.x, y: left!.y })),
+			JSON.stringify(left),
+		);
 	});
 	it("takes a new agent in its frame, the next one beside it", () => {
 		const none = { ...full, agents: [], cells: [{ ...cell, x: 1_000, y: 100 }] };

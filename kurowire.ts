@@ -2,8 +2,9 @@
 // value the same while the grid is, so a card renders for its own changes alone.
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import type { Access } from "@earendil-works/pi-roam/v1/web";
-import { createContext, type PointerEvent, useContext } from "react";
+import { createContext, type PointerEvent, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import type {
 	Agent,
 	Cell,
@@ -18,7 +19,8 @@ import type {
 	Traffic,
 } from "./contract.ts";
 import type { Point, Side } from "./geometry.ts";
-import type { BoxStore, CameraStore, LiveStore, StatusStore } from "./stores.ts";
+import type { Turns } from "./glimpses.ts";
+import type { BoxStore, CameraStore, GlimpseStore, LiveStore, NowStore, StatusStore } from "./stores.ts";
 
 export type Edit = Access<typeof GridKind.contract, "edit">;
 export type Read = Access<typeof GridKind.contract, "read">;
@@ -42,6 +44,8 @@ export type Dialog =
 			readonly at?: Point;
 			readonly linkTo?: string;
 			readonly role?: string;
+			/** The cell it joins. */
+			readonly cell?: string;
 	  }
 	| { readonly kind: "note"; readonly at?: Point; readonly linkTo?: string }
 	| { readonly kind: "sector" }
@@ -84,6 +88,12 @@ export type Acts = {
 		done?: string,
 	) => Promise<boolean>;
 	readonly say: (text: string, undo?: () => void) => void;
+	/** Collapses cards to how their agents do, or opens them again. */
+	readonly collapse: (ids: readonly string[], collapsed: boolean) => void;
+	/** The same for every agent, new ones too. */
+	readonly collapseAll: (collapsed: boolean) => void;
+	/** Makes an empty cell, at `at` when given. */
+	readonly newCell: (at?: Point) => void;
 	/** Puts the caret in agent `id`'s composer. */
 	readonly write: (id: string) => void;
 	/** Reads the sectors' git state again. */
@@ -107,6 +117,22 @@ export type Kurowire = {
 	readonly live: LiveStore;
 };
 
+/** What stays the same while the grid is used: a card reads this and its own part of `now`, and renders for that alone. */
+export type Still = Pick<Kurowire, "workspace" | "mayEdit" | "acts" | "boxes" | "camera" | "statuses" | "live"> & {
+	readonly now: NowStore<{ readonly data: Data; readonly selected: ReadonlySet<string> }>;
+	readonly glimpses: GlimpseStore;
+	readonly turns: Turns;
+	/** The models offered here, for their names and how much they hold. */
+	readonly models: readonly ProviderRows[] | undefined;
+};
+export const StillContext = createContext<Still | undefined>(undefined);
+
+export function useStill(): Still {
+	const still = useContext(StillContext);
+	if (still === undefined) throw new Error("kurowire: outside a grid");
+	return still;
+}
+
 export const KurowireContext = createContext<Kurowire | undefined>(undefined);
 
 export function useKurowire(): Kurowire {
@@ -115,11 +141,35 @@ export function useKurowire(): Kurowire {
 	return kurowire;
 }
 
+export type Doing = {
+	readonly tone: "working" | "waiting" | "needs" | "failed" | "answered" | "idle";
+	readonly words: string;
+};
+
+/** What agent `id` does now, for its card: rendered again only when that changes. */
+export function useDoing(id: string): Doing {
+	const { now, statuses } = useStill();
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			const stops = [now.subscribe(listener), statuses.subscribe(listener)];
+			return () => {
+				for (const stop of stops) stop();
+			};
+		},
+		[now, statuses],
+	);
+	const said = useSyncExternalStore(subscribe, () => {
+		const { tone, words } = doing({ data: now.value.data, statuses }, id);
+		return `${tone} ${words}`;
+	});
+	return useMemo(() => {
+		const at = said.indexOf(" ");
+		return { tone: said.slice(0, at) as Doing["tone"], words: said.slice(at + 1) };
+	}, [said]);
+}
+
 /** What an agent does now, in a word or two: its session's state, and what it waits for. */
-export function doing(
-	kurowire: Pick<Kurowire, "data" | "statuses">,
-	id: string,
-): { readonly tone: "working" | "waiting" | "needs" | "failed" | "answered" | "idle"; readonly words: string } {
+export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string): Doing {
 	const status = kurowire.statuses.of(id);
 	const open = kurowire.data.tasks.filter((task) => task.state === "open");
 	const nameOf = (session: string) => kurowire.data.agents.find((agent) => agent.id === session)?.name ?? "an agent";

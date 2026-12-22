@@ -19,9 +19,11 @@ import {
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { type PointerEvent, type ReactElement, type ReactNode, useRef } from "react";
+import { useAllCollapsed } from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
 import type { Role } from "./contract.ts";
 import { boundsOf, centreOf } from "./geometry.ts";
+import { CollapseIcon, ExpandIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { doing, type Tool, useKurowire } from "./kurowire.ts";
 import { setNeon, useNeon } from "./look.ts";
@@ -73,6 +75,7 @@ export function Dock({
 }) {
 	const { acts, mayEdit } = useKurowire();
 	const neon = useNeon();
+	const collapsed = useAllCollapsed();
 	const press = (name: Tool, label: string, glyph: ReactNode) => (
 		<Hint label={label} of={name}>
 			<IconButton
@@ -185,6 +188,14 @@ export function Dock({
 									</Menu.Item>
 									<Menu.Item icon={<MonitoringIcon />} onClick={() => acts.open({ kind: "daemons" })}>
 										Daemons{daemons === 0 ? "" : ` (${daemons} on)`}…
+									</Menu.Item>
+									<Menu.Item
+										data-kurowire-collapse-all=""
+										endAdornment={<Keys of="collapseAll" />}
+										icon={collapsed ? <ExpandIcon /> : <CollapseIcon />}
+										onClick={() => acts.collapseAll(!collapsed)}
+									>
+										{collapsed ? "Open every agent" : "Collapse every agent"}
 									</Menu.Item>
 									<Menu.Item
 										data-kurowire-neon-toggle=""
@@ -368,7 +379,8 @@ export function SectorBar() {
 
 /** Bottom right: the zoom, and a map of the sector that moves the view. */
 export function ZoomControls({ onFit, onTidy }: { readonly onFit: () => void; readonly onTidy: () => void }) {
-	const { camera, mayEdit } = useKurowire();
+	const { acts, camera, mayEdit } = useKurowire();
+	const collapsed = useAllCollapsed();
 	const percent = useCamera(camera, ({ value }) => Math.round(value.zoom * 100));
 	return (
 		<div className={styles.zoom} data-kurowire-solid="">
@@ -381,6 +393,16 @@ export function ZoomControls({ onFit, onTidy }: { readonly onFit: () => void; re
 						</IconButton>
 					</Hint>
 				) : null}
+				<Hint label={collapsed ? "Open every agent" : "Collapse every agent"} of="collapseAll">
+					<IconButton
+						aria-label="Collapse every agent"
+						aria-pressed={collapsed}
+						data-kurowire-all=""
+						onClick={() => acts.collapseAll(!collapsed)}
+					>
+						{collapsed ? <ExpandIcon /> : <CollapseIcon />}
+					</IconButton>
+				</Hint>
 				<Hint label="Zoom out" of="zoomOut">
 					<button
 						aria-label="Zoom out"

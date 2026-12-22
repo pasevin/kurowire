@@ -2,6 +2,8 @@
 // tests: PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP } from "@earendil-works/pi-roam/v1/testing";
 import { card, type Desk, desk, dialog, type Hands, item, noErrors, settled, text } from "./hands.ts";
 import { assign, call, run, type World } from "./kit.ts";
@@ -702,6 +704,222 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		it("wrote no error to the page", () => noErrors(h));
 	});
 
+	describe("a card collapsed", () => {
+		const collapsed = (name: string) => `${card(name)}[data-collapsed]`;
+		const ends = (name: string, words: string) =>
+			h.see(
+				`document.querySelector(${JSON.stringify(`${card(name)} [data-kurowire-glance]`)})?.textContent.includes(${JSON.stringify(words)})`,
+			);
+		const sizeOf = (name: string) =>
+			h.js<{ w: number; h: number }>(
+				`(() => { const { offsetWidth: w, offsetHeight: h } = document.querySelector(${JSON.stringify(card(name))}); return { w, h }; })()`,
+			);
+		const tell = (id: SessionId, words = "Go") =>
+			w.asServer(async (root) =>
+				(await root.get(SessionControl, { session: id })).send(
+					{
+						text: words,
+						author: { kind: "person", person: w.owner.person, name: "Ghost" },
+						requestId: `${Math.random()}`,
+					},
+					root,
+				),
+			);
+		let ann: SessionId;
+		before(async () => {
+			d = await desk();
+			({ h, w } = d);
+			ann = await w.add("Ann", ["## Result\n\nAdded **14 tests**, see `date.ts`.", "Second answer."], {
+				x: 0,
+				y: 0,
+			});
+			await w.add("Bob", [call("bash", { command: "sleep 4 && echo built" }), "Built it."], { x: 520, y: 0 });
+			await w.add("Cy", [], { x: 1_040, y: 0, brief: "Reads the web." });
+			await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "Friday.", x: 1_560, y: 0 }, ctx));
+			await h.there(card("Plan"));
+			await calm();
+		});
+		after(() => d?.close());
+
+		it("shrinks by the button on its head to what its agent said last, and opens again as it was", async () => {
+			await tell(ann);
+			await h.see(`document.querySelector(${JSON.stringify(card("Ann"))}).textContent.includes("14 tests")`);
+			await h.gridKey("0");
+			await h.nap(300);
+			await h.gridKey("!", { shift: true });
+			await h.nap(600);
+			await h.click(`${card("Ann")} [data-kurowire-collapse]`);
+			await h.there(collapsed("Ann"));
+			await ends("Ann", "Result · Added 14 tests, see date.ts.");
+			assert.deepEqual(await sizeOf("Ann"), { w: 320, h: 160 });
+			assert.equal(await h.count(`${card("Ann")} [data-composer-field]`), 0, "its conversation is still there");
+			assert.equal(await h.count("[data-collapsed]"), 1);
+			await h.click(`${card("Ann")} [data-kurowire-collapse]`);
+			await h.gone(collapsed("Ann"));
+			assert.deepEqual(await sizeOf("Ann"), { w: 420, h: 520 });
+			await h.there(composer("Ann"));
+		});
+		it("does so to all that is selected by C, a note too, and back", async () => {
+			await h.gridKey("a", { meta: true });
+			await h.gridKey("c");
+			await h.see(`document.querySelectorAll("[data-kurowire-card][data-collapsed]").length === 4`);
+			await h.shot("collapsed");
+			await h.gridKey("c");
+			await h.see(`document.querySelectorAll("[data-kurowire-card][data-collapsed]").length === 0`);
+			// Their conversations come one after the other, and none takes the keys as it does.
+			await h.see(`document.querySelectorAll("[data-kurowire-card] [data-composer-field]").length === 3`);
+			await h.nap(400);
+			assert.equal(await h.js(`document.activeElement === document.querySelector("[data-kurowire-stage]")`), true);
+			await calm();
+		});
+		it("says what its agent does while it works, and then what came of it", async () => {
+			await h.click(head("Bob"));
+			await h.gridKey("c");
+			await h.there(collapsed("Bob"));
+			await tell((await w.agent("Bob")).id);
+			await h.there(`${collapsed("Bob")}[data-tone="working"]`);
+			await ends("Bob", "$ sleep 4 && echo built");
+			await h.see(`/Working\\s*\\d+s/.test(document.querySelector(${JSON.stringify(card("Bob"))}).textContent)`);
+			await h.shot("collapsed-working");
+			await ends("Bob", "Built it.");
+			await h.there(`${collapsed("Bob")}:not([data-tone="working"])`);
+			await h.see(
+				`/\\d%/.test(document.querySelector(${JSON.stringify(`${card("Bob")} [data-kurowire-meters]`)}).textContent)`,
+			);
+		});
+		it("moves without forgetting the size it opens at, and is put back by undo", async () => {
+			const at = await h.at(head("Bob"));
+			await h.drag(at, [{ x: at.x + 40, y: at.y + 160 }]);
+			await settled(w, "agents", (all) => all.some((each) => each.name === "Bob" && each.y > 100));
+			const bob = await w.agent("Bob");
+			assert.deepEqual([bob.w, bob.h], [420, 520]);
+			await h.gridKey("z", { meta: true });
+			await settled(w, "agents", (all) => all.some((each) => each.name === "Bob" && each.y === 0));
+			assert.equal(await h.count(collapsed("Bob")), 1);
+		});
+		it("opens large by a double click, and to be written to by Enter", async () => {
+			await h.twice(`${card("Bob")} [data-kurowire-glance]`);
+			await h.there("[data-kurowire-large]");
+			await h.key("Escape");
+			await h.gridKey("Escape");
+			await h.gone("[data-kurowire-large]");
+			await h.click(head("Bob"));
+			await h.gridKey("Enter");
+			await h.there("[data-kurowire-large] [data-composer-field]");
+			await h.gridKey("Escape");
+			await h.gone("[data-kurowire-large]");
+			await h.click(`${card("Bob")} [data-kurowire-collapse]`);
+			await h.gone(collapsed("Bob"));
+		});
+		it("is how every agent starts once one says so, new ones too, and stays so over a reload", async () => {
+			await calm();
+			await h.click("[data-kurowire-all]");
+			await h.see(`document.querySelectorAll('[data-kind="agent"][data-collapsed]').length === 3`);
+			assert.equal(await h.count('[data-kind="pin"][data-collapsed]'), 0);
+			await w.add("Dot", ["Hi."], { x: 0, y: 700 });
+			await h.there(collapsed("Dot"));
+			// One opened by itself stays open.
+			await h.click(`${card("Cy")} [data-kurowire-collapse]`);
+			await h.gone(collapsed("Cy"));
+			await h.page.browser.reload();
+			await h.there(collapsed("Ann"));
+			await h.there(collapsed("Dot"));
+			assert.equal(await h.count(collapsed("Cy")), 0);
+			await ends("Ann", "14 tests");
+			await h.shot("collapsed-all");
+		});
+		it("is set in the grid's settings too", async () => {
+			await calm();
+			await h.click("[data-kurowire-more]");
+			await h.choose("Grid settings");
+			await h.click(`${dialog("settings")} [data-kurowire-toggle="collapsed"] [role="switch"]`);
+			await h.see(`document.querySelectorAll('[data-kind="agent"][data-collapsed]').length === 0`);
+			await h.key("Escape");
+			await h.gone(dialog("settings"));
+		});
+		it("offers to tidy up when opened cards lie over each other", async () => {
+			await calm();
+			await h.gridKey("c", { shift: true });
+			await h.see(`document.querySelectorAll('[data-kind="agent"][data-collapsed]').length === 4`);
+			await h.gridKey("t", { shift: true });
+			await h.nap(700);
+			await h.gridKey("c", { shift: true });
+			await h.there(text("[data-kurowire-toast]", "Cards lie over each other"));
+			await h.click(text("[data-kurowire-toast] button", "Tidy up"));
+			await h.nap(800);
+			const agents = await w.agents();
+			for (const a of agents)
+				for (const b of agents)
+					assert.ok(a.id === b.id || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
+	describe("a cell nobody is in", () => {
+		const cells = "[data-kurowire-cell]";
+		before(async () => {
+			d = await desk();
+			({ h, w } = d);
+			await crew("Ann", "Bob");
+			await h.gridKey("0");
+			await calm();
+		});
+		after(() => d?.close());
+
+		it("is made by a right click on the bare grid, where it was pressed", async () => {
+			const at = await bare();
+			await h.point(at, 1, {}, "right");
+			await h.choose("New cell");
+			await h.there(`${cells}[data-empty]`);
+			const box = await h.js<{ x: number; y: number }>(
+				`(() => { const { left: x, top: y } = document.querySelector("${cells}").getBoundingClientRect(); return { x, y }; })()`,
+			);
+			assert.ok(Math.hypot(box.x - at.x, box.y - at.y) < 30, JSON.stringify({ box, at }));
+			await h.shot("cell-empty");
+		});
+		it("moves by its head, and is put back by undo", async () => {
+			const [before] = await settled(w, "cells", (all) => all.length === 1);
+			const at = await h.at(`${cells} header`);
+			await h.drag(at, [{ x: at.x + 80, y: at.y - 30 }]);
+			await settled(w, "cells", ([one]) => one!.x > before!.x + 40);
+			await h.gridKey("z", { meta: true });
+			await settled(w, "cells", ([one]) => one!.x === before!.x);
+		});
+		it("takes an agent dropped in it, and stays when that one is taken out", async () => {
+			const from = await h.at(head("Bob"));
+			const to = await h.at(cells);
+			await h.drag(from, [{ x: from.x + 20, y: from.y + 20 }, to], { hold: 80 });
+			await settled(w, "agents", (all) => all.some((each) => each.name === "Bob" && each.cell !== null));
+			await h.see(`document.querySelector("${cells}[data-empty]") === null`);
+			await calm();
+			await h.menuOn(head("Bob"));
+			await h.choose("Take out of its cell");
+			await h.there(`${cells}[data-empty]`);
+			assert.equal((await settled(w, "cells", () => true)).length, 1);
+		});
+		it("spawns one in it by its button", async () => {
+			await calm();
+			await h.click("[data-kurowire-spawn-in]");
+			await h.there(dialog("agent"));
+			await h.fill(field("name"), "Cy");
+			await h.click(submit("agent"));
+			await h.gone(dialog("agent"));
+			await settled(w, "agents", (all) => all.some((each) => each.name === "Cy" && each.cell !== null));
+			await w.as(async ({ edit }, ctx) => edit.remove({ ids: [(await w.agent("Cy")).id], archive: true }, ctx));
+			await h.there(`${cells}[data-empty]`);
+		});
+		it("goes when it is dissolved, and comes back by undo", async () => {
+			await calm();
+			await h.menuOn(`${cells} header`);
+			await h.choose("Dissolve the cell");
+			await settled(w, "cells", (all) => all.length === 0);
+			await h.gridKey("z", { meta: true });
+			await settled(w, "cells", (all) => all.length === 1);
+			await h.there(`${cells}[data-empty]`);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
 	describe("who may only look", () => {
 		before(async () => {
 			d = await desk({ looksOnly: true });
@@ -724,6 +942,12 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.drag(at, [{ x: at.x + 90, y: at.y + 60 }]);
 			assert.equal((await w.agent("Ann")).x, 0);
 			await h.shot("looks-only");
+		});
+		it("collapses a card for itself alone", async () => {
+			await h.click(`${card("Ann")} [data-kurowire-collapse]`);
+			await h.there(`${card("Ann")}[data-collapsed]`);
+			await h.gridKey("c");
+			await h.gone(`${card("Ann")}[data-collapsed]`);
 		});
 		it("moves about, and opens an agent large", async () => {
 			await h.gridKey("!", { shift: true });

@@ -253,7 +253,7 @@ export function withoutCells(board: Board, ids: readonly string[]): Board {
 
 const membersOf = (board: Board, cell: string) => board.agents.filter((agent) => agent.cell === cell);
 
-/** `after`, a change of `before`, with each cell it emptied standing where its last members did. */
+/** `after`, a change of `before`, with each cell it emptied standing where its last members did, or clear of them. */
 export function emptied(before: Board, after: Board): Board {
 	if (before === after || after.cells.length === 0 || before.agents === after.agents) return after;
 	let changed = false;
@@ -262,11 +262,19 @@ export function emptied(before: Board, after: Board): Board {
 		const were = membersOf(before, cell.id);
 		if (were.length === 0) return cell;
 		changed = true;
-		return {
-			...cell,
+		const spot = {
+			...EMPTY_CELL,
 			x: Math.min(...were.map((agent) => agent.x)) - CELL_PAD,
 			y: Math.min(...were.map((agent) => agent.y)) - CELL_PAD - CELL_HEAD,
 		};
+		// Only taken out of it, they are there still: its frame would lie under them.
+		const { x, y } = boxesOn(after, cell.sector).some((box) => overlaps(box, spot, 0))
+			? freeSpot(after, cell.sector, EMPTY_CELL, {
+					...were.reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a)),
+					y: spot.y,
+				})
+			: spot;
+		return { ...cell, x, y };
 	});
 	return changed ? { ...after, cells } : after;
 }

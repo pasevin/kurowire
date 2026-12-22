@@ -2,10 +2,10 @@
 // and the agent a person asked to be shown. A grid's row (its icon, its end) and the folder below it are drawn in
 // different places of Pi's sidebar, so they meet here.
 
-import type { SessionId, ThingId } from "@earendil-works/pi-roam/v1";
+import type { ThingId } from "@earendil-works/pi-roam/v1";
 import type { RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
-import type { Agent, Cell, Hue, Sector } from "./contract.ts";
+import type { Agent, Cell, Sector } from "./contract.ts";
 
 export type GridRow = Extract<RailRow, { readonly kind: "thing" }>;
 
@@ -15,11 +15,25 @@ export type Place = { readonly key: number; readonly item: HTMLElement; readonly
 /** What a grid's row says of its folder. */
 export type Facts = {
 	readonly agents: ReadonlySet<string>;
+	/** Its notes, and the card each has. */
+	readonly pins: ReadonlyMap<string, string>;
 	/** What of the tree's own rows the folder lists in their place. */
 	readonly listed: ReadonlySet<string>;
 	/** What most needs a look among its agents. */
 	readonly status: SessionStatus;
 };
+
+/** What the sidebar asks a grid for: a card or a cell shown, a sector, or a new agent or note there. */
+export type Ask = {
+	readonly grid: ThingId;
+	readonly at: number;
+	readonly card?: string;
+	readonly sector?: string;
+	readonly cell?: string;
+	readonly add?: "agent" | "note";
+};
+/** How long an ask stands while its grid is opened. */
+const ASKED_FOR = 10_000;
 
 /** What asks for a look first. */
 const URGENCY: readonly SessionStatus[] = ["failed", "working", "unread", "idle"];
@@ -45,8 +59,10 @@ class Folders {
 	listed: readonly string[] = [];
 	/** The places with a grid that is only remembered: one that never comes is forgotten (`forget`). */
 	awaited: readonly string[] = [];
-	/** The agent to show on a grid, until that grid did. */
-	asked: { readonly grid: ThingId; readonly agent: SessionId } | undefined;
+	/** What a person asked a grid for from the sidebar, until that grid did it. */
+	asked: Ask | undefined;
+	/** The grid on the page and the cards selected on it. */
+	chosen: { readonly grid: string; readonly ids: ReadonlySet<string> } | undefined;
 
 	constructor() {
 		this.#told();
@@ -61,10 +77,12 @@ class Folders {
 	put(item: HTMLElement, row: GridRow): () => void {
 		this.#places.set(item, { key: this.#places.get(item)?.key ?? ++this.#keys, item, row });
 		this.#placed();
+		item.setAttribute("data-kurowire-holds", "");
 		const list = item.closest("[data-coding-level]");
 		return () => {
 			this.#places.delete(item);
 			this.#placed();
+			item.removeAttribute("data-kurowire-holds");
 			// The list is still there once the page is drawn, without the row: the grid is gone, not its place folded.
 			queueMicrotask(() => {
 				if (list?.isConnected !== true || this.places.some((each) => each.row.thing === row.thing)) return;
@@ -98,13 +116,30 @@ class Folders {
 		this.#told();
 	}
 
-	/** The grid agent `session` is on, by the rows the sidebar shows. */
-	gridOf(session: string): GridRow | undefined {
-		return this.places.find(({ row }) => this.#facts.get(row.thing)?.agents.has(session))?.row;
+	/** The grid that shows session or note `id`, by the rows the sidebar shows, and its card there. */
+	cardOf(id: string): { readonly grid: GridRow; readonly card: string } | undefined {
+		for (const { row } of this.places) {
+			const facts = this.#facts.get(row.thing);
+			const card = facts?.agents.has(id) === true ? id : facts?.pins.get(id);
+			if (card !== undefined) return { grid: row, card };
+		}
+		return undefined;
 	}
 
-	ask(asked: Folders["asked"]): void {
-		this.asked = asked;
+	/** Asks a grid for something: at once where it is on the page, else as soon as it is. */
+	ask(asked: Omit<Ask, "at"> | undefined): void {
+		this.asked = asked === undefined ? undefined : { ...asked, at: Date.now() };
+		this.#tell();
+	}
+
+	/** What grid `grid` is asked for; nothing once the person has long gone on to something else. */
+	askedOf(grid: string): Ask | undefined {
+		const { asked } = this;
+		return asked?.grid === grid && Date.now() - asked.at < ASKED_FOR ? asked : undefined;
+	}
+
+	choose(chosen: Folders["chosen"]): void {
+		this.chosen = chosen;
 		this.#tell();
 	}
 
@@ -146,44 +181,30 @@ function remembered(): [string, Kept][] {
 
 export const folders = new Folders();
 
-export type Group = {
-	readonly key: string;
-	readonly kind: "cell" | "sector";
-	readonly name: string;
-	readonly hue: Hue;
+/** A cell with who is in it, or a sector with its cells and who is in none of them. */
+export type CellGroup = { readonly cell: Cell; readonly agents: readonly Agent[] };
+export type SectorGroup = {
+	readonly sector: Sector;
+	readonly cells: readonly CellGroup[];
 	readonly agents: readonly Agent[];
 };
 
 /**
- * How a folder lists `agents`: the operators first, each otherwise where it was put on the grid; those of one cell, or
- * of one sector beside the project's own, under its name. One alone in its cell or sector stands with the others: a
- * heading over a single row only makes the list longer.
+ * How a folder lists a grid: every sector, in it every cell, and those in none; each with its operators first, the
+ * others as they came. One nobody is in stands there too: an agent can be put in it from its line.
  */
 export function arranged(
 	agents: readonly Agent[],
 	cells: readonly Cell[],
 	sectors: readonly Sector[],
-): { readonly loose: readonly Agent[]; readonly groups: readonly Group[] } {
+): readonly SectorGroup[] {
 	const ordered = [...agents].sort((a, b) => Number(b.operator) - Number(a.operator));
-	const taken = new Set<string>();
-	const groups: Group[] = [];
-	const gather = (kind: Group["kind"], { id, name, hue }: Cell | Sector, mine: readonly Agent[]) => {
-		if (mine.length < 2) return;
-		for (const agent of mine) taken.add(agent.id);
-		groups.push({ key: `${kind} ${id}`, kind, name, hue, agents: mine });
-	};
-	for (const cell of cells)
-		gather(
-			"cell",
-			cell,
-			ordered.filter((agent) => agent.cell === cell.id),
-		);
-	for (const sector of sectors)
-		if (sector.kind !== "core")
-			gather(
-				"sector",
-				sector,
-				ordered.filter((agent) => agent.sector === sector.id && !taken.has(agent.id)),
-			);
-	return { loose: ordered.filter((agent) => !taken.has(agent.id)), groups };
+	return sectors.map((sector) => {
+		const mine = cells.filter((cell) => cell.sector === sector.id);
+		return {
+			sector,
+			cells: mine.map((cell) => ({ cell, agents: ordered.filter((agent) => agent.cell === cell.id) })),
+			agents: ordered.filter((agent) => agent.sector === sector.id && !mine.some((cell) => cell.id === agent.cell)),
+		};
+	});
 }

@@ -4,6 +4,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { type Box, type Camera, clampZoom, type Insets, type Placed, type Point, zoomedTo } from "./geometry.ts";
+import type { Glimpse } from "./glimpses.ts";
 
 /** Listeners to a value that changes as a whole. */
 class Signal {
@@ -19,26 +20,42 @@ class Signal {
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Below this zoom a card's text can't be read: it says who it is in large instead. */
+export const FAR = 0.5;
+/** How long the view stands still before it rests. */
+const REST = 130;
+
 /** The camera of the sector shown, kept per grid and sector on this device. */
 export class CameraStore extends Signal {
 	value: Camera = { x: 0, y: 0, zoom: 1 };
 	size = { width: 0, height: 0 };
+	/** Whether it is too far away for a card's text: decided once the view rests, so a zoom swaps nothing under way. */
+	far = false;
+	moving = false;
 	#key = "";
 	#frame = 0;
 	#saving: ReturnType<typeof setTimeout> | undefined;
+	#rest: ReturnType<typeof setTimeout> | undefined;
 
 	/** Shows `key`'s camera as it was left; whether there was one. */
 	open(key: string): boolean {
 		this.#key = key;
 		cancelAnimationFrame(this.#frame);
 		const kept = stored(key);
-		if (kept !== undefined) this.#put(kept);
+		if (kept !== undefined) this.jump(kept);
 		return kept !== undefined;
 	}
 
 	set(next: Camera): void {
 		cancelAnimationFrame(this.#frame);
 		this.#put(next);
+	}
+
+	/** Is there at once, at rest: a view opened, not one moved. */
+	jump(to: Camera): void {
+		this.set(to);
+		clearTimeout(this.#rest);
+		this.#settle();
 	}
 
 	panBy(dx: number, dy: number): void {
@@ -95,10 +112,22 @@ export class CameraStore extends Signal {
 	stop(): void {
 		cancelAnimationFrame(this.#frame);
 		clearTimeout(this.#saving);
+		clearTimeout(this.#rest);
+	}
+
+	#settle(): void {
+		this.moving = false;
+		const far = this.value.zoom < FAR;
+		if (far === this.far) return;
+		this.far = far;
+		this.tell();
 	}
 
 	#put(next: Camera): void {
 		this.value = next;
+		this.moving = true;
+		clearTimeout(this.#rest);
+		this.#rest = setTimeout(() => this.#settle(), REST);
 		this.tell();
 		clearTimeout(this.#saving);
 		const key = this.#key;
@@ -271,35 +300,132 @@ export function useStatus(store: StatusStore, id: string): Status {
 }
 export const useStatuses = (store: StatusStore) => useSyncExternalStore(store.subscribe, () => store.version);
 
-/** The most conversations kept live at once, those in view aside: one scrolled back to is there at once. */
-const LIVE_MAX = 10;
+/** What each agent followed in a glance does and said, told to its own card alone. */
+export class GlimpseStore extends Signal {
+	readonly #glimpses = new Map<string, Glimpse>();
 
-/** Which cards draw their conversation: those in view, and the last few that were. */
-export class LiveStore extends Signal {
-	readonly #inView = new Set<string>();
-	#recent: string[] = [];
-	#live: ReadonlySet<string> = new Set();
-
-	show(id: string, inView: boolean): void {
-		if (inView) {
-			this.#inView.add(id);
-			this.#recent = [id, ...this.#recent.filter((each) => each !== id)];
-		} else this.#inView.delete(id);
-		const kept = this.#recent.filter((each) => this.#inView.has(each));
-		const rest = this.#recent.filter((each) => !this.#inView.has(each)).slice(0, LIVE_MAX);
-		this.#recent = [...kept, ...rest];
-		const next = new Set(this.#recent);
-		if (next.size === this.#live.size && [...next].every((each) => this.#live.has(each))) return;
-		this.#live = next;
+	of(id: string): Glimpse | undefined {
+		return this.#glimpses.get(id);
+	}
+	set(id: string, next: Glimpse): void {
+		const before = this.#glimpses.get(id);
+		if (
+			before !== undefined &&
+			before.now === next.now &&
+			before.said === next.said &&
+			before.tokens === next.tokens &&
+			before.cost === next.cost
+		)
+			return;
+		this.#glimpses.set(id, next);
 		this.tell();
 	}
-
-	has(id: string): boolean {
-		return this.#live.has(id);
+	/** Nobody follows agent `id` any more: what it did right then says nothing now. */
+	settle(id: string): void {
+		const before = this.#glimpses.get(id);
+		if (before !== undefined && before.now !== "") this.set(id, { ...before, now: "" });
 	}
 }
 
-export const useIsLive = (store: LiveStore, id: string) => useSyncExternalStore(store.subscribe, () => store.has(id));
+/** The grid's data and what is selected, for what draws a part of it: each hears only of its own part. */
+export class NowStore<T> extends Signal {
+	value: T;
+	constructor(value: T) {
+		super();
+		this.value = value;
+	}
+	set(next: T): void {
+		this.value = next;
+		this.tell();
+	}
+}
+
+/** What `pick` takes of `store`: a value that is the same (`Object.is`) while nothing of it changed. */
+export const useNow = <T, P>(store: NowStore<T>, pick: (value: T) => P): P =>
+	useSyncExternalStore(store.subscribe, () => pick(store.value));
+
+/** The most conversations kept loaded that show nothing now: one gone back to is there at once. */
+const KEPT_MAX = 10;
+
+/** How a card's conversation stands: not loaded, loaded but covered, or shown. */
+export type Live = "none" | "kept" | "shown";
+
+/**
+ * Which cards draw their conversation: those whose conversation can be read now, and the last few that could. Each
+ * comes in by itself, one a frame, and never while the person moves the view: drawing one makes the browser work out
+ * the styles of all that is drawn, so many at once would hold the page up.
+ */
+export class LiveStore extends Signal {
+	readonly #wanted = new Set<string>();
+	/** What is loaded, the one shown last first. */
+	#loaded: readonly string[] = [];
+	#shown: ReadonlySet<string> = new Set();
+	#frame = 0;
+	readonly #busy: () => boolean;
+
+	/** `busy`: whether the view moves now. */
+	constructor(busy: () => boolean) {
+		super();
+		this.#busy = busy;
+	}
+
+	/** Card `id`'s conversation can be read from here, or not. */
+	want(id: string, wanted: boolean): void {
+		if (wanted) this.#wanted.add(id);
+		else {
+			this.#wanted.delete(id);
+			if (this.#shown.has(id)) {
+				this.#shown = new Set([...this.#shown].filter((each) => each !== id));
+				this.tell();
+			}
+		}
+		this.#go();
+	}
+
+	/** Lets go of a conversation at once: its card shows none. */
+	drop(id: string): void {
+		this.#wanted.delete(id);
+		if (!this.#loaded.includes(id)) return;
+		this.#loaded = this.#loaded.filter((each) => each !== id);
+		this.#shown = new Set([...this.#shown].filter((each) => each !== id));
+		this.tell();
+	}
+
+	of(id: string): Live {
+		return this.#shown.has(id) ? "shown" : this.#loaded.includes(id) ? "kept" : "none";
+	}
+
+	stop(): void {
+		cancelAnimationFrame(this.#frame);
+		this.#frame = 0;
+	}
+
+	#go(): void {
+		if (this.#frame === 0) this.#frame = requestAnimationFrame(this.#step);
+	}
+
+	/** One conversation shown, or one too many let go. */
+	readonly #step = (): void => {
+		this.#frame = 0;
+		const waiting = [...this.#wanted].filter((id) => !this.#shown.has(id));
+		const idle = this.#loaded.filter((id) => !this.#wanted.has(id));
+		if (waiting.length === 0 && idle.length <= KEPT_MAX) return;
+		if (!this.#busy()) {
+			// Those loaded already first: they are there at once.
+			const next = waiting.find((id) => this.#loaded.includes(id)) ?? waiting[0];
+			if (next === undefined) this.#loaded = this.#loaded.filter((id) => id !== idle.at(-1));
+			else {
+				this.#loaded = [next, ...this.#loaded.filter((id) => id !== next)];
+				this.#shown = new Set([...this.#shown, next]);
+			}
+			this.tell();
+		}
+		this.#go();
+	};
+}
+
+export const useLive = (store: LiveStore, id: string): Live =>
+	useSyncExternalStore(store.subscribe, () => store.of(id));
 
 export type Step = {
 	readonly label: string;

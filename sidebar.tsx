@@ -1,16 +1,20 @@
-// Pi's sidebar with a grid in it: the grid's row is a folder that holds its agents and notes, so a project lists its
-// grids and not every agent of every grid. Drawn with what Pi offers its sidebar's plugins: a look for the grid's row
+// Pi's sidebar with a grid in it: the grid's row is a folder that holds its sectors, their cells and agents, and its
+// notes, so a project lists its grids and not every agent of every grid. A press on one shows where it is on the grid. Drawn with what Pi offers its sidebar's plugins: a look for the grid's row
 // (its fold, its end) and a section, which has the sidebar's model and draws nothing of its own, but opens each folder
 // in its grid's row. Every row in a folder is Pi's own (its menu, its mark, its pin, a drag). A row a folder lists is
 // left out of the list around it, never one no folder lists: with a grid gone, its agents are in the list again.
 
-import { Button, SideNavigation } from "@earendil-works/elanor-react";
-import { bool, nullable, type SessionId, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { SideNavigation } from "@earendil-works/elanor-react";
+import { bool, nullable, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
+	AddIcon,
 	CallSplitIcon,
+	HomeIcon,
 	KeyboardArrowDownIcon,
 	LanIcon,
+	OpenInNewIcon,
 	plugin,
+	useLinks,
 	usePageSlot,
 	useThing,
 } from "@earendil-works/pi-roam/v1/web";
@@ -25,7 +29,9 @@ import {
 import { markOf, SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
 import {
+	type ComponentType,
 	type CSSProperties,
+	type MouseEvent,
 	memo,
 	type ReactNode,
 	useEffect,
@@ -37,7 +43,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { type Agent, GridKind } from "./contract.ts";
-import { arranged, type Facts, folders, type GridRow, type Group, mostUrgent } from "./folders.ts";
+import { type Ask, arranged, type Facts, folders, type GridRow, mostUrgent } from "./folders.ts";
+import { AgentIcon, CellIcon, NotesIcon, OperatorIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import styles from "./sidebar.module.css";
@@ -88,18 +95,35 @@ function GridIcon({ row }: { readonly row: RailRow }) {
 function Fold({ row }: { readonly row: GridRow }) {
 	const [open, setOpen] = useFolder(row.thing);
 	const facts = useFacts(row.thing);
-	if (facts === undefined || facts.listed.size === 0) return <LanIcon />;
+	if (facts === undefined) return <LanIcon />;
+	return <FoldButton Icon={LanIcon} data-kurowire-folder={row.name} name={row.name} onFold={setOpen} open={open} />;
+}
+
+/** A line's icon as its fold: a chevron while the line is pointed at or this has the keys. */
+function FoldButton({
+	Icon,
+	name,
+	open,
+	onFold,
+	...data
+}: {
+	readonly Icon: ComponentType;
+	readonly name: string;
+	readonly open: boolean;
+	readonly onFold: (open: boolean) => void;
+	readonly "data-kurowire-folder"?: string;
+}) {
 	return (
 		<button
 			aria-expanded={open}
-			aria-label={open ? `Hide what is on ${row.name}` : `Show what is on ${row.name}`}
+			aria-label={open ? `Hide what is in ${name}` : `Show what is in ${name}`}
 			className={styles.fold}
-			data-kurowire-folder={row.name}
-			onClick={() => setOpen(!open)}
+			onClick={() => onFold(!open)}
 			type="button"
+			{...data}
 		>
 			<span className={styles.rest}>
-				<LanIcon />
+				<Icon />
 			</span>
 			<span aria-hidden="true" className={styles.chevron}>
 				<KeyboardArrowDownIcon />
@@ -219,71 +243,182 @@ function Folder({ row, model }: { readonly row: GridRow; readonly model: RailMod
 		if (agents === undefined || sessions === undefined || content === undefined) return undefined;
 		return {
 			agents: new Set(agents.map((agent) => agent.id)),
+			pins: new Map(pins?.map((pin) => [pin.thing as string, pin.id])),
 			listed: new Set([...rows.keys(), ...notes.map((note) => note.thing)]),
 			status: mostUrgent(
 				[...rows.values()].map((each) => (each.presence.kind === "present" ? markOf(each.presence) : "idle")),
 			),
 		};
-	}, [agents, sessions, content, rows, notes]);
+	}, [agents, pins, sessions, content, rows, notes]);
 	useLayoutEffect(() => {
 		if (facts !== undefined) folders.tellFacts(row, facts);
 	}, [row, facts]);
 	useLayoutEffect(() => () => folders.leave(thing), [thing]);
 
-	if (data === undefined || facts === undefined || facts.listed.size === 0) return null;
+	if (hold.kind !== "ready" || data === undefined || facts === undefined) return null;
 	if (!open)
 		return [...notes, ...rows.values()].map((each) => (
 			<Reach key={each.kind === "thing" ? each.thing : each.workspace} model={model} onReach={reach} row={each} />
 		));
-	return <Contents agents={data.agents} model={model} notes={notes} row={row} rows={rows} />;
+	return (
+		<Contents
+			agents={data.agents}
+			mayEdit={hold.held.can.edit !== undefined}
+			model={model}
+			notes={notes}
+			row={row}
+			rows={rows}
+		/>
+	);
 }
 
-/** An open folder: its notes, its agents, and those of a cell or a sector under its name. */
+/** How much further in what is inside a line stands, in the sidebar's steps: a grid goes deeper than a project does. */
+const IN = 0.62;
+
+/** An open folder: its sectors, each with its cells and agents, then its notes. */
 function Contents({
 	row,
 	model,
 	agents,
 	rows,
 	notes,
+	mayEdit,
 }: {
 	readonly row: GridRow;
 	readonly model: RailModel;
 	readonly agents: readonly Agent[];
 	readonly rows: ReadonlyMap<string, SessionRow>;
 	readonly notes: readonly GridRow[];
+	readonly mayEdit: boolean;
 }) {
 	const { workspace, thing, path } = row;
 	const hold = useThing(GridKind, workspace, thing as never, GROUPS);
+	const links = useLinks();
+	const operators = agents.flatMap(({ id, operator }) => (operator ? [id] : [])).join();
+	const cards = useMemo(() => onGrid(model, row, new Set(operators.split(","))), [model, row, operators]);
+	const onPage = model.state.useSelected(row);
+	const chosen = useSyncExternalStore(folders.subscribe, () => folders.chosen);
 	if (hold.kind !== "ready") return null;
 	const { cells, sectors } = hold.held.data;
-	const { loose, groups } = arranged(
+	const there = arranged(
 		agents.filter((agent) => rows.has(agent.id)),
 		cells,
 		sectors,
 	);
+	/** Has the grid do something, opened first where it isn't on the page. */
+	const ask = (what: Omit<Ask, "grid" | "at">) => {
+		folders.ask({ grid: thing, ...what });
+		links.open({ kind: "thing", workspace, thing });
+	};
 	// Below the grid's row, which stands as deep as its level's: one step a place under the sidebar's root.
 	const depth = path.length - model.rootPath.length + 1;
+	const agentAt = (at: number) => (agent: Agent) => (
+		<AgentItem
+			chosen={onPage && chosen?.grid === thing && chosen.ids.has(agent.id)}
+			depth={at}
+			grid={thing}
+			key={agent.id}
+			model={cards}
+			row={rows.get(agent.id)!}
+		/>
+	);
 	return (
 		<div className={styles.folder} data-kurowire-folder-of={row.name}>
 			<Below depth={depth}>
-				{notes.map((note) => (
-					<SideNavigation.Item data-kurowire-folder-item={note.thing} key={note.thing}>
-						<RailRowView model={model} row={note} />
-					</SideNavigation.Item>
-				))}
-				{loose.map((agent) => (
-					<AgentItem depth={depth} key={agent.id} model={model} row={rows.get(agent.id)!} />
-				))}
-				{groups.map((group) => (
-					<GroupItem depth={depth} grid={thing} group={group} key={group.key}>
-						{group.agents.map((agent) => (
-							<AgentItem depth={depth + 1} key={agent.id} model={model} row={rows.get(agent.id)!} />
+				{there.map(({ sector, cells: inIt, agents: loose }) => (
+					<Group
+						Icon={sector.kind === "core" ? HomeIcon : CallSplitIcon}
+						add={mayEdit && sector.state === "ready" ? () => ask({ sector: sector.id, add: "agent" }) : undefined}
+						count={loose.length + inIt.reduce((sum, cell) => sum + cell.agents.length, 0)}
+						depth={depth}
+						empty={loose.length + inIt.length === 0}
+						hue={sector.hue}
+						key={sector.id}
+						name={sector.name}
+						of={`${thing} sector ${sector.id}`}
+						onOpen={() => ask({ sector: sector.id })}
+					>
+						{loose.map(agentAt(depth + IN))}
+						{inIt.map(({ cell, agents: members }) => (
+							<Group
+								Icon={CellIcon}
+								add={mayEdit ? () => ask({ sector: sector.id, cell: cell.id, add: "agent" }) : undefined}
+								count={members.length}
+								depth={depth + IN}
+								empty={members.length === 0}
+								hue={cell.hue}
+								key={cell.id}
+								name={cell.name}
+								of={`${thing} cell ${cell.id}`}
+								onOpen={() => ask({ cell: cell.id })}
+							>
+								{members.map(agentAt(depth + IN * 2))}
+							</Group>
 						))}
-					</GroupItem>
+					</Group>
 				))}
+				{notes.length === 0 ? null : (
+					<Group
+						Icon={NotesIcon}
+						add={mayEdit ? () => ask({ add: "note" }) : undefined}
+						adds="note"
+						count={notes.length}
+						depth={depth}
+						empty={false}
+						name="Notes"
+						of={`${thing} notes`}
+					>
+						{notes.map((note) => (
+							<SideNavigation.Item data-kurowire-folder-item={note.thing} key={note.thing}>
+								<RailRowView model={model} row={note} />
+							</SideNavigation.Item>
+						))}
+					</Group>
+				)}
 			</Below>
 		</div>
 	);
+}
+
+/**
+ * The sidebar's model for the agents on `grid`: each row is Pi's for its session, but it has an agent's icon and leads
+ * to its card on the grid; its session is in its menu.
+ */
+function onGrid(model: RailModel, grid: GridRow, operators: ReadonlySet<string>): RailModel {
+	const isAgent = (row: RailRow) => row.kind === "workspace";
+	return {
+		...model,
+		linkOf: (row) => model.linkOf(isAgent(row) ? grid : row),
+		look: (row) => {
+			const look = model.look(row);
+			if (!isAgent(row)) return look;
+			const component = operators.has(row.workspace) ? OperatorIcon : AgentIcon;
+			return { ...look, lead: look.lead === "none" ? "icon" : "fold", icon: { kind: "kind", component } };
+		},
+		// It would load the session ahead, which isn't what the press opens.
+		press: (row, preHold) => (isAgent(row) ? undefined : model.press(row, preHold)),
+		menus: {
+			...model.menus,
+			menu: (row, levels) => {
+				const menu = model.menus.menu(row, levels);
+				if (menu.kind !== "ready" || !isAgent(row)) return menu;
+				return {
+					...menu,
+					items: [
+						{
+							id: kurowirePlugin.id("open-session"),
+							title: messages.message("openSession"),
+							icon: OpenInNewIcon,
+							danger: false,
+							kind: "link",
+							href: model.linkOf(row),
+						},
+						...menu.items.filter((item) => item.id !== SHOW_ON_GRID.id),
+					],
+				};
+			},
+		},
+	};
 }
 
 type SessionRow = Extract<RailRow, { readonly kind: "workspace" }>;
@@ -319,22 +454,39 @@ function Below({ depth, children }: { readonly depth: number; readonly children:
 	);
 }
 
-/** An agent's row, Pi's for its session, with the session's own things below it while they show and it is open. */
+/** An agent's row, which shows its card on the grid; with its session's own things below while they show and it is open. */
 const AgentItem = memo(function AgentItem({
 	row,
 	model,
+	grid,
+	chosen,
 	depth,
 }: {
 	readonly row: SessionRow;
 	readonly model: RailModel;
+	readonly grid: ThingId;
+	/** Whether its card is selected on the grid shown. */
+	readonly chosen: boolean;
 	readonly depth: number;
 }) {
 	const opening = model.state.useOpening(row.workspace);
+	const onPress = (event: MouseEvent) => {
+		const plain = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+		// The row's link opens the grid; which card is told beside it, as it may be the grid's page already.
+		if (plain && (event.target as Element).closest("a[data-coding-row]") !== null)
+			folders.ask({ grid, card: row.workspace });
+	};
 	return (
-		<SideNavigation.Item data-kurowire-folder-item={row.workspace}>
-			<RailRowView model={model} row={row} />
+		<SideNavigation.Item
+			data-chosen={chosen ? "" : undefined}
+			data-kurowire-folder-item={row.workspace}
+			onClickCapture={onPress}
+		>
+			<div className={styles.agent}>
+				<RailRowView model={model} row={row} />
+			</div>
 			{model.folds(row) && opening !== "folded" ? (
-				<Below depth={depth + 1}>
+				<Below depth={depth + IN}>
 					<AgentThings model={model} row={row} />
 				</Below>
 			) : null}
@@ -364,58 +516,85 @@ function AgentThings({ row, model }: { readonly row: SessionRow; readonly model:
 	));
 }
 
-/** A cell's or a sector's agents under its name, which folds them. */
-function GroupItem({
-	group,
-	grid,
+/** A sector, a cell or the notes: a line that opens it on the grid, its icon folding what is in it. */
+function Group({
+	of,
+	name,
+	Icon,
+	hue,
+	count,
+	empty,
 	depth,
+	onOpen,
+	add,
+	adds = "agent",
 	children,
 }: {
-	readonly group: Group;
-	readonly grid: ThingId;
+	/** What its fold is kept by. */
+	readonly of: string;
+	readonly name: string;
+	readonly Icon: ComponentType;
+	readonly hue?: string;
+	readonly count: number;
+	/** Whether there is nothing to fold. */
+	readonly empty: boolean;
 	readonly depth: number;
+	/** Left out: a press folds it. */
+	readonly onOpen?: () => void;
+	readonly add: (() => void) | undefined;
+	readonly adds?: "agent" | "note";
 	readonly children: ReactNode;
 }) {
-	const [folded, setFolded] = usePageSlot(Folded, `${grid} ${group.key}`);
+	const [folded, setFolded] = usePageSlot(Folded, of);
 	return (
-		<SideNavigation.Item data-kurowire-folder-group={group.name}>
-			<Button
-				aria-expanded={!folded}
-				className={styles.group}
-				data-hue={group.hue}
-				hierarchy="tertiary"
-				onClick={() => setFolded(!folded)}
-			>
-				<span aria-hidden="true" className={styles.lead}>
-					{group.kind === "sector" ? <CallSplitIcon /> : <span className={styles.cell} />}
+		<SideNavigation.Item data-kurowire-folder-group={name}>
+			<div className={styles.group} data-hue={hue}>
+				<span className={styles.lead}>
+					{empty ? (
+						<Icon />
+					) : (
+						<FoldButton Icon={Icon} name={name} onFold={(open) => setFolded(!open)} open={!folded} />
+					)}
 				</span>
-				<span className={styles.name}>{group.name}</span>
+				<button className={styles.name} onClick={onOpen ?? (() => setFolded(!folded))} title={name} type="button">
+					{name}
+				</button>
 				<span className={styles.groupEnd}>
-					<span className={styles.count}>{group.agents.length}</span>
-					<span aria-hidden="true" className={styles.caret}>
-						<KeyboardArrowDownIcon />
-					</span>
+					<span className={styles.count}>{count}</span>
+					{add === undefined ? null : (
+						<button
+							aria-label={`New ${adds} in ${name}`}
+							className={styles.add}
+							data-kurowire-add-in={name}
+							onClick={add}
+							title={`New ${adds} in ${name}`}
+							type="button"
+						>
+							<AddIcon />
+						</button>
+					)}
 				</span>
-			</Button>
-			{folded ? null : <Below depth={depth + 1}>{children}</Below>}
+			</div>
+			{folded || empty ? null : <Below depth={depth + IN}>{children}</Below>}
 		</SideNavigation.Item>
 	);
 }
 
-/** Opens the grid an agent is on, with its card in view. */
+const idOf = (row: RailRow): string => (row.kind === "workspace" ? row.workspace : row.thing);
+
+/** Opens the grid an agent or a note is on, with its card in view: where a press on its row opens itself. */
 const SHOW_ON_GRID: RailAction = {
 	id: kurowirePlugin.id("show-on-grid"),
 	title: messages.message("showOnGrid"),
 	// After Open in.
 	order: 12,
 	icon: LanIcon,
-	appliesTo: (row) => row.kind === "workspace" && folders.gridOf(row.workspace) !== undefined,
+	appliesTo: (row) => folders.cardOf(idOf(row)) !== undefined,
 	run: async (row, _ctx, links) => {
-		const grid = folders.gridOf(row.workspace);
-		if (grid === undefined) return;
-		// The row is a session's: `appliesTo` found it among a grid's agents.
-		folders.ask({ grid: grid.thing, agent: row.workspace as unknown as SessionId });
-		links.open({ kind: "thing", workspace: grid.workspace, thing: grid.thing });
+		const on = folders.cardOf(idOf(row));
+		if (on === undefined) return;
+		folders.ask({ grid: on.grid.thing, card: on.card });
+		links.open({ kind: "thing", workspace: on.grid.workspace, thing: on.grid.thing });
 	},
 };
 

@@ -8,7 +8,6 @@ import {
 	DeleteIcon,
 	DescriptionIcon,
 	EditIcon,
-	GroupIcon,
 	HistoryIcon,
 	InboxIcon,
 	LayersIcon,
@@ -20,9 +19,11 @@ import {
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
+import { isCollapsed, type Kind } from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
 import type { Agent, Cell, Link, Pin } from "./contract.ts";
 import type { Point } from "./geometry.ts";
+import { CellIcon, CollapseIcon, ExpandIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 
@@ -33,6 +34,22 @@ type Of<T> = T & { readonly menu: Parts };
 export function Keys({ of }: { readonly of: keyof typeof COMMANDS }) {
 	const keys = useCommandKeys(COMMANDS[of]);
 	return keys === null ? null : <kbd className={styles.keys}>{keys}</kbd>;
+}
+
+/** Collapses the cards `ids`, or opens them where all are collapsed. */
+function CollapseItem({ ids, kind, menu: M }: Of<{ readonly ids: readonly string[]; readonly kind: Kind }>) {
+	const { acts } = useKurowire();
+	const open = !ids.every((id) => isCollapsed({ id, kind }));
+	return (
+		<M.Item
+			endAdornment={<Keys of="collapse" />}
+			icon={open ? <CollapseIcon /> : <ExpandIcon />}
+			onClick={() => acts.collapse(ids, open)}
+		>
+			{open ? "Collapse" : "Open"}
+			{ids.length > 1 ? ` ${ids.length} cards` : open ? "" : " the card"}
+		</M.Item>
+	);
 }
 
 export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
@@ -71,6 +88,7 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 					</M.Item>
 				</>
 			)}
+			<CollapseItem ids={ids} kind="agent" menu={M} />
 			{ids.some((id) => statuses.of(id).activity === "working") ? (
 				<M.Item icon={<StopCircleIcon />} onClick={() => acts.stop(ids)}>
 					Stop {what}
@@ -78,7 +96,7 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 			) : null}
 			<M.Separator />
 			{many ? (
-				<M.Item endAdornment={<Keys of="cell" />} icon={<GroupIcon />} onClick={() => acts.cell(ids)}>
+				<M.Item endAdornment={<Keys of="cell" />} icon={<CellIcon />} onClick={() => acts.cell(ids)}>
 					Group into a cell
 				</M.Item>
 			) : null}
@@ -126,6 +144,7 @@ export function PinItems({ pin, menu: M }: Of<{ readonly pin: Pin }>) {
 			<M.Item icon={<OpenInNewIcon />} onClick={() => links.open({ kind: "thing", workspace, thing: pin.thing })}>
 				Go to it
 			</M.Item>
+			<CollapseItem ids={[pin.id]} kind="pin" menu={M} />
 			<M.Separator />
 			<M.Item endAdornment={<Keys of="remove" />} icon={<CloseIcon />} onClick={() => acts.remove([pin.id])}>
 				Take off the grid
@@ -148,12 +167,20 @@ export function CellItems({ cell, menu: M }: Of<{ readonly cell: Cell }>) {
 	const members = data.agents.filter((agent) => agent.cell === cell.id).map((agent) => agent.id);
 	return (
 		<>
-			<M.Item icon={<InboxIcon />} onClick={() => acts.open({ kind: "write", ids: members })}>
-				Write to the cell…
+			<M.Item icon={<AddIcon />} onClick={() => acts.open({ kind: "agent", cell: cell.id })}>
+				Spawn agent in it…
 			</M.Item>
-			<M.Item icon={<StopCircleIcon />} onClick={() => acts.stop(members)}>
-				Stop the cell
-			</M.Item>
+			{members.length === 0 ? null : (
+				<>
+					<M.Item icon={<InboxIcon />} onClick={() => acts.open({ kind: "write", ids: members })}>
+						Write to the cell…
+					</M.Item>
+					<CollapseItem ids={members} kind="agent" menu={M} />
+					<M.Item icon={<StopCircleIcon />} onClick={() => acts.stop(members)}>
+						Stop the cell
+					</M.Item>
+				</>
+			)}
 			<M.Separator />
 			<M.Item endAdornment={<Keys of="ungroup" />} icon={<CloseIcon />} onClick={() => acts.ungroup(cell.id)}>
 				Dissolve the cell
@@ -180,6 +207,9 @@ export function GridItems({ at, menu: M, extra }: Of<{ readonly at: Point; reado
 				onClick={() => acts.open({ kind: "note", at })}
 			>
 				Add note…
+			</M.Item>
+			<M.Item icon={<CellIcon />} onClick={() => acts.newCell(at)}>
+				New cell
 			</M.Item>
 			<M.Item icon={<LayersIcon />} onClick={() => acts.open({ kind: "existing", at })}>
 				Add something already here…
