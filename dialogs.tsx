@@ -930,7 +930,7 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 						}
 						pending={pending}
 					>
-						Merge in {into}
+						Merge into {into}
 					</Button>
 				</Actions>
 			</div>

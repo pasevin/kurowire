@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
@@ -38,7 +38,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 /** Kurowire without its node_modules: Pi Roam's own plugins in there would be plugins inside this one. */
 export async function pluginCopy(): Promise<string> {
 	const to = await mkdtemp(join(tmpdir(), "kurowire-plugin-"));
-	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|test)$/.test(path) });
+	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|test|site)$/.test(path) });
 	return to;
 }
 
@@ -59,11 +59,14 @@ type GridId = NonNullable<ReturnType<typeof idOf<typeof GridKind>>>;
 
 export type World = Awaited<ReturnType<typeof world>>;
 
-/** Sets a project and a grid up on server `t`, for its owner. */
-export async function world(t: TestServer) {
+/** Sets a project and a grid up on server `t`, for its owner; `files`: more files of the project, by their paths. */
+export async function world(
+	t: TestServer,
+	{ name: project = "Shop", files = {} }: { readonly name?: string; readonly files?: Record<string, string> } = {},
+) {
 	const owner: PagePerson = await machineOwner(t, context);
 	const base = await realpath(await mkdtemp(join(tmpdir(), "kurowire-world-")));
-	const folder = join(base, "shop");
+	const folder = join(base, project.toLowerCase());
 	await mkdir(folder);
 	await run(folder, "git", "init", "-q", "-b", "main");
 	await run(folder, "git", "config", "user.name", "Test");
@@ -71,6 +74,10 @@ export async function world(t: TestServer) {
 	await writeFile(join(folder, "a.txt"), "one\n");
 	await writeFile(join(folder, ".gitignore"), ".env\n");
 	await writeFile(join(folder, ".env"), "KEY=1\n");
+	for (const [path, text] of Object.entries(files)) {
+		await mkdir(dirname(join(folder, path)), { recursive: true });
+		await writeFile(join(folder, path), text);
+	}
 	await run(folder, "git", "add", "-A");
 	await run(folder, "git", "commit", "-qm", "First");
 	const by = { kind: "person", person: owner.person } as const;
@@ -81,7 +88,7 @@ export async function world(t: TestServer) {
 		const { workspace } = await makeWorkspace(
 			things,
 			Project,
-			{ workspace: pi, name: "Shop", input: { folder: folder as FolderPath }, by },
+			{ workspace: pi, name: project, input: { folder: folder as FolderPath }, by },
 			ctx,
 		);
 		const { thing } = await makeThing(things, GridKind, { workspace, name: "Kurowire", input: {}, by }, ctx);
@@ -104,7 +111,7 @@ export async function world(t: TestServer) {
 		});
 	/** Gives agent `id` a model of its own that answers `script`. */
 	const scripted = async (id: SessionId, script: readonly string[]) => {
-		const provider = await testModelProvider(t, { workspace: home, by: owner, script, name: `Model ${id}` }, context);
+		const provider = await testModelProvider(t, { workspace: home, by: owner, script, name: "Demo" }, context);
 		await link.root(async (ctx) => {
 			const things = await ctx.get(ThingsList, { workspace: id, kind: AgentKind.name, from: "" });
 			const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the agent", ctx))).rows;

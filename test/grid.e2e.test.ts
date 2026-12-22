@@ -113,7 +113,7 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await w.scripted(await id("Operator"), [
 			assign([{ to: "Builder", title: "Write slugify", details: "Write slugify(text) and have it reviewed." }]),
 			"Builder is on it.",
-			"slugify is written and reviewed.",
+			"slugify is written and reviewed:\n\n- one function\n- seven tests",
 		]);
 		await w.scripted(await id("Builder"), [
 			call("report_status", { text: "Writing slugify", state: "working", progress: 0.4 }),
@@ -129,7 +129,11 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		assert.match(await text(`${card("Builder")} header`), /Waiting on Reviewer/);
 		assert.match(await text('[data-kurowire-show-sector="Core"]'), /Writing slugify/);
 		await see(`${count("[data-kurowire-flow]")} === 0`);
-		await see(`document.querySelector(${q(card("Operator"))}).textContent.includes("written and reviewed")`);
+		await see(`document.querySelector(${q(card("Operator"))}).textContent.includes("seven tests")`);
+		// What a card hosts keeps its own look: its lists have their marks.
+		const marks = `getComputedStyle(document.querySelector(${q(`${card("Operator")} ul:has(> li)`)})).listStyleType`;
+		await see(`document.querySelector(${q(`${card("Operator")} ul:has(> li)`)}) !== null`);
+		assert.equal(await page.browser.evaluate(marks), "disc");
 		await click("[data-kurowire-activity]");
 		await see(`${count("[data-kurowire-task]")} === 2`);
 		await shot("04-activity");

@@ -23,11 +23,12 @@
 	font: var(--semantic-typography-ui-primary);
 }
 
-.kurowire :is(h2, h3, p, ul, ol) {
+/* The grid's own words only: what it hosts (conversations, notes) keeps its lists and its space. */
+.kurowire :is(h2, h3, p, ul, ol):not(:where(.body, .largeCard) *) {
 	margin: 0;
 	padding: 0;
 }
-.kurowire :is(ul, ol) {
+.kurowire :is(ul, ol):not(:where(.body, .largeCard) *) {
 	list-style: none;
 }
 

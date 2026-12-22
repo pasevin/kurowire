@@ -13,13 +13,13 @@ export const ROLES: readonly Role[] = [
 	role(
 		"operator",
 		"Operator",
-		"Turn what the person asks into pieces of work, hand each to the agent it suits, and bring the answers together into one result. Ask the person when a decision is theirs. Check what comes back against what was asked before you report it. Leave the work itself to the others unless it is quicker said than handed off.",
+		"Turn what the person asks into tasks, assign each to the agent it suits, and bring the answers together into one result. Ask the person when a decision is theirs. Check what comes back against what was asked before you report it. Leave the work itself to the others unless it is quicker done than assigned.",
 		true,
 	),
 	role(
 		"builder",
 		"Builder",
-		"Implement what you are handed in small steps that each work. Read the code around a change first and follow its conventions. Run the project's checks before you say it is done, and say what you changed, what you ran and what you left open.",
+		"Implement the task you are given in small steps that each work. Read the code around a change first and follow its conventions. Run the project's checks before you say it is done, and say what you changed, what you ran and what you left open.",
 	),
 	role(
 		"reviewer",
@@ -29,7 +29,7 @@ export const ROLES: readonly Role[] = [
 	role(
 		"tester",
 		"Tester",
-		"Try to break what you are handed. Write and run tests for the behaviour that matters, the unhappy paths included. Report what fails with the exact steps and output, and what you did not cover.",
+		"Try to break what you are given. Write and run tests for the behaviour that matters, the unhappy paths included. Report what fails with the exact steps and output, and what you did not cover.",
 	),
 	role(
 		"researcher",
@@ -102,7 +102,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 			"An operator who opens a sector per feature, each with a builder on its own branch, and a reviewer for all.",
 		agents: [
 			part("operator", "Operator", "Operator", 0, 0, {
-				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder on it with its task. When a builder is done, have Reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
+				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have Reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
 			}),
 			part("reviewer", "Reviewer", "Reviewer", 560, 0),
 		],
@@ -116,7 +116,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 		description: "Three researchers who compare notes as a cell, and a writer who turns it into one report.",
 		agents: [
 			part("operator", "Editor", "Operator", 0, 0, {
-				brief: "Split the question into three angles that don't overlap and hand one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
+				brief: "Split the question into three angles that don't overlap and assign one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
 			}),
 			part("one", "Researcher 1", "Researcher", 620, -580, { cell: "desk" }),
 			part("two", "Researcher 2", "Researcher", 620, 0, { cell: "desk" }),
