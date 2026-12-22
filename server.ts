@@ -5,6 +5,7 @@ import {
 	arr,
 	type Caller,
 	type Ctx,
+	callerKeyOf,
 	defineFacet,
 	type EpochMs,
 	epochNow,
@@ -13,7 +14,6 @@ import {
 	invalid,
 	type JsonValue,
 	obj,
-	type PersonId,
 	type PiRoamPrincipal,
 	type SessionId,
 	type Watchable,
@@ -45,6 +45,7 @@ import {
 	MAIN,
 	Role,
 	type Schedule,
+	type Sponsor,
 	type Traffic,
 } from "./contract.ts";
 import { ended, give, newId, say, show } from "./deliver.ts";
@@ -203,7 +204,7 @@ export default defineFacet((host) => {
 									...agent,
 									...change,
 									lead,
-									sponsor: lead ? (agent.sponsor ?? actor.person) : null,
+									sponsor: lead ? (agent.sponsor ?? actor.sponsor) : null,
 								};
 								return ops.withoutEmptyTeams({
 									...board,
@@ -310,7 +311,7 @@ export default defineFacet((host) => {
 						const agent = caller.kind === "agent" ? agentOf(board, caller.session) : undefined;
 						if (caller.kind === "agent" && agent === undefined) throw notHere();
 						// A look: any agent of the canvas, any reader.
-						const actor: ops.Actor = { caller, person: "" as PersonId, lead: null, from: workspace };
+						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), lead: null, from: workspace };
 						return ops.inspect({ canvas, place, keep: connections.value, root }, actor, tracks);
 					}),
 				applyBlueprint: ({ blueprint, track, ...at }, ctx) =>
@@ -448,6 +449,46 @@ export default defineFacet((host) => {
 						return { id: plan.id };
 					}),
 
+				begin: ({ blueprint, task, call }, ctx) =>
+					asServer(ctx, async (root) => {
+						const session = sessionOfAgent(caller);
+						const { board, place } = await boardOf(canvas, root);
+						// It may do here what it may do in the project itself: make sessions there.
+						const things = await root.get(Things, {});
+						const own = await things.answerOf(
+							{ workspace: place, thing: place, callerKey: callerKeyOf(caller) },
+							root,
+						);
+						if (own?.ticks.includes("make") !== true)
+							throw forbidden(
+								"relay: starting a canvas needs Editor in its project (a person may, on the canvas itself)",
+							);
+						if (board.agents.length > 0)
+							throw invalid("args", "relay: that canvas has agents already; its lead takes it from there");
+						const desk: ops.Desk = { canvas, place, keep: connections.value, root };
+						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), lead: null, from: place };
+						const agents = await ops.applyBlueprint(
+							desk,
+							actor,
+							await planNamed(blueprint, root),
+							MAIN,
+							undefined,
+						);
+						const { board: after } = await boardOf(canvas, root);
+						const lead = after.agents.find((agent) => agent.lead) ?? after.agents[0];
+						if (task === undefined || lead === undefined) return { agents, told: "" };
+						const name =
+							(await things.nameOf({ thing: session as never }, root).catch(() => null)) ?? "Another session";
+						await say(
+							lead.id,
+							task,
+							{ kind: "agent", session, name },
+							`relay:begin:${session}:${call}`,
+							"followUp",
+							root,
+						);
+						return { agents, told: lead.name };
+					}),
 				message: ({ to, text, call }, ctx) =>
 					asServer(ctx, async (root) => {
 						const { board } = await boardOf(canvas, root);
@@ -581,14 +622,20 @@ export default defineFacet((host) => {
 
 /** Who `caller` is on `board`: a person, or a lead for the person it was made one by; refused for any other agent. */
 function actorOf(board: Board, caller: Caller, from: WorkspaceId): ops.Actor {
-	if (caller.kind === "person") return { caller, person: caller.person, lead: null, from };
+	if (caller.kind === "person") return { caller, sponsor: sponsorOf(caller), lead: null, from };
 	const lead = agentOf(board, sessionOfAgent(caller));
 	if (lead === undefined) throw notHere();
 	if (!lead.lead || lead.sponsor === null)
 		throw forbidden("relay: only a lead does this; a person makes an agent one on the canvas");
 	if (board.settings.paused)
 		throw forbidden("relay: a person paused this canvas. Stop here; you are told when it goes on.");
-	return { caller, person: lead.sponsor, lead, from };
+	return { caller, sponsor: lead.sponsor, lead, from };
+}
+
+/** Whom `caller` makes things for: itself. */
+function sponsorOf(caller: Caller): Sponsor {
+	if (caller.kind === "person") return { kind: "person", person: caller.person };
+	return { kind: "agent", session: sessionOfAgent(caller) };
 }
 
 function sessionOfAgent(caller: Caller): SessionId {

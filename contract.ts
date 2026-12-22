@@ -47,6 +47,13 @@ export type Hue = Static<typeof Hue>;
 
 const BOX = { x: Coordinate, y: Coordinate, w: Extent, h: Extent };
 
+/** Whom an agent's session is made for. */
+export const Sponsor = union([
+	obj({ kind: lit("person"), person: PersonId }),
+	obj({ kind: lit("agent"), session: SessionId }),
+]);
+export type Sponsor = Static<typeof Sponsor>;
+
 /** An agent on the canvas: its session, who it is, where its card is. */
 export const Agent = obj({
 	id: SessionId,
@@ -62,8 +69,8 @@ export const Agent = obj({
 	...BOX,
 	/** The lead that recruited it; `null`: a person did. */
 	recruiter: orNull(SessionId),
-	/** For a lead: the person its own recruits are made for. */
-	sponsor: orNull(PersonId),
+	/** For a lead: whom its own recruits are made for, a person or a session's agent that may make sessions there. */
+	sponsor: orNull(Sponsor),
 	/** The thing that closes its session's own messaging to other sessions; `null`: none of ours. */
 	fence: orNull(ThingId),
 });
@@ -393,6 +400,11 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 		),
 
 		// An agent's alone.
+		/** Starts an empty canvas from a blueprint, for an agent that may make sessions in its project itself. */
+		begin: method(
+			obj({ blueprint: Id, task: opt(Words), call: str({ max: 150 }) }),
+			obj({ agents: arr(obj({ id: SessionId, name: str() })), told: str() }),
+		),
 		message: method(obj({ to: SessionId, text: Words, call: str({ max: 150 }) })),
 		handOff: method(
 			obj({
@@ -432,6 +444,7 @@ export const CanvasKind = relayPlugin.thing("canvas", {
 			for: "agents",
 			gives: [
 				"desk",
+				"begin",
 				"message",
 				"handOff",
 				"report",

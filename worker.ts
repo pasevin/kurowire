@@ -26,6 +26,7 @@ import {
 	againWhen,
 	answered,
 	defineTool,
+	getThingWith,
 	type HarnessTool,
 	type HeldThing,
 	MAKER_NOTE,
@@ -50,7 +51,7 @@ const deskAt = (held: Held): Desk | null => canvasAt(held)?.desk.value ?? null;
 export default defineFacet((_host, self) => {
 	thingTools(self, CanvasKind, {
 		description: "Relay canvases: several agents side by side, joined by links, on parallel git tracks.",
-		tools: ({ here }) => [makeTool(here)],
+		tools: ({ here }) => [makeTool(here), beginTool()],
 	});
 	thingHarness(self, CanvasKind, (things) => {
 		const uses = things.map(canvasAt).filter((use) => use !== undefined);
@@ -126,13 +127,40 @@ function makeTool(here: SessionObjects["here"]) {
 		name: "make",
 		description:
 			`Makes an empty canvas in a place that holds sessions, such as a project (${WORKSPACE_FROM}; never a session). ` +
-			`A person puts the first agents on it. Answers \`{ canvas }\`. ${MAKER_NOTE}`,
+			`Then start it from a blueprint with begin. Answers \`{ canvas }\`. ${MAKER_NOTE}`,
 		parameters: obj({ workspace: WorkspaceId, name: str({ min: 1, max: 200 }) }),
 		structuredOutputSchema: obj({ canvas: str() }),
 		execute: async ({ workspace, name }, _api, context) =>
 			answered({
 				canvas: await chord((ctx) => makeAsAgents(here, workspace, CanvasKind, { name, input: {} }, ctx), context),
 			}),
+	});
+}
+
+function beginTool() {
+	return defineTool({
+		name: "begin",
+		description:
+			"Starts an empty canvas (`canvas` from make's answer) from a blueprint, for a project you may make sessions in: its agents, " +
+			`links and notes. \`relay:build-review\` a lead, a builder and a reviewer; \`relay:parallel\` a lead who gives each feature ` +
+			"its own git track; `relay:research` three researchers, an editor and a writer; `relay:bug` a debugger and a tester; or one a " +
+			"person saved. `task` is told to its lead, who takes it from there and reports on the canvas.",
+		parameters: obj({ canvas: str({ min: 1, max: 100 }), blueprint: str({ min: 1, max: 80 }), task: opt(Words) }),
+		structuredOutputSchema: obj({ agents: arr(obj({ session: str(), name: str() })), told: str() }),
+		execute: async ({ canvas, blueprint, task }, api, context) =>
+			answered(
+				await chord(async (ctx) => {
+					const use = await getThingWith(CanvasKind, canvas as never, "use", ctx);
+					const begun = await use.begin(
+						{ blueprint, call: String(api.taskId), ...(task === undefined ? {} : { task }) },
+						ctx,
+					);
+					return {
+						agents: begun.agents.map(({ id, name }) => ({ session: id as string, name })),
+						told: begun.told,
+					};
+				}, context),
+			),
 	});
 }
 

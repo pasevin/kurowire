@@ -10,7 +10,6 @@ import {
 	forbidden,
 	idOf,
 	invalid,
-	type PersonId,
 	type PiRoamPrincipal,
 	reportError,
 	type SessionId,
@@ -51,6 +50,7 @@ import {
 	type Hue,
 	MAIN,
 	type Pin,
+	type Sponsor,
 	type Track,
 } from "./contract.ts";
 import { newId } from "./deliver.ts";
@@ -72,7 +72,7 @@ import { boardOf, edit } from "./store.ts";
 /** Who asks: the caller, whom it is made for, and whether it is a lead (and which). */
 export type Actor = {
 	readonly caller: Caller;
-	readonly person: PersonId;
+	readonly sponsor: Sponsor;
 	readonly lead: Agent | null;
 	/** Where the caller is let in: a person at the project, an agent at its session. */
 	readonly from: WorkspaceId;
@@ -123,7 +123,7 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 	if (wanted.team !== null && team?.track !== track.id) throw invalid("args", "relay: that team isn't on this track");
 	const project = track.workdir === "" ? undefined : await projectAt(place, actor.caller, actor.from, keep, root);
 	const things = await root.get(Things, {});
-	const by = { kind: "person", person: actor.person } as const;
+	const by = actor.sponsor;
 	const { workspace } = await makeWorkspace(
 		things,
 		SessionWorkspace,
@@ -158,8 +158,8 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 		y: 0,
 		...wanted.size,
 		recruiter: actor.lead?.id ?? null,
-		sponsor: wanted.lead ? actor.person : null,
-		fence: await fenced(session, actor.person, root),
+		sponsor: wanted.lead ? actor.sponsor : null,
+		fence: await fenced(session, actor.sponsor, root),
 	};
 	try {
 		const after = await edit(
@@ -186,7 +186,7 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
  * Closes session `session`'s own messaging to other sessions, so links are the one way: the thing that does; `null`
  * where its session has one of its own already.
  */
-async function fenced(session: SessionId, person: PersonId, root: Root): Promise<ThingId | null> {
+async function fenced(session: SessionId, by: Sponsor, root: Root): Promise<ThingId | null> {
 	const things = await root.get(Things, {});
 	try {
 		const { thing } = await makeThing(
@@ -196,7 +196,7 @@ async function fenced(session: SessionId, person: PersonId, root: Root): Promise
 				workspace: session,
 				name: "Relay links only",
 				input: { disabled: [...A2A_SWITCHES, MANAGE] },
-				by: { kind: "person", person },
+				by,
 			},
 			root,
 		);
@@ -238,7 +238,7 @@ export async function adopt(
 	const { board } = await boardOf(canvas, root);
 	if (agentOf(board, session) !== undefined) throw invalid("args", "relay: that session is on the canvas already");
 	readyTrack(board, track);
-	const fence = await fenced(session, actor.person, root);
+	const fence = await fenced(session, actor.sponsor, root);
 	await edit(
 		canvas,
 		(now) => ({
@@ -358,8 +358,8 @@ export async function putBack(
 		await setAway(place, agent.id, false, root).catch(() => {});
 		await checkMayChange(agent.id, actor.caller, root);
 		// What the page says of itself counts for nothing: who it leads for is this person.
-		const fence = (await fenced(agent.id, actor.person, root)) ?? agent.fence;
-		back.push({ ...agent, fence, sponsor: agent.lead ? actor.person : null });
+		const fence = (await fenced(agent.id, actor.sponsor, root)) ?? agent.fence;
+		back.push({ ...agent, fence, sponsor: agent.lead ? actor.sponsor : null });
 	}
 	await edit(
 		canvas,
@@ -418,7 +418,7 @@ export async function addNote(
 			workspace: place,
 			name: wanted.name,
 			input: { markdown: wanted.text },
-			by: { kind: "person", person: actor.person },
+			by: actor.sponsor,
 		},
 		root,
 	);

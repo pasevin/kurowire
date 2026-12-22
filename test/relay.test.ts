@@ -250,6 +250,36 @@ describe("a lead", () => {
 	});
 });
 
+it("is started by an agent only where it may make sessions itself", async () => {
+	const { makeWorkspace, Things } = await import("@earendil-works/pi-roam/v1/server");
+	const { SessionWorkspace } = await import("@earendil-works/pi-roam/v1/sessions");
+	const outside = await w.asServer(async (ctx) =>
+		makeWorkspace(
+			await ctx.get(Things, {}),
+			SessionWorkspace,
+			{ workspace: w.home, name: "Asker", input: {}, by: { kind: "person", person: w.owner.person } },
+			ctx,
+		),
+	);
+	const asker = outside.workspace as string as Parameters<World["scripted"]>[0];
+	const begin = script(
+		`return await tools.ghost__relay__canvas__begin({ canvas: "${w.canvas}", blueprint: "relay:build-review", task: "Build it" });`,
+	);
+	await w.scripted(asker, [begin, "Refused.", begin, "Started."]);
+	await prompt(asker, "Start a team");
+	await heard(asker, /Refused\./);
+	assert.deepEqual(await w.agents(), []);
+	await w.link.root(async (ctx) => {
+		const share = withTicks(await ctx.get(Workspace, { workspace: w.home }), "share")!;
+		await share.setRole({ party: { kind: "agent", session: asker }, role: "editor" }, ctx);
+	}, context);
+	await prompt(asker, "Again");
+	await heard(asker, /Started\./);
+	const lead = await w.agent("Lead");
+	assert.deepEqual(lead.sponsor, { kind: "agent", session: asker });
+	await heard(lead.id, /Build it/);
+});
+
 describe("a person", () => {
 	it("moves an agent to another track, and its work with it", async () => {
 		const ann = await w.add("Ann", [call("bash", { command: "echo here > where.txt" }), "Done."]);
