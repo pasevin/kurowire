@@ -58,10 +58,12 @@ import { kurowirePlugin } from "./plugin.ts";
 import { boardOf, edit, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
 import { runNow, saidIn } from "./transcript.ts";
 
+/** Version 2: a protocol's agents may say what they run on; one saved before says nothing of it. */
 const Saved = kurowirePlugin.thingValue(LibraryKind, "saved", {
-	version: 1,
+	version: 2,
 	schema: obj({ roles: arr(Role), protocols: arr(Protocol) }),
 	empty: { roles: [], protocols: [] },
+	migrate: (old) => old as { roles: Role[]; protocols: Protocol[] },
 });
 
 type Root = Ctx<PiRoamPrincipal>;
