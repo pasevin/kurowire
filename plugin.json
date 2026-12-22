@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ghost.relay",
+	"version": "0.1.0",
+	"title": "Relay",
+	"description": "A canvas for running many agents: live agent cards joined by links, parallel tracks each on its own git worktree, teams, handoffs that report back by themselves, blueprints and schedules.",
+	"icon": "lan"
+}
