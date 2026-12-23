@@ -37,7 +37,11 @@ export function Rail({
 	return (
 		<nav aria-label="Sectors" className={styles.rail} data-folded={folded ? "" : undefined} data-kurowire-rail="">
 			<header className={styles.railHead}>
-				{folded ? null : <h2>Sectors</h2>}
+				{folded ? null : (
+					<h2 title="Each sector but the core is a git worktree: a branch and a folder of its own, so its agents touch nothing of yours until you merge">
+						Sectors<small>git worktrees</small>
+					</h2>
+				)}
 				<IconButton
 					aria-expanded={!folded}
 					aria-label={folded ? "Show the sectors" : "Fold the sectors"}
@@ -75,6 +79,13 @@ export function Rail({
 		</nav>
 	);
 }
+
+/** What a sector is, for who points at it. */
+const KIND: Record<Sector["kind"], string> = {
+	core: "The project's own folder and branch",
+	worktree: "A git worktree: its own branch, in its own folder",
+	shared: "Works in the project's folder, without a worktree",
+};
 
 function SectorRow({
 	sector,
@@ -120,7 +131,7 @@ function SectorRow({
 				onDoubleClick={(event) =>
 					mayEdit && sector.kind !== "core" && twiceIn(event.currentTarget) && setNaming(true)
 				}
-				title={folded ? sector.name : undefined}
+				title={folded ? sector.name : KIND[sector.kind]}
 				type="button"
 			>
 				<span className={styles.sectorIcon}>{sector.kind === "core" ? <HomeIcon /> : <CallSplitIcon />}</span>

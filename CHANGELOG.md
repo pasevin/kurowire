@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.0]
+
+- A cell is a card of its own now, not a frame around cards: agents who work as one, a row for each with whose model it is,
+  what it was asked for, how it does and for how long, on a line that sparks when two of them talk. It says how all of it
+  does, what it cost and which notes it reads, and is as large as who is in it: no gaps. A press on a row opens that
+  agent's conversation beside the rows. Cells there were become such cards, where their frames stood.
+- A cell has a goal its agents are told, an operator who leads it, and notes all of it reads and edits, given when it is
+  made or later, by you or by the operator. Give it a task and one of it answers for all; they talk to each other when it
+  helps. Nobody in a cell spawns agents.
+- Pointing at the button that folds an operator's crew away lights up the cards and uplinks that would go.
+- Notes have a tint of their own and the page's sans-serif letters. The grey strip over a note is gone; **Edit** floats at
+  its corner while you point at it.
+- What a card runs on, its context and its cost show in the composer's last row, only while you point at the card or write
+  in it.
+- Sectors say what they are: git worktrees, with what that gives and when to want one, in **New sector**, the list, the
+  settings and the README.
+- Keys no longer stick out of the menus. An agent's status stands in the middle of its card's head.
+- A redo pressed right after an undo waits for it.
+
 ## [0.6.0]
 
 - Collapsed cards show the job, not the messages: whose model it is, the agent's name, how it does in one word (Ready,

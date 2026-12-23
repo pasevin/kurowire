@@ -20,7 +20,9 @@ export function Welcome({ protocols }: { readonly protocols: readonly Protocol[]
 			<p>
 				{core
 					? "Each card is a live agent. Uplink two and they can give each other tasks; the answer comes back by itself."
-					: "What you add here works in this sector's own branch and folder. Agents in other sectors can still have uplinks to it."}
+					: data.sectors.find((each) => each.id === sector)?.kind === "worktree"
+						? "This sector is a git worktree: its agents work on a branch and in a folder of their own, and touch nothing of yours until you merge. Agents in other sectors can still have uplinks to it."
+						: "Its agents work in the project's own folder. Agents in other sectors can still have uplinks to it."}
 			</p>
 			<div className={styles.starters}>
 				{protocols.slice(0, 4).map((plan) => (

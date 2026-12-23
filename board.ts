@@ -15,6 +15,7 @@ import {
 	Agent,
 	Cell,
 	CORE,
+	Coordinate,
 	Daemon,
 	type DaemonRule,
 	type Desk,
@@ -43,8 +44,11 @@ const boardOf = <C>(cell: Schema<C>) =>
 
 /** A grid as stored. */
 export const Board = boardOf(Cell);
-/** A grid as its first version stored it. */
-export const BoardV1 = boardOf(obj({ id: Id, name: Name, hue: Hue, sector: Id }));
+const CELL_V1 = { id: Id, name: Name, hue: Hue, sector: Id };
+/** A grid as its first version stored it: a cell was the frame around its agents. */
+export const BoardV1 = boardOf(obj(CELL_V1));
+/** As its second did: a cell nobody was in had a place. */
+export const BoardV2 = boardOf(obj({ ...CELL_V1, x: Coordinate, y: Coordinate }));
 export type Board = Static<typeof Board>;
 
 export const emptyBoard = (at: EpochMs): Board => ({
@@ -76,10 +80,13 @@ export const CARD = { w: 420, h: 520 };
 export const NOTE = { w: 340, h: 300 };
 export const UNIT = 20;
 const GAP = 100;
-/** How far a cell's frame stands off its cards, its head's height, and its size while nobody is in it. */
-export const CELL_PAD = 24;
-export const CELL_HEAD = 44;
-export const EMPTY_CELL = { w: 360, h: 200 };
+/** What a cell's card takes: its width, its head, what it is for, a row for each agent, its foot. */
+export const CELL = { w: 340, head: 62, goal: 44, row: 50, nobody: 78, foot: 42 } as const;
+
+export const cellSize = (members: number, goal: boolean) => ({
+	w: CELL.w as number,
+	h: CELL.head + (goal ? CELL.goal : 0) + (members === 0 ? CELL.nobody : members * CELL.row) + CELL.foot,
+});
 
 type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
@@ -158,7 +165,10 @@ export function crewsOf(board: Crews): ReadonlyMap<string, readonly string[]> {
 	return new Map([...direct.keys()].map((id) => [id, [...below(id, new Set([id]))].filter((each) => each !== id)]));
 }
 
-/** Who is folded away while the crews of `folded` are: everyone all of whose leaders are folded, or away themselves. */
+/**
+ * Who is folded away while the crews of `folded` are: everyone all of whose leaders are folded, or away themselves, and
+ * the cells they are all of.
+ */
 export function awayIn(board: Crews, folded: readonly string[]): ReadonlySet<string> {
 	if (folded.length === 0) return new Set();
 	const leaders = new Map<string, string[]>();
@@ -170,6 +180,13 @@ export function awayIn(board: Crews, folded: readonly string[]): ReadonlySet<str
 		before = away.size;
 		for (const [id, over] of leaders)
 			if (over.every((leader) => folded.includes(leader) || away.has(leader))) away.add(id);
+	}
+	// A cell goes as one, or stays with all who are in it.
+	for (const cell of board.cells) {
+		const members = membersOf(board, cell.id);
+		const led = cell.spawner !== null && (folded.includes(cell.spawner) || away.has(cell.spawner));
+		if (members.length === 0 ? led : members.every((agent) => away.has(agent.id))) away.add(cell.id);
+		else for (const agent of members) away.delete(agent.id);
 	}
 	return away;
 }
@@ -210,7 +227,27 @@ export function deskOf(board: Board, id: string): Desk | null {
 		})),
 		notes: board.pins
 			.filter((pin) => me.operator || pinJoined(board, pin.id, id))
-			.map((pin) => ({ thing: pin.thing, name: pin.name, kind: pin.kind, linked: pinJoined(board, pin.id, id) })),
+			.map((pin) => ({
+				id: pin.id,
+				thing: pin.thing,
+				name: pin.name,
+				kind: pin.kind,
+				linked: pinJoined(board, pin.id, id),
+			})),
+		cells: board.cells
+			.map((cell) => ({ cell, members: membersOf(board, cell.id) }))
+			.filter(
+				({ cell, members }) =>
+					me.operator || me.cell === cell.id || members.some((agent) => joined(board, id, agent.id)),
+			)
+			.map(({ cell, members }) => ({
+				id: cell.id,
+				name: cell.name,
+				goal: cell.goal,
+				agents: members.map((agent) => agent.name),
+				mine: me.cell === cell.id,
+				lead: agentOf(board, cell.spawner ?? "")?.name ?? "",
+			})),
 		frozen: board.settings.frozen,
 		operatorsMerge: board.settings.operatorsMerge,
 	};
@@ -229,6 +266,18 @@ export function freeName(taken: readonly string[], name: string): string {
 	const names = new Set(taken.map(folded));
 	if (!names.has(folded(name))) return name;
 	for (let n = 2; ; n++) if (!names.has(folded(`${name} ${n}`))) return `${name} ${n}`;
+}
+
+/**
+ * Who takes a task given to cell `id` for all of it: the first that has nothing to do, else its first; `free` says who
+ * hasn't. None in it: refused.
+ */
+export function voiceOf(board: Board, id: string, free: (agent: Agent) => boolean): Agent {
+	const members = membersOf(board, id);
+	const voice = members.find(free) ?? members[0];
+	if (voice === undefined)
+		throw invalid("args", `kurowire: nobody is in ${cellOf(board, id)?.name ?? "that cell"} yet`);
+	return voice;
 }
 
 /** Agent `from` reaching `to`; else the refusal, in words it can act on. */
@@ -260,15 +309,33 @@ export function withLink(board: Board, a: string, b: string, by: "person" | "ope
 	if (by === "operator" && board.severed.some((pair) => sameLink(pair, a, b)))
 		throw forbidden("kurowire: a person cut that uplink; only a person restores it");
 	const severed = board.severed.filter((pair) => !sameLink(pair, a, b));
-	if (board.links.some((link) => sameLink(link, a, b)))
-		return severed.length === board.severed.length ? board : { ...board, severed };
-	return { ...board, links: [...board.links, { a, b }], severed };
+	// The first operator uplinked to a cell nobody leads leads it.
+	const cells = board.cells.map((cell) => {
+		const other = cell.id === a ? b : cell.id === b ? a : undefined;
+		const lead = other === undefined || cell.spawner !== null ? undefined : agentOf(board, other);
+		return lead?.operator === true ? { ...cell, spawner: lead.id } : cell;
+	});
+	const links = board.links.some((link) => sameLink(link, a, b)) ? board.links : [...board.links, { a, b }];
+	return { ...board, cells, links, severed };
 }
 
 export function withoutLink(board: Board, a: string, b: string, by: "person" | "operator"): Board {
 	const links = board.links.filter((link) => !sameLink(link, a, b));
 	if (links.length === board.links.length) return board;
-	return { ...board, links, severed: by === "person" ? [...board.severed, { a, b }] : board.severed };
+	const cells = board.cells.map((cell) =>
+		cell.spawner !== null && sameLink({ a, b }, cell.id, cell.spawner) ? { ...cell, spawner: null } : cell,
+	);
+	return { ...board, cells, links, severed: by === "person" ? [...board.severed, { a, b }] : board.severed };
+}
+
+/** `board` with cell `id` led by operator `spawner` alone, `null`: by nobody. */
+export function ledBy(board: Board, id: string, spawner: string | null, by: "person" | "operator"): Board {
+	const was = cellOf(board, id)?.spawner ?? null;
+	if (cellOf(board, id) === undefined || was === spawner) return board;
+	if (spawner !== null && agentOf(board, spawner)?.operator !== true)
+		throw invalid("args", "kurowire: only an operator leads a cell");
+	const left = was === null ? board : withoutLink(board, was, id, by);
+	return spawner === null ? left : withLink(left, spawner, id, by);
 }
 
 /** `board` without the agents and pins `ids`, their links and daemons; a cell left empty stays. */
@@ -282,6 +349,9 @@ export function without(board: Board, ids: readonly string[]): Board {
 	return {
 		...board,
 		agents,
+		cells: board.cells.map((cell) =>
+			cell.spawner !== null && gone.has(cell.spawner) ? { ...cell, spawner: null } : cell,
+		),
 		pins,
 		links: board.links.filter(kept),
 		severed: board.severed.filter(kept),
@@ -304,41 +374,164 @@ export function withoutCells(board: Board, ids: readonly string[]): Board {
 	};
 }
 
-const membersOf = (board: Board, cell: string) => board.agents.filter((agent) => agent.cell === cell);
+type Parts = {
+	readonly agents: readonly Agent[];
+	readonly pins: readonly Pin[];
+	readonly cells: readonly Cell[];
+	readonly links: readonly Link[];
+};
+export const membersOf = (board: Pick<Parts, "agents">, cell: string) =>
+	board.agents.filter((agent) => agent.cell === cell);
+/** The notes a cell reads. */
+export const notesOf = (board: Pick<Parts, "pins" | "links">, cell: string) =>
+	board.pins.filter((pin) => board.links.some((link) => sameLink(link, pin.id, cell)));
 
-/** `after`, a change of `before`, with each cell it emptied standing where its last members did, or clear of them. */
-export function emptied(before: Board, after: Board): Board {
-	if (before === after || after.cells.length === 0 || before.agents === after.agents) return after;
-	let changed = false;
-	const cells = after.cells.map((cell) => {
-		if (membersOf(after, cell.id).length > 0) return cell;
-		const were = membersOf(before, cell.id);
-		if (were.length === 0) return cell;
-		changed = true;
-		const spot = {
-			...EMPTY_CELL,
-			x: Math.min(...were.map((agent) => agent.x)) - CELL_PAD,
-			y: Math.min(...were.map((agent) => agent.y)) - CELL_PAD - CELL_HEAD,
+/** Where cell `cell` is, and how large. */
+export const cellBox = (board: Parts, { id, x, y, goal }: Cell): Box => ({
+	x,
+	y,
+	...cellSize(membersOf(board, id).length, goal !== ""),
+});
+
+/**
+ * `after`, a change of `before`, with each agent where it belongs: one new in a cell where that is, as it has no place of
+ * its own there; one that left its cell where it was put, else beside it.
+ */
+export function settled(before: Board, after: Board): Board {
+	if (before.agents === after.agents) return after;
+	let next = after;
+	const put = (id: string, spot: { readonly x: number; readonly y: number }) => {
+		next = {
+			...next,
+			agents: next.agents.map((each) => (each.id === id ? { ...each, x: spot.x, y: spot.y } : each)),
 		};
-		// Only taken out of it, they are there still: its frame would lie under them.
-		const { x, y } = boxesOn(after, cell.sector).some((box) => overlaps(box, spot, 0))
-			? freeSpot(after, cell.sector, EMPTY_CELL, {
-					...were.reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a)),
-					y: spot.y,
-				})
-			: spot;
-		return { ...cell, x, y };
+	};
+	for (const agent of after.agents) {
+		const was = agentOf(before, agent.id);
+		const into = cellOf(after, agent.cell);
+		if (into !== undefined && was?.cell !== into.id) put(agent.id, into);
+		const left = cellOf(before, was?.cell ?? null);
+		if (was === undefined || left === undefined || agent.cell !== null || agent.sector !== was.sector) continue;
+		if (agent.x !== was.x || agent.y !== was.y) continue;
+		const others = { ...next, agents: next.agents.filter((each) => each.id !== agent.id) };
+		put(agent.id, freeSpot(others, agent.sector, agent, cellBox(before, left)));
+	}
+	return next;
+}
+
+export type NewCell = Omit<Cell, "x" | "y"> & {
+	readonly members: readonly string[];
+	readonly notes: readonly string[];
+	readonly at: { readonly x: number; readonly y: number } | undefined;
+};
+
+/** `board` with a new cell: who is chosen in it, the operators among them linked to it, its notes too. */
+export function withCell(board: Board, wanted: NewCell, by: "person" | "operator"): Board {
+	const { members, notes, at, ...cell } = wanted;
+	const chosen = board.agents.filter((agent) => members.includes(agent.id) && agent.sector === cell.sector);
+	const [leads, joins] = [chosen.filter((agent) => agent.operator), chosen.filter((agent) => !agent.operator)];
+	const spawner = agentOf(board, cell.spawner ?? "")?.id ?? leads[0]?.id ?? null;
+	const agents = board.agents.map((agent) => (joins.includes(agent) ? { ...agent, cell: cell.id } : agent));
+	// A cell all of whose agents are in this one now was only regrouped.
+	const kept = new Set(agents.map((agent) => agent.cell));
+	const regrouped = joins.flatMap((agent) => (agent.cell !== null && !kept.has(agent.cell) ? [agent.cell] : []));
+	let next = withoutCells({ ...board, agents, cells: [...board.cells, { ...cell, spawner, x: 0, y: 0 }] }, regrouped);
+	for (const end of new Set([...(spawner === null ? [] : [spawner]), ...leads.map(({ id }) => id), ...notes]))
+		next = withLink(next, end, cell.id, by);
+	const size = cellBox(next, { ...cell, spawner, x: 0, y: 0 });
+	const others = { ...next, cells: next.cells.filter((each) => each.id !== cell.id) };
+	const from =
+		joins.length === 0
+			? undefined
+			: { x: Math.min(...joins.map(({ x }) => x)), y: Math.min(...joins.map(({ y }) => y)) };
+	const clear =
+		from !== undefined && !boxesOn(others, cell.sector).some((box) => overlaps(box, { ...size, ...from }, UNIT));
+	const lead = agentOf(board, spawner ?? "");
+	const near = from !== undefined ? { ...size, ...from } : lead?.sector === cell.sector ? lead : undefined;
+	const spot = at ?? (clear ? from : freeSpot(others, cell.sector, size, near));
+	return { ...next, cells: next.cells.map((each) => (each.id === cell.id ? { ...each, ...spot } : each)) };
+}
+
+/** Refuses an operator in a cell: it leads one. */
+export function checkInCell(agent: Pick<Agent, "name" | "operator" | "cell">): void {
+	if (agent.operator && agent.cell !== null)
+		throw invalid(
+			"args",
+			`kurowire: ${agent.name} can't be an operator in a cell: nobody in one spawns agents. An operator leads a cell over an uplink to it`,
+		);
+}
+
+/** `board` with agents `ids` in sector `to`: a cell that moves whole stays one, others leave theirs. */
+export function movedTo(board: Board, ids: readonly string[], to: string): Board {
+	const whole = board.cells.filter((cell) => {
+		const members = membersOf(board, cell.id);
+		return cell.sector !== to && members.length > 0 && members.every((agent) => ids.includes(agent.id));
 	});
-	return changed ? { ...after, cells } : after;
+	let next = board;
+	for (const cell of whole) {
+		const others = { ...next, cells: next.cells.filter((each) => each.id !== cell.id) };
+		const spot = freeSpot(others, to, cellBox(next, cell));
+		next = {
+			...next,
+			cells: next.cells.map((each) => (each.id === cell.id ? { ...each, ...spot, sector: to } : each)),
+			agents: next.agents.map((agent) => (agent.cell === cell.id ? { ...agent, sector: to } : agent)),
+		};
+	}
+	for (const id of ids) {
+		const agent = agentOf(next, id);
+		if (agent === undefined || agent.sector === to) continue;
+		const others = { ...next, agents: next.agents.filter((each) => each.id !== id) };
+		const spot = freeSpot(others, to, agent);
+		next = { ...others, agents: [...others.agents, { ...agent, ...spot, sector: to, cell: null }] };
+	}
+	return next;
+}
+
+/** How far a cell's frame stood off its cards, and its head's height, while it was a frame. */
+const FRAME = { pad: 24, head: 44 };
+
+/** A grid stored while cells were frames around cards: each a card now where its frame was, its operators beside it. */
+export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Board {
+	const leads = old.agents.filter((agent) => agent.operator && agent.cell !== null);
+	let board: Board = {
+		...old,
+		agents: old.agents.map((agent) => (agent.operator ? { ...agent, cell: null } : agent)),
+		cells: [],
+	};
+	for (const cell of old.cells) {
+		const members = old.agents.filter((agent) => agent.cell === cell.id);
+		const at =
+			members.length > 0
+				? {
+						x: Math.min(...members.map(({ x }) => x)) - FRAME.pad,
+						y: Math.min(...members.map(({ y }) => y)) - FRAME.pad - FRAME.head,
+					}
+				: "x" in cell
+					? { x: cell.x, y: cell.y }
+					: { x: 0, y: 0 };
+		const joined = board.agents.find(
+			(agent) => agent.operator && old.links.some((link) => sameLink(link, agent.id, cell.id)),
+		);
+		const spawner = joined?.id ?? leads.find((agent) => agent.cell === cell.id)?.id ?? null;
+		const next = { ...cell, ...at, goal: "", spawner };
+		const clear = !boxesOn({ ...board, cells: board.cells }, cell.sector).some((box) =>
+			overlaps(box, { ...cellBox({ ...board, cells: [] }, next), ...at }, 0),
+		);
+		const spot = clear ? at : freeSpot(board, cell.sector, cellBox(board, next), { ...cellBox(board, next), ...at });
+		board = { ...board, cells: [...board.cells, { ...next, ...spot }] };
+	}
+	for (const agent of leads) if (agent.cell !== null) board = withLink(board, agent.id, agent.cell, "person");
+	return board;
 }
 
 const overlaps = (a: Box, b: Box, gap: number) =>
 	a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
 
-/** Everything drawn in sector `sector`. */
+/** Everything drawn in sector `sector`: an agent in a cell is a row of its card. */
 export const boxesOn = (board: Board, sector: string): Box[] => [
-	...board.agents.filter((agent) => agent.sector === sector),
+	...board.agents.filter((agent) => agent.sector === sector && agent.cell === null),
 	...board.pins.filter((pin) => pin.sector === sector),
+	...board.cells.filter((cell) => cell.sector === sector).map((cell) => cellBox(board, cell)),
 ];
 
 const onUnit = (value: number) => Math.round(value / UNIT) * UNIT;
@@ -360,17 +553,6 @@ export function freeSpot(board: Board, sector: string, size: { w: number; h: num
 			if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
 		}
 	}
-}
-
-/** Where a new card of `size` goes in cell `id`: beside its members; in an empty one, in its frame. */
-export function spotIn(board: Board, id: string, size: { w: number; h: number }) {
-	const cell = cellOf(board, id)!;
-	const near = membersOf(board, id).at(-1);
-	if (near !== undefined) return freeSpot(board, cell.sector, size, near);
-	const inside = { ...size, x: cell.x + CELL_PAD, y: cell.y + CELL_PAD + CELL_HEAD };
-	return boxesOn(board, cell.sector).some((box) => overlaps(box, inside, 0))
-		? freeSpot(board, cell.sector, size, inside)
-		: { x: inside.x, y: inside.y };
 }
 
 /** Which open tasks keep `session` from being done: those it gave whose taker isn't itself waiting on it. */

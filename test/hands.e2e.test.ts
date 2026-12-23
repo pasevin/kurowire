@@ -58,7 +58,11 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		beforeEach(() => calm());
 
 		const model = `js:[...document.querySelectorAll(${JSON.stringify(`${card("Ann")} [data-providers-model-trigger]`)})][0]`;
+		/** Points at Ann's card: what it runs on shows then. */
+		const pointed = async () =>
+			h.page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await h.at(head("Ann"))) });
 		it("changes its agent's model, and nothing else opens", async () => {
+			await pointed();
 			await h.click(model);
 			await h.twice(text('[role="option"]', "faux-thinking"));
 			await h.see(`document.querySelector(${JSON.stringify(card("Ann"))}).textContent.includes("faux-thinking")`);
@@ -66,6 +70,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.words("[data-kurowire-dialog]"), "");
 		});
 		it("changes its agent's effort", async () => {
+			await pointed();
 			await h.click(`${card("Ann")} [data-providers-thinking-trigger], ${card("Ann")} [aria-label*="hinking" i]`);
 			await h.shot("effort");
 			await h.click(
@@ -77,13 +82,17 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		it("does the same zoomed out, where it is drawn smaller", async () => {
 			for (let n = 0; n < 2; n++) await h.gridKey("-");
 			await h.nap(300);
+			await pointed();
 			await h.click(model);
+			// Open, it stays, wherever the pointer went.
+			await h.see(`getComputedStyle(${model.slice(3)}).visibility === "visible"`);
 			await h.click(text('[role="option"]', "faux-1"));
 			await h.see(`document.querySelector(${JSON.stringify(card("Ann"))}).textContent.includes("faux-1")`);
 			await h.gridKey("!", { shift: true });
 			await h.nap(450);
 		});
 		it("shows its figures when asked", async () => {
+			await pointed();
 			await h.click(`${card("Ann")} [aria-label^="Cost of this"], ${card("Ann")} [aria-label^="Context:"]`);
 			await h.see(`[...document.querySelectorAll('[role="dialog"]')].some((each) => each.checkVisibility())`);
 			await h.key("Escape");
@@ -170,6 +179,42 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal((await w.agent("Bob")).x, x);
 			assert.equal(await h.count("[data-kurowire-large]"), 0);
 		});
+		it("says what it runs on and costs only while it is pointed at or written in", async () => {
+			const shown = `getComputedStyle(document.querySelector(${JSON.stringify(`${card("Ann")} [data-providers-model-trigger]`)})).visibility`;
+			const move = (to: { x: number; y: number }) =>
+				h.page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...to });
+			await move(await bare());
+			await h.see(`${shown} === "hidden"`);
+			await move(await h.at(head("Ann")));
+			await h.see(`${shown} === "visible"`);
+			await move(await bare());
+			await h.see(`${shown} === "hidden"`);
+			// In the composer's own row: nothing of it hangs below, and it lies on none of its buttons.
+			const inside = await h.js<boolean>(`(() => {
+				const of = (what) => document.querySelector(${JSON.stringify(card("Ann"))} + " " + what).getBoundingClientRect();
+				const [foot, field, add, send] = ["[data-composer-footer]", "[data-composer-field]", "[data-composer-attach]", "[data-composer-send]"].map(of);
+				return foot.bottom <= field.bottom + 1 && foot.left >= add.right - 1 && foot.right <= send.left + 1;
+			})()`);
+			assert.ok(inside);
+			await h.click(composer("Ann"));
+			await move(await bare());
+			await h.see(`${shown} === "visible"`);
+		});
+		it("keeps every key inside its menu", async () => {
+			for (const open of [() => h.menuOn(head("Ann")), () => h.click("[data-kurowire-more]")]) {
+				await calm();
+				await open();
+				await h.there('[role="menuitem"] kbd');
+				const out = await h.js<string[]>(`[...document.querySelectorAll('[role="menuitem"]')].flatMap((item) => {
+					const [box, menu] = [item.getBoundingClientRect(), item.closest('[role="menu"]').getBoundingClientRect()];
+					const keys = item.querySelector("kbd")?.getBoundingClientRect();
+					const fine = item.scrollWidth <= item.clientWidth && (keys === undefined || (keys.right <= box.right - 4 && box.right <= menu.right));
+					return fine ? [] : [item.textContent + " " + item.scrollWidth + " of " + item.clientWidth];
+				})`);
+				assert.deepEqual(out, []);
+				await h.key("Escape");
+			}
+		});
 		it("is resized from its corner, and moved by the arrows", async () => {
 			const was = await w.agent("Bob");
 			const box = await h.js<{ r: number; b: number }>(
@@ -198,7 +243,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		beforeEach(() => calm());
 		const frame = "[data-kurowire-cell]";
 
-		it("frames the agents a marquee takes in, and renames the cell by a double click", async () => {
+		it("makes one card of the agents a marquee takes in, led by the operator among them, and renames it", async () => {
 			const box = await h.js<{ x: number; y: number; x2: number; y2: number }>(`(() => {
 				const [a, b] = ["Ann", "Bob"].map((name) => document.querySelector('[data-kurowire-name="' + name + '"]').getBoundingClientRect());
 				return { x: a.left - 14, y: a.top - 14, x2: b.right - 40, y2: b.bottom + 14 };
@@ -206,8 +251,12 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.drag({ x: box.x, y: box.y }, [{ x: box.x2, y: box.y2 }]);
 			await h.see(`document.querySelectorAll("[data-kurowire-card][data-selected]").length === 2`);
 			await h.gridKey("g", { meta: true });
-			await h.there(frame);
-			await h.gridKey("Escape");
+			await h.there(`${frame} [data-kurowire-member="Bob"]`);
+			await h.gone(card("Bob"));
+			await h.there(card("Ann"));
+			const ann = (await w.agent("Ann")).id;
+			await settled(w, "cells", ([cell]) => cell?.spawner === ann);
+			await calm();
 			await h.twice(`${frame} header button`);
 			await h.there(`${frame} header input`);
 			await h.over("Pair");
@@ -224,33 +273,93 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.nap(300);
 			await settled(w, "cells", ([cell]) => cell?.name === "Pair");
 		});
-		it("takes an agent in by dropping it there, and lets one out", async () => {
-			const cy = await h.at(head("Cy"));
-			const into = await h.js<{ x: number; y: number }>(
-				`(() => { const r = document.querySelector(${JSON.stringify(frame)}).getBoundingClientRect(); return { x: r.right - 60, y: r.top + 20 }; })()`,
-			);
-			await h.drag(cy, [into], { hold: 120 });
-			await settled(w, "agents", (agents) => agents.every((agent) => agent.cell !== null));
-			const down = await bare();
-			await h.drag(await h.at(head("Cy")), [down], { hold: 120 });
-			await settled(w, "agents", (agents) => agents.find((each) => each.name === "Cy")!.cell === null);
-			await h.gridKey("z", { meta: true });
+		it("takes an agent in by dropping it there, and lets one out by its row", async () => {
+			const before = await w.agent("Cy");
+			await h.drag(await h.at(head("Cy")), [await h.at(`${frame} header`)], { hold: 120 });
 			await settled(w, "agents", (agents) => agents.find((each) => each.name === "Cy")!.cell !== null);
+			await h.gone(card("Cy"));
+			await h.gridKey("z", { meta: true });
+			await settled(w, "agents", (agents) => {
+				const cy = agents.find((each) => each.name === "Cy")!;
+				return cy.cell === null && cy.x === before.x && cy.y === before.y;
+			});
 			await h.gridKey("z", { meta: true, shift: true });
+			await h.there(`${frame} [data-kurowire-member="Cy"]`);
+			await calm();
+			const down = await bare();
+			await h.drag(await h.at(`${frame} [data-kurowire-member="Cy"] button`), [down], { hold: 120 });
 			await settled(w, "agents", (agents) => agents.find((each) => each.name === "Cy")!.cell === null);
+			await h.there(card("Cy"));
+			// It was let go of, not pressed: nobody's conversation came up in the cell.
+			assert.equal(await h.count("[data-kurowire-reader]"), 0);
 			await h.gridKey("T", { shift: true });
 			await h.nap(500);
 		});
-		it("writes to a whole cell, and stops it, from its menu", async () => {
-			await h.click(`${frame} [aria-label="Pair's menu"]`);
+		it("lets an operator dropped on it lead it instead, from where it was", async () => {
+			await calm();
+			const before = await w.agent("Ann");
+			await h.drag(await h.at(head("Ann")), [await h.at(`${frame} header`)], { hold: 120 });
+			await h.see(
+				`[...document.querySelectorAll("[data-kurowire-toast]")].some((each) => each.textContent.includes("it leads Pair"))`,
+			);
+			const after = await w.agent("Ann");
+			assert.deepEqual([after.cell, after.x, after.y], [null, before.x, before.y]);
+		});
+		it("opens one of it beside the others, to be read and written to there, and closes it", async () => {
+			await calm();
+			await h.click(`${frame} [data-kurowire-member="Bob"] button`);
+			await h.there(`${frame} [data-kurowire-reader] [data-composer-field]`);
+			await h.gridKey("Enter");
+			await h.see(`document.activeElement?.closest("[data-kurowire-reader]") != null`);
+			await h.write("Hello Bob");
+			await h.key("Enter");
+			await h.see(`document.querySelector("[data-kurowire-reader]").textContent.includes("Done.")`);
+			await h.shot("cell-reader");
+			await h.click("[data-kurowire-reader-close]");
+			await h.gone("[data-kurowire-reader]");
+			await h.click(`${frame} [data-kurowire-member="Bob"] button`);
+			await h.there("[data-kurowire-reader]");
+			await h.gridKey("c");
+			await h.gone("[data-kurowire-reader]");
+		});
+		it("gives the cell something to do as one, or tells all of it", async () => {
+			const { id: cell } = (await settled(w, "cells", () => true))[0]!;
+			await w.add("Dee", ["Heard."], { cell });
+			await h.there(`${frame} [data-kurowire-member="Dee"]`);
+			const said = (name: string) =>
+				h.js<string>(
+					`(() => { const card = document.querySelector("[data-kurowire-reader]"); return card?.dataset.kurowireName === ${JSON.stringify(name)} ? card.textContent : ""; })()`,
+				);
+			const opened = async (name: string, words: string) => {
+				await calm();
+				if ((await h.count(`[data-kurowire-reader][data-kurowire-name="${name}"]`)) === 0)
+					await h.click(`${frame} [data-kurowire-member="${name}"] button`);
+				await h.there(`[data-kurowire-reader][data-kurowire-name="${name}"] [data-composer-field]`);
+				await h.see(
+					`document.querySelector("[data-kurowire-reader]").textContent.includes(${JSON.stringify(words)})`,
+				);
+				return said(name);
+			};
+			await calm();
+			await h.menuOn(`${frame} header`);
 			await h.shot("cell-menu");
-			await h.choose("Write to the cell");
+			await h.choose("Give it something to do");
+			await h.click(field("write"));
+			await h.write("Settle the lunch order");
+			await h.click(submit("write"));
+			await h.gone(dialog("write"));
+			assert.match(await opened("Bob", "Settle the lunch order"), /You answer for all of it \(you and Dee\)/);
+			await calm();
+			await h.click(`${frame} [data-kurowire-cell-write]`);
+			await h.click(text("button", "Tell everyone"));
 			await h.click(field("write"));
 			await h.write("Hello both");
 			await h.click(submit("write"));
 			await h.gone(dialog("write"));
-			for (const name of ["Ann", "Bob"])
-				await h.see(`document.querySelector(${JSON.stringify(card(name))}).textContent.includes("Hello both")`);
+			for (const name of ["Bob", "Dee"])
+				assert.doesNotMatch(await opened(name, "Hello both"), /both.*answer for all/);
+			await h.gridKey("c");
+			await h.gone("[data-kurowire-reader]");
 		});
 		it("opens a sector by hand, renames it, and moves an agent there by dropping it on it", async () => {
 			await h.click("[data-kurowire-new-sector]");
@@ -269,7 +378,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				"agents",
 				(agents) => agents.find((each) => each.name === "Cy")!.sector !== cy.sector,
 			);
-			assert.equal(all.length, 3);
+			assert.equal(all.length, 4);
 			await h.gone(card("Cy"));
 			await h.twice('[data-kurowire-show-sector="Side"]');
 			await h.there("[data-kurowire-rail] input");
@@ -318,12 +427,28 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await settled(w, "sectors", (sectors) => sectors.length === 1);
 			await h.there(card("Ann"));
 		});
-		it("dissolves the cell with a right click", async () => {
+		it("dissolves the cell with a right click, its agents beside it, and has it back whole", async () => {
+			await calm();
+			const [was] = await settled(w, "cells", (cells) => cells.length === 1);
 			await h.menuOn(`${frame} header button`);
-			await h.choose("Dissolve the cell");
+			await h.choose("Dissolve it");
 			await settled(w, "cells", (cells) => cells.length === 0);
+			for (const name of ["Bob", "Dee"]) await h.there(card(name));
 			await h.gridKey("z", { meta: true });
-			await settled(w, "cells", (cells) => cells.length === 1);
+			const [now] = await settled(w, "cells", (cells) => cells.length === 1);
+			assert.deepEqual(now, was);
+			await h.there(`${frame} [data-kurowire-member="Dee"]`);
+			await settled(w, "links", (links) => links.some(({ a, b }) => [a, b].includes(was!.id)));
+		});
+		it("is removed with its agents by Delete, and put back by undo", async () => {
+			await calm();
+			await h.click(`${frame} header`);
+			await h.key("Backspace");
+			await settled(w, "cells", (cells) => cells.length === 0);
+			await settled(w, "agents", (agents) => agents.length === 2);
+			await h.gridKey("z", { meta: true });
+			await settled(w, "agents", (agents) => agents.filter((each) => each.cell !== null).length === 2);
+			await h.there(`${frame} [data-kurowire-member="Dee"]`);
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});
@@ -903,6 +1028,26 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		});
 		after(() => d?.close());
 
+		it("lights up whom it would fold away, and their uplinks, while its button is pointed at", async () => {
+			await calm();
+			const lit = `[...document.querySelectorAll("[data-kurowire-card][data-hint]")].map((each) => each.dataset.kurowireName).sort().join()`;
+			const at = await h.at("[data-kurowire-crew]");
+			const move = (to: { x: number; y: number }) =>
+				h.page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...to });
+			await move(at);
+			await h.see(`${lit} !== ""`);
+			assert.ok(
+				!(await h.js<string>(lit)).includes(
+					await h.js<string>(
+						`document.querySelector("[data-kurowire-crew]").closest("[data-kurowire-card]").dataset.kurowireName`,
+					),
+				),
+			);
+			await h.see(`document.querySelectorAll("svg g[data-hint]").length > 0`);
+			await h.shot("crew-hint");
+			await move(await bare());
+			await h.see(`document.querySelectorAll("[data-hint]").length === 0`);
+		});
 		it("is counted on its card, and folds away behind it with its uplinks", async () => {
 			assert.equal(await h.words(fold), "2");
 			assert.equal(await h.count("[data-kurowire-link]"), 2);
@@ -956,14 +1101,33 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		after(() => d?.close());
 
 		it("is made by a right click on the bare grid, where it was pressed", async () => {
+			/** Where a point of the page is, from Ann's card, on the grid. */
+			const from = (x: string, y: string) =>
+				h.js<number[]>(`(() => {
+					const ann = document.querySelector(${JSON.stringify(card("Ann"))});
+					const box = ann.getBoundingClientRect();
+					const zoom = box.width / ann.offsetWidth;
+					return [(${x} - box.left) / zoom, (${y} - box.top) / zoom];
+				})()`);
 			const at = await bare();
+			const pressed = await from(`${at.x}`, `${at.y}`);
 			await h.point(at, 1, {}, "right");
 			await h.choose("New cell");
+			await h.there(dialog("cell"));
+			await h.fill(field("cell"), "Desk");
+			await h.click(field("goal"));
+			await h.write("Tonight's paper");
+			await h.click(submit("cell"));
+			await h.gone(dialog("cell"));
 			await h.there(`${cells}[data-empty]`);
-			const box = await h.js<{ x: number; y: number }>(
-				`(() => { const { left: x, top: y } = document.querySelector("${cells}").getBoundingClientRect(); return { x, y }; })()`,
+			assert.equal(await h.words("[data-kurowire-goal]"), "Tonight's paper");
+			await h.nap(400);
+			const box = `document.querySelector("${cells}").getBoundingClientRect()`;
+			const stands = await from(`${box}.left`, `${box}.top`);
+			assert.ok(
+				Math.hypot(stands[0]! - pressed[0]!, stands[1]! - pressed[1]!) < 30,
+				JSON.stringify({ stands, pressed }),
 			);
-			assert.ok(Math.hypot(box.x - at.x, box.y - at.y) < 30, JSON.stringify({ box, at }));
 			await h.shot("cell-empty");
 		});
 		it("moves by its head, and is put back by undo", async () => {
@@ -975,14 +1139,16 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await settled(w, "cells", ([one]) => one!.x === before!.x);
 		});
 		it("takes an agent dropped in it, and stays when that one is taken out", async () => {
+			await calm();
 			const from = await h.at(head("Bob"));
 			const to = await h.at(cells);
 			await h.drag(from, [{ x: from.x + 20, y: from.y + 20 }, to], { hold: 80 });
 			await settled(w, "agents", (all) => all.some((each) => each.name === "Bob" && each.cell !== null));
 			await h.see(`document.querySelector("${cells}[data-empty]") === null`);
 			await calm();
-			await h.menuOn(head("Bob"));
+			await h.menuOn(`[data-kurowire-member="Bob"]`);
 			await h.choose("Take out of its cell");
+			await h.there(card("Bob"));
 			await h.there(`${cells}[data-empty]`);
 			assert.equal((await settled(w, "cells", () => true)).length, 1);
 		});
@@ -990,6 +1156,8 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await calm();
 			await h.click("[data-kurowire-spawn-in]");
 			await h.there(dialog("agent"));
+			// Nobody in a cell spawns: no operator is on offer.
+			assert.equal(await h.count('[data-kurowire-role="Operator"], [data-kurowire-toggle="operator"]'), 0);
 			await h.fill(field("name"), "Cy");
 			await h.click(submit("agent"));
 			await h.gone(dialog("agent"));
@@ -997,10 +1165,64 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await w.as(async ({ edit }, ctx) => edit.remove({ ids: [(await w.agent("Cy")).id], archive: true }, ctx));
 			await h.there(`${cells}[data-empty]`);
 		});
-		it("goes when it is dissolved, and comes back by undo", async () => {
+		it("is given a note by dropping it on it, and reads it no more by its notes' menu", async () => {
+			const note = await w.as(({ edit }, ctx) => edit.addNote({ name: "Style", text: "Short words." }, ctx));
+			await h.there(card("Style"));
+			await calm();
+			await h.drag(await h.at(head("Style")), [await h.at(`${cells} header`)], { hold: 120 });
+			await h.there('[data-kurowire-cell-note="Style"]');
+			await settled(w, "links", (links) => links.some(({ a, b }) => [a, b].includes(note.id)));
+			await h.click("[data-kurowire-cell-notes]");
+			await h.choose("Style");
+			await h.gone('[data-kurowire-cell-note="Style"]');
 			await calm();
 			await h.menuOn(`${cells} header`);
-			await h.choose("Dissolve the cell");
+			await h.choose("Edit goal");
+			await h.click('[data-kurowire-cell-pin="Style"]');
+			await h.click(submit("cell"));
+			await h.there('[data-kurowire-cell-note="Style"]');
+			await w.as(({ edit }, ctx) => edit.remove({ ids: [note.id], archive: false }, ctx));
+			await h.gone('[data-kurowire-cell-note="Style"]');
+		});
+		it("is made of roles, and one from the grid, with a note and who leads it", async () => {
+			const note = await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "One, two." }, ctx));
+			await calm();
+			await h.point(await bare(), 1, {}, "right");
+			await h.choose("New cell");
+			await h.fill(field("cell"), "Crew");
+			await h.click('[data-kurowire-cell-role="Tester"]');
+			await h.click('[data-kurowire-cell-role="Tester"]');
+			await h.click('[data-kurowire-cell-joins="Bob"]');
+			await h.click('[data-kurowire-cell-pin="Plan"]');
+			await h.shot("cell-new");
+			assert.equal(await h.words(submit("cell")), "Make a cell of 3");
+			await h.click(submit("cell"));
+			await h.gone(dialog("cell"));
+			for (const name of ["Bob", "Tester", "Tester 2"]) await h.there(`[data-kurowire-member="${name}"]`);
+			const crewed = (await settled(w, "cells", (all) => all.length === 2)).find((each) => each.name === "Crew")!;
+			assert.equal(crewed.spawner, (await w.agent("Ann")).id);
+			// Nothing sticks out of it, and there is no gap: a row a head, and its foot.
+			const gaps = await h.js<number[]>(`(() => {
+				const cell = document.querySelector('[data-kurowire-cell-name="Crew"]');
+				const scale = cell.getBoundingClientRect().width / cell.offsetWidth;
+				const last = [...cell.querySelectorAll("[data-kurowire-member]")].at(-1).getBoundingClientRect();
+				const foot = cell.querySelector("[data-kurowire-cell-foot]").getBoundingClientRect();
+				return [(foot.top - last.bottom) / scale, (cell.getBoundingClientRect().bottom - foot.bottom) / scale];
+			})()`);
+			assert.ok(
+				gaps.every((gap) => Math.abs(gap) < 4),
+				JSON.stringify(gaps),
+			);
+			await w.as(async ({ edit }, ctx) => {
+				const ids = (await Promise.all(["Tester", "Tester 2"].map((name) => w.agent(name)))).map(({ id }) => id);
+				await edit.dissolveCell({ id: crewed.id }, ctx);
+				await edit.remove({ ids: [...ids, note.id], archive: true }, ctx);
+			});
+		});
+		it("goes when it is dissolved, and comes back by undo", async () => {
+			await calm();
+			await h.menuOn(cells);
+			await h.choose("Dissolve it");
 			await settled(w, "cells", (all) => all.length === 0);
 			await h.gridKey("z", { meta: true });
 			await settled(w, "cells", (all) => all.length === 1);

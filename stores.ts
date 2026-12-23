@@ -439,7 +439,7 @@ export type Step = {
 /** What the person did last on the grid, to take back and do again. */
 export class UndoStack {
 	#done: (Step & { readonly doing: Promise<boolean> })[] = [];
-	#undone: Step[] = [];
+	#undone: (Step & { readonly undoing: Promise<unknown> })[] = [];
 
 	/**
 	 * Does `step`, there to take back at once: an undo pressed before the grid has it waits for it. One that is refused
@@ -459,16 +459,20 @@ export class UndoStack {
 		const step = this.#done.pop();
 		if (step === undefined) return undefined;
 		if (!(await step.doing)) return this.undo();
-		await step.undo();
-		this.#undone.push(step);
+		// There to do again at once, too.
+		const undoing = Promise.resolve(step.undo());
+		this.#undone.push({ ...step, undoing });
+		await undoing;
 		return step.label;
 	}
 
 	async redo(): Promise<string | undefined> {
 		const step = this.#undone.pop();
 		if (step === undefined) return undefined;
-		await step.redo();
-		this.#done.push({ ...step, doing: Promise.resolve(true) });
+		await step.undoing;
+		const doing = Promise.resolve(step.redo()).then(() => true);
+		this.#done.push({ ...step, doing });
+		await doing;
 		return step.label;
 	}
 }

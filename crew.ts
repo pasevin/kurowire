@@ -3,8 +3,8 @@
 
 import { arr, bool, invalid, obj, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 import { ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
-import { CARD, NOTE } from "./board.ts";
-import { Brief, Name, type Protocol } from "./contract.ts";
+import { CARD, cellSize, NOTE } from "./board.ts";
+import { Brief, Goal, Name, type Protocol } from "./contract.ts";
 import { type Placed, type Point, tidied } from "./geometry.ts";
 import { roleNamed } from "./library.ts";
 
@@ -22,6 +22,8 @@ export const Crew = obj({
 		}),
 		{ min: 1, max: 100 },
 	),
+	/** What the cells named above are for; one named here alone starts with nobody in it. */
+	cells: opt(arr(obj({ name: Name, goal: opt(Goal) }), { max: 30 })),
 	notes: opt(arr(obj({ name: Name, text: str({ max: 50_000 }) }), { max: 30 })),
 	/** Pairs of names: of agents, cells and notes. Left out: each operator with everyone. */
 	uplinks: opt(arr(arr(Name, { min: 2, max: 2 }), { max: 1_000 })),
@@ -29,15 +31,17 @@ export const Crew = obj({
 export type Crew = Static<typeof Crew>;
 
 const HUES = ["violet", "green", "amber", "teal", "red", "blue"] as const;
-const GAP = 40;
-/** What a cell's frame takes around its cards. */
-const FRAME = { x: 24, top: 68, bottom: 24 };
 
 export function planOf(crew: Crew): Protocol {
 	const fold = (name: string) => name.trim().toLowerCase();
 	const cells = [
-		...new Map(crew.agents.flatMap(({ cell }) => (cell === undefined ? [] : [[fold(cell), cell]]))).values(),
+		...new Map(
+			[...crew.agents.map(({ cell }) => cell), ...(crew.cells ?? []).map(({ name }) => name)].flatMap((cell) =>
+				cell === undefined ? [] : [[fold(cell), cell]],
+			),
+		).values(),
 	];
+	const goalOf = (cell: string) => crew.cells?.find(({ name }) => fold(name) === fold(cell))?.goal?.trim() ?? "";
 	const notes = crew.notes ?? [];
 	const names = [...crew.agents.map(({ name }) => name), ...cells, ...notes.map(({ name }) => name)];
 	const twice = names.find((name, index) => names.findIndex((each) => fold(each) === fold(name)) !== index);
@@ -51,12 +55,13 @@ export function planOf(crew: Crew): Protocol {
 		if (found === undefined) throw invalid("args", `kurowire: the crew has nobody and nothing named ${name}`);
 		return fold(found);
 	};
-	const members = (cell: string) =>
-		crew.agents.filter((agent) => agent.cell !== undefined && fold(agent.cell) === fold(cell));
 	const operates = (agent: Crew["agents"][number]) => agent.operator ?? roleNamed(agent.role)?.operator ?? false;
-	const free = crew.agents.filter(({ cell }) => cell === undefined);
+	// An operator said to be in a cell leads it: nobody in one spawns.
+	const cellOf = (agent: Crew["agents"][number]) => (operates(agent) ? undefined : agent.cell);
+	const members = (cell: string) => crew.agents.filter((agent) => fold(cellOf(agent) ?? "") === fold(cell));
+	const free = crew.agents.filter((agent) => cellOf(agent) === undefined);
 
-	const links =
+	const given =
 		crew.uplinks?.map(([a, b]) => ({ a: key(a!), b: key(b!) })) ??
 		free.filter(operates).flatMap((operator) =>
 			[...free.filter((agent) => agent !== operator).map(({ name }) => name), ...cells].map((other) => ({
@@ -65,39 +70,34 @@ export function planOf(crew: Crew): Protocol {
 			})),
 		);
 
-	// A cell is laid out as one block, two cards wide once it has more than two.
-	const wide = (cell: string) => (members(cell).length > 2 ? 2 : 1);
+	const leads = crew.agents
+		.filter((agent) => operates(agent) && agent.cell !== undefined)
+		.map((agent) => ({ a: fold(agent.name), b: fold(agent.cell!) }));
+	const links = [
+		...given,
+		...leads.filter(
+			({ a, b }) => !given.some((link) => (link.a === a && link.b === b) || (link.a === b && link.b === a)),
+		),
+	];
 	const blocks: Placed[] = [
 		...free.map(({ name }) => ({ id: fold(name), x: 0, y: 0, ...CARD })),
-		...cells.map((cell) => {
-			const [columns, rows] = [wide(cell), Math.ceil(members(cell).length / wide(cell))];
-			return {
-				id: fold(cell),
-				x: 0,
-				y: 0,
-				w: columns * CARD.w + (columns - 1) * GAP + FRAME.x * 2,
-				h: rows * CARD.h + (rows - 1) * GAP + FRAME.top + FRAME.bottom,
-			};
-		}),
+		...cells.map((cell) => ({
+			id: fold(cell),
+			x: 0,
+			y: 0,
+			...cellSize(members(cell).length, goalOf(cell) !== ""),
+		})),
 		...notes.map(({ name }) => ({ id: fold(name), x: 0, y: 0, ...NOTE })),
 	];
 	const blockOf = (end: string) => {
-		const cell = crew.agents.find(({ name }) => fold(name) === end)?.cell;
+		const agent = crew.agents.find(({ name }) => fold(name) === end);
+		const cell = agent === undefined ? undefined : cellOf(agent);
 		return cell === undefined ? end : fold(cell);
 	};
 	const joins = links.map(({ a, b }) => ({ a: blockOf(a), b: blockOf(b) })).filter(({ a, b }) => a !== b);
 	const roots = free.filter(operates).map(({ name }) => fold(name));
 	const at = around(blocks, joins, roots) ?? tidied(blocks, joins, new Set(roots), { x: 220, y: 80 });
-	const placeOf = (agent: Crew["agents"][number]) => {
-		if (agent.cell === undefined) return at.get(fold(agent.name))!;
-		const block = at.get(fold(agent.cell))!;
-		const index = members(agent.cell).indexOf(agent);
-		const columns = wide(agent.cell);
-		return {
-			x: block.x + FRAME.x + (index % columns) * (CARD.w + GAP),
-			y: block.y + FRAME.top + Math.floor(index / columns) * (CARD.h + GAP),
-		};
-	};
+	const placeOf = (agent: Crew["agents"][number]) => at.get(fold(cellOf(agent) ?? agent.name))!;
 	return {
 		id: "crew",
 		name: "Crew",
@@ -110,7 +110,7 @@ export function planOf(crew: Crew): Protocol {
 				role: known?.name ?? agent.role,
 				brief: agent.brief ?? known?.brief ?? "",
 				operator: operates(agent),
-				cell: agent.cell === undefined ? null : fold(agent.cell),
+				cell: cellOf(agent) === undefined ? null : fold(cellOf(agent)!),
 				...(agent.model === undefined && agent.effort === undefined
 					? {}
 					: {
@@ -123,7 +123,13 @@ export function planOf(crew: Crew): Protocol {
 				...CARD,
 			};
 		}),
-		cells: cells.map((cell, index) => ({ key: fold(cell), name: cell, hue: HUES[index % HUES.length]! })),
+		cells: cells.map((cell, index) => ({
+			key: fold(cell),
+			name: cell,
+			hue: HUES[index % HUES.length]!,
+			...(goalOf(cell) === "" ? {} : { goal: goalOf(cell) }),
+			...at.get(fold(cell))!,
+		})),
 		notes: notes.map(({ name, text }) => ({ key: fold(name), name, text, ...at.get(fold(name))!, ...NOTE })),
 		links,
 	};

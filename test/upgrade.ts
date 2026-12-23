@@ -40,7 +40,7 @@ const cells = await again.host.root(async (ctx) => {
 	const agents = await until(grid.agents!, (all) => all.length > 0, ctx);
 	return (await until(grid.cells!, () => true, ctx)).filter((cell) => agents.some((agent) => agent.cell === cell.id));
 }, context);
-const kept = names.includes("Old crew") && cells.some(({ name, x }) => name === "Old cell" && x === 0);
+const kept = names.includes("Old crew") && cells.some(({ name, x }) => name === "Old cell" && x === -24);
 console.log(kept ? "Old crew and Old cell are there" : `LOST: ${JSON.stringify({ names, cells })}`);
 await again.close(context);
 await w.close();

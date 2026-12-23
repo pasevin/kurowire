@@ -155,6 +155,8 @@ export class Hands {
 	/** Presses a key with the grid focused, by a press on its empty part. */
 	async gridKey(name: string, keys: Keys = {}): Promise<void> {
 		await this.js(`document.querySelector("[data-kurowire-stage]").focus()`);
+		// The keys are the grid's once the page has drawn that the field one wrote in was left.
+		await this.nap(80);
 		await this.key(name, keys);
 	}
 	write = (words: string) => this.page.browser.call("Input.insertText", { text: words });

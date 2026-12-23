@@ -9,7 +9,6 @@ import { DescriptionIcon, HostedView, LinkIcon, MoreHorizIcon, useKindIcon } fro
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { SessionComposer, Transcript, TranscriptDock, useMarkRead } from "@earendil-works/pi-roam/v1/web/transcript";
 import { memo, type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { joined } from "./board.ts";
 import { type Kind, useCollapsed } from "./collapsed.ts";
 import type { Agent, Pin } from "./contract.ts";
 import type { Box, Side } from "./geometry.ts";
@@ -63,6 +62,7 @@ function Shell({
 }) {
 	const { acts, mayEdit, live, now } = useStill();
 	const selected = useNow(now, (value) => value.selected.has(id));
+	const hinted = useNow(now, (value) => value.hinted.has(id));
 	const [inView, setInView] = useState(false);
 	const card = useRef<HTMLElement>(null);
 	useEffect(() => {
@@ -102,6 +102,7 @@ function Shell({
 			className={styles.card}
 			data-collapsed={collapsed ? "" : undefined}
 			data-far={isFar ? "" : undefined}
+			data-hint={hinted ? "" : undefined}
 			data-kind={kind}
 			data-kurowire-card={id}
 			data-kurowire-name={name}
@@ -157,18 +158,7 @@ function Shell({
 			) : null}
 			{mayEdit ? (
 				<>
-					{SIDES.map((side) => (
-						<button
-							aria-label={`Uplink ${name} from its ${side} side`}
-							className={styles.port}
-							data-kurowire-port={side}
-							key={side}
-							onPointerDown={(event) => acts.grab({ kind: "link", id, side }, event)}
-							tabIndex={-1}
-							title="Drag to add an uplink"
-							type="button"
-						/>
-					))}
+					<Ports id={id} name={name} />
 					{collapsed ? null : (
 						<div className={styles.corner} onPointerDown={(event) => acts.grab({ kind: "size", id }, event)} />
 					)}
@@ -177,6 +167,23 @@ function Shell({
 			{after}
 		</section>
 	);
+}
+
+/** Where an uplink is drawn from: a card's sides. */
+export function Ports({ id, name }: { readonly id: string; readonly name: string }) {
+	const { acts } = useStill();
+	return SIDES.map((side) => (
+		<button
+			aria-label={`Uplink ${name} from its ${side} side`}
+			className={styles.port}
+			data-kurowire-port={side}
+			key={side}
+			onPointerDown={(event) => acts.grab({ kind: "link", id, side }, event)}
+			tabIndex={-1}
+			title="Drag to add an uplink"
+			type="button"
+		/>
+	));
 }
 
 export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Agent }) {
@@ -197,7 +204,7 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 		<>
 			{inView && (isFar || collapsed || shows !== "shown") ? <GlanceFeed id={agent.id} /> : null}
 			<Shell
-				after={<Stubs agent={agent} />}
+				after={<Stubs of={agent.id} sector={agent.sector} />}
 				box={box}
 				collapsed={collapsed}
 				cover={
@@ -241,7 +248,7 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 });
 
 /** The session's conversation and composer, live. */
-const Conversation = memo(function Conversation({ id }: { readonly id: SessionId }) {
+export const Conversation = memo(function Conversation({ id }: { readonly id: SessionId }) {
 	const { statuses } = useStill();
 	const main = useMainConversation(id);
 	const { onShown } = useMarkRead(id);
@@ -353,31 +360,38 @@ const CardMenu = ({ label, children }: { readonly label: string; readonly childr
 );
 
 type Stub = {
-	readonly id: SessionId;
+	readonly id: string;
 	readonly name: string;
 	readonly sector: string;
 	readonly at: string;
 	readonly open: boolean;
 };
 
-/** Below a card: the agents in other sectors it is linked to, each a way there. */
-function Stubs({ agent }: { readonly agent: Agent }) {
+/** Below the card of an agent or a cell, `of`: the agents and cells in other sectors it is linked to, each a way there. */
+export function Stubs({ of, sector }: { readonly of: string; readonly sector: string }) {
 	const { now, acts } = useStill();
 	// In one word while it stays: most agents reach no other sector, and none of them renders for the grid's changes.
 	const far = useNow(now, ({ data }) => {
 		if (data.sectors.length < 2) return "[]";
-		const found = data.agents
-			.filter((other) => other.sector !== agent.sector && joined({ ...data } as never, agent.id, other.id))
+		const inside = (id: string) => data.agents.filter(({ cell }) => cell === id).map((agent) => agent.id as string);
+		const mine = new Set([of, ...inside(of)]);
+		const reached = new Set(data.links.flatMap(({ a, b }) => (mine.has(a) ? [b] : mine.has(b) ? [a] : [])));
+		if (reached.size === 0) return "[]";
+		const found = [
+			...data.agents.filter(({ cell }) => cell === null).map((agent) => ({ ...agent, ids: [agent.id as string] })),
+			...data.cells.map((cell) => ({ ...cell, ids: [cell.id, ...inside(cell.id)] })),
+		]
+			.filter((other) => other.sector !== sector && other.ids.some((id) => reached.has(id)))
 			.map(
 				(other): Stub => ({
 					id: other.id,
 					name: other.name,
 					sector: other.sector,
-					at: data.sectors.find((sector) => sector.id === other.sector)?.name ?? "",
+					at: data.sectors.find(({ id }) => id === other.sector)?.name ?? "",
 					open: data.tasks.some(
 						({ state, from, to }) =>
 							state === "open" &&
-							((from === agent.id && to === other.id) || (from === other.id && to === agent.id)),
+							((mine.has(from) && other.ids.includes(to)) || (other.ids.includes(from) && mine.has(to))),
 					),
 				}),
 			);

@@ -1,8 +1,8 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ghost.kurowire",
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"title": "Kurowire",
-	"description": "Run a crew of agents on one grid: live agent cards joined by uplinks, parallel sectors each on its own git worktree, cells, tasks whose answers come back by themselves, protocols and daemons.",
+	"description": "Run a crew of agents on one grid: live agent cards joined by uplinks, sectors that are git worktrees, cells of agents who work as one, tasks whose answers come back by themselves, protocols and daemons.",
 	"icon": "lan"
 }

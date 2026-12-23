@@ -35,18 +35,22 @@ import {
 	branchName,
 	CARD,
 	cellOf,
+	cellSize,
+	checkInCell,
 	checkName,
 	freeName,
 	freeSpot,
+	movedTo,
 	NOTE,
+	sameLink,
 	sectorOf,
-	spotIn,
 	withLink,
 	without,
 	withoutCells,
 } from "./board.ts";
 import {
 	type Agent,
+	type Cell,
 	CORE,
 	type GitState,
 	GridKind,
@@ -122,6 +126,7 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 	const { grid, place, keep, root } = desk;
 	const { board } = await boardOf(grid, root);
 	checkName(board, wanted.name);
+	checkInCell(wanted);
 	const sector = readySector(board, wanted.sector);
 	const cell = cellOf(board, wanted.cell);
 	if (wanted.cell !== null && cell?.sector !== sector.id)
@@ -173,11 +178,12 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 				checkName(now, wanted.name);
 				readySector(now, sector.id);
 				const near = actor.operator === null ? undefined : agentOf(now, actor.operator.id);
+				// In a cell it is a row: it gets a place of its own when it leaves.
+				const inside = cellOf(now, wanted.cell);
 				const spot =
-					wanted.at ??
-					(cellOf(now, wanted.cell) === undefined
-						? freeSpot(now, sector.id, wanted.size, near?.sector === sector.id ? near : undefined)
-						: spotIn(now, wanted.cell!, wanted.size));
+					inside !== undefined
+						? { x: inside.x, y: inside.y }
+						: (wanted.at ?? freeSpot(now, sector.id, wanted.size, near?.sector === sector.id ? near : undefined));
 				const added = { ...now, agents: [...now.agents, { ...agent, ...spot }] };
 				return wanted.linkTo.reduce((linked, other) => withLink(linked, session, other, actorKind(actor)), added);
 			},
@@ -297,15 +303,7 @@ export async function moveAgents(desk: Desk, actor: Actor, ids: readonly Session
 		grid,
 		(now) => {
 			readySector(now, to);
-			let next = now;
-			for (const id of moving) {
-				const agent = agentOf(next, id);
-				if (agent === undefined) continue;
-				const others = { ...next, agents: next.agents.filter((each) => each.id !== id) };
-				const spot = freeSpot(others, to, agent);
-				next = { ...others, agents: [...others.agents, { ...agent, ...spot, sector: to, cell: null }] };
-			}
-			return next;
+			return movedTo(now, moving, to);
 		},
 		root,
 	);
@@ -351,7 +349,13 @@ export async function putBack(
 		agents,
 		pins,
 		links,
-	}: { agents: readonly Agent[]; pins: readonly Pin[]; links: readonly { a: string; b: string }[] },
+		cells = [],
+	}: {
+		agents: readonly Agent[];
+		pins: readonly Pin[];
+		links: readonly { a: string; b: string }[];
+		cells?: readonly { readonly cell: Cell; readonly members: readonly string[] }[] | undefined;
+	},
 ): Promise<void> {
 	const { grid, place, root } = desk;
 	const back: Agent[] = [];
@@ -364,7 +368,20 @@ export async function putBack(
 	}
 	await edit(
 		grid,
-		(now) => {
+		(current) => {
+			const missing = cells.filter(
+				({ cell }) => cellOf(current, cell.id) === undefined && sectorOf(current, cell.sector)?.state === "ready",
+			);
+			const now: Board = {
+				...current,
+				cells: [...current.cells, ...missing.map(({ cell }) => cell)],
+				agents: current.agents.map((agent) => {
+					const into = missing.find(
+						({ cell, members }) => members.includes(agent.id) && cell.sector === agent.sector,
+					);
+					return into === undefined || agent.operator ? agent : { ...agent, cell: into.cell.id };
+				}),
+			};
 			const sector = (id: string) => (sectorOf(now, id)?.state === "ready" ? id : CORE);
 			const fresh = back.filter((agent) => agentOf(now, agent.id) === undefined);
 			const names = now.agents.map((agent) => agent.name);
@@ -375,7 +392,8 @@ export async function putBack(
 					...fresh.map((agent) => {
 						const name = freeName(names, agent.name);
 						names.push(name);
-						return { ...agent, name, sector: sector(agent.sector), cell: cellOf(now, agent.cell)?.id ?? null };
+						const inside = agent.operator ? undefined : cellOf(now, agent.cell);
+						return { ...agent, name, sector: sector(agent.sector), cell: inside?.id ?? null };
 					}),
 				],
 				pins: [
@@ -690,7 +708,24 @@ export async function applyProtocol(
 	const { grid, root } = desk;
 	const { board } = await boardOf(grid, root);
 	readySector(board, sector);
-	const boxes = [...plan.agents, ...plan.notes];
+	// An operator leads a cell from beside it, in a crew saved before that too.
+	const agents = plan.agents.map((agent) => (agent.operator ? { ...agent, cell: null } : agent));
+	const leads = plan.agents.flatMap(({ key, operator, cell }) =>
+		operator && cell !== null ? [{ a: key, b: cell }] : [],
+	);
+	const inCell = (key: string) => agents.filter((agent) => agent.cell === key);
+	const cells = plan.cells.map((cell) => {
+		const members = inCell(cell.key);
+		// One saved while cells were frames stands where its first card did.
+		const corner = (of: "x" | "y") => (members.length === 0 ? 0 : Math.min(...members.map((agent) => agent[of])));
+		return {
+			...cell,
+			x: cell.x ?? corner("x"),
+			y: cell.y ?? corner("y"),
+			...cellSize(members.length, (cell.goal ?? "") !== ""),
+		};
+	});
+	const boxes = [...agents.filter(({ cell }) => !cells.some(({ key }) => key === cell)), ...plan.notes, ...cells];
 	if (boxes.length === 0) return [];
 	const [left, top] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
 	const size = {
@@ -707,7 +742,7 @@ export async function applyProtocol(
 			...now,
 			cells: [
 				...now.cells,
-				...plan.cells.map((cell) => {
+				...cells.map((cell) => {
 					const id = ids.get(cell.key) ?? `cell-${newId()}`;
 					ids.set(cell.key, id);
 					return {
@@ -718,7 +753,9 @@ export async function applyProtocol(
 						),
 						hue: cell.hue,
 						sector,
-						...spot,
+						goal: cell.goal ?? "",
+						spawner: null,
+						...place(cell),
 					};
 				}),
 			],
@@ -726,7 +763,7 @@ export async function applyProtocol(
 		root,
 	);
 	const made: { id: SessionId; name: string }[] = [];
-	for (const agent of plan.agents) {
+	for (const agent of agents) {
 		const { board: now } = await boardOf(grid, root);
 		const name = freeName(
 			now.agents.map((each) => each.name),
@@ -764,15 +801,27 @@ export async function applyProtocol(
 	}
 	await edit(
 		grid,
-		(now) =>
-			plan.links.reduce((linked, { a, b }) => {
+		(now) => {
+			const linked = [...plan.links, ...leads].reduce((on, { a, b }) => {
 				const [from, to] = [ids.get(a), ids.get(b)];
-				return from === undefined || to === undefined ? linked : withLink(linked, from, to, "person");
-			}, now),
+				return from === undefined || to === undefined ? on : withLink(on, from, to, "person");
+			}, now);
+			// Each cell knows the operator it answers to.
+			return {
+				...linked,
+				cells: linked.cells.map((cell) => {
+					const mine = cells.some(({ key }) => ids.get(key) === cell.id);
+					const lead = linked.agents.find((agent) => agent.operator && joinedTo(linked, agent.id, cell.id));
+					return mine && cell.spawner === null && lead !== undefined ? { ...cell, spawner: lead.id } : cell;
+				}),
+			};
+		},
 		root,
 	);
 	return made;
 }
+
+const joinedTo = (board: Board, a: string, b: string) => board.links.some((link) => sameLink(link, a, b));
 
 /** Saves what `ids` name on the grid as a protocol; notes with their words now. */
 export async function protocolOf(
@@ -784,7 +833,7 @@ export async function protocolOf(
 	const { board } = await boardOf(desk.grid, desk.root);
 	const agents = board.agents.filter((agent) => ids.includes(agent.id));
 	const pins = board.pins.filter((pin) => ids.includes(pin.id) && pin.kind === DocumentKind.name);
-	const cells = board.cells.filter((cell) => agents.some((agent) => agent.cell === cell.id));
+	const cells = board.cells.filter((cell) => ids.includes(cell.id) || agents.some((agent) => agent.cell === cell.id));
 	const keys = new Set([
 		...agents.map(({ id }) => id as string),
 		...pins.map(({ id }) => id),
@@ -825,7 +874,14 @@ export async function protocolOf(
 			w,
 			h,
 		})),
-		cells: cells.map(({ id, name: called, hue }) => ({ key: id, name: called, hue })),
+		cells: cells.map(({ id, name: called, hue, goal, x, y }) => ({
+			key: id,
+			name: called,
+			hue,
+			...(goal === "" ? {} : { goal }),
+			x,
+			y,
+		})),
 		notes,
 		links: board.links.filter((link) => keys.has(link.a) && keys.has(link.b)),
 	};

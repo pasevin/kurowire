@@ -181,10 +181,16 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await key("g", "KeyG", 4, 71);
 		await see(`${count("[data-kurowire-cell]")} === 1`);
 		await key("Escape", "Escape", 0, 27);
-		await click(`${card("Builder")} [data-kurowire-menu]`);
+		await see(`${count("[data-kurowire-member]")} === 2`);
+		await page.browser.evaluate(`document.querySelector("[data-kurowire-cell-menu]").click()`);
 		await see(`${count('[role="menuitem"]')} > 4`);
 		await shot("07-cell-menu");
 		await page.browser.escape();
+		await see(`${count('[role="menuitem"]')} === 0`);
+		// Each back in its own card, where it was.
+		await page.browser.evaluate(`document.querySelector("[data-kurowire-stage]").focus()`);
+		await key("z", "KeyZ", 4, 90);
+		await see(`${count("[data-kurowire-cell]")} === 0 && ${count("[data-kurowire-card]")} === 3`);
 	});
 
 	it("opens a sector on a branch of its own, works there, and merges it", { timeout: 60_000 }, async () => {

@@ -27,7 +27,7 @@ import { CollapseIcon, ExpandIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { doing, type Tool, useKurowire } from "./kurowire.ts";
 import { setNeon, useNeon } from "./look.ts";
-import { Keys } from "./menus.tsx";
+import { KeyItem } from "./menus.tsx";
 import { useBoxes, useCamera, useStatuses } from "./stores.ts";
 
 /** A control with its name and keys on hover. */
@@ -189,22 +189,24 @@ export function Dock({
 									<Menu.Item icon={<MonitoringIcon />} onClick={() => acts.open({ kind: "daemons" })}>
 										Daemons{daemons === 0 ? "" : ` (${daemons} on)`}…
 									</Menu.Item>
-									<Menu.Item
+									<KeyItem
+										menu={Menu}
+										keys="collapseAll"
 										data-kurowire-collapse-all=""
-										endAdornment={<Keys of="collapseAll" />}
 										icon={collapsed ? <ExpandIcon /> : <CollapseIcon />}
 										onClick={() => acts.collapseAll(!collapsed)}
 									>
 										{collapsed ? "Open every agent" : "Collapse every agent"}
-									</Menu.Item>
-									<Menu.Item
+									</KeyItem>
+									<KeyItem
+										menu={Menu}
+										keys="neon"
 										data-kurowire-neon-toggle=""
-										endAdornment={<Keys of="neon" />}
 										icon={<AutoAwesomeIcon />}
 										onClick={() => setNeon(!neon)}
 									>
 										{neon ? "Neon theme off" : "Neon theme on"}
-									</Menu.Item>
+									</KeyItem>
 									<Menu.Item icon={<SettingsIcon />} onClick={() => acts.open({ kind: "settings" })}>
 										Grid settings…
 									</Menu.Item>
@@ -349,7 +351,8 @@ export function SectorBar() {
 				].filter((fact) => fact !== "");
 	return (
 		<div className={styles.sectorBar} data-kurowire-solid="" data-kurowire-sector-bar="">
-			<code title={sector.folder}>{sector.branch}</code>
+			<code title={`This sector is a git worktree, on this branch, in ${sector.folder}`}>{sector.branch}</code>
+			<span className={styles.muted}>git worktree</span>
 			<span className={styles.muted}>{facts.join(" · ")}</span>
 			{state === undefined || state.added + state.removed === 0 ? null : (
 				<span className={styles.lineCount}>

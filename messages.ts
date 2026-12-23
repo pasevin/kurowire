@@ -16,7 +16,7 @@ export const messages = kurowirePlugin.messages({
 		tickLibraryEdit: "Save roles and protocols",
 		addAgent: "Kurowire: Spawn agent",
 		addNote: "Kurowire: Add note",
-		openSector: "Kurowire: New sector",
+		openSector: "Kurowire: New sector (git worktree)",
 		protocols: "Kurowire: Protocols",
 		daemons: "Kurowire: Daemons",
 		activity: "Kurowire: Show or hide activity",

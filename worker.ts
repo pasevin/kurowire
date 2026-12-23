@@ -43,6 +43,7 @@ import {
 	DaemonRule,
 	type Desk,
 	GitState,
+	Goal,
 	GridKind,
 	Hue,
 	type ModelWish,
@@ -132,12 +133,34 @@ function sectorNamed(desk: Desk, name: string): string {
 	return sector.id;
 }
 
-/** An end of a link by its name: an agent, the calling one, or a note. */
-function endNamed(desk: Desk, name: string): SessionId {
-	return folded(name) === folded(desk.me.name) ? desk.me.id : peerNamed(desk, name);
+const cellNamed = (desk: Desk, name: string) => desk.cells.find((cell) => folded(cell.name) === folded(name));
+
+/** Whom a task or a message goes to by its name: an agent, or a whole cell. */
+const targetNamed = (desk: Desk, name: string): string => cellNamed(desk, name)?.id ?? peerNamed(desk, name);
+
+/** An agent by its name, the calling one too. */
+const agentNamed = (desk: Desk, name: string) =>
+	folded(name) === folded(desk.me.name) ? desk.me.id : peerNamed(desk, name);
+
+/** An end of an uplink by its name: an agent, the calling one, a cell or a note. */
+function endNamed(desk: Desk, name: string): string {
+	if (folded(name) === folded(desk.me.name)) return desk.me.id;
+	const note = desk.notes.find((each) => folded(each.name) === folded(name));
+	return cellNamed(desk, name)?.id ?? note?.id ?? peerNamed(desk, name);
+}
+
+/** A cell by its name; refused, with those there are. */
+function cellOf(desk: Desk, name: string): string {
+	const cell = cellNamed(desk, name);
+	if (cell === undefined)
+		throw invalid("args", `kurowire: there is no cell named ${name}. There are: ${names(desk.cells) || "none"}`);
+	return cell.id;
 }
 
 const AgentName = described(Name, "The agent's name, as you were told it.");
+const Target = described(Name, "An agent's name, or a cell's: then one of it answers for all.");
+const EndName = described(Name, "An agent's, a cell's or a note's name.");
+const CellName = described(Name, "The cell's name.");
 const ModelName = described(
 	str({ min: 1, max: 200 }),
 	"The model it runs on, by name or id (scripts list them: pi__providers__model_provider__models); left out: the project's own. " +
@@ -172,8 +195,8 @@ function beginTool() {
 		description:
 			"Starts an empty grid (`grid` from make's answer) for a project you may make sessions in, with a `crew` you describe or from a " +
 			"`protocol`, one of them. A crew: its `agents` (a built-in role brings its brief: Operator, Builder, Reviewer, Tester, Researcher, " +
-			"Writer, Designer, Debugger; `operator: true` lets one spawn others and open git sectors; `cell` groups those who all reach each " +
-			"other; `model` and `effort` where the project's own aren't wanted), `notes` they share, and `uplinks`, pairs of names of agents, " +
+			"Writer, Designer, Debugger; `operator: true` lets one spawn others and open git sectors; `cell` names the cell one is in: agents who work as one and all reach " +
+			"each other, led by an operator outside it; `model` and `effort` where the project's own aren't wanted), `cells`, what each is for (`goal`), `notes` they share, and `uplinks`, pairs of names of agents, " +
 			"cells and notes that reach each other (left out: each operator with everyone). It is laid out for you. Protocols: " +
 			"`kurowire:build-review` an operator, a builder and a reviewer; `kurowire:parallel` an operator who gives each feature " +
 			"its own git sector; `kurowire:research` three researchers, an editor and a writer; `kurowire:bug` a debugger and a tester; or one a " +
@@ -221,7 +244,7 @@ function sharedTools(held: Held): HarnessTool[] {
 			parameters: obj({
 				tasks: arr(
 					obj({
-						to: AgentName,
+						to: Target,
 						title: described(str({ min: 1, max: 200 }), "The task in a few words, shown to the person."),
 						details: described(Words, "What to do, what is known already, and what the answer should hold."),
 					}),
@@ -235,7 +258,7 @@ function sharedTools(held: Held): HarnessTool[] {
 					await onGrid(held, context, (use, desk, ctx) =>
 						use.assign(
 							{
-								tasks: tasks.map(({ to, title, details }) => ({ to: peerNamed(desk, to), title, details })),
+								tasks: tasks.map(({ to, title, details }) => ({ to: targetNamed(desk, to), title, details })),
 								gather: gather ?? false,
 								call: String(api.taskId),
 							},
@@ -249,13 +272,13 @@ function sharedTools(held: Held): HarnessTool[] {
 			direct: true,
 			scope: "main",
 			description:
-				"Tells an agent you reach something it should know now. It reads it at its next step. Nothing comes back: to get an " +
+				"Tells an agent you reach, or everyone in a cell, something to know now. It is read at the next step. Nothing comes back: to get an " +
 				`answer, use ${TOOLS.assign}.`,
-			parameters: obj({ to: AgentName, message: Words }),
+			parameters: obj({ to: described(Name, "An agent's name, or a cell's: then all in it."), message: Words }),
 			structuredOutputSchema: obj({ sentTo: str() }),
 			execute: async ({ to, message }, api, context) => {
 				await onGrid(held, context, (use, desk, ctx) =>
-					use.message({ to: peerNamed(desk, to), text: message, call: String(api.taskId) }, ctx),
+					use.message({ to: targetNamed(desk, to), text: message, call: String(api.taskId) }, ctx),
 				);
 				return answered({ sentTo: to });
 			},
@@ -301,6 +324,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 				),
 				brief: opt(described(Brief, "Standing instructions, kept for all its work; left out: the role's own.")),
 				sector: opt(SectorName),
+				cell: opt(described(Name, "A cell it is one of; it can't be an operator then.")),
 				operator: opt(described(bool(), "Whether it may spawn and open sectors itself.")),
 				model: opt(ModelName),
 				effort: opt(Effort),
@@ -308,7 +332,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 				title: opt(described(str({ min: 1, max: 200 }), "The task in a few words.")),
 			}),
 			structuredOutputSchema: obj({ name: str(), task: str() }),
-			execute: async ({ name, role, brief, sector, operator, model, effort, task, title }, api, context) =>
+			execute: async ({ name, role, brief, sector, cell, operator, model, effort, task, title }, api, context) =>
 				answered(
 					await onGrid(held, context, async (use, desk, ctx) => {
 						const { id } = await use.addAgent(
@@ -317,6 +341,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 								role,
 								...(brief === undefined ? {} : { brief }),
 								...(operator === undefined ? {} : { operator }),
+								...(cell === undefined ? {} : { cell: cellOf(desk, cell) }),
 								...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }),
 								...wished(model, effort),
 							},
@@ -340,7 +365,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 			direct: true,
 			scope: "main",
 			description:
-				"Opens a sector: a line of work with its own git branch and worktree, ready to run, so agents there change files " +
+				"Opens a sector, a git worktree: its own branch in its own folder, ready to run, so agents there change files " +
 				"without touching anyone else's. Answers once it is ready. Then spawn agents in it.",
 			parameters: obj({
 				name: described(Name, "What the work is, in a few words."),
@@ -417,8 +442,9 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("add_uplink"),
 			description:
-				"Adds an uplink between two agents, so each may assign tasks to and message the other. One a person cut stays cut.",
-			parameters: obj({ a: AgentName, b: AgentName }),
+				"Adds an uplink between two ends, each an agent, a cell or a note: agents and cells may then assign tasks to and message each " +
+				"other, and read and edit the note. One a person cut stays cut.",
+			parameters: obj({ a: EndName, b: EndName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
 				await onGrid(held, context, (use, desk, ctx) =>
@@ -429,8 +455,8 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 		}),
 		defineTool({
 			...scripted("cut_uplink"),
-			description: "Cuts the uplink between two agents.",
-			parameters: obj({ a: AgentName, b: AgentName }),
+			description: "Cuts the uplink between two ends, each an agent, a cell or a note.",
+			parameters: obj({ a: EndName, b: EndName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
 				await onGrid(held, context, (use, desk, ctx) =>
@@ -442,21 +468,30 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("change_agent"),
 			description:
-				"Changes an agent's name, role, brief, model, effort or whether it is an operator: only what you give. It goes on that way from its " +
-				"next step.",
+				"Changes an agent's name, role, brief, cell, model, effort or whether it is an operator: only what you give. It goes on that way " +
+				"from its next step.",
 			parameters: obj({
 				agent: AgentName,
 				name: opt(Name),
 				role: opt(str({ max: 60 })),
 				brief: opt(Brief),
 				operator: opt(bool()),
+				cell: opt(described(str({ max: 60 }), "The cell it is one of from now on; empty: none.")),
 				model: opt(ModelName),
 				effort: opt(Effort),
 			}),
 			structuredOutputSchema: obj({}),
-			execute: async ({ agent, model, effort, ...change }, _api, context) => {
+			execute: async ({ agent, model, effort, cell, ...change }, _api, context) => {
 				await onGrid(held, context, (use, desk, ctx) =>
-					use.updateAgent({ id: peerNamed(desk, agent), ...change, ...wished(model, effort) }, ctx),
+					use.updateAgent(
+						{
+							id: peerNamed(desk, agent),
+							...change,
+							...(cell === undefined ? {} : { cell: cell.trim() === "" ? null : cellOf(desk, cell) }),
+							...wished(model, effort),
+						},
+						ctx,
+					),
 				);
 				return answered(done);
 			},
@@ -489,16 +524,42 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 		defineTool({
 			...scripted("make_cell"),
 			description:
-				"Groups agents of one sector into a cell: they all reach each other, and an uplink to the cell reaches every one.",
-			parameters: obj({ name: Name, members: arr(AgentName, { min: 1, max: 100 }), hue: opt(Hue) }),
+				"Makes a cell of agents in one sector, who then work as one: they reach each other by themselves, and you and each of them reach " +
+				"each other. Assign a task to its name and one of it answers for all. `goal` is told to all of it; `notes`, names of notes on the " +
+				"grid, are given to it to read and edit. Leave `members` out and spawn agents into it with `cell`. Operators can't be in one.",
+			parameters: obj({
+				name: Name,
+				members: opt(arr(AgentName, { max: 100 })),
+				goal: opt(described(Goal, "What it is for, in a sentence or two.")),
+				notes: opt(arr(described(Name, "A note's name."), { max: 100 })),
+				sector: opt(SectorName),
+				hue: opt(Hue),
+			}),
 			structuredOutputSchema: obj({}),
-			execute: async ({ name, members, hue }, _api, context) => {
+			execute: async ({ name, members, goal, notes, sector, hue }, _api, context) => {
 				await onGrid(held, context, (use, desk, ctx) =>
 					use.makeCell(
-						{ name, members: members.map((each) => endNamed(desk, each)), ...(hue === undefined ? {} : { hue }) },
+						{
+							name,
+							members: (members ?? []).map((each) => peerNamed(desk, each)),
+							...(goal === undefined ? {} : { goal }),
+							...(notes === undefined ? {} : { notes: notes.map((each) => endNamed(desk, each)) }),
+							...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }),
+							...(hue === undefined ? {} : { hue }),
+						},
 						ctx,
 					),
 				);
+				return answered(done);
+			},
+		}),
+		defineTool({
+			...scripted("change_cell"),
+			description: "Changes a cell's name or goal: only what you give. Its agents are told from their next step.",
+			parameters: obj({ cell: CellName, name: opt(Name), goal: opt(Goal) }),
+			structuredOutputSchema: obj({}),
+			execute: async ({ cell, ...change }, _api, context) => {
+				await onGrid(held, context, (use, desk, ctx) => use.updateCell({ id: cellOf(desk, cell), ...change }, ctx));
 				return answered(done);
 			},
 		}),
@@ -633,7 +694,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 			execute: async ({ agent, ...daemon }, _api, context) =>
 				answered(
 					await onGrid(held, context, (use, desk, ctx) =>
-						use.putDaemon({ ...daemon, to: endNamed(desk, agent) }, ctx),
+						use.putDaemon({ ...daemon, to: agentNamed(desk, agent) }, ctx),
 					),
 				),
 		}),

@@ -54,9 +54,11 @@ export type Dialog =
 	| { readonly kind: "protocols"; readonly saving?: boolean }
 	| { readonly kind: "daemons"; readonly to?: SessionId }
 	| { readonly kind: "settings" }
-	| { readonly kind: "write"; readonly ids: readonly SessionId[] }
+	| { readonly kind: "write"; readonly ids: readonly SessionId[]; readonly cell?: string }
 	| { readonly kind: "existing"; readonly at?: Point }
-	| { readonly kind: "find" };
+	| { readonly kind: "find" }
+	/** A cell to make, at `at`, or one there is. */
+	| { readonly kind: "cell"; readonly id?: string; readonly at?: Point };
 
 export type Tool = "select" | "hand";
 
@@ -65,7 +67,8 @@ export type Grab =
 	| { readonly kind: "move"; readonly id: string }
 	| { readonly kind: "size"; readonly id: string }
 	| { readonly kind: "link"; readonly id: string; readonly side: Side }
-	| { readonly kind: "cell"; readonly id: string };
+	/** An agent's row, out of its cell. */
+	| { readonly kind: "pull"; readonly id: SessionId };
 
 /** What the grid does: one object for its life, each reading what is there when it is called. */
 export type Acts = {
@@ -87,15 +90,18 @@ export type Acts = {
 		call: (edit: Edit, context: Parameters<Edit["link"]>[1]) => Promise<unknown>,
 		done?: string,
 	) => Promise<boolean>;
-	readonly say: (text: string, undo?: () => void) => void;
+	/** Says it for a moment; `undo`: what its button, `act`, does. */
+	readonly say: (text: string, undo?: () => void, act?: string) => void;
 	/** Collapses cards to how their agents do, or opens them again. */
 	readonly collapse: (ids: readonly string[], collapsed: boolean) => void;
 	/** The same for every agent, new ones too. */
 	readonly collapseAll: (collapsed: boolean) => void;
 	/** Folds an operator's crew away behind its card, or shows it again. */
 	readonly foldCrew: (operator: string, folded: boolean) => void;
-	/** Makes an empty cell, at `at` when given. */
-	readonly newCell: (at?: Point) => void;
+	/** Lights up whom operator `id`'s card would fold away; `undefined`: nobody. */
+	readonly hint: (id: string | undefined) => void;
+	/** Shows an agent's conversation in its cell, or none there. */
+	readonly read: (cell: string, agent: string | undefined) => void;
 	/** Puts the caret in agent `id`'s composer. */
 	readonly write: (id: string) => void;
 	/** Reads the sectors' git state again. */
@@ -111,6 +117,7 @@ export type Kurowire = {
 	readonly mayEdit: boolean;
 	readonly sector: string;
 	readonly selected: ReadonlySet<string>;
+	readonly hinted: ReadonlySet<string>;
 	readonly git: ReadonlyMap<string, GitState>;
 	readonly acts: Acts;
 	readonly boxes: BoxStore;
@@ -126,6 +133,8 @@ export type Still = Pick<Kurowire, "workspace" | "mayEdit" | "acts" | "boxes" | 
 		readonly selected: ReadonlySet<string>;
 		/** Who leads others, with everyone below it. */
 		readonly crews: ReadonlyMap<string, readonly string[]>;
+		/** Lit up: what a press would fold away. */
+		readonly hinted: ReadonlySet<string>;
 	}>;
 	readonly glimpses: GlimpseStore;
 	readonly turns: Turns;
@@ -179,8 +188,15 @@ export function useDoing(id: string): Doing {
 export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string): Doing {
 	const status = kurowire.statuses.of(id);
 	const open = kurowire.data.tasks.filter((task) => task.state === "open");
-	const nameOf = (session: string) => kurowire.data.agents.find((agent) => agent.id === session)?.name ?? "an agent";
-	const given = open.filter((task) => task.from === id).map((task) => nameOf(task.to));
+	const agentAt = (session: string) => kurowire.data.agents.find((agent) => agent.id === session);
+	const mine = agentAt(id)?.cell ?? null;
+	/** Who has it, as who gave it sees them: one in another cell answers for the cell. */
+	const nameOf = (session: string) => {
+		const agent = agentAt(session);
+		const cell = agent?.cell === mine ? undefined : kurowire.data.cells.find((each) => each.id === agent?.cell);
+		return cell?.name ?? agent?.name ?? "an agent";
+	};
+	const given = [...new Set(open.filter((task) => task.from === id).map((task) => nameOf(task.to)))];
 	const task = open.find((task) => task.to === id);
 	switch (status.activity) {
 		case "working":

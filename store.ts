@@ -25,7 +25,7 @@ import {
 	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Board, BoardV1, emptied, emptyBoard } from "./board.ts";
+import { Board, BoardV1, BoardV2, emptyBoard, grown, settled } from "./board.ts";
 import { Task, Traffic } from "./contract.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
@@ -43,11 +43,11 @@ const BoardsV1 = kurowirePlugin.table("boards", {
 	key: ["grid"],
 });
 
-/** Version 2: a cell says where its frame stands while nobody is in it; before, a cell without agents was gone. */
-const Boards = evolveTable(BoardsV1, (t) =>
+/** Version 2: a cell nobody is in has a place. */
+const BoardsV2 = evolveTable(BoardsV1, (t) =>
 	t.json(
 		"board",
-		json(Board, {
+		json(BoardV2, {
 			version: 2,
 			migrate: (old) => {
 				const board = old as unknown as Static<typeof BoardV1>;
@@ -55,6 +55,11 @@ const Boards = evolveTable(BoardsV1, (t) =>
 			},
 		}),
 	),
+);
+
+/** Version 3: a cell is a card of its own, with what it is for and who made it. */
+const Boards = evolveTable(BoardsV2, (t) =>
+	t.json("board", json(Board, { version: 3, migrate: (old) => grown(old as unknown as Static<typeof BoardV1>) })),
 );
 
 /** `live`: open, or ended with its answer not brought back yet. */
@@ -209,7 +214,7 @@ export async function edit(grid: ThingId, change: (board: Board) => Board, root:
 	const store = await root.get(KurowireStore, {});
 	for (;;) {
 		const { board, revision } = await boardOf(grid, root);
-		const next = emptied(board, change(board));
+		const next = settled(board, change(board));
 		if (next === board || (await store.write({ grid, revision, board: next }, root))) return next;
 	}
 }

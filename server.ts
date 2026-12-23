@@ -29,17 +29,22 @@ import {
 	agentOf,
 	type Board,
 	CARD,
+	cellOf,
+	checkInCell,
 	checkName,
 	deskOf,
-	EMPTY_CELL,
-	freeSpot,
+	ledBy,
+	membersOf,
 	nextTime,
 	reached,
+	voiceOf,
 	waitsOn,
+	withCell,
 	withLink,
 	withoutCells,
 	withoutLink,
 } from "./board.ts";
+import { asOne } from "./briefing.ts";
 import {
 	type Agent,
 	CORE,
@@ -61,9 +66,9 @@ import { kurowirePlugin } from "./plugin.ts";
 import { boardOf, edit, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
 import { runNow, saidIn } from "./transcript.ts";
 
-/** Version 2: a protocol's agents may say what they run on; one saved before says nothing of it. */
+/** Version 2: a protocol's agents may say what they run on. Version 3: its cells, where they are and what they are for. */
 const Saved = kurowirePlugin.thingValue(LibraryKind, "saved", {
-	version: 2,
+	version: 3,
 	schema: obj({ roles: arr(Role), protocols: arr(Protocol) }),
 	empty: { roles: [], protocols: [] },
 	migrate: (old) => old as { roles: Role[]; protocols: Protocol[] },
@@ -176,13 +181,19 @@ export default defineFacet((host) => {
 				addAgent: (args, ctx) =>
 					asked(ctx, async (desk, actor, board) => {
 						const known = args.role === undefined ? undefined : await roleOf(args.role, desk.root);
+						const cell = args.cell ?? null;
 						const agent = await ops.addAgent(desk, actor, {
 							name: args.name,
 							role: known?.name ?? args.role ?? "",
 							brief: args.brief ?? known?.brief ?? "",
-							operator: args.operator ?? known?.operator ?? false,
-							sector: args.sector ?? actor.operator?.sector ?? CORE,
-							cell: args.cell ?? null,
+							// In a cell nobody operates, whatever its role would bring.
+							operator: args.operator ?? (cell === null && known?.operator === true),
+							sector:
+								args.sector ??
+								board.cells.find(({ id }) => id === cell)?.sector ??
+								actor.operator?.sector ??
+								CORE,
+							cell,
 							model:
 								args.model ??
 								(args.wish === undefined ? undefined : await modelForNew(args.wish, desk.place, desk.root)),
@@ -191,10 +202,9 @@ export default defineFacet((host) => {
 							// An operator's spawn is linked to it: how else would it hear of its work.
 							linkTo: [...(actor.operator === null ? [] : [actor.operator.id]), ...(args.linkTo ?? [])],
 						});
-						void board;
 						return { id: agent.id };
 					}),
-				updateAgent: ({ id, wish, ...change }, ctx) =>
+				updateAgent: ({ id, wish, x, y, ...change }, ctx) =>
 					asked(ctx, async ({ root }, actor, board) => {
 						// First: a model that isn't there refuses the whole change.
 						if (wish !== undefined && agentOf(board, id) !== undefined) await changeModel(wish, id, root);
@@ -211,9 +221,15 @@ export default defineFacet((host) => {
 								)
 									throw invalid("args", "kurowire: that cell is in another sector");
 								const operator = change.operator ?? agent.operator;
+								checkInCell({
+									name: agent.name,
+									operator,
+									cell: change.cell === undefined ? agent.cell : change.cell,
+								});
 								const next: Agent = {
 									...agent,
 									...change,
+									...(x === undefined || y === undefined ? {} : { x, y }),
 									operator,
 									sponsor: operator ? (agent.sponsor ?? actor.sponsor) : null,
 								};
@@ -238,38 +254,45 @@ export default defineFacet((host) => {
 					}),
 				link: ({ a, b }, ctx) => changed(ctx, (board, by) => withLink(board, a, b, by)),
 				unlink: ({ a, b }, ctx) => changed(ctx, (board, by) => withoutLink(board, a, b, by)),
-				makeCell: ({ name, hue, members, ...wanted }, ctx) =>
+				makeCell: ({ name, hue, members, goal, spawner, notes, sector, ...wanted }, ctx) =>
 					asked(ctx, async ({ root }, actor) => {
 						const id = `cell-${newId()}`;
 						await edit(
 							grid,
 							(board) => {
-								const first = members.length === 0 ? undefined : agentOf(board, members[0]!);
+								const first = members.map((each) => agentOf(board, each)).find((each) => each !== undefined);
 								if (members.length > 0 && first === undefined)
 									throw invalid("args", "kurowire: those agents are not on the grid any more");
-								const sector = first?.sector ?? wanted.sector ?? actor.operator?.sector ?? CORE;
-								if (!board.sectors.some((each) => each.id === sector))
+								const on = first?.sector ?? sector ?? actor.operator?.sector ?? CORE;
+								if (!board.sectors.some((each) => each.id === on))
 									throw invalid("args", "kurowire: that sector is closed");
-								const joins = (agent: Agent) => members.includes(agent.id) && agent.sector === sector;
-								const agents = board.agents.map((agent) => (joins(agent) ? { ...agent, cell: id } : agent));
-								const spot = spotOf(wanted) ?? freeSpot(board, sector, EMPTY_CELL);
-								const cell = { id, name, hue: hue ?? "violet", sector, ...spot };
-								// A cell all of whose agents are in this one now was only regrouped.
-								const left = new Set(agents.map((agent) => agent.cell));
-								const regrouped = board.agents.flatMap((agent) =>
-									joins(agent) && agent.cell !== null && !left.has(agent.cell) ? [agent.cell] : [],
+								return withCell(
+									board,
+									{
+										id,
+										name,
+										hue: hue ?? "violet",
+										sector: on,
+										goal: goal?.trim() ?? "",
+										// Who makes it leads it: they reach each other both ways.
+										spawner: spawner ?? actor.operator?.id ?? null,
+										members,
+										notes: notes ?? [],
+										at: spotOf(wanted),
+									},
+									ops.actorKind(actor),
 								);
-								return withoutCells({ ...board, agents, cells: [...board.cells, cell] }, regrouped);
 							},
 							root,
 						);
 						return { id };
 					}),
-				updateCell: ({ id, ...change }, ctx) =>
-					changed(ctx, (board) => ({
-						...board,
-						cells: board.cells.map((cell) => (cell.id === id ? { ...cell, ...change } : cell)),
-					})),
+				updateCell: ({ id, spawner, ...change }, ctx) =>
+					changed(ctx, (board, by) => {
+						const cells = board.cells.map((cell) => (cell.id === id ? { ...cell, ...change } : cell));
+						const now = { ...board, cells };
+						return spawner === undefined ? now : ledBy(now, id, spawner, by);
+					}),
 				dissolveCell: ({ id }, ctx) => changed(ctx, (board) => withoutCells(board, [id])),
 				addNote: (args, ctx) =>
 					asked(ctx, async (desk, actor) => {
@@ -502,35 +525,65 @@ export default defineFacet((host) => {
 				message: ({ to, text, call }, ctx) =>
 					asServer(ctx, async (root) => {
 						const { board } = await boardOf(grid, root);
-						const { me, target } = reached(board, sessionOfAgent(caller), to);
-						await withinBound(board, 1, root);
-						const id = `${me.id}:${call}`;
-						await say(
-							target.id,
-							text,
-							{ kind: "agent", session: me.id, name: me.name },
-							`kurowire:message:${id}`,
-							"steer",
-							root,
-						);
-						await linkedNow(board, me, target.id, root);
-						await show(grid, { id, kind: "message", from: me.id, to: target.id, text }, root);
+						const from = sessionOfAgent(caller);
+						// To a cell: to all who are in it, but who says it.
+						const cell = cellOf(board, to);
+						const to_ = cell === undefined ? [to] : membersOf(board, cell.id).map((agent) => agent.id as string);
+						const targets = to_
+							.filter((id) => cell === undefined || id !== from)
+							.map((id) => reached(board, from, id));
+						if (targets.length === 0) throw invalid("args", "kurowire: nobody else is in that cell");
+						await withinBound(board, targets.length, root);
+						for (const { me, target } of targets) {
+							const id = `${me.id}:${call}${cell === undefined ? "" : `:${target.id}`}`;
+							await say(
+								target.id,
+								cell === undefined ? text : `[To all of ${cell.name}] ${text}`,
+								{ kind: "agent", session: me.id, name: me.name },
+								`kurowire:message:${id}`,
+								"steer",
+								root,
+							);
+							await linkedNow(board, me, target.id, root);
+							await show(grid, { id, kind: "message", from: me.id, to: target.id, text }, root);
+						}
 						return null;
 					}),
 				assign: ({ tasks, gather, call }, ctx) =>
 					asServer(ctx, async (root) => {
 						const { board } = await boardOf(grid, root);
 						const from = sessionOfAgent(caller);
-						const targets = tasks.map(({ to }) => reached(board, from, to));
+						const open = new Set(
+							(await store.tasks.live.page({}, 1_000, root)).items.flatMap(({ task }) =>
+								task.state === "open" ? [task.to as string] : [],
+							),
+						);
+						// A cell takes a task as one: who has nothing to do answers for all of it.
+						const takers = tasks.map(({ to, title, details }) => {
+							const cell = cellOf(board, to);
+							if (cell === undefined) return { to, title, details };
+							const voice = voiceOf(board, cell.id, (agent) => agent.id !== from && !open.has(agent.id));
+							open.add(voice.id);
+							const mates = membersOf(board, cell.id).filter((agent) => agent !== voice);
+							return {
+								to: voice.id as string,
+								title,
+								details: `${asOne(
+									cell.name,
+									mates.map(({ name }) => name),
+								)}\n\n${details}`,
+							};
+						});
+						const targets = takers.map(({ to }) => reached(board, from, to));
 						await withinBound(board, tasks.length, root);
 						const { me } = targets[0]!;
 						const batch = gather && tasks.length > 1 ? `batch-${newId()}` : null;
 						const at = epochNow();
-						const given = tasks.map(
-							({ to, title, details }, index): Task => ({
+						const given = takers.map(
+							({ title, details }, index): Task => ({
 								id: newId(),
 								from: me.id,
-								to,
+								to: targets[index]!.target.id,
 								title,
 								details,
 								state: "open",

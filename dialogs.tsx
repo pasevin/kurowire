@@ -8,10 +8,11 @@ import { ErrorLine, useKindIcon, useThings, useWorkspace } from "@earendil-works
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { branchName, freeName } from "./board.ts";
+import { branchName, cellSize, freeName, notesOf } from "./board.ts";
+import { asOne } from "./briefing.ts";
 import { StatusDot } from "./cards.tsx";
 import { useAllCollapsed } from "./collapsed.ts";
-import { CORE, type Daemon, type DaemonRule, type Protocol, type Role } from "./contract.ts";
+import { CORE, type Daemon, type DaemonRule, type Hue, type Protocol, type Role } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
 import { setNeon, useNeon } from "./look.ts";
@@ -187,7 +188,9 @@ export function Dialogs({
 		case "settings":
 			return <SettingsDialog onClose={onClose} />;
 		case "write":
-			return <WriteDialog ids={dialog.ids} onClose={onClose} write={write} />;
+			return <WriteDialog cell={dialog.cell} ids={dialog.ids} onClose={onClose} write={write} />;
+		case "cell":
+			return <CellDialog dialog={dialog} onClose={onClose} roles={roles} />;
 		case "existing":
 			return <ExistingDialog dialog={dialog} onClose={onClose} />;
 		case "find":
@@ -213,11 +216,14 @@ function AgentDialog({
 	const { data, workspace, sector: shown, acts } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
 	const agent = data.agents.find((each) => each.id === dialog.id);
-	const cell = data.cells.find((each) => each.id === dialog.cell);
+	const cell = data.cells.find((each) => each.id === (dialog.cell ?? agent?.cell));
 	const sector = cell?.sector ?? shown;
+	// Nobody in a cell spawns, so nobody in one is an operator.
+	const offered = cell === undefined ? roles : roles.filter((each) => !each.operator);
 	const taken = data.agents.map((each) => each.name);
-	const start = roles.find(
-		(each) => each.name === (dialog.role ?? (data.agents.length === 0 ? "Operator" : "Builder")),
+	const start = offered.find(
+		(each) =>
+			each.name === (dialog.role ?? (data.agents.length === 0 && cell === undefined ? "Operator" : "Builder")),
 	);
 	const [role, setRole] = useState(agent?.role ?? start?.name ?? "");
 	const [brief, setBrief] = useState(agent?.brief ?? start?.brief ?? "");
@@ -283,7 +289,7 @@ function AgentDialog({
 				}}
 			>
 				<fieldset aria-label="Role" className={styles.chips}>
-					{roles.map((each) => (
+					{offered.map((each) => (
 						<button
 							aria-pressed={known?.id === each.id}
 							className={styles.chip}
@@ -327,13 +333,20 @@ function AgentDialog({
 						value={brief}
 					/>
 				</Field.Root>
-				<Toggle
-					checked={operator}
-					hint="May spawn agents, add uplinks, and open and close sectors itself"
-					label="Operator"
-					name="operator"
-					onChange={setOperator}
-				/>
+				{cell === undefined ? (
+					<Toggle
+						checked={operator}
+						hint="May spawn agents, add uplinks, and open and close sectors itself"
+						label="Operator"
+						name="operator"
+						onChange={setOperator}
+					/>
+				) : (
+					<p className={styles.muted}>
+						It works in {cell.name} as one with the others there, and spawns no agents itself: that is for the
+						operator who leads the cell.
+					</p>
+				)}
 				{agent === undefined ? (
 					<>
 						<Field.Root>
@@ -459,28 +472,46 @@ function NoteDialog({
 	);
 }
 
-/** The person's own words to several agents at once, each in its own conversation. */
+/** The person's own words to several agents at once, each in its own conversation; to a cell: to all of it, or as one. */
 function WriteDialog({
 	ids,
+	cell: of,
 	onClose,
 	write,
 }: {
 	readonly ids: readonly SessionId[];
+	readonly cell: string | undefined;
 	readonly onClose: () => void;
 	readonly write: (ids: readonly SessionId[], text: string) => Promise<void>;
 }) {
-	const { data, acts } = useKurowire();
+	const { data, acts, statuses } = useKurowire();
 	const [text, setText] = useState("");
 	const [pending, setPending] = useState(false);
+	const [way, setWay] = useState<"one" | "all">("one");
 	const agents = data.agents.filter((agent) => ids.includes(agent.id));
+	const cell = data.cells.find(({ id }) => id === of);
+	const alone = cell !== undefined && way === "one";
 	const send = async () => {
+		const words = text.trim();
+		const voice = agents.find(({ id }) => statuses.of(id).activity !== "working") ?? agents[0];
+		if (voice === undefined) return;
 		setPending(true);
-		await write(ids, text.trim());
-		acts.say(`Sent to ${agents.length} agents`);
+		if (alone) {
+			const mates = agents.filter((agent) => agent !== voice).map(({ name }) => name);
+			await write([voice.id], mates.length === 0 ? words : `${asOne(cell.name, mates)}\n\n${words}`);
+			acts.say(`${voice.name} answers for ${cell.name}`, () => acts.show(voice.sector, voice.id), "Show");
+		} else {
+			await write(ids, words);
+			acts.say(`Sent to ${agents.length} agents`);
+		}
 		onClose();
 	};
 	return (
-		<Frame name="write" onClose={onClose} title={`Write to ${agents.length} agents`}>
+		<Frame
+			name="write"
+			onClose={onClose}
+			title={cell === undefined ? `Write to ${agents.length} agents` : `Something for ${cell.name}`}
+		>
 			<form
 				className={styles.form}
 				onSubmit={(event) => {
@@ -488,8 +519,20 @@ function WriteDialog({
 					if (text.trim() !== "") void send();
 				}}
 			>
+				{cell === undefined || agents.length < 2 ? null : (
+					<SegmentedControl.Root
+						aria-label="Who takes it"
+						onValueChange={(value) => value[0] !== undefined && setWay(value[0] as typeof way)}
+						value={[way]}
+					>
+						<SegmentedControl.Item value="one">A task for the cell</SegmentedControl.Item>
+						<SegmentedControl.Item value="all">Tell everyone</SegmentedControl.Item>
+					</SegmentedControl.Root>
+				)}
 				<p className={styles.muted}>
-					{agents.map((agent) => agent.name).join(", ")}. Each gets it as your own message.
+					{alone && agents.length > 1
+						? "They work it out between them, and one of them answers for all."
+						: `${agents.map((agent) => agent.name).join(", ")}. Each gets it as your own message.`}
 				</p>
 				<TextArea
 					aria-label="Message"
@@ -512,6 +555,238 @@ function WriteDialog({
 						type="submit"
 					>
 						Send
+					</Button>
+				</Actions>
+			</form>
+		</Frame>
+	);
+}
+
+const HUES = ["blue", "violet", "green", "amber", "teal", "red"] as const;
+
+/** A cell to make, with who is in it from the start, or one there is: what it is for, who leads it, what it reads. */
+function CellDialog({
+	dialog,
+	onClose,
+	roles,
+}: {
+	readonly dialog: Extract<Dialog, { kind: "cell" }>;
+	readonly onClose: () => void;
+	readonly roles: readonly Role[];
+}) {
+	const { data, sector: shown, acts } = useKurowire();
+	const { pending, error, run } = useCalls(onClose);
+	const cell = data.cells.find(({ id }) => id === dialog.id);
+	const sector = cell?.sector ?? shown;
+	const [name, setName] = useState(
+		cell?.name ??
+			freeName(
+				data.cells.map((each) => each.name),
+				"Cell",
+			),
+	);
+	const [goal, setGoal] = useState(cell?.goal ?? "");
+	const [hue, setHue] = useState<Hue>(cell?.hue ?? HUES[(data.cells.length + 1) % HUES.length]!);
+	const operators = data.agents.filter((agent) => agent.operator);
+	const [lead, setLead] = useState<string>(
+		cell === undefined ? (operators.find((agent) => agent.sector === sector)?.id ?? "") : (cell.spawner ?? ""),
+	);
+	const [spawned, setSpawned] = useState<Readonly<Record<string, number>>>({});
+	const [joins, setJoins] = useState<readonly SessionId[]>([]);
+	const pins = data.pins.filter((pin) => pin.sector === sector);
+	const had = cell === undefined ? [] : notesOf(data, cell.id).map(({ id }) => id);
+	const [notes, setNotes] = useState<readonly string[]>(had);
+	const free = data.agents.filter((agent) => agent.sector === sector && agent.cell === null && !agent.operator);
+	const toggled = <T extends string>(all: readonly T[], one: T) =>
+		all.includes(one) ? all.filter((each) => each !== one) : [...all, one];
+	const spawner = operators.find(({ id }) => id === lead)?.id ?? null;
+	const save = async () => {
+		const said = { name: name.trim(), hue, goal: goal.trim() };
+		if (cell !== undefined) {
+			await run(async (edit, ctx) => {
+				await edit.updateCell({ id: cell.id, ...said, ...(spawner === cell.spawner ? {} : { spawner }) }, ctx);
+				for (const { id } of pins) {
+					const [was, is] = [had.includes(id), notes.includes(id)];
+					if (is && !was) await edit.link({ a: id, b: cell.id }, ctx);
+					if (was && !is) await edit.unlink({ a: id, b: cell.id }, ctx);
+				}
+			});
+			return;
+		}
+		let made: string | undefined;
+		const done = await run(async (edit, ctx) => {
+			({ id: made } = await edit.makeCell(
+				{
+					...said,
+					members: [...joins],
+					notes: [...notes],
+					sector,
+					...(spawner === null ? {} : { spawner }),
+					...(dialog.at ?? {}),
+				},
+				ctx,
+			));
+			const taken = data.agents.map((agent) => agent.name);
+			for (const role of roles)
+				for (let left = spawned[role.id] ?? 0; left > 0; left--) {
+					const called = freeName(taken, role.name);
+					taken.push(called);
+					await edit.addAgent({ name: called, role: role.name, brief: role.brief, sector, cell: made }, ctx);
+				}
+		});
+		if (done && made !== undefined) acts.show(sector, made);
+	};
+	const count = joins.length + Object.values(spawned).reduce((sum, each) => sum + each, 0);
+	return (
+		<Frame name="cell" onClose={onClose} title={cell === undefined ? "New cell" : `Edit ${cell.name}`}>
+			<form
+				className={styles.form}
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (name.trim() !== "") void save();
+				}}
+			>
+				{cell === undefined ? (
+					<p className={styles.muted}>
+						Agents who work as one on a common goal. They talk to each other when it helps, and with whoever leads
+						them. Give the cell a task, and one of them answers for all.
+					</p>
+				) : null}
+				<div className={styles.pair}>
+					<Field.Root>
+						<Field.Label>Name</Field.Label>
+						<Input
+							autoFocus
+							data-kurowire-field="cell"
+							maxLength={60}
+							onFocus={(event) => event.target.select()}
+							onValueChange={setName}
+							value={name}
+						/>
+					</Field.Root>
+					<Field.Root>
+						<Field.Label>Led by</Field.Label>
+						<select
+							className={styles.select}
+							data-kurowire-field="lead"
+							onChange={(event) => setLead(event.target.value)}
+							value={lead}
+						>
+							<option value="">You alone</option>
+							{operators.map((agent) => (
+								<option key={agent.id} value={agent.id}>
+									{agent.name}
+								</option>
+							))}
+						</select>
+					</Field.Root>
+				</div>
+				<Field.Root>
+					<Field.Label>What it is for</Field.Label>
+					<TextArea
+						data-kurowire-field="goal"
+						maxLength={400}
+						onValueChange={setGoal}
+						placeholder="Find out why checkout is slow, and fix it"
+						rows={2}
+						value={goal}
+					/>
+				</Field.Root>
+				{cell === undefined ? (
+					<section className={styles.pick}>
+						<b>Spawn in it</b>
+						<div className={styles.chips}>
+							{roles
+								.filter((role) => !role.operator)
+								.map((role) => {
+									const many = spawned[role.id] ?? 0;
+									return (
+										<span className={styles.counted} data-on={many > 0 ? "" : undefined} key={role.id}>
+											<button
+												aria-label={`Add a ${role.name}`}
+												className={styles.chip}
+												data-kurowire-cell-role={role.name}
+												onClick={() => setSpawned({ ...spawned, [role.id]: many + 1 })}
+												type="button"
+											>
+												{role.name}
+												{many > 0 ? <b>×{many}</b> : null}
+											</button>
+											{many > 0 ? (
+												<button
+													aria-label={`One ${role.name} less`}
+													className={styles.less}
+													onClick={() => setSpawned({ ...spawned, [role.id]: many - 1 })}
+													type="button"
+												>
+													−
+												</button>
+											) : null}
+										</span>
+									);
+								})}
+						</div>
+					</section>
+				) : null}
+				{cell !== undefined || free.length === 0 ? null : (
+					<section className={styles.pick}>
+						<b>Take in from the grid</b>
+						<div className={styles.chips}>
+							{free.map((agent) => (
+								<button
+									aria-pressed={joins.includes(agent.id)}
+									className={styles.chip}
+									data-kurowire-cell-joins={agent.name}
+									key={agent.id}
+									onClick={() => setJoins(toggled(joins, agent.id))}
+									type="button"
+								>
+									{agent.name}
+								</button>
+							))}
+						</div>
+					</section>
+				)}
+				{pins.length === 0 ? null : (
+					<section className={styles.pick}>
+						<b>Notes all of it reads and edits</b>
+						<div className={styles.chips}>
+							{pins.map((pin) => (
+								<button
+									aria-pressed={notes.includes(pin.id)}
+									className={styles.chip}
+									data-kurowire-cell-pin={pin.name}
+									key={pin.id}
+									onClick={() => setNotes(toggled(notes, pin.id))}
+									type="button"
+								>
+									{pin.name}
+								</button>
+							))}
+						</div>
+					</section>
+				)}
+				<fieldset aria-label="Colour" className={styles.hues}>
+					{HUES.map((each) => (
+						<button
+							aria-label={each}
+							aria-pressed={hue === each}
+							data-hue={each}
+							key={each}
+							onClick={() => setHue(each)}
+							type="button"
+						/>
+					))}
+				</fieldset>
+				<Actions error={error} onClose={onClose}>
+					<Button
+						data-kurowire-submit=""
+						disabled={name.trim() === ""}
+						hierarchy="primary"
+						pending={pending}
+						type="submit"
+					>
+						{cell !== undefined ? "Save" : count === 0 ? "Make an empty cell" : `Make a cell of ${count}`}
 					</Button>
 				</Actions>
 			</form>
@@ -751,15 +1026,12 @@ function SectorDialog({
 					onValueChange={(value) => value[0] !== undefined && setKind(value[0] as typeof kind)}
 					value={[kind]}
 				>
-					<SegmentedControl.Item value="worktree">Its own branch and folder</SegmentedControl.Item>
+					<SegmentedControl.Item value="worktree">Its own git worktree</SegmentedControl.Item>
 					<SegmentedControl.Item value="shared">The project's folder</SegmentedControl.Item>
 				</SegmentedControl.Root>
 				{kind === "worktree" ? (
 					<>
-						<p className={styles.muted}>
-							A git worktree beside the project, ready to run: dependencies and local settings such as{" "}
-							<code>.env</code> are copied along.
-						</p>
+						<WorktreeWords />
 						<div className={styles.pair}>
 							<Field.Root>
 								<Field.Label>Branch</Field.Label>
@@ -797,7 +1069,10 @@ function SectorDialog({
 						) : null}
 					</>
 				) : (
-					<p className={styles.muted}>Only the grid is its own: its agents change the same files as Core's.</p>
+					<p className={styles.muted}>
+						No worktree: only the grid is its own, and its agents change the same files as Core's. Right for
+						research, writing and planning, or a project without git.
+					</p>
 				)}
 				<label className={styles.inline}>
 					Start with
@@ -823,6 +1098,29 @@ function SectorDialog({
 				</Actions>
 			</form>
 		</Frame>
+	);
+}
+
+/** What a sector is to who knows git: a worktree, what that gives, and when to want one. */
+function WorktreeWords() {
+	return (
+		<div className={styles.explained} data-kurowire-worktree="">
+			<p>
+				A sector is a <b>git worktree</b>: a second checkout of this repository, in a folder of its own, on a branch
+				of its own.
+			</p>
+			<ul>
+				<li>Its agents change the files there, not yours and not another sector's.</li>
+				<li>
+					It is ready to run: dependencies and local settings such as <code>.env</code> are copied along.
+				</li>
+				<li>You see its diff, and merge it into your branch when it is good. Or close it, and nothing happened.</li>
+			</ul>
+			<p className={styles.muted}>
+				Good for features built at the same time, a risky refactor, a fix while a feature is under way, or two
+				attempts at one problem.
+			</p>
+		</div>
 	);
 }
 
@@ -862,7 +1160,8 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 		<Frame name="merge" onClose={onClose} title={`Merge ${sector.name}`}>
 			<div className={styles.form}>
 				<p>
-					Merges <code>{sector.branch}</code> into <code>{into}</code> on this machine. Nothing is pushed.
+					Merges the branch <code>{sector.branch}</code>, this sector's worktree, into <code>{into}</code> on this
+					machine. Nothing is pushed.
 				</p>
 				<p className={styles.muted}>{facts.join(" · ")}</p>
 				{busy.length === 0 ? null : (
@@ -931,7 +1230,7 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 				<Toggle checked={squash} label="As a single commit" onChange={setSquash} />
 				<Toggle
 					checked={close}
-					hint="Its folder and branch go, its agents are archived"
+					hint="Its worktree and branch go, its agents are archived"
 					label="Close the sector after"
 					name="close"
 					onChange={setClose}
@@ -1133,9 +1432,18 @@ function ProtocolsDialog({
 
 /** A protocol's shape: its cards and links, small. */
 export function Sketch({ plan }: { readonly plan: Protocol }) {
+	// A cell is one card, its agents in it.
+	const cells = plan.cells.map(({ key, name, hue, goal, x = 0, y = 0 }) => {
+		const members = plan.agents.filter(({ cell }) => cell === key).length;
+		const size = cellSize(members, goal !== undefined);
+		return { key, name, hue, members, x, y, w: size.w, h: size.h, operator: false, note: false, cell: null };
+	});
 	const boxes = [
-		...plan.agents.map((agent) => ({ ...agent, note: false })),
-		...plan.notes.map((note) => ({ ...note, operator: false, note: true, cell: null })),
+		...plan.agents
+			.filter(({ cell }) => !cells.some(({ key }) => key === cell))
+			.map((agent) => ({ ...agent, note: false, members: 0, hue: undefined })),
+		...plan.notes.map((note) => ({ ...note, operator: false, note: true, cell: null, members: 0, hue: undefined })),
+		...cells,
 	];
 	if (boxes.length === 0) return null;
 	const [left, top] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
@@ -1144,7 +1452,8 @@ export function Sketch({ plan }: { readonly plan: Protocol }) {
 		Math.max(...boxes.map((box) => box.y + box.h)) - top,
 	];
 	const middle = (key: string) => {
-		const ends = boxes.filter((box) => box.key === key || box.cell === key);
+		const inside = plan.agents.find((agent) => agent.key === key)?.cell;
+		const ends = boxes.filter((box) => box.key === key || box.key === inside);
 		if (ends.length === 0) return undefined;
 		return {
 			x: ends.reduce((sum, box) => sum + box.x + box.w / 2, 0) / ends.length - left,
@@ -1162,13 +1471,24 @@ export function Sketch({ plan }: { readonly plan: Protocol }) {
 			{boxes.map((box) => (
 				<g key={box.key} transform={`translate(${box.x - left} ${box.y - top})`}>
 					<rect
+						data-hue={box.hue}
 						data-operator={box.operator ? "" : undefined}
 						data-note={box.note ? "" : undefined}
 						height={box.h}
 						rx="26"
 						width={box.w}
 					/>
-					<text x={box.w / 2} y={box.h / 2 + 22}>
+					{Array.from({ length: Math.min(box.members, 5) }, (_, at) => (
+						<circle
+							cx={box.w / 2 + (at - (Math.min(box.members, 5) - 1) / 2) * 62}
+							cy={box.h / 2 + 62}
+							data-hue={box.hue}
+							// biome-ignore lint/suspicious/noArrayIndexKey: they are all alike.
+							key={at}
+							r="20"
+						/>
+					))}
+					<text x={box.w / 2} y={box.h / 2 + (box.members > 0 ? 0 : 22)}>
 						{box.name.length > 12 ? `${box.name.slice(0, 11)}…` : box.name}
 					</text>
 				</g>
@@ -1438,14 +1758,14 @@ function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
 				/>
 				<Toggle
 					checked={collapsed}
-					hint="Cards say how their agents do instead of showing the conversation: those here now and every new one. Any card still opens by itself (C). Only for you, on this device."
+					hint="Cards say how their agents do instead of showing the conversation: those here now and every new one. Any card still opens by itself (C). A cell is small as it is. Only for you, on this device."
 					label="Collapse every agent"
 					name="collapsed"
 					onChange={acts.collapseAll}
 				/>
 				<Toggle
 					checked={settings.operatorsMerge}
-					hint="Merge a finished sector into the project's branch without asking you. Never pushes."
+					hint="A sector is a git worktree on a branch of its own. With this on, an operator merges a finished one into the project's branch without asking you. Never pushes."
 					label="Operators may merge sectors"
 					name="operators-merge"
 					onChange={(operatorsMerge) =>

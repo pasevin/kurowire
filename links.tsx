@@ -4,7 +4,6 @@
 
 import { Button } from "@earendil-works/elanor-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { cellBoxes } from "./cells.tsx";
 import { isCollapsed, useCollapses } from "./collapsed.ts";
 import type { Link, Task, Traffic } from "./contract.ts";
 import type { Placed } from "./geometry.ts";
@@ -31,51 +30,52 @@ export function Links({
 	/** The path of a link being drawn. */
 	readonly loose: string | undefined;
 }) {
-	const { data, boxes, camera, sector, acts, mayEdit } = useKurowire();
+	const { data, boxes, camera, sector, acts, mayEdit, hinted } = useKurowire();
 	const version = useBoxes(boxes);
 	const pulses = usePulses(data.traffic);
 	const { agents, cells, links, tasks } = data;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what `boxes` holds.
-	const placed = useMemo((): Placed[] => {
-		const here = boxes.all();
-		// A cell nobody is in is a box already.
-		const frames = cellBoxes(cells, agents, here).filter((frame) => boxes.of(frame.id) === undefined);
-		return [...here, ...frames];
-	}, [boxes, cells, agents, version]);
+	const placed = useMemo((): readonly Placed[] => boxes.all(), [boxes, version]);
+	/** Where an end is drawn: an agent in a cell is a row of its card. */
+	const drawnAt = useMemo(() => {
+		const known = new Set(cells.map(({ id }) => id));
+		const cellOf = new Map(
+			agents.flatMap(({ id, cell }) => (cell !== null && known.has(cell) ? [[id as string, cell]] : [])),
+		);
+		return (id: string) => cellOf.get(id) ?? id;
+	}, [agents, cells]);
 
-	/** The link between two agents, their cells' included; none (a cell's own, another sector's): a line of its own. */
-	const wireOf = useMemo(() => {
-		const cellOf = new Map(agents.map((agent) => [agent.id as string, agent.cell]));
-		const known = new Map(links.map((link) => [keyOf(link.a, link.b), link]));
-		return (from: string, to: string): Flow => {
-			const [mine, theirs] = [cellOf.get(from), cellOf.get(to)];
-			for (const a of [from, mine])
-				for (const b of [to, theirs]) {
-					if (a == null || b == null) continue;
-					const link = known.get(keyOf(a, b));
-					if (link !== undefined) return { wire: keyOf(a, b), back: link.a !== a };
-				}
-			return { wire: keyOf(from, to), back: from > to };
-		};
-	}, [agents, links]);
+	/** The link between two agents, their cells' included; none (another sector's): a line of its own. */
+	const wireOf = useMemo(
+		() =>
+			(from: string, to: string): Flow => {
+				const [a, b] = [drawnAt(from), drawnAt(to)];
+				return { wire: keyOf(a, b), back: a > b };
+			},
+		[drawnAt],
+	);
 
 	const open = useMemo(() => tasks.filter((task) => task.state === "open"), [tasks]);
 	const wires = useMemo(() => {
 		const ids = new Set(placed.map((box) => box.id));
 		const all = new Map<string, Wire & { readonly own: Link | undefined }>();
-		for (const link of links)
-			if (ids.has(link.a) && ids.has(link.b))
-				all.set(keyOf(link.a, link.b), { key: keyOf(link.a, link.b), ...link, own: link });
+		const add = (from: string, to: string, own: Link | undefined) => {
+			const ends = [drawnAt(from), drawnAt(to)].sort();
+			const [a, b] = ends as [string, string];
+			// Within a cell its own line shows what goes between two.
+			if (a === b || !ids.has(a) || !ids.has(b)) return;
+			const key = keyOf(a, b);
+			const there = all.get(key);
+			// The cell's own link stands for those of single agents in it.
+			if (there === undefined || (own !== undefined && (there.own === undefined || (own.a === a && own.b === b))))
+				all.set(key, { key, a, b, own });
+		};
+		for (const link of links) add(link.a, link.b, link);
 		// Work and words between two with no link drawn between them.
-		for (const { from, to } of [...open, ...pulses]) {
-			const { wire } = wireOf(from, to);
-			if (all.has(wire) || !ids.has(from) || !ids.has(to)) continue;
-			const [a, b] = from < to ? [from, to] : [to, from];
-			all.set(wire, { key: wire, a, b, own: undefined });
-		}
+		for (const { from, to } of [...open, ...pulses]) if (!all.has(wireOf(from, to).wire)) add(from, to, undefined);
 		return all;
-	}, [links, open, pulses, placed, wireOf]);
+	}, [links, open, pulses, placed, wireOf, drawnAt]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what is dragged.
 	const routes = useMemo(() => routed(placed, [...wires.values()], boxes.dragging), [placed, wires, boxes, version]);
 
@@ -107,6 +107,7 @@ export function Links({
 							back={flow?.back ?? false}
 							from={originOf(route.points, wire, leads)}
 							flowing={flow !== undefined}
+							hinted={hinted.has(wire.a) || hinted.has(wire.b)}
 							key={route.key}
 							label={`Uplink between ${nameOf(wire.a)} and ${nameOf(wire.b)}`}
 							onPick={wire.own === undefined ? undefined : onPick}
@@ -135,8 +136,10 @@ export function Links({
 			</svg>
 			{routes.map((route) => {
 				const flow = flows.get(route.key);
+				if (flow === undefined || isFar) return null;
 				// The card of who has the task says it already, unless it shows the conversation.
-				if (flow === undefined || isFar || isCollapsed({ id: flow.task.to, kind: "agent" })) return null;
+				const { to } = flow.task;
+				if (drawnAt(to) !== to || isCollapsed({ id: to, kind: "agent" })) return null;
 				return (
 					<button
 						className={styles.flowLabel}
@@ -207,15 +210,22 @@ const Line = memo(function Line(props: {
 	readonly flowing: boolean;
 	readonly back: boolean;
 	readonly picked: boolean;
+	/** Whether it goes to a card a press would fold away. */
+	readonly hinted: boolean;
 	readonly label: string;
 	/** Where it leaves who leads the other, as `x y`; `""`: neither does. */
 	readonly from: string;
 	readonly onPick: ((key: string | undefined) => void) | undefined;
 }) {
-	const { wire, path, own, flowing, back, picked, label, from, onPick } = props;
+	const { wire, path, own, flowing, back, picked, hinted, label, from, onPick } = props;
 	const [x, y] = from.split(" ");
 	return (
-		<g data-flowing={flowing ? "" : undefined} data-own={own ? "" : undefined} data-picked={picked ? "" : undefined}>
+		<g
+			data-flowing={flowing ? "" : undefined}
+			data-hint={hinted ? "" : undefined}
+			data-own={own ? "" : undefined}
+			data-picked={picked ? "" : undefined}
+		>
 			<path className={styles.glow} d={path} />
 			<path className={styles.wire} d={path} />
 			{flowing ? <path className={styles.flow} d={path} data-back={back ? "" : undefined} /> : null}

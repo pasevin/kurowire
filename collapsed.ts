@@ -1,6 +1,7 @@
 // Which cards this person has collapsed, on this device: a small card that says how its agent does instead of showing
 // the conversation. Every agent starts as `all` says, new ones too; `but` are those the person turned the other way.
-// A note is open unless it is among `notes`. An operator's crew may be folded away behind its card: `crews`.
+// A note is open unless it is among `notes`. An operator's crew may be folded away behind its card: `crews`. A cell shows
+// its agents as rows, and beside them the conversation of the one opened: `reads`.
 
 import { useSyncExternalStore } from "react";
 
@@ -9,6 +10,7 @@ type Kept = {
 	readonly but: readonly string[];
 	readonly notes: readonly string[];
 	readonly crews: readonly string[];
+	readonly reads: Readonly<Record<string, string>>;
 };
 export type Kind = "agent" | "pin";
 export type Which = { readonly id: string; readonly kind: Kind };
@@ -31,9 +33,15 @@ let notes = new Set(kept.notes);
 function read(): Kept {
 	try {
 		const value = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Kept> | null;
-		return { all: value?.all === true, but: value?.but ?? [], notes: value?.notes ?? [], crews: value?.crews ?? [] };
+		return {
+			all: value?.all === true,
+			but: value?.but ?? [],
+			notes: value?.notes ?? [],
+			crews: value?.crews ?? [],
+			reads: value?.reads ?? {},
+		};
 	} catch {
-		return { all: false, but: [], notes: [], crews: [] };
+		return { all: false, but: [], notes: [], crews: [], reads: {} };
 	}
 }
 
@@ -43,6 +51,7 @@ function write(next: Kept): void {
 		but: next.but.slice(-MOST),
 		notes: next.notes.slice(-MOST),
 		crews: next.crews.slice(-MOST),
+		reads: Object.fromEntries(Object.entries(next.reads).slice(-MOST)),
 	};
 	but = new Set(kept.but);
 	notes = new Set(kept.notes);
@@ -70,6 +79,13 @@ export function collapse(which: readonly Which[], collapsed: boolean): void {
 
 /** Has every agent start collapsed, or open: those there now, each turned the same way, and every new one. */
 export const collapseAll = (all: boolean): void => write({ ...kept, all, but: [] });
+
+/** The agent whose conversation cell `cell` shows; `undefined`: none. */
+export const readIn = (cell: string): string | undefined => kept.reads[cell];
+export function readCell(cell: string, agent: string | undefined): void {
+	const { [cell]: _before, ...rest } = kept.reads;
+	write({ ...kept, reads: agent === undefined ? rest : { ...rest, [cell]: agent } });
+}
 
 /** The operators whose crews are folded away. */
 export const foldedCrews = (): readonly string[] => kept.crews;

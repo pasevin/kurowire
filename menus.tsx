@@ -8,6 +8,7 @@ import {
 	DeleteIcon,
 	DescriptionIcon,
 	EditIcon,
+	ForumIcon,
 	HistoryIcon,
 	InboxIcon,
 	LanIcon,
@@ -38,19 +39,40 @@ export function Keys({ of }: { readonly of: keyof typeof COMMANDS }) {
 	return keys === null ? null : <kbd className={styles.keys}>{keys}</kbd>;
 }
 
+/**
+ * An item with its keys at its end. They are part of its words, not its adornment: Elanor gives that an icon's width, and
+ * keys stick out of it.
+ */
+export function KeyItem({
+	menu: M,
+	keys,
+	children,
+	...item
+}: Of<{ readonly keys: keyof typeof COMMANDS }> & Parameters<Parts["Item"]>[0]) {
+	return (
+		<M.Item {...item}>
+			<span className={styles.keyed}>
+				<span>{children}</span>
+				<Keys of={keys} />
+			</span>
+		</M.Item>
+	);
+}
+
 /** Collapses the cards `ids`, or opens them where all are collapsed. */
 function CollapseItem({ ids, kind, menu: M }: Of<{ readonly ids: readonly string[]; readonly kind: Kind }>) {
 	const { acts } = useKurowire();
 	const open = !ids.every((id) => isCollapsed({ id, kind }));
 	return (
-		<M.Item
-			endAdornment={<Keys of="collapse" />}
+		<KeyItem
+			menu={M}
+			keys="collapse"
 			icon={open ? <CollapseIcon /> : <ExpandIcon />}
 			onClick={() => acts.collapse(ids, open)}
 		>
 			{open ? "Collapse" : "Open"}
 			{ids.length > 1 ? ` ${ids.length} cards` : open ? "" : " the card"}
-		</M.Item>
+		</KeyItem>
 	);
 }
 
@@ -64,6 +86,7 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 		? data.agents.filter((each) => selected.has(each.id)).map((each) => each.id)
 		: [agent.id];
 	const many = ids.length > 1;
+	const inCell = agent.cell !== null;
 	const others = data.sectors.filter((sector) => sector.id !== agent.sector && sector.state === "ready");
 	const what = many ? `${ids.length} agents` : agent.name;
 	return (
@@ -74,13 +97,9 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 				</M.Item>
 			) : (
 				<>
-					<M.Item
-						endAdornment={<Keys of="focus" />}
-						icon={<OpenInFullIcon />}
-						onClick={() => acts.focus(agent.id)}
-					>
+					<KeyItem menu={M} keys="focus" icon={<OpenInFullIcon />} onClick={() => acts.focus(agent.id)}>
 						Open large
-					</M.Item>
+					</KeyItem>
 					<M.Item icon={<EditIcon />} onClick={() => acts.open({ kind: "agent", id: agent.id })}>
 						Edit role and brief…
 					</M.Item>
@@ -92,7 +111,7 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 					</M.Item>
 				</>
 			)}
-			<CollapseItem ids={ids} kind="agent" menu={M} />
+			{inCell ? null : <CollapseItem ids={ids} kind="agent" menu={M} />}
 			{crew === 0 ? null : (
 				<M.Item icon={<LanIcon />} onClick={() => acts.foldCrew(agent.id, !folded)}>
 					{folded ? "Show" : "Fold"} the {crew === 1 ? "agent" : `${crew} agents`} it leads
@@ -105,11 +124,11 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 			) : null}
 			<M.Separator />
 			{many ? (
-				<M.Item endAdornment={<Keys of="cell" />} icon={<CellIcon />} onClick={() => acts.cell(ids)}>
+				<KeyItem menu={M} keys="cell" icon={<CellIcon />} onClick={() => acts.cell(ids)}>
 					Group into a cell
-				</M.Item>
+				</KeyItem>
 			) : null}
-			{agent.cell === null ? null : (
+			{!inCell ? null : (
 				<M.Item
 					icon={<CloseIcon />}
 					onClick={() =>
@@ -132,9 +151,9 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 				</M.Group>
 			)}
 			<M.Separator />
-			<M.Item endAdornment={<Keys of="remove" />} icon={<DeleteIcon />} onClick={() => acts.remove(ids)}>
+			<KeyItem menu={M} keys="remove" icon={<DeleteIcon />} onClick={() => acts.remove(ids)}>
 				Remove {what}
-			</M.Item>
+			</KeyItem>
 			<M.Item icon={<CloseIcon />} onClick={() => acts.remove(ids, false)}>
 				Take off the grid, keep {many ? "the sessions" : "the session"}
 			</M.Item>
@@ -147,17 +166,17 @@ export function PinItems({ pin, menu: M }: Of<{ readonly pin: Pin }>) {
 	const links = useLinks();
 	return (
 		<>
-			<M.Item endAdornment={<Keys of="focus" />} icon={<OpenInFullIcon />} onClick={() => acts.focus(pin.id)}>
+			<KeyItem menu={M} keys="focus" icon={<OpenInFullIcon />} onClick={() => acts.focus(pin.id)}>
 				Open large
-			</M.Item>
+			</KeyItem>
 			<M.Item icon={<OpenInNewIcon />} onClick={() => links.open({ kind: "thing", workspace, thing: pin.thing })}>
 				Go to it
 			</M.Item>
 			<CollapseItem ids={[pin.id]} kind="pin" menu={M} />
 			<M.Separator />
-			<M.Item endAdornment={<Keys of="remove" />} icon={<CloseIcon />} onClick={() => acts.remove([pin.id])}>
+			<KeyItem menu={M} keys="remove" icon={<CloseIcon />} onClick={() => acts.remove([pin.id])}>
 				Take off the grid
-			</M.Item>
+			</KeyItem>
 		</>
 	);
 }
@@ -172,28 +191,39 @@ export function LinkItems({ link, menu: M }: Of<{ readonly link: Link }>) {
 }
 
 export function CellItems({ cell, menu: M }: Of<{ readonly cell: Cell }>) {
-	const { acts, data } = useKurowire();
+	const { acts, data, statuses } = useKurowire();
 	const members = data.agents.filter((agent) => agent.cell === cell.id).map((agent) => agent.id);
+	const running = members.filter((id) => statuses.of(id).activity === "working");
 	return (
 		<>
-			<M.Item icon={<AddIcon />} onClick={() => acts.open({ kind: "agent", cell: cell.id })}>
-				Spawn agent in it…
-			</M.Item>
 			{members.length === 0 ? null : (
-				<>
-					<M.Item icon={<InboxIcon />} onClick={() => acts.open({ kind: "write", ids: members })}>
-						Write to the cell…
-					</M.Item>
-					<CollapseItem ids={members} kind="agent" menu={M} />
-					<M.Item icon={<StopCircleIcon />} onClick={() => acts.stop(members)}>
-						Stop the cell
-					</M.Item>
-				</>
+				<KeyItem
+					menu={M}
+					keys="write"
+					icon={<ForumIcon />}
+					onClick={() => acts.open({ kind: "write", ids: members, cell: cell.id })}
+				>
+					Give it something to do…
+				</KeyItem>
+			)}
+			<M.Item icon={<EditIcon />} onClick={() => acts.open({ kind: "cell", id: cell.id })}>
+				Edit goal, lead and notes…
+			</M.Item>
+			<M.Item icon={<AddIcon />} onClick={() => acts.open({ kind: "agent", cell: cell.id })}>
+				Spawn an agent in it…
+			</M.Item>
+			{running.length === 0 ? null : (
+				<M.Item icon={<StopCircleIcon />} onClick={() => acts.stop(running)}>
+					Stop the cell
+				</M.Item>
 			)}
 			<M.Separator />
-			<M.Item endAdornment={<Keys of="ungroup" />} icon={<CloseIcon />} onClick={() => acts.ungroup(cell.id)}>
-				Dissolve the cell
-			</M.Item>
+			<KeyItem menu={M} keys="ungroup" icon={<CloseIcon />} onClick={() => acts.ungroup(cell.id)}>
+				Dissolve it, keep the agents
+			</KeyItem>
+			<KeyItem menu={M} keys="remove" icon={<DeleteIcon />} onClick={() => acts.remove([cell.id])}>
+				Remove it{members.length === 0 ? "" : " and its agents"}
+			</KeyItem>
 		</>
 	);
 }
@@ -203,33 +233,21 @@ export function GridItems({ at, menu: M, extra }: Of<{ readonly at: Point; reado
 	const { acts } = useKurowire();
 	return (
 		<>
-			<M.Item
-				endAdornment={<Keys of="addAgent" />}
-				icon={<AddIcon />}
-				onClick={() => acts.open({ kind: "agent", at })}
-			>
+			<KeyItem menu={M} keys="addAgent" icon={<AddIcon />} onClick={() => acts.open({ kind: "agent", at })}>
 				Spawn agent…
-			</M.Item>
-			<M.Item
-				endAdornment={<Keys of="addNote" />}
-				icon={<DescriptionIcon />}
-				onClick={() => acts.open({ kind: "note", at })}
-			>
+			</KeyItem>
+			<KeyItem menu={M} keys="addNote" icon={<DescriptionIcon />} onClick={() => acts.open({ kind: "note", at })}>
 				Add note…
-			</M.Item>
-			<M.Item icon={<CellIcon />} onClick={() => acts.newCell(at)}>
-				New cell
+			</KeyItem>
+			<M.Item icon={<CellIcon />} onClick={() => acts.open({ kind: "cell", at })}>
+				New cell…
 			</M.Item>
 			<M.Item icon={<LayersIcon />} onClick={() => acts.open({ kind: "existing", at })}>
 				Add something already here…
 			</M.Item>
-			<M.Item
-				endAdornment={<Keys of="protocols" />}
-				icon={<ViewAgendaIcon />}
-				onClick={() => acts.open({ kind: "protocols" })}
-			>
+			<KeyItem menu={M} keys="protocols" icon={<ViewAgendaIcon />} onClick={() => acts.open({ kind: "protocols" })}>
 				Protocols…
-			</M.Item>
+			</KeyItem>
 			<M.Separator />
 			{extra}
 		</>

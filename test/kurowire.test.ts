@@ -508,38 +508,93 @@ it("goes on with an open task after a restart", { timeout: 90_000 }, async () =>
 	}
 });
 
-it("keeps a cell nobody is in, puts new agents in it, and lets it go when it is dissolved", async () => {
-	const { id: cell } = await w.as(({ edit }, ctx) =>
-		edit.makeCell({ name: "Waiting", members: [], x: 4_000, y: 4_000 }, ctx),
-	);
+describe("a cell", () => {
 	const cells = () => w.as(async ({ read }, ctx) => until(read.cells, () => true, ctx));
-	const waiting = async () => (await cells()).find((each) => each.id === cell);
-	assert.deepEqual([(await waiting())?.sector, (await waiting())?.x], ["core", 4_000]);
-	const { id: one } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "First in", cell }, ctx));
-	const first = await w.agent("First in");
-	assert.ok(first.cell === cell && first.x > 4_000 && first.y > 4_000 && first.x < 4_100, JSON.stringify(first));
-	await w.as(({ edit }, ctx) => edit.place({ boxes: [{ id: one, x: 4_400, y: 4_200 }] }, ctx));
-	await w.as(({ edit }, ctx) => edit.remove({ ids: [one], archive: true }, ctx));
-	assert.ok(Math.abs((await waiting())!.x - 4_376) < 1, JSON.stringify(await waiting()));
-	await w.as(({ edit }, ctx) => edit.place({ boxes: [{ id: cell, x: 5_000, y: 5_000 }] }, ctx));
-	assert.equal((await waiting())?.x, 5_000);
-	await w.as(({ edit }, ctx) => edit.dissolveCell({ id: cell }, ctx));
-	assert.equal(await waiting(), undefined);
-	// Everyone of a cell grouped anew: no empty one is left under it.
-	const { id: two } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "Two" }, ctx));
-	const old = await w.as(({ edit }, ctx) => edit.makeCell({ name: "Old", members: [two] }, ctx));
-	await w.as(({ edit }, ctx) => edit.makeCell({ name: "New", members: [two] }, ctx));
-	assert.equal(
-		(await cells()).some((each) => each.id === old.id),
-		false,
-	);
-	// A sector's cells go with it.
-	const side = await w.as(({ edit }, ctx) => edit.openSector({ name: "Side", kind: "shared" }, ctx));
-	await w.as(({ edit }, ctx) => edit.makeCell({ name: "There", members: [], sector: side.id }, ctx));
-	await w.as(({ edit }, ctx) => edit.closeSector({ id: side.id }, ctx));
-	assert.equal(
-		(await cells()).some((each) => each.sector === side.id),
-		false,
-	);
-	await w.as(({ edit }, ctx) => edit.remove({ ids: [two], archive: true }, ctx));
+	const cellOf = async (id: string) => (await cells()).find((each) => each.id === id);
+
+	it("stays with nobody in it, takes new agents, and lets each go to a place of its own", async () => {
+		const { id: cell } = await w.as(({ edit }, ctx) =>
+			edit.makeCell({ name: "Waiting", members: [], x: 4_000, y: 4_000, goal: "Wait for it" }, ctx),
+		);
+		assert.deepEqual(
+			[(await cellOf(cell))?.sector, (await cellOf(cell))?.x, (await cellOf(cell))?.goal],
+			["core", 4_000, "Wait for it"],
+		);
+		const { id: one } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "First in", cell }, ctx));
+		assert.equal((await w.agent("First in")).cell, cell);
+		await assert.rejects(
+			w.as(({ edit }, ctx) => edit.updateAgent({ id: one, operator: true }, ctx)),
+			/nobody in one spawns/,
+		);
+		await assert.rejects(
+			w.as(({ edit }, ctx) => edit.addAgent({ name: "Boss in", cell, operator: true }, ctx)),
+			/nobody in one spawns/,
+		);
+		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell: null }, ctx));
+		const out = await w.agent("First in");
+		assert.ok(out.cell === null && out.x > 4_300, JSON.stringify(out));
+		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell }, ctx));
+		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell: null, x: 40, y: 7_000 }, ctx));
+		assert.deepEqual([(await w.agent("First in")).x, (await w.agent("First in")).y], [40, 7_000]);
+		await w.as(({ edit }, ctx) => edit.remove({ ids: [one], archive: true }, ctx));
+		await w.as(({ edit }, ctx) => edit.dissolveCell({ id: cell }, ctx));
+		assert.equal(await cellOf(cell), undefined);
+	});
+
+	it("is dissolved and put back as it was, and goes with its sector", async () => {
+		const { id: two } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "Two" }, ctx));
+		const old = await w.as(({ edit }, ctx) => edit.makeCell({ name: "Old", members: [two] }, ctx));
+		const now = await w.as(({ edit }, ctx) => edit.makeCell({ name: "New", members: [two] }, ctx));
+		assert.equal(await cellOf(old.id), undefined, "everyone grouped anew: no empty one is left");
+		const cell = (await cellOf(now.id))!;
+		await w.as(({ edit }, ctx) => edit.dissolveCell({ id: cell.id }, ctx));
+		await w.as(({ edit }, ctx) =>
+			edit.putBack({ agents: [], pins: [], links: [], cells: [{ cell, members: [two] }] }, ctx),
+		);
+		assert.deepEqual(await cellOf(cell.id), cell);
+		assert.equal((await w.agent("Two")).cell, cell.id);
+		const side = await w.as(({ edit }, ctx) => edit.openSector({ name: "Side", kind: "shared" }, ctx));
+		await w.as(({ edit }, ctx) => edit.moveAgents({ ids: [two], sector: side.id }, ctx));
+		assert.equal((await cellOf(cell.id))?.sector, side.id, "a cell that moves whole stays one");
+		await w.as(({ edit }, ctx) => edit.closeSector({ id: side.id }, ctx));
+		assert.equal(await cellOf(cell.id), undefined);
+	});
+
+	it("is made by an operator with a goal and a note, takes a task as one, and answers for all", async () => {
+		const make = script(
+			`await tools.ghost__kurowire__grid__add_note({ name: "Style guide", text: "Short words." });
+			await tools.ghost__kurowire__grid__make_cell({ name: "Desk", goal: "Tonight's paper", notes: ["Style guide"] });`,
+		);
+		const spawn = (name: string) => call("spawn_agent", { name, role: "Writer", cell: "Desk" });
+		const boss = await w.add(
+			"Chief",
+			[
+				make,
+				spawn("Left"),
+				spawn("Right"),
+				"Ready.",
+				assign([{ to: "desk", title: "Write the front page", details: "About the strike." }]),
+				"Given.",
+				"All of it is in.",
+			],
+			{ operator: true },
+		);
+		await prompt(boss, "Make a desk");
+		await heard(boss, /Ready\./);
+		const desk = (await cells()).find((each) => each.name === "Desk")!;
+		assert.deepEqual([desk.goal, desk.spawner], ["Tonight's paper", boss]);
+		const [left, right] = [await w.agent("Left"), await w.agent("Right")];
+		assert.deepEqual([left.cell, right.cell, left.operator], [desk.id, desk.id, false]);
+		await w.scripted(left.id, [
+			assign([{ to: "Right", title: "Find the numbers", details: "How many machines?" }]),
+			"Asked.",
+			"The front page, with 40 machines.",
+		]);
+		await w.scripted(right.id, ["40 machines."]);
+		await prompt(boss, "Go on");
+		await heard(boss, /All of it is in\./);
+		assert.match(await spoken(left.id), /\[For the whole cell Desk\] You answer for all of it \(you and Right\)/);
+		assert.match(await spoken(boss), /The front page, with 40 machines\./);
+		await w.as(({ edit }, ctx) => edit.remove({ ids: [boss, left.id, right.id], archive: true }, ctx));
+	});
 });

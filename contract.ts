@@ -36,7 +36,7 @@ export const CORE = "core";
 export const Name = str({ min: 1, max: 60 });
 export const Brief = str({ max: 8_000 });
 export const Words = str({ min: 1, max: 50_000 });
-const Coordinate = num({ min: -1_000_000, max: 1_000_000 });
+export const Coordinate = num({ min: -1_000_000, max: 1_000_000 });
 const Extent = num({ min: 40, max: 10_000 });
 /** An id the grid gives: a pin's, a cell's, a sector's, a daemon's. */
 export const Id = str({ min: 1, max: 80 });
@@ -80,11 +80,25 @@ export type Agent = Static<typeof Agent>;
 export const Pin = obj({ id: Id, thing: ThingId, kind: KindName, name: str({ max: 200 }), sector: Id, ...BOX });
 export type Pin = Static<typeof Pin>;
 
+/** What a cell is for, as its agents are told it. */
+export const Goal = str({ max: 400 });
+
 /**
- * Agents of one sector that all reach each other; a link to a cell reaches every member. It stays when the last one
- * leaves, until it is dissolved: `x` and `y` are where its frame stands while nobody is in it.
+ * Agents of one sector that work as one: they all reach each other, and a link to the cell reaches every one. It is one
+ * card on the grid, at `x` and `y`, whoever is in it, and stays until it is dissolved. An operator leads a cell and is
+ * in none, so nobody in one spawns.
  */
-export const Cell = obj({ id: Id, name: Name, hue: Hue, sector: Id, x: Coordinate, y: Coordinate });
+export const Cell = obj({
+	id: Id,
+	name: Name,
+	hue: Hue,
+	sector: Id,
+	x: Coordinate,
+	y: Coordinate,
+	goal: Goal,
+	/** The operator that made it, or for which a person did; `null`: none. */
+	spawner: orNull(SessionId),
+});
 export type Cell = Static<typeof Cell>;
 
 export const ReportState = oneOf("working", "blocked", "review", "done");
@@ -221,7 +235,9 @@ export const Protocol = obj({
 		}),
 		{ max: 200 },
 	),
-	cells: arr(obj({ key: Id, name: Name, hue: Hue }), { max: 100 }),
+	cells: arr(obj({ key: Id, name: Name, hue: Hue, goal: opt(Goal), x: opt(Coordinate), y: opt(Coordinate) }), {
+		max: 100,
+	}),
 	notes: arr(obj({ key: Id, name: Name, text: str({ max: 50_000 }), ...BOX }), { max: 100 }),
 	links: arr(Link, { max: 2_000 }),
 });
@@ -276,7 +292,9 @@ export const Desk = obj({
 	/** The agents it may reach: the linked ones and its cell's; for an operator, every one on the grid. */
 	peers: arr(Peer),
 	sectors: arr(obj({ id: str(), name: str(), kind: str(), branch: str(), state: str(), report: str() })),
-	notes: arr(obj({ thing: ThingId, name: str(), kind: str(), linked: bool() })),
+	notes: arr(obj({ id: str(), thing: ThingId, name: str(), kind: str(), linked: bool() })),
+	/** Its own cell, and those it reaches; for an operator, every one. */
+	cells: arr(obj({ id: str(), name: str(), goal: str(), agents: arr(str()), mine: bool(), lead: str() })),
 	frozen: bool(),
 	operatorsMerge: bool(),
 });
@@ -328,6 +346,9 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				brief: opt(Brief),
 				operator: opt(bool()),
 				cell: opt(orNull(Id)),
+				/** Where its card goes as it leaves a cell; left out: beside it. */
+				x: opt(Coordinate),
+				y: opt(Coordinate),
 				/** What it runs on from its next step. */
 				wish: opt(ModelWish),
 			}),
@@ -338,19 +359,28 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		remove: method(obj({ ids: arr(str(), { min: 1, max: 1_000 }), archive: bool() })),
 		link: method(obj({ a: str(), b: str() })),
 		unlink: method(obj({ a: str(), b: str() })),
-		/** Groups agents of one sector; with no members an empty cell, in `sector` at the spot given. */
+		/**
+		 * Groups agents of one sector; with no members an empty cell, in `sector` at the spot given. An operator among
+		 * them leads it instead of being in it. `notes`: pins it reads from the start.
+		 */
 		makeCell: method(
 			obj({
 				name: Name,
 				hue: opt(Hue),
 				members: arr(SessionId, { max: 500 }),
+				goal: opt(Goal),
+				spawner: opt(SessionId),
+				notes: opt(arr(Id, { max: 100 })),
 				sector: opt(Id),
 				x: opt(Coordinate),
 				y: opt(Coordinate),
 			}),
 			obj({ id: Id }),
 		),
-		updateCell: method(obj({ id: Id, name: opt(Name), hue: opt(Hue) })),
+		/** `spawner`: the operator that leads it from now on, uplinked to it. */
+		updateCell: method(
+			obj({ id: Id, name: opt(Name), hue: opt(Hue), goal: opt(Goal), spawner: opt(orNull(SessionId)) }),
+		),
 		dissolveCell: method(obj({ id: Id })),
 		addNote: method(
 			obj({ name: Name, text: opt(str({ max: 200_000 })), sector: opt(Id), x: opt(Coordinate), y: opt(Coordinate) }),
@@ -421,7 +451,13 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		),
 		/** Puts back what a removal took: sessions restored, cards and links as they were. */
 		putBack: method(
-			obj({ agents: arr(Agent, { max: 500 }), pins: arr(Pin, { max: 500 }), links: arr(Link, { max: 5_000 }) }),
+			obj({
+				agents: arr(Agent, { max: 500 }),
+				pins: arr(Pin, { max: 500 }),
+				links: arr(Link, { max: 5_000 }),
+				/** Cells dissolved, each with who was in it and is on the grid still. */
+				cells: opt(arr(obj({ cell: Cell, members: arr(SessionId, { max: 500 }) }), { max: 100 })),
+			}),
 		),
 		stop: method(obj({ ids: arr(SessionId, { max: 1_000 }) }), obj({ stopped: int({ min: 0 }) })),
 		setSettings: method(
@@ -438,13 +474,12 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({ protocol: opt(Id), plan: opt(Protocol), task: opt(Words), call: str({ max: 150 }) }),
 			obj({ agents: arr(obj({ id: SessionId, name: str() })), told: str() }),
 		),
-		message: method(obj({ to: SessionId, text: Words, call: str({ max: 150 }) })),
+		/** `to`: an agent, or a cell: all who are in it. */
+		message: method(obj({ to: Id, text: Words, call: str({ max: 150 }) })),
 		assign: method(
 			obj({
-				tasks: arr(obj({ to: SessionId, title: str({ min: 1, max: 200 }), details: Words }), {
-					min: 1,
-					max: 200,
-				}),
+				/** `to`: an agent, or a cell: one of it takes the task for all. */
+				tasks: arr(obj({ to: Id, title: str({ min: 1, max: 200 }), details: Words }), { min: 1, max: 200 }),
 				/** Whether the answers come back together, once all are there. */
 				gather: bool(),
 				call: str({ max: 150 }),

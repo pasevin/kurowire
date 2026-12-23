@@ -178,7 +178,8 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.see(`document.querySelector('[data-coding-row][aria-current="page"]')?.textContent.trim() === "Solo"`);
 			await h.click(row("Dee"));
 			await h.see(inView("Dee"));
-			assert.equal(await h.count(`${card("Dee")}[data-selected]`), 1);
+			// One in a cell is read there, its row marked.
+			assert.equal(await h.count(`[data-kurowire-member="Dee"][data-selected]`), 1);
 			await h.see(
 				`document.querySelector("[data-kurowire-folder-item][data-chosen]")?.textContent.startsWith("Dee")`,
 			);
@@ -210,7 +211,10 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		});
 		it("shows a cell and a sector on the grid by a press on their names", async () => {
 			await h.click(`${line("Builders")}:not([aria-expanded])`);
-			await h.see(`${inView("Cid")} && ${inView("Dee")}`);
+			await h.there('[data-kurowire-cell-name="Builders"][data-selected]');
+			await h.see(
+				`["Cid", "Dee"].every((name) => document.querySelector('[data-kurowire-member="' + name + '"]')?.checkVisibility())`,
+			);
 			await h.click(`${line("Core")}:not([aria-expanded])`);
 			await h.see(
 				`document.querySelector("[data-kurowire-show-sector=Core]")?.getAttribute("aria-current") === "true"`,
@@ -478,7 +482,8 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.click(row("Cid"));
 			// The drawer goes, and Cid's card is what shows.
 			await h.see(`document.querySelector("[data-coding-drawer]") === null`);
-			await h.see(`document.querySelector(${JSON.stringify(`${card("Cid")}[data-selected]`)}) !== null`);
+			await h.there('[data-kurowire-member="Cid"][data-selected]');
+			await h.there(card("Cid"));
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

@@ -3,30 +3,35 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { type EpochMs, sessionOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
+	agentOf,
 	answerTo,
 	awayIn,
 	type Board,
 	boxesOn,
 	branchName,
-	CARD,
-	CELL_HEAD,
-	CELL_PAD,
+	cellBox,
+	cellSize,
+	checkInCell,
 	checkName,
 	crewOf,
 	crewsOf,
 	deskOf,
-	EMPTY_CELL,
-	emptied,
 	emptyBoard,
 	freeName,
 	freeSpot,
+	grown,
 	joined,
 	markOf,
+	movedTo,
+	type NewCell,
 	nextTime,
+	notesOf,
 	reached,
 	type Said,
-	spotIn,
+	settled,
+	voiceOf,
 	waitsOn,
+	withCell,
 	withLink,
 	without,
 	withoutCells,
@@ -85,7 +90,7 @@ describe("reach", () => {
 	it("joins a cell's members, and a link to the cell reaches each", () => {
 		const on = {
 			...board(agent("Ann", { cell: "cell" }), agent("Bob", { cell: "cell" }), agent("Cy")),
-			cells: [{ id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0 }],
+			cells: [{ id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0, goal: "", spawner: null }],
 		};
 		assert.ok(joined(on, id("Ann"), id("Bob")));
 		assert.ok(!joined(on, id("Ann"), id("Cy")));
@@ -157,43 +162,129 @@ describe("a task's answer", () => {
 	});
 });
 
-describe("a cell nobody is in", () => {
-	const cell = { id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0 };
-	const full = {
-		...board(agent("Ann", { cell: "cell", x: 600, y: 200 }), agent("Bob", { cell: "cell", x: 1_120, y: 260 })),
-		cells: [cell],
+describe("a cell", () => {
+	const cell = { id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0, goal: "", spawner: null };
+	const boss = agent("Boss", { operator: true, x: -600 });
+	const [ann, bob] = [agent("Ann", { x: 600, y: 200 }), agent("Bob", { x: 1_120, y: 260 })];
+	const made = (more: Partial<NewCell> = {}, on = board(boss, ann, bob)) =>
+		withCell(
+			on,
+			{
+				id: "cell",
+				name: "Web",
+				hue: "blue",
+				sector: CORE,
+				goal: "",
+				spawner: null,
+				members: [],
+				notes: [],
+				at: undefined,
+				...more,
+			},
+			"person",
+		);
+	const cellIn = (on: Board) => on.cells[0]!;
+	const apart = (on: Board) => {
+		const boxes = boxesOn(on, CORE);
+		return boxes.every((one, at) => boxes.every((other, index) => at === index || !overlapping(one, other)));
 	};
-	it("stays where its last agents were, with its links", () => {
-		const linkedTo = { ...full, links: [{ a: "cell", b: note.id }] };
-		const [one] = emptied(linkedTo, without(linkedTo, [id("Bob")])).cells;
-		assert.deepEqual(one, cell, "with one left its agents say where it is");
-		const none = emptied(linkedTo, without(linkedTo, [id("Ann"), id("Bob")]));
-		assert.deepEqual(none.cells, [{ ...cell, x: 600 - CELL_PAD, y: 200 - CELL_PAD - CELL_HEAD }]);
-		assert.equal(none.links.length, 1);
+
+	it("is one card where its agents were, a row for each, and nothing of theirs beside it", () => {
+		const on = made({ members: [id("Ann"), id("Bob")] });
+		assert.deepEqual([cellIn(on).x, cellIn(on).y], [600, 200]);
+		assert.equal(boxesOn(on, CORE).length, 3, "the operator, the note and the cell");
+		assert.deepEqual(cellBox(on, cellIn(on)), { x: 600, y: 200, ...cellSize(2, false) });
+		assert.ok(cellSize(3, true).h > cellSize(3, false).h && cellSize(3, false).h > cellSize(2, false).h);
 	});
-	it("stands clear of who was only taken out of it", () => {
-		const out = { ...full, agents: full.agents.map((each) => ({ ...each, cell: null })) };
-		const [left] = emptied(full, out).cells;
+	it("is led by the operator among those grouped, who reaches all of it, and all of it them", () => {
+		const on = made({ members: [id("Boss"), id("Ann"), id("Bob")], notes: [note.id], goal: "Ship it" });
+		assert.equal(cellIn(on).spawner, id("Boss"));
+		assert.equal(agentOf(on, id("Boss"))!.cell, null, "an operator is in no cell");
 		assert.ok(
-			!out.agents.some((each) => overlapping(each, { ...EMPTY_CELL, x: left!.x, y: left!.y })),
-			JSON.stringify(left),
+			joined(on, id("Boss"), id("Ann")) && joined(on, id("Bob"), id("Boss")) && joined(on, id("Ann"), id("Bob")),
+		);
+		assert.deepEqual(notesOf(on, "cell"), [note]);
+		const told = deskOf(on, id("Ann"))!;
+		assert.deepEqual(told.cells, [
+			{ id: "cell", name: "Web", goal: "Ship it", agents: ["Ann", "Bob"], mine: true, lead: "Boss" },
+		]);
+		assert.equal(told.notes[0]!.linked, true);
+	});
+	it("has no operator in it, however one comes", () => {
+		assert.throws(() => checkInCell({ name: "Ann", operator: true, cell: "cell" }), /nobody in one spawns/);
+		checkInCell({ name: "Ann", operator: true, cell: null });
+	});
+	it("lets who leaves it stand beside it, clear of all else, and stays with nobody in it", () => {
+		const on = made({ members: [id("Ann"), id("Bob")] });
+		const out = settled(on, { ...on, agents: on.agents.map((each) => ({ ...each, cell: null })) });
+		assert.ok(apart(out), JSON.stringify(boxesOn(out, CORE)));
+		assert.deepEqual([cellIn(out).x, cellIn(out).y], [600, 200]);
+		const dropped = settled(on, {
+			...on,
+			agents: on.agents.map((each) => (each.name === "Ann" ? { ...each, cell: null, x: 40, y: 900 } : each)),
+		});
+		assert.equal(agentOf(dropped, id("Ann"))!.x, 40, "where it was put it stays");
+		// In a cell it has the cell's place, so the one it had before it joined is one it can be given back.
+		const alone = board(boss, ann, bob);
+		const inside = settled(alone, made({ members: [id("Ann")], at: { x: 0, y: 2_000 } }, alone));
+		const back = settled(inside, {
+			...inside,
+			agents: inside.agents.map((each) => (each.name === "Ann" ? { ...each, cell: null, x: 600, y: 200 } : each)),
+		});
+		assert.deepEqual([agentOf(back, id("Ann"))!.x, agentOf(back, id("Ann"))!.y], [600, 200]);
+		assert.equal(without(on, [id("Ann"), id("Bob")]).cells.length, 1);
+		assert.equal(cellIn(without(made({ members: [id("Boss"), id("Ann")] }), [id("Boss")])).spawner, null);
+	});
+	it("moves to another sector whole, or lets who moves alone go", () => {
+		const side = { ...empty.sectors[0]!, id: "side", kind: "shared" as const, name: "Side" };
+		const on = { ...made({ members: [id("Ann"), id("Bob")] }), sectors: [...empty.sectors, side] };
+		const whole = movedTo(on, [id("Ann"), id("Bob")], "side");
+		assert.deepEqual(
+			[cellIn(whole).sector, whole.agents.filter((each) => each.cell === "cell" && each.sector === "side").length],
+			["side", 2],
+		);
+		const one = movedTo(on, [id("Ann")], "side");
+		assert.deepEqual(
+			[cellIn(one).sector, agentOf(one, id("Ann"))!.cell, agentOf(one, id("Bob"))!.cell],
+			[CORE, null, "cell"],
 		);
 	});
-	it("takes a new agent in its frame, the next one beside it", () => {
-		const none = { ...full, agents: [], cells: [{ ...cell, x: 1_000, y: 100 }] };
-		const first = spotIn(none, "cell", CARD);
-		assert.deepEqual(first, { x: 1_000 + CELL_PAD, y: 100 + CELL_PAD + CELL_HEAD });
-		const one = { ...none, agents: [agent("Ann", { cell: "cell", ...first })] };
-		const next = spotIn(one, "cell", CARD);
-		assert.ok(next.x >= first.x + CARD.w && next.y === Math.round(first.y / 20) * 20, JSON.stringify(next));
+	it("gives a task to who has nothing to do, else to its first", () => {
+		const on = made({ members: [id("Ann"), id("Bob")] });
+		assert.equal(voiceOf(on, "cell", (each) => each.name === "Bob").name, "Bob");
+		assert.equal(voiceOf(on, "cell", () => false).name, "Ann");
+		assert.throws(() => voiceOf(made(), "cell", () => true), /nobody is in Web yet/);
 	});
 	it("goes when it is dissolved, and lets who is in it stay", () => {
-		const gone = withoutCells({ ...full, links: [{ a: "cell", b: id("Cy") }] }, ["cell"]);
-		assert.deepEqual([gone.cells, gone.links], [[], []]);
+		const gone = withoutCells({ ...made({ members: [id("Ann")] }), links: [{ a: "cell", b: id("Cy") }] }, ["cell"]);
+		assert.deepEqual([gone.cells, gone.links, agentOf(gone, id("Ann"))!.cell], [[], [], null]);
+	});
+	it("grows from a frame around cards, where the frame was, its operator beside it", () => {
+		const { goal: _goal, spawner: _spawner, ...framed } = cell;
+		const old = {
+			...empty,
+			pins: [],
+			agents: [
+				agent("Boss", { operator: true, x: -600 }),
+				agent("Ann", { cell: "cell", x: 600, y: 200 }),
+				agent("Bob", { cell: "cell", x: 600, y: 780 }),
+				agent("Lead", { cell: "two", operator: true, x: 2_000 }),
+				agent("Cy", { cell: "two", x: 2_460 }),
+			],
+			cells: [framed, { ...framed, id: "two" }, { ...framed, id: "none", x: 5_000, y: 40 }],
+			links: [{ a: id("Boss"), b: "cell" }],
+		};
+		const now = grown(old);
 		assert.deepEqual(
-			gone.agents.map((each) => each.cell),
-			[null, null],
+			now.cells.map(({ x, y, spawner }) => [x, y, spawner]),
+			[
+				[576, 132, id("Boss")],
+				[now.cells[1]!.x, now.cells[1]!.y, id("Lead")],
+				[5_000, 40, null],
+			],
 		);
+		assert.deepEqual([agentOf(now, id("Lead"))!.cell, agentOf(now, id("Cy"))!.cell], [null, "two"]);
+		assert.ok(joined(now, id("Lead"), id("Cy")) && apart(now), JSON.stringify(boxesOn(now, CORE)));
 	});
 });
 
@@ -328,44 +419,68 @@ describe("a crew described by names", () => {
 			["Agenda", "Mayor"],
 		],
 	});
-	it("is laid out with no card on another, each cell together", () => {
-		const boxes = [...plan.agents, ...plan.notes];
+	/** What stands on the grid of a plan: its cards, a cell as one. */
+	const units = (of: ReturnType<typeof planOf>) => [
+		...of.agents.filter((each) => each.cell === null),
+		...of.notes,
+		...of.cells.map((each) => ({
+			name: each.name,
+			x: each.x!,
+			y: each.y!,
+			...cellSize(of.agents.filter(({ cell }) => cell === each.key).length, each.goal !== undefined),
+		})),
+	];
+	const clear = (of: ReturnType<typeof planOf>) => {
+		const boxes = units(of);
 		for (const [index, one] of boxes.entries())
 			for (const other of boxes.slice(index + 1))
 				assert.ok(!overlapping(one, other), `${one.name} and ${other.name}`);
-		const frame = (cell: string) => {
-			const cards = plan.agents.filter((each) => each.cell === cell);
-			const [x, y] = [Math.min(...cards.map((each) => each.x)), Math.min(...cards.map((each) => each.y))];
-			return {
-				x: x - 24,
-				y: y - 68,
-				w: Math.max(...cards.map((each) => each.x + each.w)) - x + 48,
-				h: Math.max(...cards.map((each) => each.y + each.h)) - y + 92,
-			};
-		};
-		assert.ok(!overlapping(frame("north"), frame("south")));
+		return boxes;
+	};
+	it("is laid out with no card on another, each cell as one", () => {
+		assert.equal(clear(plan).length, 4);
 	});
 	it("stands a large crew on both sides of its operator, what nothing joins below", () => {
+		const cells = ["A", "B", "C", "D", "E", "F", "G", "H"];
 		const large = planOf({
 			agents: [
 				{ name: "Chief", role: "Operator" },
-				...["A", "B", "C", "D"].flatMap((cell) => [1, 2, 3].map((n) => ({ name: `${cell}${n}`, role: "", cell }))),
+				...cells.flatMap((cell) => [1, 2, 3].map((n) => ({ name: `${cell}${n}`, role: "", cell }))),
 			],
 			notes: [{ name: "Loose", text: "" }],
-			uplinks: ["A", "B", "C", "D"].map((cell) => ["Chief", cell]),
+			uplinks: cells.map((cell) => ["Chief", cell]),
 		});
-		const [chief, ...others] = large.agents;
-		assert.ok(others.some(({ x }) => x < chief!.x) && others.some(({ x }) => x > chief!.x));
-		const boxes = [...large.agents, ...large.notes];
-		const [w, h] = [
-			Math.max(...boxes.map((each) => each.x + each.w)) - Math.min(...boxes.map((each) => each.x)),
-			Math.max(...boxes.map((each) => each.y + each.h)) - Math.min(...boxes.map((each) => each.y)),
-		];
-		assert.ok(w / h > 0.8 && w / h < 2.4, `${w} by ${h}`);
+		const [chief] = large.agents;
+		assert.ok(large.cells.some(({ x }) => x! < chief!.x) && large.cells.some(({ x }) => x! > chief!.x));
 		assert.ok(large.notes[0]!.y > chief!.y + chief!.h);
-		for (const [index, one] of boxes.entries())
-			for (const other of boxes.slice(index + 1))
-				assert.ok(!overlapping(one, other), `${one.name} and ${other.name}`);
+		clear(large);
+	});
+	it("lets an operator said to be in a cell lead it, and says what a cell is for and reads", () => {
+		const led = planOf({
+			agents: [
+				{ name: "Lead", role: "", operator: true, cell: "Team" },
+				{ name: "Ann", role: "", cell: "team" },
+			],
+			cells: [{ name: "Team", goal: "Fix the build" }, { name: "Later" }],
+			notes: [{ name: "Log", text: "" }],
+			uplinks: [["Log", "Team"]],
+		});
+		assert.deepEqual(
+			led.agents.map(({ cell }) => cell),
+			[null, "team"],
+		);
+		assert.deepEqual(led.links, [
+			{ a: "log", b: "team" },
+			{ a: "lead", b: "team" },
+		]);
+		assert.deepEqual(
+			led.cells.map(({ name, goal }) => [name, goal]),
+			[
+				["Team", "Fix the build"],
+				["Later", undefined],
+			],
+		);
+		clear(led);
 	});
 	it("takes a role's own brief, whatever case a name is in, and keeps what each runs on", () => {
 		const [mayor, north] = plan.agents;

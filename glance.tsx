@@ -19,13 +19,15 @@ import {
 	PlugConnectIcon,
 	PublicIcon,
 	plugin,
+	slotOf,
 	TerminalIcon,
 	useHeld,
+	useHost,
 	usePageSlot,
 	WarningIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { ProviderMark } from "@earendil-works/pi-roam/v1/web/providers";
-import { type ComponentType, memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { type ComponentType, memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Since } from "./clock.tsx";
 import { foldedCrews, onCollapse } from "./collapsed.ts";
 import type { Agent } from "./contract.ts";
@@ -70,7 +72,7 @@ type Runs = { readonly name: string; readonly effort: string; readonly window: n
 const NOTHING: Glimpse = { job: "", startedAt: 0, endedAt: 0, using: [], now: "", tokens: 0, cost: 0 };
 
 /** What is known of agent `id` in a glance: as it is followed, else as it last ended. */
-function useGlimpse(id: SessionId): Glimpse {
+export function useGlimpse(id: SessionId): Glimpse {
 	const { glimpses } = useStill();
 	const [ended] = usePageSlot(Ended, id);
 	const live = useSyncExternalStore(glimpses.subscribe, () => glimpses.of(id));
@@ -212,9 +214,14 @@ const Tile = memo(function Tile({ maker }: { readonly maker: string }) {
 	);
 });
 
+/** An agent's tile: whose model it runs on. */
+export const AgentTile = memo(function AgentTile({ id }: { readonly id: SessionId }) {
+	return <Tile maker={useRuns(id)?.maker ?? ""} />;
+});
+
 type Pill = { readonly word: string; readonly look: string; readonly Icon: ComponentType | undefined };
 /** How an agent does, in one word. */
-const pillOf = (tone: Doing["tone"], answered: boolean): Pill => {
+export const pillOf = (tone: Doing["tone"], answered: boolean): Pill => {
 	switch (tone) {
 		case "working":
 			return { word: "Running", look: "running", Icon: undefined };
@@ -237,32 +244,57 @@ const pillOf = (tone: Doing["tone"], answered: boolean): Pill => {
 
 const PLAIN = new Set(["Running", "Done", "Ready", "New answer", "Needs you", "Stopped"]);
 /** What an agent does beyond what its pill says: whom it waits on, why it failed. */
-const detailOf = ({ words }: Doing): string => (PLAIN.has(words) ? "" : words);
+export const detailOf = ({ words }: Doing): string => (PLAIN.has(words) ? "" : words);
 
-const StatusPill = memo(function StatusPill({
+/** One word in its colour; `brief`: its sign alone, where a row has no room and nothing asks for the person. */
+export const PillView = ({
+	pill: { word, look, Icon },
+	fresh,
+	title,
+	brief = false,
+}: {
+	readonly pill: Pill;
+	/** Something nobody has seen yet. */
+	readonly fresh: boolean;
+	readonly title: string;
+	readonly brief?: boolean;
+}) => (
+	<span
+		className={styles.pill}
+		data-brief={brief && look !== "needs" && look !== "failed" ? "" : undefined}
+		data-kurowire-pill={word}
+		data-look={look}
+		data-new={fresh ? "" : undefined}
+		title={title}
+	>
+		{Icon === undefined ? <span className={styles.spinner} /> : <Icon />}
+		<span className={styles.pillWord}>{word}</span>
+	</span>
+);
+
+export const StatusPill = memo(function StatusPill({
 	id,
 	does,
 	now,
+	brief = false,
 }: {
 	readonly id: SessionId;
 	readonly does: Doing;
 	/** What it does right now, said where the pill is pointed at. */
 	readonly now: string;
+	readonly brief?: boolean;
 }) {
 	const { statuses } = useStill();
 	const { answeredAt } = useStatus(statuses, id);
-	const { word, look, Icon } = pillOf(does.tone, answeredAt > 0);
+	const pill = pillOf(does.tone, answeredAt > 0);
+	const fresh = does.tone === "answered";
 	return (
-		<span
-			className={styles.pill}
-			data-kurowire-pill={word}
-			data-look={look}
-			data-new={does.tone === "answered" ? "" : undefined}
-			title={now || detailOf(does) || (does.tone === "answered" ? "Done: an answer you haven't seen" : word)}
-		>
-			{Icon === undefined ? <span className={styles.spinner} /> : <Icon />}
-			<span className={styles.pillWord}>{word}</span>
-		</span>
+		<PillView
+			brief={brief}
+			fresh={fresh}
+			pill={pill}
+			title={now || detailOf(does) || (fresh ? "Done: an answer you haven't seen" : pill.word)}
+		/>
 	);
 });
 
@@ -309,16 +341,21 @@ const TOOLS: Readonly<Record<Using, readonly [ComponentType, string]>> = {
 	tool: [BuildIcon, "Other tools"],
 };
 
-/** What it was asked to do, behind the tools it does it with; before anything was asked, what it is there for. */
-export const Job = memo(function Job({ agent, working }: { readonly agent: Agent; readonly working: boolean }) {
+/** What agent `agent` was asked to do: the task it has in hand, else what it was asked last; `""`: nothing yet. */
+export function useJob(agent: Agent): string {
 	const { now } = useStill();
 	const glimpse = useGlimpse(agent.id);
-	// A task in hand is what it does, however long ago the rest was.
 	const task = useNow(
 		now,
 		({ data }) => data.tasks.find(({ to, state }) => to === agent.id && state === "open")?.title ?? "",
 	);
-	const job = task || glimpse.job;
+	return task || glimpse.job;
+}
+
+/** What it was asked to do, behind the tools it does it with; before anything was asked, what it is there for. */
+export const Job = memo(function Job({ agent, working }: { readonly agent: Agent; readonly working: boolean }) {
+	const glimpse = useGlimpse(agent.id);
+	const job = useJob(agent);
 	return (
 		<p className={styles.job} data-kurowire-job="" data-none={job === "" ? "" : undefined}>
 			{glimpse.using.length === 0 || job === "" ? null : (
@@ -345,7 +382,7 @@ export const Job = memo(function Job({ agent, working }: { readonly agent: Agent
 });
 
 /** Dollars whose changed digits come in softly. */
-const Money = memo(function Money({ dollars }: { readonly dollars: number }) {
+export const Money = memo(function Money({ dollars }: { readonly dollars: number }) {
 	const words = costWords(dollars);
 	return words === "" ? null : (
 		<span className={styles.cost} title="What it cost so far">
@@ -357,23 +394,78 @@ const Money = memo(function Money({ dollars }: { readonly dollars: number }) {
 	);
 });
 
-/** What it cost, how long the job took or takes, and its crew. */
-export const Foot = memo(function Foot({ id, tone }: { readonly id: SessionId; readonly tone: Doing["tone"] }) {
+/** How long an agent's job took, or takes. */
+export const JobTime = memo(function JobTime({ id, tone }: { readonly id: SessionId; readonly tone: Doing["tone"] }) {
 	const { statuses } = useStill();
 	const { since } = useStatus(statuses, id);
-	const { cost, startedAt, endedAt, tokens } = useGlimpse(id);
+	const { startedAt, endedAt } = useGlimpse(id);
+	return (
+		<span className={styles.time} data-kurowire-time="">
+			{tone === "working" || (tone === "waiting" && startedAt > 0) ? (
+				<Since since={startedAt || since} />
+			) : startedAt > 0 && endedAt >= startedAt ? (
+				lasted(Math.max(1_000, endedAt - startedAt))
+			) : null}
+		</span>
+	);
+});
+
+/** What several agents' work came to, as one: its cost, and when it began and ended; `began` alone while one runs. */
+export function useSpent(ids: readonly SessionId[], running: readonly SessionId[]) {
+	const { glimpses } = useStill();
+	const host = useHost();
+	const key = ids.join();
+	const slots = useMemo(
+		() =>
+			key
+				.split(",")
+				.filter(Boolean)
+				.map((id) => ({ id, slot: slotOf(host, Ended, id) })),
+		[host, key],
+	);
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			const stops = [glimpses.subscribe(listener), ...slots.map(({ slot }) => slot.subscribe(listener))];
+			return () => {
+				for (const stop of stops) stop();
+			};
+		},
+		[glimpses, slots],
+	);
+	const said = useSyncExternalStore(subscribe, () => {
+		const all = slots.map(({ id, slot }) => {
+			const [live, ended] = [glimpses.of(id), slot.read()];
+			const from = live !== undefined && live.startedAt > 0 ? live : ended;
+			return {
+				id,
+				cost: Math.max(live?.cost ?? 0, ended?.cost ?? 0),
+				startedAt: from?.startedAt ?? 0,
+				endedAt: from?.endedAt ?? 0,
+			};
+		});
+		const cost = all.reduce((sum, each) => sum + each.cost, 0);
+		const busy = all.filter(({ id, startedAt }) => startedAt > 0 && running.includes(id as SessionId));
+		if (busy.length > 0) return `${cost} ${Math.min(...busy.map(({ startedAt }) => startedAt))} 0`;
+		// The last piece of work: those who were at it together.
+		const last = Math.max(0, ...all.map(({ startedAt }) => startedAt));
+		const together = all.filter(({ startedAt, endedAt }) => startedAt > 0 && endedAt >= last - 60_000);
+		return together.length === 0
+			? `${cost} 0 0`
+			: `${cost} ${Math.min(...together.map(({ startedAt }) => startedAt))} ${Math.max(...together.map(({ endedAt }) => endedAt))}`;
+	});
+	const [cost, began, ended] = said.split(" ").map(Number) as [number, number, number];
+	return { cost, began, ended };
+}
+
+/** What it cost, how long the job took or takes, and its crew. */
+export const Foot = memo(function Foot({ id, tone }: { readonly id: SessionId; readonly tone: Doing["tone"] }) {
+	const { cost, tokens } = useGlimpse(id);
 	const runs = useRuns(id);
 	const full = runs === undefined || runs.window === 0 ? 0 : tokens / runs.window;
 	return (
 		<footer className={styles.foot} data-kurowire-foot="">
 			<Money dollars={cost} />
-			<span className={styles.time} data-kurowire-time="">
-				{tone === "working" || (tone === "waiting" && startedAt > 0) ? (
-					<Since since={startedAt || since} />
-				) : startedAt > 0 && endedAt >= startedAt ? (
-					lasted(Math.max(1_000, endedAt - startedAt))
-				) : null}
-			</span>
+			<JobTime id={id} tone={tone} />
 			{full < 0.8 ? null : (
 				<span className={styles.full} title="How much of its context is used">
 					{Math.min(100, Math.round(full * 100))}% full
@@ -404,8 +496,13 @@ export const CrewFold = memo(function CrewFold({ id }: { readonly id: SessionId 
 			className={styles.crew}
 			data-kurowire-crew={count}
 			data-tone={tone}
+			onBlur={() => acts.hint(undefined)}
 			onClick={() => acts.foldCrew(id, !folded)}
 			onDoubleClick={(event) => event.stopPropagation()}
+			// What it would fold away lights up, with its uplinks.
+			onFocus={() => acts.hint(folded ? undefined : id)}
+			onPointerEnter={() => acts.hint(folded ? undefined : id)}
+			onPointerLeave={() => acts.hint(undefined)}
 			onPointerDown={(event) => event.stopPropagation()}
 			title={folded ? `Show the ${words}` : `Fold the ${words}`}
 			type="button"
