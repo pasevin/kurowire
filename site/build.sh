@@ -25,6 +25,6 @@ mkdir -p press/gif
 gif() { ffmpeg -y -loglevel error -ss "$2" -t "$3" -i "footage/$1.mp4" -vf "fps=${4:-12},scale=${5:-960}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${6:-128}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" "press/gif/$1.gif"; }
 gif crew 0.8 14; gif everyday 0.8 14; gif cell 0 14; gif sectors 4 14; gif uplink 0 13; gif merge 0 8; gif protocol 0 6; gif scale 0 10 10 800 64; gif neon 0 6
 if [ -n "${CHROMIUM_BIN:-}" ]; then
-	"$CHROMIUM_BIN" --headless --virtual-time-budget=2500 --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/press/social-card.png" "file://$PWD/press/social-card.html#$(node -p "require('./brand.json').name")" 2>/dev/null
-	"$CHROMIUM_BIN" --headless --hide-scrollbars --window-size=512,512 --screenshot="$PWD/press/icon.png" "file://$PWD/press/icon.svg" 2>/dev/null
+	"$CHROMIUM_BIN" --headless --virtual-time-budget=2500 --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/press/social-card.png" "file://$PWD/press/social-card.html" 2>/dev/null
+	"$CHROMIUM_BIN" --headless --hide-scrollbars --window-size=512,512 --screenshot="$PWD/press/kurowire-icon.png" "file://$PWD/press/kurowire-icon.svg" 2>/dev/null
 fi
