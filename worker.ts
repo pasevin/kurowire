@@ -71,7 +71,12 @@ export default defineFacet((_host, self) => {
 		const uses = things.map(gridAt).filter((use) => use !== undefined);
 		const again = againWhen(
 			uses.map((use) => use.desk),
-			(desk) => (desk === null ? "off" : desk.me.operator ? (desk.operatorsMerge ? "merges" : "operator") : "on"),
+			(desk) =>
+				desk === null
+					? "off"
+					: desk.me.operator
+						? `operator${desk.may.spawn ? " spawns" : ""}${desk.may.merge ? " merges" : ""}`
+						: "on",
 		);
 		// The nearest grid this session is on.
 		const held = things.findLast((each) => deskAt(each) !== null);
@@ -79,7 +84,7 @@ export default defineFacet((_host, self) => {
 		const desk = deskAt(held)!;
 		return {
 			again,
-			tools: [...sharedTools(held), ...(desk.me.operator ? operatorTools(held, desk.operatorsMerge) : [])],
+			tools: [...sharedTools(held), ...(desk.me.operator ? operatorTools(held, desk.may) : [])],
 			prompt: [
 				{
 					key: "kurowire",
@@ -325,10 +330,12 @@ function sharedTools(held: Held): HarnessTool[] {
 }
 
 /** An operator's own: two at hand, the rest in scripts. */
-function operatorTools(held: Held, merges: boolean): HarnessTool[] {
+function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 	const scripted = (verb: string) => ({ name: agentTool(GridKind.name, verb), scope: "main" as const });
 	const done = {};
-	return [
+	/** Those that put agents on the grid: not there where a person keeps that to themselves. */
+	const spawning = new Set([TOOLS.spawn as string, scripted("protocols").name, scripted("run_protocol").name]);
+	const all = [
 		defineTool({
 			name: TOOLS.spawn,
 			direct: true,
@@ -652,7 +659,7 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 					),
 				),
 		}),
-		...(merges
+		...(may.merge
 			? [
 					defineTool({
 						...scripted("merge_sector"),
@@ -702,6 +709,33 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 				),
 		}),
 		defineTool({
+			...scripted("save_protocol"),
+			description:
+				"Saves a crew as a protocol, which every grid offers from then on: roles, briefs, models, cells, notes with their words, uplinks and " +
+				"layout, not conversations. When the person asks, or said yes to your offer. `agents`: only these, you among them if named; left " +
+				"out: all of your sector, you with it.",
+			parameters: obj({
+				name: Name,
+				description: described(str({ min: 1, max: 400 }), "What it is for, in a sentence: people choose by it."),
+				agents: opt(arr(AgentName, { min: 1, max: 200 })),
+			}),
+			structuredOutputSchema: obj({ id: str() }),
+			execute: async ({ agents, ...protocol }, _api, context) =>
+				answered(
+					await onGrid(held, context, (use, desk, ctx) =>
+						use.saveProtocol(
+							{
+								...protocol,
+								...(agents === undefined
+									? {}
+									: { ids: agents.map((each) => agentNamed(desk, each) as string) }),
+							},
+							ctx,
+						),
+					),
+				),
+		}),
+		defineTool({
 			...scripted("start_daemon"),
 			description:
 				"Starts a daemon, which sends an agent, or you, a prompt by the clock: `every` so many `minutes`, `weekly` on `days` (0 Sunday to 6 Saturday) `at` " +
@@ -742,4 +776,5 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 			},
 		}),
 	] as HarnessTool[];
+	return may.spawn ? all : all.filter(({ name }) => !spawning.has(name));
 }

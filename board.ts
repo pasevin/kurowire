@@ -23,13 +23,15 @@ import {
 	Id,
 	Link,
 	Name,
+	OPEN_SETTINGS,
 	Pin,
 	Sector,
 	Settings,
+	SettingsV1,
 	type Task,
 } from "./contract.ts";
 
-const boardOf = <C>(cell: Schema<C>) =>
+const boardOf = <C, S>(cell: Schema<C>, settings: Schema<S>) =>
 	obj({
 		agents: arr(Agent),
 		pins: arr(Pin),
@@ -39,16 +41,18 @@ const boardOf = <C>(cell: Schema<C>) =>
 		/** Pairs a person took a link off: an operator doesn't put it back. */
 		severed: arr(Link),
 		daemons: arr(Daemon),
-		settings: Settings,
+		settings,
 	});
 
 /** A grid as stored. */
-export const Board = boardOf(Cell);
+export const Board = boardOf(Cell, Settings);
 const CELL_V1 = { id: Id, name: Name, hue: Hue, sector: Id };
 /** A grid as its first version stored it: a cell was the frame around its agents. */
-export const BoardV1 = boardOf(obj(CELL_V1));
+export const BoardV1 = boardOf(obj(CELL_V1), SettingsV1);
 /** As its second did: a cell nobody was in had a place. */
-export const BoardV2 = boardOf(obj({ ...CELL_V1, x: Coordinate, y: Coordinate }));
+export const BoardV2 = boardOf(obj({ ...CELL_V1, x: Coordinate, y: Coordinate }), SettingsV1);
+/** As its third did: operators added agents without being told how many. */
+export const BoardV3 = boardOf(Cell, SettingsV1);
 export type Board = Static<typeof Board>;
 
 export const emptyBoard = (at: EpochMs): Board => ({
@@ -73,10 +77,12 @@ export const emptyBoard = (at: EpochMs): Board => ({
 	links: [],
 	severed: [],
 	daemons: [],
-	settings: { frozen: false, operatorsMerge: false, hourly: 0 },
+	settings: OPEN_SETTINGS,
 });
 
 export const CARD = { w: 420, h: 520 };
+/** One an operator spawns: lower, so its crew stands beside it in one look. */
+export const CREW_CARD = { w: 420, h: 340 };
 export const NOTE = { w: 340, h: 300 };
 export const UNIT = 20;
 const GAP = 100;
@@ -248,9 +254,25 @@ export function deskOf(board: Board, id: string): Desk | null {
 				mine: me.cell === cell.id,
 				lead: agentOf(board, cell.spawner ?? "")?.name ?? "",
 			})),
+		may: {
+			spawn: board.settings.operatorsSpawn,
+			merge: board.settings.operatorsMerge,
+			push: board.settings.agentsPush,
+			atMost: board.settings.maxAgents,
+			agents: board.agents.length,
+		},
 		frozen: board.settings.frozen,
-		operatorsMerge: board.settings.operatorsMerge,
 	};
+}
+
+/** Refuses `more` agents by an operator where a person set that they add none, or no more than so many in all. */
+export function checkRoom({ agents, settings }: Board, more: number): void {
+	if (!settings.operatorsSpawn)
+		throw forbidden("kurowire: adding agents is the person's here. Tell them whom the work needs, and what for");
+	if (settings.maxAgents > 0 && agents.length + more > settings.maxAgents)
+		throw forbidden(
+			`kurowire: this grid may have ${settings.maxAgents} agents and has ${agents.length}. Give the work to one that is there, dismiss one whose work is done, or tell the person`,
+		);
 }
 
 const folded = (name: string) => name.trim().toLowerCase();
@@ -306,7 +328,10 @@ const CALLED = [
 export function calledFor(taken: readonly string[], role: string): string {
 	const names = new Set(taken.map(folded));
 	const from =
-		[...folded(role)].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9_973, 7) % CALLED.length;
+		// Who leads is Nova wherever nobody is yet.
+		((folded(role) === "operator" ? 0 : 1) *
+			[...folded(role)].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9_973, 7)) %
+		CALLED.length;
 	for (let n = 0; n < CALLED.length; n++) {
 		const name = CALLED[(from + n) % CALLED.length]!;
 		if (!names.has(folded(name))) return name;
@@ -506,7 +531,13 @@ export function withCell(board: Board, wanted: NewCell, by: "person" | "operator
 		from !== undefined && !boxesOn(others, cell.sector).some((box) => overlaps(box, { ...size, ...from }, UNIT));
 	const lead = agentOf(board, spawner ?? "");
 	const near = from !== undefined ? { ...size, ...from } : lead?.sector === cell.sector ? lead : undefined;
-	const spot = at ?? (clear ? from : freeSpot(others, cell.sector, size, near));
+	const spot =
+		at ??
+		(clear
+			? from
+			: from === undefined && lead?.sector === cell.sector
+				? crewSpot(others, lead, size)
+				: freeSpot(others, cell.sector, size, near));
 	return { ...next, cells: next.cells.map((each) => (each.id === cell.id ? { ...each, ...spot } : each)) };
 }
 
@@ -549,10 +580,17 @@ export function movedTo(board: Board, ids: readonly string[], to: string): Board
 const FRAME = { pad: 24, head: 44 };
 
 /** A grid stored while cells were frames around cards: each a card now where its frame was, its operators beside it. */
-export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Board {
+/** Its settings as they are now: what they left open stays so. */
+export const guarded = (old: Static<typeof BoardV3>): Board => ({
+	...old,
+	settings: { ...OPEN_SETTINGS, ...old.settings },
+});
+
+export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Static<typeof BoardV3> {
 	const leads = old.agents.filter((agent) => agent.operator && agent.cell !== null);
 	let board: Board = {
 		...old,
+		settings: OPEN_SETTINGS,
 		agents: old.agents.map((agent) => (agent.operator ? { ...agent, cell: null } : agent)),
 		cells: [],
 	};
@@ -579,7 +617,7 @@ export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Boa
 		board = { ...board, cells: [...board.cells, { ...next, ...spot }] };
 	}
 	for (const agent of leads) if (agent.cell !== null) board = withLink(board, agent.id, agent.cell, "person");
-	return board;
+	return { ...board, settings: old.settings };
 }
 
 const overlaps = (a: Box, b: Box, gap: number) =>
@@ -611,6 +649,29 @@ export function freeSpot(board: Board, sector: string, size: { w: number; h: num
 			if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
 		}
 	}
+}
+
+/**
+ * A free spot of `size` in the crew around `lead`: right of it, then left, three to a side before it grows up and down
+ * and outward, so each is as near as it can be and its uplink has no card to go round.
+ */
+export function crewSpot(board: Board, lead: Box & { readonly sector: string }, size: { w: number; h: number }) {
+	const boxes = boxesOn(board, lead.sector);
+	const level = onUnit(lead.y + (lead.h - size.h) / 2);
+	const step = Math.ceil((size.h + GAP / 2) / UNIT) * UNIT;
+	for (let ring = 0; ring < 40; ring++) {
+		const column = Math.max(0, ring - 1);
+		const rows = ring === 0 ? [0, 1, -1] : ring === 1 ? [2, -2] : [0, 1, -1, 2, -2];
+		for (const right of [true, false])
+			for (const row of rows) {
+				const out = GAP + column * (size.w + GAP);
+				const x = onUnit(right ? lead.x + lead.w + out : lead.x - size.w - out);
+				const y = level + row * step;
+				const spot = { ...size, x, y };
+				if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
+			}
+	}
+	return freeSpot(board, lead.sector, size, lead);
 }
 
 /** Which open tasks keep `session` from being done: those it gave whose taker isn't itself waiting on it. */

@@ -39,6 +39,8 @@ import {
 	cellSize,
 	checkInCell,
 	checkName,
+	checkRoom,
+	crewSpot,
 	freeName,
 	freeSpot,
 	movedTo,
@@ -128,6 +130,7 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 	const { board } = await boardOf(grid, root);
 	checkName(board, wanted.name);
 	checkInCell(wanted);
+	if (actor.operator !== null) checkRoom(board, 1);
 	const sector = readySector(board, wanted.sector);
 	const cell = cellOf(board, wanted.cell);
 	if (wanted.cell !== null && cell?.sector !== sector.id)
@@ -177,14 +180,20 @@ export async function addAgent(desk: Desk, actor: Actor, wanted: NewAgent): Prom
 			grid,
 			(now) => {
 				checkName(now, wanted.name);
+				// Several spawned at once each found room before the others were there.
+				if (actor.operator !== null) checkRoom(now, 1);
 				readySector(now, sector.id);
-				const near = actor.operator === null ? undefined : agentOf(now, actor.operator.id);
+				// By whoever spawned it, or whom a person gives it an uplink to.
+				const near = agentOf(now, actor.operator?.id ?? wanted.linkTo[0] ?? "");
 				// In a cell it is a row: it gets a place of its own when it leaves.
 				const inside = cellOf(now, wanted.cell);
 				const spot =
 					inside !== undefined
 						? { x: inside.x, y: inside.y }
-						: (wanted.at ?? freeSpot(now, sector.id, wanted.size, near?.sector === sector.id ? near : undefined));
+						: (wanted.at ??
+							(near?.sector === sector.id && near.cell === null
+								? crewSpot(now, near, wanted.size)
+								: freeSpot(now, sector.id, wanted.size)));
 				const added = { ...now, agents: [...now.agents, { ...agent, ...spot }] };
 				return wanted.linkTo.reduce((linked, other) => withLink(linked, session, other, actorKind(actor)), added);
 			},
@@ -709,6 +718,7 @@ export async function applyProtocol(
 	const { grid, root } = desk;
 	const { board } = await boardOf(grid, root);
 	readySector(board, sector);
+	if (actor.operator !== null) checkRoom(board, plan.agents.length);
 	// An operator leads a cell from beside it, in a crew saved before that too.
 	const agents = plan.agents.map((agent) => (agent.operator ? { ...agent, cell: null } : agent));
 	const leads = plan.agents.flatMap(({ key, operator, cell }) =>

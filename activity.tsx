@@ -10,6 +10,8 @@ import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { WORD } from "./links.tsx";
 
+/** The same dots its tasks have. */
+const TONE = { task: "working", message: "idle", result: "done", failed: "failed" } as const;
 const STATE = { open: "Under way", done: "Answered", failed: "No answer", cancelled: "Taken back" } as const;
 
 export function Activity({ onClose }: { readonly onClose: () => void }) {
@@ -106,20 +108,12 @@ function Everything() {
 	return (
 		<ol className={styles.feed}>
 			{[...data.traffic].reverse().map((one) => (
-				<li data-kind={one.kind} key={one.id}>
+				<li key={one.id}>
+					<span className={styles.dot} data-tone={TONE[one.kind]} />
 					<p>
-						<Who id={one.from} /> {WORD[one.kind]} {one.kind === "message" ? "" : ""}
-						{one.kind === "result" || one.kind === "message" ? (
-							<>
-								{" "}
-								<span className={styles.muted}>to</span> <Who id={one.to} />
-							</>
-						) : (
-							<>
-								{" "}
-								<span className={styles.muted}>to</span> <Who id={one.to} />
-							</>
-						)}
+						<Who id={one.from} /> {WORD[one.kind]}{" "}
+						{one.kind === "task" || one.kind === "message" ? <span className={styles.muted}>to </span> : null}
+						<Who id={one.to} />
 						<TimeAgo at={one.at} />
 					</p>
 					<p className={styles.feedText}>{one.text}</p>

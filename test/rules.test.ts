@@ -13,13 +13,16 @@ import {
 	cellSize,
 	checkInCell,
 	checkName,
+	checkRoom,
 	crewOf,
+	crewSpot,
 	crewsOf,
 	deskOf,
 	emptyBoard,
 	freeName,
 	freeSpot,
 	grown,
+	guarded,
 	joined,
 	markOf,
 	movedTo,
@@ -37,6 +40,7 @@ import {
 	withoutCells,
 	withoutLink,
 } from "../board.ts";
+import { briefing } from "../briefing.ts";
 import { type Agent, CORE, type Pin } from "../contract.ts";
 import { planOf } from "../crew.ts";
 import { overlapping } from "../geometry.ts";
@@ -274,7 +278,7 @@ describe("a cell", () => {
 			cells: [framed, { ...framed, id: "two" }, { ...framed, id: "none", x: 5_000, y: 40 }],
 			links: [{ a: id("Boss"), b: "cell" }],
 		};
-		const now = grown(old);
+		const now = guarded(grown(old));
 		assert.deepEqual(
 			now.cells.map(({ x, y, spawner }) => [x, y, spawner]),
 			[
@@ -356,6 +360,29 @@ it("finds a free spot, however crowded the sector", () => {
 		assert.ok(!boxesOn(on, CORE).some((box) => overlapping(box, { ...spot, ...size })), `agent ${n} overlaps`);
 		on = { ...on, agents: [...on.agents, agent(`A${n}`, spot)] };
 	}
+});
+
+it("gathers a crew around its operator, never on top of anything, the first ones beside it", () => {
+	let on = board(agent("Boss", { operator: true }));
+	const size = { w: 420, h: 520 };
+	for (let n = 0; n < 30; n++) {
+		const spot = crewSpot(on, on.agents[0]!, size);
+		assert.ok(!boxesOn(on, CORE).some((box) => overlapping(box, { ...spot, ...size })), `agent ${n} overlaps`);
+		on = { ...on, agents: [...on.agents, agent(`A${n}`, spot)] };
+	}
+	assert.deepEqual(
+		on.agents.slice(1, 7).map(({ x, y }) => [Math.sign(x), Math.sign(y)]),
+		[
+			[1, 0],
+			[1, 1],
+			[1, -1],
+			[-1, 0],
+			[-1, 1],
+			[-1, -1],
+		],
+	);
+	const wide = Math.max(...on.agents.map(({ x }) => Math.abs(x)));
+	assert.ok(wide < 2_200, `it is as wide as ${wide}`);
 });
 
 describe("a daemon's next time", () => {
@@ -503,4 +530,43 @@ it("says what a cell was asked without what is told its agent alone", async () =
 	);
 	assert.equal(askedOf("[To all of Web] Stop there."), "Stop there.");
 	assert.equal(askedOf("[Draft] keep this"), "[Draft] keep this");
+});
+
+describe("the guardrails", () => {
+	const on = board(agent("Boss", { operator: true }), agent("Ann"));
+	const told = (change: Partial<Board["settings"]>, name = "Boss") =>
+		briefing(deskOf({ ...on, settings: { ...on.settings, ...change } }, id(name))!, "grid");
+
+	it("tell an operator what it may do by itself, and what is the person's", () => {
+		assert.match(told({}), /spawn them yourself with spawn_agent/);
+		assert.match(told({}), /Merging a sector is the person's.*Pushing is the person's too/);
+		assert.match(told({ maxAgents: 6 }), /may have 6 agents and has 2/);
+		assert.doesNotMatch(told({ operatorsSpawn: false }), /spawn_agent|run protocols/);
+		assert.match(
+			told({ operatorsMerge: true, agentsPush: true }),
+			/You may merge a finished sector.*push the project's branch after a merge/,
+		);
+	});
+	it("bound how many agents operators add", () => {
+		checkRoom(on, 50);
+		const few = { ...on, settings: { ...on.settings, maxAgents: 3 } };
+		checkRoom(few, 1);
+		assert.throws(() => checkRoom(few, 2), /may have 3 agents and has 2/);
+		assert.throws(
+			() => checkRoom({ ...on, settings: { ...on.settings, operatorsSpawn: false } }, 1),
+			/the person's here/,
+		);
+	});
+	it("stand open where a grid from before had none, what a person had set kept", () => {
+		const old = { ...on, settings: { frozen: false, operatorsMerge: true, hourly: 9 } };
+		const { settings } = guarded(old);
+		assert.deepEqual(settings, {
+			frozen: false,
+			operatorsSpawn: true,
+			maxAgents: 0,
+			operatorsMerge: true,
+			agentsPush: false,
+			hourly: 9,
+		});
+	});
 });

@@ -24,7 +24,7 @@ export const askedOf = (text: string): string =>
 
 /** `space`: the namespace the other tools are in, as a script calls them. */
 export function briefing(desk: Desk, space: string): string {
-	const { me, sector, peers, sectors, notes, cells } = desk;
+	const { me, sector, peers, sectors, notes, cells, may } = desk;
 	const parts: string[] = [];
 	const title = me.role === "" ? "" : `, ${me.role}`;
 	parts.push(
@@ -46,7 +46,10 @@ export function briefing(desk: Desk, space: string): string {
 		parts.push(
 			`You work in the sector "${sector.name}", a git worktree: the branch ${sector.branch}, in a folder of its own at ${sector.folder}. ` +
 				"Change files there only, never in the project's main folder or another sector's. Commit your work there as you go: " +
-				"only committed work can be merged. Don't merge, push or switch branches unless you are asked to.",
+				"only committed work can be merged. " +
+				(may.push
+					? "Once it is ready you may push your branch to its remote and open a pull request, if the project has one. Never force-push, and leave the project's own branch alone. Don't merge or switch branches unless you are asked to."
+					: "Don't merge, push or switch branches unless you are asked to."),
 		);
 	else if (sectors.length > 1)
 		parts.push(
@@ -87,7 +90,7 @@ export function briefing(desk: Desk, space: string): string {
 function peersText({ me, sector, peers, cells }: Desk): string {
 	if (peers.length === 0)
 		return me.operator
-			? `There is no other agent on the grid yet. ${TOOLS.spawn} adds one.`
+			? "There is no other agent on the grid yet."
 			: "No uplink joins you to another agent now, so you reach none. A person or an operator adds uplinks.";
 	const line = (peer: Desk["peers"][number]) => {
 		const facts = [
@@ -111,19 +114,30 @@ function peersText({ me, sector, peers, cells }: Desk): string {
 	return `Agents you reach${me.operator ? "" : " (over uplinks, or as your cell)"}:\n${peers.map(line).join("\n")}${whole}`;
 }
 
-function operatorText({ sectors, operatorsMerge }: Desk, space: string): string {
+function operatorText({ sectors, may }: Desk, space: string): string {
 	const all = sectors.map(
 		(sector) =>
 			`- ${sector.name}${sector.branch === "" ? "" : ` (branch ${sector.branch})`}${sector.state === "ready" ? "" : `, ${sector.state}`}${sector.report === "" ? "" : `: ${sector.report}`}`,
 	);
 	return [
-		`You are an operator: you arrange the work and the agents, and answer to the person for the result. Reuse an agent whose role fits before you spawn another with ${TOOLS.spawn}, where you may choose its model and effort: small ones for simple work. Assign several tasks at once when they don't depend on each other.`,
-		`Work that changes the same files at the same time needs sectors. A sector is a git worktree: ${TOOLS.openSector} gives it a branch and a folder of its own, so its agents can't break anyone else's files; spawn them there. You reach agents in every sector.`,
+		`You are an operator: you arrange the work and the agents, and answer to the person for the result. They give you a goal, not a list of agents: ${
+			may.spawn
+				? `work out whom it needs and spawn them yourself with ${TOOLS.spawn}, each with a role, a brief and, where it helps, a model and effort of its own: small ones for simple work. If the person wants a say in the crew, propose one in a few lines, change it with them, then spawn it. Reuse an agent whose role fits before you add another, and dismiss those whose work is done.${may.atMost > 0 ? ` This grid may have ${may.atMost} agents and has ${may.agents}.` : ""}`
+				: "work with the agents there are. Adding some is the person's here: if the work needs another, say whom and what for."
+		} Assign several tasks at once when they don't depend on each other.`,
+		`Work that changes the same files at the same time needs sectors. A sector is a git worktree: ${TOOLS.openSector} gives it a branch and a folder of its own, so its agents can't break anyone else's files; ${may.spawn ? "spawn them there" : "move them there"}. You reach agents in every sector.`,
 		"Agents who should work closely on one thing belong in a cell (make_cell in scripts): they reach each other by themselves, you reach them all, and you may give the cell one task as a whole, with notes for all of it. An operator leads a cell from outside; nobody in one spawns agents.",
 		`Sectors now:\n${all.join("\n")}`,
-		operatorsMerge
-			? "You may merge a finished sector into the project's branch, once its work is committed and reviewed."
-			: "Merging a sector is the person's: when one is committed and reviewed, tell them it is ready.",
-		`More is in scripts, under \`${space}\` (api("${space}") lists it): see everyone (roster) and what one does now (check), add and cut uplinks (of agents, cells and notes), change, move and dismiss agents, make cells and notes, look at the sectors' git state (inspect), commit, close${operatorsMerge ? ", merge" : ""} sectors, run protocols, and set daemons.`,
+		[
+			may.merge
+				? "You may merge a finished sector into the project's branch, once its work is committed and reviewed."
+				: "Merging a sector is the person's: when one is committed and reviewed, tell them it is ready.",
+			may.push
+				? may.merge
+					? "You may push the project's branch after a merge, once its checks pass, or have a sector go up as a pull request instead. Never force-push."
+					: "A sector's agents may push its branch and open a pull request; say where it is. Pushing the project's own branch is the person's."
+				: "Pushing is the person's too, unless they ask you to.",
+		].join(" "),
+		`More is in scripts, under \`${space}\` (api("${space}") lists it): see everyone (roster) and what one does now (check), add and cut uplinks (of agents, cells and notes), change, move and dismiss agents, make cells and notes, look at the sectors' git state (inspect), commit, close${may.merge ? ", merge" : ""} sectors, ${may.spawn ? "run protocols, " : ""}and set daemons. When a crew has done well and the person may want it again, offer to save it: save_protocol keeps its roles, briefs, cells and uplinks for every grid.`,
 	].join("\n\n");
 }

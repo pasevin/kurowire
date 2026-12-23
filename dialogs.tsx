@@ -12,7 +12,7 @@ import { branchName, calledFor, cellSize, freeName, notesOf } from "./board.ts";
 import { asOne } from "./briefing.ts";
 import { StatusDot } from "./cards.tsx";
 import { useAllCollapsed } from "./collapsed.ts";
-import { CORE, type Daemon, type DaemonRule, type Hue, type Protocol, type Role } from "./contract.ts";
+import { CORE, type Daemon, type DaemonRule, type Hue, type Protocol, type Role, type Settings } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
 import { setNeon, useNeon } from "./look.ts";
@@ -1769,59 +1769,123 @@ function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; readonly
 	);
 }
 
+/** A number a person may set, or leave open: written once they leave the field. */
+function Limit({
+	label,
+	hint,
+	name,
+	value,
+	onChange,
+}: {
+	readonly label: string;
+	readonly hint: string;
+	readonly name: string;
+	readonly value: number;
+	readonly onChange: (value: number) => void;
+}) {
+	const [text, setText] = useState(value === 0 ? "" : String(value));
+	return (
+		// biome-ignore lint/a11y/noLabelWithoutControl: the field inside is the control.
+		<label className={styles.toggle} data-kurowire-limit={name}>
+			<span>
+				{label}
+				<small>{hint}</small>
+			</span>
+			<Input
+				className={styles.limit}
+				inputMode="numeric"
+				onBlur={() => {
+					const next = text.trim() === "" ? 0 : Math.max(0, Math.round(Number(text)));
+					if (!Number.isFinite(next)) return setText(value === 0 ? "" : String(value));
+					setText(next === 0 ? "" : String(next));
+					if (next !== value) onChange(next);
+				}}
+				onValueChange={setText}
+				placeholder="No limit"
+				value={text}
+			/>
+		</label>
+	);
+}
+
 function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
-	const { data, acts } = useKurowire();
+	const { data, acts, mayEdit } = useKurowire();
 	const collapsed = useAllCollapsed();
 	const { error, run } = useCalls(onClose);
 	const { settings } = data;
 	const neon = useNeon();
-	const [hourly, setHourly] = useState(settings.hourly === 0 ? "" : String(settings.hourly));
-	const limit = hourly.trim() === "" ? 0 : Math.max(0, Math.round(Number(hourly)));
+	const set = (change: Partial<Settings>) => void run((edit, ctx) => edit.setSettings(change, ctx), { stay: true });
 	return (
 		<Frame name="settings" onClose={onClose} title="Grid settings">
 			<div className={styles.form}>
-				<Toggle
-					checked={neon}
-					hint="A dark grid with uplinks that glow. Only for you, on this device."
-					label="Neon theme"
-					name="neon"
-					onChange={setNeon}
-				/>
-				<Toggle
-					checked={collapsed}
-					hint="Cards say how their agents do instead of showing the conversation: those here now and every new one. Any card still opens by itself (C). A cell is small as it is. Only for you, on this device."
-					label="Collapse every agent"
-					name="collapsed"
-					onChange={acts.collapseAll}
-				/>
-				<Toggle
-					checked={settings.operatorsMerge}
-					hint="A sector is a git worktree on a branch of its own. With this on, an operator merges a finished one into the project's branch without asking you. Never pushes."
-					label="Operators may merge sectors"
-					name="operators-merge"
-					onChange={(operatorsMerge) =>
-						void run((edit, ctx) => edit.setSettings({ operatorsMerge }, ctx), { stay: true })
-					}
-				/>
-				<Toggle
-					checked={settings.frozen}
-					hint="Holds messages, tasks and daemons. You can still write to every agent."
-					label="Frozen"
-					onChange={(frozen) => void run((edit, ctx) => edit.setSettings({ frozen }, ctx), { stay: true })}
-				/>
-				<Field.Root>
-					<Field.Label>Most messages an hour between the agents</Field.Label>
-					<Input
-						onBlur={() => {
-							if (Number.isFinite(limit) && limit !== settings.hourly)
-								void run((edit, ctx) => edit.setSettings({ hourly: limit }, ctx), { stay: true });
-						}}
-						onValueChange={setHourly}
-						placeholder="No limit"
-						value={hourly}
+				{mayEdit ? (
+					<section className={styles.settings}>
+						<h3>Guardrails</h3>
+						<p className={styles.muted}>
+							How far agents go without asking you. You can step into any of them at any time, whatever is set
+							here.
+						</p>
+						<Toggle
+							checked={settings.operatorsSpawn}
+							hint="They assemble the crew a goal needs. Off: they tell you whom to add."
+							label="Operators may spawn agents"
+							name="operators-spawn"
+							onChange={(operatorsSpawn) => set({ operatorsSpawn })}
+						/>
+						<Limit
+							hint="Operators add no more once there are so many. You still can."
+							label="Most agents on the grid"
+							name="agents"
+							onChange={(maxAgents) => set({ maxAgents })}
+							value={settings.maxAgents}
+						/>
+						<Toggle
+							checked={settings.operatorsMerge}
+							hint="A sector with its work committed and no conflicts goes into the project's branch. Off: they tell you when it is ready."
+							label="Operators may merge sectors"
+							name="operators-merge"
+							onChange={(operatorsMerge) => set({ operatorsMerge })}
+						/>
+						<Toggle
+							checked={settings.agentsPush}
+							hint="They push finished branches and open pull requests, with your git sign-in. Off: they are told to leave that to you."
+							label="Agents may push"
+							name="agents-push"
+							onChange={(agentsPush) => set({ agentsPush })}
+						/>
+						<Limit
+							hint="Messages and tasks between agents. A stop for those that keep each other busy."
+							label="Most messages an hour"
+							name="hourly"
+							onChange={(hourly) => set({ hourly })}
+							value={settings.hourly}
+						/>
+						<Toggle
+							checked={settings.frozen}
+							hint="Holds messages, tasks and daemons. You can still write to every agent."
+							label="Frozen"
+							name="frozen"
+							onChange={(frozen) => set({ frozen })}
+						/>
+					</section>
+				) : null}
+				<section className={styles.settings}>
+					<h3>Only for you, on this device</h3>
+					<Toggle
+						checked={neon}
+						hint="A dark grid with uplinks that glow."
+						label="Neon theme"
+						name="neon"
+						onChange={setNeon}
 					/>
-					<Field.Description>A stop for agents that keep each other busy. Empty: no limit.</Field.Description>
-				</Field.Root>
+					<Toggle
+						checked={collapsed}
+						hint="Cards say how their agents do instead of showing the conversation. Any card still opens by itself (C)."
+						label="Collapse every agent"
+						name="collapsed"
+						onChange={acts.collapseAll}
+					/>
+				</section>
 				<ErrorLine text={error} />
 				<Modal.Actions>
 					<Button hierarchy="primary" onClick={onClose}>

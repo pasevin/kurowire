@@ -399,7 +399,13 @@
 		-webkit-line-clamp: 1;
 	}
 }
+/* The size an operator spawns: letters a little smaller, so the job still fits. */
 @container (height < 380px) {
+	.farIn {
+		font-size: clamp(27px, calc(10.5px * var(--kurowire-unzoom, 1)), 32px);
+	}
+}
+@container (height < 330px) {
 	.farIn .job {
 		display: none;
 	}

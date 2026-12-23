@@ -169,15 +169,37 @@ export const Daemon = obj({
 });
 export type Daemon = Static<typeof Daemon>;
 
-export const Settings = obj({
+const SETTINGS_V1 = {
 	/** Agents' messages, tasks and daemons held. */
 	frozen: bool(),
 	/** Whether an operator may merge a sector into the project's branch. */
 	operatorsMerge: bool(),
 	/** Messages and tasks the agents may send in an hour together; 0: any number. */
 	hourly: int({ min: 0, max: 100_000 }),
+};
+/** As grids had them first. */
+export const SettingsV1 = obj(SETTINGS_V1);
+
+/** How far the agents may go by themselves: a person sets it, for the whole grid. */
+export const Settings = obj({
+	...SETTINGS_V1,
+	/** Whether an operator may add agents, one by one or by a protocol. */
+	operatorsSpawn: bool(),
+	/** Agents there may be before operators add no more; 0: any number. A person may always add one. */
+	maxAgents: int({ min: 0, max: 10_000 }),
+	/** Whether agents are told they may push their branches and open pull requests. */
+	agentsPush: bool(),
 });
 export type Settings = Static<typeof Settings>;
+
+export const OPEN_SETTINGS: Settings = {
+	frozen: false,
+	operatorsSpawn: true,
+	maxAgents: 0,
+	operatorsMerge: false,
+	agentsPush: false,
+	hourly: 0,
+};
 
 /** A piece of work one agent gave another; its answer goes back by itself. */
 export const Task = obj({
@@ -295,8 +317,16 @@ export const Desk = obj({
 	notes: arr(obj({ id: str(), thing: ThingId, name: str(), kind: str(), linked: bool() })),
 	/** Its own cell, and those it reaches; for an operator, every one. */
 	cells: arr(obj({ id: str(), name: str(), goal: str(), agents: arr(str()), mine: bool(), lead: str() })),
+	/** What a person lets the agents here do by themselves. */
+	may: obj({
+		spawn: bool(),
+		merge: bool(),
+		push: bool(),
+		/** Agents there may be, and are; 0: any number. */
+		atMost: int({ min: 0 }),
+		agents: int({ min: 0 }),
+	}),
 	frozen: bool(),
-	operatorsMerge: bool(),
 });
 export type Desk = Static<typeof Desk>;
 
@@ -419,6 +449,11 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({ protocol: Id, sector: opt(Id), x: opt(Coordinate), y: opt(Coordinate) }),
 			obj({ agents: arr(obj({ id: SessionId, name: str() })) }),
 		),
+		/** Saves cards as a protocol for every grid; `ids` left out, for an operator: all of its sector. */
+		saveProtocol: method(
+			obj({ name: Name, description: str({ max: 400 }), ids: opt(arr(str(), { min: 1, max: 1_000 })) }),
+			obj({ id: Id }),
+		),
 		putDaemon: method(
 			obj({
 				id: opt(Id),
@@ -461,13 +496,15 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		),
 		stop: method(obj({ ids: arr(SessionId, { max: 1_000 }) }), obj({ stopped: int({ min: 0 }) })),
 		setSettings: method(
-			obj({ frozen: opt(bool()), operatorsMerge: opt(bool()), hourly: opt(int({ min: 0, max: 100_000 })) }),
+			obj({
+				frozen: opt(bool()),
+				operatorsSpawn: opt(bool()),
+				maxAgents: opt(int({ min: 0, max: 10_000 })),
+				operatorsMerge: opt(bool()),
+				agentsPush: opt(bool()),
+				hourly: opt(int({ min: 0, max: 100_000 })),
+			}),
 		),
-		saveProtocol: method(
-			obj({ name: Name, description: str({ max: 400 }), ids: arr(str(), { min: 1, max: 1_000 }) }),
-			obj({ id: Id }),
-		),
-
 		// An agent's alone.
 		/** Starts an empty grid from a protocol or a plan of the agent's own, for an agent that may make sessions in its project itself. */
 		begin: method(
@@ -537,6 +574,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				"mergeSector",
 				"commitSector",
 				"applyProtocol",
+				"saveProtocol",
 				"putDaemon",
 				"removeDaemon",
 				"runDaemon",

@@ -25,7 +25,7 @@ import {
 	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Board, BoardV1, BoardV2, emptyBoard, grown, settled } from "./board.ts";
+import { Board, BoardV1, BoardV2, BoardV3, emptyBoard, grown, guarded, settled } from "./board.ts";
 import { Task, Traffic } from "./contract.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
@@ -58,8 +58,23 @@ const BoardsV2 = evolveTable(BoardsV1, (t) =>
 );
 
 /** Version 3: a cell is a card of its own, with what it is for and who made it. */
-const Boards = evolveTable(BoardsV2, (t) =>
-	t.json("board", json(Board, { version: 3, migrate: (old) => grown(old as unknown as Static<typeof BoardV1>) })),
+const BoardsV3 = evolveTable(BoardsV2, (t) =>
+	t.json("board", json(BoardV3, { version: 3, migrate: (old) => grown(old as unknown as Static<typeof BoardV1>) })),
+);
+
+/** Version 4: a person says whether operators add agents, how many there may be, and whether agents push. */
+const Boards = evolveTable(BoardsV3, (t) =>
+	t.json(
+		"board",
+		json(Board, {
+			version: 4,
+			// A row is brought here from whichever version it was written in, in one step.
+			migrate: (old, from) =>
+				guarded(
+					from < 3 ? grown(old as unknown as Static<typeof BoardV1>) : (old as unknown as Static<typeof BoardV3>),
+				),
+		}),
+	),
 );
 
 /** `live`: open, or ended with its answer not brought back yet. */

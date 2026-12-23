@@ -29,6 +29,7 @@ import {
 	agentOf,
 	type Board,
 	CARD,
+	CREW_CARD,
 	cellOf,
 	checkInCell,
 	checkName,
@@ -52,6 +53,7 @@ import {
 	type Daemon,
 	GridKind,
 	LibraryKind,
+	OPEN_SETTINGS,
 	Protocol,
 	Role,
 	type Sponsor,
@@ -162,7 +164,7 @@ export default defineFacet((host) => {
 				sectors: () => of((board) => board.sectors, []),
 				links: () => of((board) => board.links, []),
 				daemons: () => of((board) => board.daemons, []),
-				settings: () => of((board) => board.settings, { frozen: false, operatorsMerge: false, hourly: 0 }),
+				settings: () => of((board) => board.settings, OPEN_SETTINGS),
 				tasks: () => {
 					const rows = self.liveQuery(store.tasks.of, { grid }, { first: TASKS_SHOWN });
 					// The page shows what each came to; the whole answer is in the transcripts.
@@ -199,7 +201,7 @@ export default defineFacet((host) => {
 								args.model ??
 								(args.wish === undefined ? undefined : await modelForNew(args.wish, desk.place, desk.root)),
 							at: spotOf(args),
-							size: CARD,
+							size: actor.operator === null ? CARD : CREW_CARD,
 							// An operator's spawn is linked to it: how else would it hear of its work.
 							linkTo: [...(actor.operator === null ? [] : [actor.operator.id]), ...(args.linkTo ?? [])],
 						});
@@ -478,16 +480,26 @@ export default defineFacet((host) => {
 				setSettings: (change, ctx) =>
 					changed(ctx, (board) => ({ ...board, settings: { ...board.settings, ...change } })),
 				saveProtocol: ({ name, description, ids }, ctx) =>
-					asked(ctx, async (desk) => {
-						const plan = await ops.protocolOf(desk, ids, name, description);
+					asked(ctx, async (desk, actor, board) => {
+						const by = actor.operator;
+						if (by === null && ids === undefined) throw invalid("args", "kurowire: say what to save");
+						const here = [...board.agents, ...board.pins].filter((each) => each.sector === by?.sector);
+						const plan = await ops.protocolOf(desk, ids ?? here.map((each) => each.id), name, description);
 						if (plan.agents.length + plan.notes.length === 0)
 							throw invalid("args", "kurowire: there is nothing there to save");
 						// As the person, through the library itself: who may save there is its own.
 						const thing = library.thing.value;
-						const at = await ctx.get(LibraryKind.contract, {
-							workspace: await asServer(ctx, placeOfPi),
-							thing: thing as never,
-						});
+						const pi = await asServer(ctx, placeOfPi);
+						if (by !== null) {
+							// The library is every grid's: whom the operator works for may add to it, or it may not either.
+							await mayKeep(actor.sponsor, pi, desk.root);
+							const saved = await desk.root.get(LibraryKind.contract, { workspace: pi, thing: thing as never });
+							if (saved.protocols?.value.some((each) => each.name.toLowerCase() === name.toLowerCase()) === true)
+								throw invalid("args", `kurowire: there is a protocol named ${name} already; pick another name`);
+							await saved.putProtocol!(plan, desk.root);
+							return { id: plan.id };
+						}
+						const at = await ctx.get(LibraryKind.contract, { workspace: pi, thing: thing as never });
 						if (at.putProtocol === undefined) throw forbidden("kurowire: you may not save in the library");
 						await at.putProtocol(plan, ctx);
 						return { id: plan.id };
@@ -759,6 +771,16 @@ async function checkMakes(place: WorkspaceId, caller: Caller, root: Root): Promi
 	const own = await things.answerOf({ workspace: place, thing: place, callerKey: callerKeyOf(caller) }, root);
 	if (own?.ticks.includes("make") !== true)
 		throw forbidden("kurowire: that needs Editor in the grid's project (a person may, on the grid itself)");
+}
+
+/** Refuses an operator that works for one who may not make things for the whole Pi. */
+async function mayKeep(sponsor: Sponsor, pi: WorkspaceId, root: Root): Promise<void> {
+	const things = await root.get(Things, {});
+	const answer = await things.answerOf({ workspace: pi, thing: pi, callerKey: callerKeyOf(sponsor) }, root);
+	if (answer?.ticks.includes("make") !== true)
+		throw forbidden(
+			"kurowire: saving for every grid is the person's: they do it with Save as protocol, in the dock's menu",
+		);
 }
 
 /** Gives session `session` the name its card has. */

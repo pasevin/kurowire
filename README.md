@@ -5,10 +5,12 @@ give each line of work its own git branch and folder, and every answer finds its
 
 ## Start
 
-In a project: **New → Kurowire grid**. An empty grid offers four protocols; **Build and review** is a good first one.
-Write to the Operator in its card. Or ask any Pi session with Editor in the project, for a protocol ("Start a Kurowire
-grid from build-review and have it do …") or a crew of your own ("Start a grid with an operator, three writers in a cell
-on a small model, and a shared note").
+In a project: **New → Kurowire grid**, and say what you want done. An operator takes the goal, spawns the agents it needs
+and brings the results together. You don't spawn anyone yourself, though you can: shape the crew with the operator ("add
+someone for security, on a small model"), step into any agent, or start from one of four protocols. When a crew has done
+well, ask the operator to save it, and every grid offers it from then on.
+
+Any Pi session with Editor in the project can start one too: "Start a Kurowire grid from build-review and have it do …".
 
 ## The words
 
@@ -16,17 +18,33 @@ on a small model, and a shared note").
 | --- | --- |
 | **Grid** | The endless surface your agents are on. |
 | **Agent** | A card with a session of its own, a role and a brief. |
-| **Operator** | An agent that may spawn others, add uplinks, and open and close sectors itself. It reaches every agent. Its card is teal, in neon magenta. |
+| **Operator** | An agent that runs the others: it spawns them, adds uplinks, makes cells, opens and closes sectors, and merges them if you let it. It reaches every agent. Its card is teal, in neon magenta. |
 | **Uplink** | Lets two agents, in any sectors, give each other tasks and messages. No uplink, no contact. |
 | **Task** | Work one agent gives another. The final answer goes back by itself; several can come back together. |
 | **Sector** | A **git worktree** with a grid of its own: a branch in a folder beside the project, so its agents change nothing of yours until you merge. |
 | **Core** | The sector that is the project itself. |
-| **Merge** | A sector's branch goes into the project's current branch, on this machine. Kurowire never pushes. |
+| **Merge** | A sector's branch goes into the project's current branch, on this machine: by you, or by an operator you let. |
 | **Cell** | Agents who work as one on a common goal, in one card. They reach each other and whoever leads them; nobody in one spawns agents. |
 | **Note** | A Markdown document of the project that you and the uplinked agents write in. |
-| **Protocol** | A saved arrangement of agents, cells, notes and uplinks, offered on every grid. |
+| **Protocol** | A crew saved with its roles, briefs, models, cells, notes and uplinks, offered on every grid. You save one, or an operator does when you ask. |
 | **Daemon** | A prompt sent to an agent by the clock, while Pi runs. |
 | **Freeze** | Holds everything the agents send each other. The **kill switch** ends their runs. |
+
+## Guardrails
+
+Agents can take work from a goal to a merged branch or a pull request. How far they go without you is set for each grid,
+in the dock's **…** menu under **Grid settings**:
+
+| Guardrail | From the start |
+| --- | --- |
+| Operators may spawn agents | On |
+| Most agents on the grid | No limit |
+| Operators may merge sectors | Off: they tell you when one is ready |
+| Agents may push, and open pull requests | Off: they are told to leave it to you |
+| Most messages an hour between agents | No limit |
+
+Whatever is set, you can open any agent and write to it, stop one, freeze the grid or pull the kill switch. Kurowire holds
+to these itself, but an agent also has a shell, as in any Pi session: whether it pushes is an instruction, not a sandbox.
 
 ## The grid
 

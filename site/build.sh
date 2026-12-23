@@ -9,11 +9,11 @@ film() {
 	cp "footage/$1.mp4" assets/
 	ffmpeg -y -loglevel error -ss "$2" -i "footage/$1.mp4" -frames:v 1 /tmp/poster.png && cwebp -quiet -q 86 -resize 1600 0 /tmp/poster.png -o "assets/$1.webp"
 }
-film crew 6; film sectors 17; film cell 9; film merge 3; film research 13; film scale 6
+film build 11.5; film shape 11.5; film sectors 17; film cell 9; film guardrails 7.6; film research 13
 # The promo: the master for posting, a lighter one for the page. promo/render.mjs and promo/score.py make it.
 if [ -f promo/out/promo.mp4 ]; then
 	ffmpeg -y -loglevel error -i promo/out/promo.mp4 -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -movflags +faststart -c:a copy assets/promo.mp4
-	ffmpeg -y -loglevel error -ss 9 -i promo/out/promo.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
+	ffmpeg -y -loglevel error -ss 12.3 -i promo/out/promo.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
 fi
 mkdir -p press/screenshots press/films
 cp footage/*.mp4 press/films/
@@ -23,7 +23,7 @@ cp footage/still-*.png press/screenshots/
 # The press folder: films as GIFs, the social card, the icon.
 mkdir -p press/gif
 gif() { ffmpeg -y -loglevel error -ss "$2" -t "$3" -i "footage/$1.mp4" -vf "fps=${4:-12},scale=${5:-960}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${6:-128}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" "press/gif/$1.gif"; }
-gif crew 0.8 14; gif research 0.8 14; gif cell 0 14; gif sectors 4 14; gif uplink 0 13; gif merge 0 8; gif protocol 0 6; gif scale 0 10 10 800 64; gif neon 0 6
+gif build 0.5 16; gif shape 0.5 16; gif guardrails 0.5 13; gif crew 0.8 14; gif research 0.8 14; gif cell 0 14; gif sectors 4 14; gif uplink 0 13; gif merge 0 8; gif protocol 0 6; gif scale 0 10 10 800 64; gif neon 0 6
 if [ -n "${CHROMIUM_BIN:-}" ]; then
 	"$CHROMIUM_BIN" --headless --virtual-time-budget=2500 --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/press/social-card.png" "file://$PWD/press/social-card.html" 2>/dev/null
 	"$CHROMIUM_BIN" --headless --hide-scrollbars --window-size=512,512 --screenshot="$PWD/press/kurowire-icon.png" "file://$PWD/press/kurowire-icon.svg" 2>/dev/null

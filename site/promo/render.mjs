@@ -44,7 +44,7 @@ const TYPES = {
 	".jpg": "image/jpeg",
 };
 // The app's own films (studio/), as pictures the page can show at any moment.
-for (const film of ["uplink", "crew", "sectors", "scale"]) {
+for (const film of ["build", "guardrails", "sectors", "scale"]) {
 	const pictures = join(HERE, "out/reel", film);
 	const source = join(SITE, "footage", `${film}.mp4`);
 	if (existsSync(pictures) && statSync(pictures).mtimeMs > statSync(source).mtimeMs) continue;

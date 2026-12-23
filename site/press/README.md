@@ -22,12 +22,13 @@ the rest (both SIL Open Font License, in `../fonts`).
 
 **One line:** Run a crew of agents on one grid.
 
-**In a paragraph:** Kurowire is a plugin for Pi Roam that puts multi-agent orchestration on one live grid. An operator
-breaks a goal into tasks and delegates them, agents work in parallel, each in a git worktree of its own where code is
-involved, and you decide what gets merged. It is made for work that outgrows a single context window.
+**In a paragraph:** Kurowire is a plugin for Pi Roam that puts multi-agent orchestration on one live grid. Give an operator
+the goal: it assembles the crew, agents work in parallel, each in a git worktree of its own where code is involved, and one
+result comes back. They can take it all the way to a merge or a pull request. You set the guardrails, and step in whenever
+you like.
 
-**Short, for a post:** Multi-agent orchestration you can see: an operator delegates, agents work in parallel in their own
-worktrees, and I review and merge. A plugin for Pi Roam.
+**Short, for a post:** Multi-agent orchestration you can see. I give an operator the goal, it builds its own crew, and they
+work in parallel in their own worktrees. How far they go without me is a setting. A plugin for Pi Roam.
 
 ## Pi's logo
 

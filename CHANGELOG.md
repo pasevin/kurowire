@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0]
+
+- An empty grid asks for a goal. An operator takes it, builds the crew and stays in view with it while it grows. The
+  protocols are there below, and a single agent.
+- Guardrails, in the grid's settings: whether operators spawn agents and how many there may be, whether they merge,
+  whether agents push and open pull requests, and how many messages an hour. Operators are told what holds and what is
+  yours. Nothing changes on a grid until you change it.
+- An operator can save its crew as a protocol when you ask it to, and offers to when one has done well.
+- Agents an operator spawns gather around it, three to a side, on lower cards that all fit in one look. They stood in one column.
+- The sector you are in has an even tint in neon, without a line at its left; the activity has dots in place of lines.
+
 ## [0.9.2]
 
 - Writing to a cell or to several agents closes its dialog at once. It waited until every session had woken up.

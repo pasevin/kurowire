@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import { within } from "@earendil-works/pi-roam/v1/testing";
+import { callsAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { CORE } from "../contract.ts";
 import { modelOf } from "../models.ts";
 import { assign, call, kurowireServer, run, script, type World, world } from "./kit.ts";
@@ -223,6 +223,70 @@ describe("an operator", () => {
 			await assert.rejects(w.link.root((ctx) => ctx.get(Workspace, { workspace: fixer.id }), context));
 		},
 	);
+
+	/** A script of an agent's that leaves what it returns in the project's `out.json`. */
+	const noted = (body: string) =>
+		script(`
+			const out = await (async () => { ${body} })();
+			await tools.bash({ command: "cat > out.json <<'END'\\n" + JSON.stringify(out) + "\\nEND" });`);
+	const out = () => readFile(join(w.folder, "out.json"), "utf8");
+
+	it("adds no more agents than a person set, however many it asks for at once, and none once told not to", async () => {
+		await w.as(({ edit }, ctx) => edit.setSettings({ maxAgents: 3 }, ctx));
+		const names = `return Object.keys(tools).filter((name) => /run_protocol|save_protocol/.test(name)).join(" ");`;
+		const operator = await w.add(
+			"Operator",
+			[
+				callsAnswer(
+					["Ada", "Bea", "Cid", "Dov"].map((name) => ({ tool: "spawn_agent", args: { name, role: "Builder" } })),
+				),
+				noted(names),
+				"The grid is full.",
+				noted(names),
+				call("spawn_agent", { name: "Fay", role: "Builder" }),
+				"I can't add any now.",
+			],
+			{ operator: true },
+		);
+		await prompt(operator, "Build the crew");
+		await heard(operator, /The grid is full/);
+		assert.equal((await w.agents()).length, 3);
+		assert.match(await out(), /run_protocol/);
+		// The person still may, and what they take back the operator doesn't have.
+		await w.add("Eve", ["ok"]);
+		await w.as(({ edit }, ctx) => edit.setSettings({ operatorsSpawn: false, maxAgents: 0 }, ctx));
+		await prompt(operator, "Add one more");
+		await heard(operator, /I can't add any now/);
+		assert.equal((await w.agents()).length, 4);
+		assert.match(await out(), /save_protocol/);
+		assert.doesNotMatch(await out(), /run_protocol/);
+	});
+
+	it("keeps a crew as a protocol when asked, once by each name", async () => {
+		const operator = await w.add(
+			"Operator",
+			[
+				noted(`
+				const crew = { name: "Login crew", description: "For sign-in work." };
+				const saved = await tools.ghost__kurowire__grid__save_protocol(crew);
+				const again = await tools.ghost__kurowire__grid__save_protocol(crew).then(() => "twice", (error) => String(error));
+				return { saved, again };`),
+				"Saved.",
+			],
+			{ operator: true, role: "Operator" },
+		);
+		await w.add("Bob", ["ok"], { role: "Builder", brief: "Build it." });
+		await prompt(operator, "Save this crew");
+		await heard(operator, /Saved\./);
+		const said = JSON.parse(await out()) as { saved: { id: string }; again: string };
+		assert.match(said.again, /already; pick another name/);
+		await w.as(({ edit }, ctx) => edit.remove({ ids: [operator], archive: true }, ctx));
+		const { agents } = await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: said.saved.id }, ctx));
+		const roles = (await w.agents())
+			.filter(({ id }) => agents.some((each) => each.id === id))
+			.map(({ role }) => role);
+		assert.deepEqual(roles.sort(), ["Builder", "Operator"]);
+	});
 
 	it("chooses the model and the effort of who it spawns, and changes them", async () => {
 		const operator = await w.add(

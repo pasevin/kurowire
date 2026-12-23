@@ -1169,6 +1169,30 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		on(may, () => void acts.run((it, ctx) => it.setSettings({ frozen: !data.settings.frozen }, ctx))),
 	);
 
+	// A crew that an operator builds stays in view while it grows, until the person looks elsewhere.
+	const following = useRef<number | undefined>(undefined);
+	const follow = useCallback(() => {
+		following.current = 1;
+	}, []);
+	const many = drawn.length;
+	useEffect(() => {
+		if (following.current === undefined || many <= following.current) return;
+		following.current = many;
+		acts.fit();
+	}, [many, acts]);
+	useEffect(() => {
+		const element = stage.current;
+		const stop = () => {
+			following.current = undefined;
+		};
+		element?.addEventListener("wheel", stop, { passive: true });
+		element?.addEventListener("pointerdown", stop);
+		return () => {
+			element?.removeEventListener("wheel", stop);
+			element?.removeEventListener("pointerdown", stop);
+		};
+	}, []);
+
 	/** Sends the person's own words to agents, as each one's composer would. */
 	const write = useCallback(
 		async (ids: readonly SessionId[], text: string) => {
@@ -1405,7 +1429,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 								</ContextMenu.Positioner>
 							</ContextMenu.Portal>
 						</ContextMenu.Root>
-						{any ? null : <Welcome protocols={protocols} />}
+						{any ? null : <Welcome onFollow={follow} protocols={protocols} write={write} />}
 						<SectorBar />
 						<TopControls activity={activity} onActivity={() => setActivity(!activity)} onNext={nextWaiting} />
 						<Dock

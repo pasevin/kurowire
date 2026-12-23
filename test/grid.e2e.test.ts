@@ -67,6 +67,13 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		);
 		await page.browser.call("Input.insertText", { text: words });
 	};
+	const comes = async (done: () => Promise<boolean>) => {
+		for (let tries = 0; tries < 100; tries++) {
+			if (await done()) return;
+			await new Promise((next) => setTimeout(next, 100));
+		}
+		throw new Error("it never came to that");
+	};
 	const tell = async (name: string, words: string) => {
 		const field = `${card(name)} [data-composer-field] [contenteditable]`;
 		await see(`document.querySelector(${q(field)}) !== null`);
@@ -93,6 +100,32 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await page?.close(context);
 		await w?.close();
 		await rm(plugin, { recursive: true, force: true });
+	});
+
+	it("starts from a goal: an operator takes it, and its crew comes into view as it is spawned", async () => {
+		await see(`${count("[data-kurowire-goal]")} === 1`);
+		await shot("00-goal");
+		await fill("[data-kurowire-goal]", "Ship passwordless login");
+		await page.browser.enter();
+		await see(`${count("[data-kurowire-card][data-operator]")} === 1`);
+		const [operator] = await w.agents();
+		assert.deepEqual([operator!.role, operator!.operator], ["Operator", true]);
+		await comes(async () => (await w.said(operator!.id)).some((one) => /Ship passwordless login/.test(one.text)));
+		// Its crew comes: every card of it is on the screen, though nobody moved the view.
+		await w.as(async ({ edit }, ctx) => {
+			for (const name of ["Ada", "Bea", "Cid"]) await edit.addAgent({ name, linkTo: [operator!.id] }, ctx);
+		});
+		await see(`${count("[data-kurowire-card]")} === 4`);
+		await see(`(() => {
+			const stage = document.querySelector("[data-kurowire-stage]").getBoundingClientRect();
+			return [...document.querySelectorAll("[data-kurowire-card]")].every((card) => {
+				const box = card.getBoundingClientRect();
+				return box.left >= stage.left && box.right <= stage.right && box.top >= stage.top && box.bottom <= stage.bottom;
+			});
+		})()`);
+		await shot("00-crew");
+		const all = (await w.agents()).map(({ id }) => id);
+		await w.as(({ edit }, ctx) => edit.remove({ ids: all, archive: true }, ctx));
 	});
 
 	it("starts from a protocol on an empty grid", async () => {

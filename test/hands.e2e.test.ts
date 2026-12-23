@@ -629,12 +629,13 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.click(text("button", "Kill switch"));
 			await h.gone("[data-kurowire-working]");
 		});
-		it("keeps the hourly limit one types in", async () => {
+		it("keeps the limits one types in", async () => {
 			await h.click("[data-kurowire-more]");
 			await h.choose("Grid settings");
-			await h.fill(`${dialog("settings")} [placeholder="No limit"]`, "12");
+			await h.fill(`${dialog("settings")} [data-kurowire-limit="hourly"] input`, "12");
+			await h.fill(`${dialog("settings")} [data-kurowire-limit="agents"] input`, "40");
 			await h.click(text(`${dialog("settings")} button`, "Done"));
-			await settled(w, "settings", ({ hourly }) => hourly === 12);
+			await settled(w, "settings", ({ hourly, maxAgents }) => hourly === 12 && maxAgents === 40);
 			await h.gone(dialog("settings"));
 		});
 		it("moves about by the map, the wheel and the hand", async () => {

@@ -165,10 +165,10 @@ const VIEWS: readonly View[] = [
 	{ t: 0, x: 60, y: 226, s: 1.68 },
 	{ t: 5.4, x: 62, y: 230, s: 1.92, ease: (k) => k },
 	{ t: 6, x: 100, y: 230, s: 2.3, ease: (k) => k ** 3 },
-	{ t: 7.8, x: 800, y: 300, s: 0.98, rx: 47, rz: -20, ease: out },
-	{ t: 10, x: 800, y: 290, s: 1.06, rx: 42, rz: -12, ease: (k) => k },
-	{ t: 11.1, x: 210, y: 262, s: 1.94, rx: 13, rz: -3, ry: 8, ease: inOut },
-	{ t: 12.6, x: 214, y: 262, s: 2.02, rx: 11, rz: -2, ry: 5, ease: (k) => k },
+	{ t: 7.2, x: 210, y: 262, s: 1.9, rx: 14, rz: -4, ry: 9, ease: out },
+	{ t: 9.3, x: 214, y: 262, s: 2.02, rx: 11, rz: -2, ry: 5, ease: (k) => k },
+	{ t: 10.6, x: 790, y: 300, s: 0.98, rx: 46, rz: -18, ease: inOut },
+	{ t: 12.7, x: 800, y: 290, s: 1.06, rx: 41, rz: -9, ease: (k) => k },
 	{ t: 13.9, x: 780, y: 250, s: 1.12, rx: 34, rz: 10, ease: inOut },
 	{ t: 17, x: 830, y: 240, s: 1.22, rx: 27, rz: 3, ease: (k) => k },
 	{ t: 18.5, x: 2_620, y: 196, s: 1.76, rx: 17, rz: -5, ry: 9, ease: inOut },
@@ -234,22 +234,21 @@ each((t) => {
 
 	const land = part(t, 6, 6.9);
 	place(nova, { o: turned, s: mix(1.09, 1, spring(land)), z: 26 * (1 - land) });
-	const sent = 12.5;
-	const over = t > 16;
+	const sent = 8.8;
 	setPill(nova, t < sent ? "idle" : "run", t);
 	nova.classList.toggle("live", t > 6 && t < 7.2 ? true : t > sent);
 	show(
 		inside(nova, ".body"),
 		t < sent
 			? ""
-			: `<div class="me">${ASK} Keep passwords working.</div>${t > 13.1 ? `<p class="says">${typed("Kaito has the endpoint, Mika has the screen. I’ll put it together.", t, 13.1, 46)}</p>` : ""}${over ? "" : ""}`,
+			: `<div class="me">${ASK} Keep passwords working.</div>${t > 9.3 ? `<p class="says">${t < 13.1 ? typed("This needs a builder, a designer, a reviewer and a tester.", t, 9.3, 44) : typed("Kaito has the endpoint, Mika has the screen. I’ll put it together.", t, 13.1, 46)}</p>` : ""}`,
 	);
-	const asks = t > 10.7 && t < sent ? typed(ASK, t, 10.9, 19) : "";
+	const asks = t > 6.8 && t < sent ? typed(ASK, t, 7, 19) : "";
 	show(
 		inside(nova, ".field"),
 		asks === ""
-			? `${t > 10.4 && t < sent ? caret(t) : ""}<span class="ghost">Say what you want</span>`
-			: `${asks}${caret(0)}<span class="send" style="scale:${1 + 0.35 * (part(t, 12.3, 12.42) - part(t, 12.42, 12.6))}"></span>`,
+			? `${t > 6.4 && t < sent ? caret(t) : ""}<span class="ghost">Say what you want</span>`
+			: `${asks}${caret(0)}<span class="send" style="scale:${1 + 0.35 * (part(t, 8.6, 8.72) - part(t, 8.72, 8.9))}"></span>`,
 	);
 });
 
@@ -259,7 +258,7 @@ const CREW = [
 		role: "Builder",
 		x: 640,
 		y: -270,
-		at: 6.5,
+		at: 10.5,
 		starts: 13.4,
 		ends: 40,
 		says: ["npm test -- links", "Writing the endpoint"],
@@ -270,7 +269,7 @@ const CREW = [
 		role: "Designer",
 		x: 640,
 		y: 270,
-		at: 7,
+		at: 11,
 		starts: 13.5,
 		ends: 40,
 		says: ["open screens/sign-in", "Sent, expired, already used"],
@@ -281,7 +280,7 @@ const CREW = [
 		role: "Reviewer",
 		x: 1_250,
 		y: -270,
-		at: 7.5,
+		at: 11.5,
 		starts: 15,
 		ends: 40,
 		says: ["git diff --stat", "One finding: bind the link to the browser"],
@@ -292,7 +291,7 @@ const CREW = [
 		role: "Tester",
 		x: 1_250,
 		y: 270,
-		at: 8,
+		at: 12,
 		starts: 15.3,
 		ends: 40,
 		says: ["npm test -- replay", "Trying to break it"],
@@ -340,19 +339,19 @@ const wires = {
 	]),
 };
 each((t) => {
-	wires.kaito.set({ drawn: out(part(t, 6.12, 6.7)), live: part(t, 12.6, 13) }, t);
-	wires.mika.set({ drawn: out(part(t, 6.5, 7.1)), live: part(t, 12.7, 13.1) }, t);
-	wires.iris.set({ drawn: out(part(t, 7.1, 7.6)), live: part(t, 14.6, 14.9) }, t);
-	wires.dex.set({ drawn: out(part(t, 7.6, 8.1)), live: part(t, 14.9, 15.2) }, t);
-	wires.cell.set({ drawn: out(part(t, 8.2, 9.4)), live: part(t, 17, 17.4) }, t);
+	wires.kaito.set({ drawn: out(part(t, 10.12, 10.7)), live: part(t, 12.6, 13) }, t);
+	wires.mika.set({ drawn: out(part(t, 10.5, 11.1)), live: part(t, 12.7, 13.1) }, t);
+	wires.iris.set({ drawn: out(part(t, 11.1, 11.6)), live: part(t, 14.6, 14.9) }, t);
+	wires.dex.set({ drawn: out(part(t, 11.6, 12.1)), live: part(t, 14.9, 15.2) }, t);
+	wires.cell.set({ drawn: out(part(t, 12.2, 13.4)), live: part(t, 17, 17.4) }, t);
 	wires.sectors.set({ drawn: part(t, 20, 21), live: part(t, 23.8, 24.3) }, t);
 	wires.note.set({ drawn: part(t, 30, 31), live: part(t, 32.8, 33.2) }, t);
 });
-comet(wires.kaito, 6.1, 6.75);
-comet(wires.mika, 6.5, 7.15);
-comet(wires.iris, 7.05, 7.6);
-comet(wires.dex, 7.55, 8.1);
-comet(wires.cell, 8.2, 9.5);
+comet(wires.kaito, 10.1, 10.75);
+comet(wires.mika, 10.5, 11.15);
+comet(wires.iris, 11.05, 11.6);
+comet(wires.dex, 11.55, 12.1);
+comet(wires.cell, 12.2, 13.5);
 comet(wires.kaito, 12.55, 13.4, { size: 1.5 });
 comet(wires.mika, 12.6, 13.5, { size: 1.5 });
 comet(wires.iris, 14.5, 15, { size: 1.4 });
@@ -416,7 +415,7 @@ const HOPS = [
 	[21.5, 1, 0],
 ] as const;
 each((t) => {
-	place(cell, { o: part(t, 8.6, 9.2), z: 14 });
+	place(cell, { o: part(t, 12.6, 13.2), z: 14 });
 	const pillOf = inside(cell, "header .pill");
 	const done = t > 22;
 	pillOf.dataset.is = done ? "done" : t > 18.2 ? "run" : "idle";
@@ -784,10 +783,10 @@ const WORDS: readonly Title[] = [
 	{ html: "You wait.", a: 4, b: 4.5, quick: true },
 	{ html: "You copy.", a: 4.5, b: 5, quick: true },
 	{ html: "You paste.", a: 5, b: 5.7, quick: true },
-	{ html: "<em>This is a crew.</em>", a: 6.5, b: 10.1 },
-	{ html: "Say it once.", a: 10.9, b: 12.9 },
-	{ html: "They split it up.", a: 13.2, b: 15 },
-	{ html: "And work side by side.", a: 15.1, b: 17.2 },
+	{ html: "Give an operator a goal.", a: 6.6, b: 9.3 },
+	{ html: "<em>It builds the crew.</em>", a: 10.1, b: 12.8 },
+	{ html: "It delegates.", a: 13.2, b: 15 },
+	{ html: "They work in parallel.", a: 15.1, b: 17.2 },
 	{ html: "Small teams.", a: 18.6, b: 20.6 },
 	{ html: "One answer.", a: 21.9, b: 23.9 },
 	{
@@ -796,7 +795,7 @@ const WORDS: readonly Title[] = [
 		b: 29.3,
 		small: "A branch and a folder each. Your checkout stays as it is.",
 	},
-	{ html: "Nothing lands<br>until you say so.", a: 29.8, b: 33.2 },
+	{ html: "Merge it yourself.<br>Or let them.", a: 29.8, b: 33.2 },
 	{ html: "Built for long runs.", a: 34.4, b: 39.6 },
 	{ html: "Five agents.", a: 41, b: 42.4 },
 	{ html: "Fifty.", a: 42.5, b: 43.9 },
@@ -851,23 +850,23 @@ type Shot = {
 };
 const SHOTS: readonly Shot[] = [
 	{
-		film: "uplink",
-		words: "Draw a line. They talk.",
-		start: 0.9,
-		speed: 1.4,
+		film: "build",
+		words: "Goal in. Crew out.",
+		start: 4.1,
+		speed: 2.1,
 		x: 0.42,
-		y: 0.36,
-		near: [1.3, 1.42],
+		y: 0.5,
+		near: [1.06, 1.14],
 		turn: [15, 8],
 	},
 	{
-		film: "crew",
-		words: "Watch them work.",
-		start: 4.6,
-		speed: 1.6,
-		x: 0.45,
-		y: 0.4,
-		near: [1.22, 1.1],
+		film: "guardrails",
+		words: "You set the guardrails.",
+		start: 4.7,
+		speed: 1.7,
+		x: 0.48,
+		y: 0.3,
+		near: [1.32, 1.44],
 		turn: [-14, -7],
 	},
 	{
