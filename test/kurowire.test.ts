@@ -311,7 +311,10 @@ it("is started by an agent only where it may make sessions itself", async () => 
 	const begin = script(
 		`return await tools.ghost__kurowire__grid__begin({ grid: "${w.grid}", protocol: "kurowire:build-review", task: "Build it" });`,
 	);
-	await w.scripted(asker, [begin, "Refused.", begin, "Started."]);
+	const rename = script(
+		`await tools.ghost__kurowire__grid__rename({ grid: "${w.grid}", agents: [{ agent: "iris", name: "Sol", role: "Critic" }] });`,
+	);
+	await w.scripted(asker, [begin, "Refused.", begin, "Started.", rename, "Renamed."]);
 	await prompt(asker, "Start a cell");
 	await heard(asker, /Refused\./);
 	assert.deepEqual(await w.agents(), []);
@@ -321,11 +324,23 @@ it("is started by an agent only where it may make sessions itself", async () => 
 	}, context);
 	await prompt(asker, "Again");
 	await heard(asker, /Started\./);
-	const operator = await w.agent("Operator");
+	const operator = await w.agent("Nova");
 	assert.deepEqual(operator.sponsor, { kind: "agent", session: asker });
 	await heard(operator.id, /Build it/);
 	// Who asked is named, as in any session.
 	assert.match(await authorsIn(operator.id), /Asker/);
+	// It may name them anew: the session goes along, and the briefs that say the old name.
+	await w.as(({ edit }, ctx) => edit.updateAgent({ id: operator.id, brief: "Have Iris look; not Irises." }, ctx));
+	const { id: iris } = await w.agent("Iris");
+	await prompt(asker, "Rename Iris");
+	await heard(asker, /Renamed\./);
+	const sol = await w.agent("Sol");
+	assert.deepEqual([sol.id, sol.role, (await w.agent("Nova")).brief], [iris, "Critic", "Have Sol look; not Irises."]);
+	const session = await w.link.root(async (ctx) => {
+		const place = await ctx.get(Workspace, { workspace: iris });
+		return (await until(place.info, () => true, ctx)).name;
+	}, context);
+	assert.equal(session, "Sol");
 });
 
 it("is started by an agent with a crew it describes, each on the model it says", async () => {
@@ -419,7 +434,7 @@ describe("a person", () => {
 		const { agents } = await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: "kurowire:bug" }, ctx));
 		assert.deepEqual(
 			agents.map(({ name }) => name),
-			["Debugger", "Tester"],
+			["Vex", "Dex"],
 		);
 		const [before, saved] = await w.as(async ({ read, edit }, ctx) => {
 			await until(read.links, (links) => links.length === 3, within("the links", ctx));
@@ -429,10 +444,10 @@ describe("a person", () => {
 			return [{ agents: read.agents.value, pins: read.pins.value, links: read.links.value }, id];
 		});
 		const again = await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: saved }, ctx));
-		assert.deepEqual(
-			again.agents.map(({ name }) => name),
-			["Debugger 2", "Tester 2"],
-		);
+		// Those names are taken: each has another of its own.
+		const names = [...agents, ...again.agents].map(({ name }) => name);
+		assert.equal(new Set(names).size, 4);
+		assert.ok(names.every((name) => !/\d/.test(name)));
 		const gone = before.agents.map(({ id }) => id);
 		await w.as(({ edit }, ctx) => edit.remove({ ids: gone, archive: true }, ctx));
 		await w.as(({ edit }, ctx) => edit.putBack({ ...before, pins: [] }, ctx));

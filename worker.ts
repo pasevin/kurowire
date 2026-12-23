@@ -65,7 +65,7 @@ const deskAt = (held: Held): Desk | null => gridAt(held)?.desk.value ?? null;
 export default defineFacet((_host, self) => {
 	thingTools(self, GridKind, {
 		description: "Kurowire grids: several agents side by side, joined by uplinks, in parallel git sectors.",
-		tools: ({ here }) => [makeTool(here), beginTool()],
+		tools: ({ here }) => [makeTool(here), beginTool(), renameTool()],
 	});
 	thingHarness(self, GridKind, (things) => {
 		const uses = things.map(gridAt).filter((use) => use !== undefined);
@@ -194,7 +194,7 @@ function beginTool() {
 		name: "begin",
 		description:
 			"Starts an empty grid (`grid` from make's answer) for a project you may make sessions in, with a `crew` you describe or from a " +
-			"`protocol`, one of them. A crew: its `agents` (a built-in role brings its brief: Operator, Builder, Reviewer, Tester, Researcher, " +
+			"`protocol`, one of them. A crew: its `agents` (each with a short name of its own, not its role; a built-in role brings its brief: Operator, Builder, Reviewer, Tester, Researcher, " +
 			"Writer, Designer, Debugger; `operator: true` lets one spawn others and open git sectors; `cell` names the cell one is in: agents who work as one and all reach " +
 			"each other, led by an operator outside it; `model` and `effort` where the project's own aren't wanted), `cells`, what each is for (`goal`), `notes` they share, and `uplinks`, pairs of names of agents, " +
 			"cells and notes that reach each other (left out: each operator with everyone). It is laid out for you. Protocols: " +
@@ -227,6 +227,26 @@ function beginTool() {
 					};
 				}, context),
 			),
+	});
+}
+
+function renameTool() {
+	return defineTool({
+		name: "rename",
+		description:
+			"Names agents on a grid (`grid`, its thing id) anew, each found by the name it has now, and changes their `role` where given: " +
+			"when a person asks. Briefs that name them follow. For a project you may make sessions in.",
+		parameters: obj({
+			grid: str({ min: 1, max: 100 }),
+			agents: arr(obj({ agent: AgentName, name: Name, role: opt(str({ max: 60 })) }), { min: 1, max: 200 }),
+		}),
+		structuredOutputSchema: obj({}),
+		execute: async ({ grid, agents }, _api, context) => {
+			await chord(async (ctx) => {
+				await (await getThingWith(GridKind, grid as never, "use", ctx)).rename({ names: agents }, ctx);
+			}, context);
+			return answered({});
+		},
 	});
 }
 
@@ -317,7 +337,10 @@ function operatorTools(held: Held, merges: boolean): HarnessTool[] {
 				"Spawns an agent on the grid, with an uplink to you: a session of its own in `sector` (yours when left out). With `task` it " +
 				"starts at once, and its answer comes back to you as a task's does.",
 			parameters: obj({
-				name: described(Name, "A name no agent on the grid has."),
+				name: described(
+					Name,
+					"A short name of its own no agent on the grid has, such as Kaito; not its role, which stands beside it.",
+				),
 				role: described(
 					str({ max: 60 }),
 					"Operator, Builder, Reviewer, Tester, Researcher, Writer, Designer, Debugger, or one of your own.",

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0]
+
+- Agents have names of their own from the start (Nova, Kaito, Iris…), not their role's, which stands beside it. So have
+  those of the protocols that come with Kurowire, and operators are told to name who they spawn the same way.
+- An agent named anew is so everywhere: its card, its session, and in the briefs of others that name it. An agent on no
+  grid may do it too when asked, with `rename`.
+- The line under a sector's status shows how far its work is, with the percentage beside it, and only while it goes on.
+
 ## [0.8.0]
 
 - An operator's card is teal, not red, which read as an error; in neon it is magenta. The field one writes in has the tint

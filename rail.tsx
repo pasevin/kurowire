@@ -165,9 +165,13 @@ function SectorRow({
 								{sector.state === "preparing" ? "Preparing its folder…" : "Closing…"}
 							</span>
 						)}
-						{report?.progress == null || old ? null : (
-							<span className={styles.progress}>
-								<span style={{ inlineSize: `${Math.round(report.progress * 100)}%` }} />
+						{/* Only while it goes on: done, a full line would say nothing the words don't. */}
+						{report?.progress == null || old || report.state !== "working" || report.progress >= 1 ? null : (
+							<span className={styles.progress} data-kurowire-progress="">
+								<span>
+									<span style={{ inlineSize: `${Math.round(report.progress * 100)}%` }} />
+								</span>
+								{Math.round(report.progress * 100)}%
 							</span>
 						)}
 						<span className={styles.sectorFoot}>

@@ -268,6 +268,64 @@ export function freeName(taken: readonly string[], name: string): string {
 	for (let n = 2; ; n++) if (!names.has(folded(`${name} ${n}`))) return `${name} ${n}`;
 }
 
+/** What agents are called when nobody says: a name of their own, as the role stands beside it on their card. */
+const CALLED = [
+	"Nova",
+	"Kaito",
+	"Iris",
+	"Rook",
+	"Juno",
+	"Vex",
+	"Mika",
+	"Orin",
+	"Sable",
+	"Dex",
+	"Wren",
+	"Echo",
+	"Haru",
+	"Lyra",
+	"Quill",
+	"Onyx",
+	"Tamsin",
+	"Zuri",
+	"Pixel",
+	"Ash",
+	"Suki",
+	"Bram",
+	"Cleo",
+	"Jax",
+	"Noor",
+	"Koda",
+	"Vera",
+	"Milo",
+	"Ren",
+	"Astra",
+];
+
+/** A name nobody of `taken` has, for an agent of `role`: each role starts at its own, so a grid's differ. */
+export function calledFor(taken: readonly string[], role: string): string {
+	const names = new Set(taken.map(folded));
+	const from =
+		[...folded(role)].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9_973, 7) % CALLED.length;
+	for (let n = 0; n < CALLED.length; n++) {
+		const name = CALLED[(from + n) % CALLED.length]!;
+		if (!names.has(folded(name))) return name;
+	}
+	return freeName(taken, CALLED[from]!);
+}
+
+/** `name`, or where it is taken another: one of Kurowire's own names gives way to the next of them, not to "Nova 2". */
+export const agentName = (taken: readonly string[], name: string, role: string): string =>
+	CALLED.includes(name) && taken.some((each) => folded(each) === folded(name))
+		? calledFor(taken, role)
+		: freeName(taken, name);
+
+/** `text` with agent `from` called `to`, wherever it is named. */
+export function recalled(text: string, from: string, to: string): string {
+	const name = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return text.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, "gu"), () => to);
+}
+
 /**
  * Who takes a task given to cell `id` for all of it: the first that has nothing to do, else its first; `free` says who
  * hasn't. None in it: refused.

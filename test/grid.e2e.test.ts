@@ -110,19 +110,19 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 
 	it("shows a job going round, and who waits on whom", { timeout: 60_000 }, async () => {
 		const id = async (name: string) => (await w.agent(name)).id;
-		await w.scripted(await id("Operator"), [
-			assign([{ to: "Builder", title: "Write slugify", details: "Write slugify(text) and have it reviewed." }]),
-			"Builder is on it.",
+		await w.scripted(await id("Nova"), [
+			assign([{ to: "Kaito", title: "Write slugify", details: "Write slugify(text) and have it reviewed." }]),
+			"Kaito is on it.",
 			"slugify is written and reviewed:\n\n- one function\n- seven tests",
 		]);
-		await w.scripted(await id("Builder"), [
+		await w.scripted(await id("Kaito"), [
 			call("report_status", { text: "Writing slugify", state: "working", progress: 0.4 }),
-			assign([{ to: "Reviewer", title: "Review slugify", details: "Look at slugify." }]),
+			assign([{ to: "Iris", title: "Review slugify", details: "Look at slugify." }]),
 			"Waiting for the review.",
 			"slugify is done. The review found nothing.",
 		]);
-		await w.scripted(await id("Reviewer"), [call("bash", { command: "sleep 3" }), "No findings."]);
-		await tell("Operator", "Build a slugify function");
+		await w.scripted(await id("Iris"), [call("bash", { command: "sleep 3" }), "No findings."]);
+		await tell("Nova", "Build a slugify function");
 		await see(`${count("[data-kurowire-flow]")} === 2`);
 		// Every line with work on it moves, all on one beat; none glows but in neon.
 		await see(`(() => {
@@ -131,13 +131,13 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		})()`);
 		await new Promise((next) => setTimeout(next, 700));
 		await shot("03-working");
-		assert.match(await text(`${card("Builder")} header`), /Waiting on Reviewer/);
-		assert.match(await text('[data-kurowire-show-sector="Core"]'), /Writing slugify/);
+		assert.match(await text(`${card("Kaito")} header`), /Waiting on Iris/);
+		assert.match(await text('[data-kurowire-show-sector="Core"]'), /Writing slugify.*40%/);
 		await see(`${count("[data-kurowire-flow]")} === 0`);
-		await see(`document.querySelector(${q(card("Operator"))}).textContent.includes("seven tests")`);
+		await see(`document.querySelector(${q(card("Nova"))}).textContent.includes("seven tests")`);
 		// What a card hosts keeps its own look: its lists have their marks.
-		const marks = `getComputedStyle(document.querySelector(${q(`${card("Operator")} ul:has(> li)`)})).listStyleType`;
-		await see(`document.querySelector(${q(`${card("Operator")} ul:has(> li)`)}) !== null`);
+		const marks = `getComputedStyle(document.querySelector(${q(`${card("Nova")} ul:has(> li)`)})).listStyleType`;
+		await see(`document.querySelector(${q(`${card("Nova")} ul:has(> li)`)}) !== null`);
 		assert.equal(await page.browser.evaluate(marks), "disc");
 		await click("[data-kurowire-activity]");
 		await see(`${count("[data-kurowire-task]")} === 2`);
@@ -146,19 +146,19 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 	});
 
 	it("moves a card, snapping, and takes it back", async () => {
-		const before = await w.agent("Reviewer");
-		const at = await middle(`${card("Reviewer")} header strong`);
-		await page.browser.drag(`${card("Reviewer")} header strong`, at.x + 170, at.y + 40);
-		const [moved] = (await agents((all) => all.find((each) => each.name === "Reviewer")!.x !== before.x)).filter(
-			(each) => each.name === "Reviewer",
+		const before = await w.agent("Iris");
+		const at = await middle(`${card("Iris")} header strong`);
+		await page.browser.drag(`${card("Iris")} header strong`, at.x + 170, at.y + 40);
+		const [moved] = (await agents((all) => all.find((each) => each.name === "Iris")!.x !== before.x)).filter(
+			(each) => each.name === "Iris",
 		);
 		assert.equal(moved!.x % 10, 0);
 		await key("z", "KeyZ", 4, 90);
-		await agents((all) => all.find((each) => each.name === "Reviewer")!.x === before.x);
+		await agents((all) => all.find((each) => each.name === "Iris")!.x === before.x);
 	});
 
 	it("removes a link and draws it again from a port", async () => {
-		const [operator, reviewer] = [(await w.agent("Operator")).id, (await w.agent("Reviewer")).id];
+		const [operator, reviewer] = [(await w.agent("Nova")).id, (await w.agent("Iris")).id];
 		const wire = [operator, reviewer].sort().join(" ");
 		await page.browser.evaluate(
 			`document.querySelector('[data-kurowire-link="${wire}"]').dispatchEvent(new MouseEvent("click", { bubbles: true }))`,
@@ -167,20 +167,20 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await shot("05-link");
 		await click("[data-kurowire-cut]");
 		await links(2);
-		const to = await middle(`${card("Reviewer")} header`);
+		const to = await middle(`${card("Iris")} header`);
 		await page.browser.evaluate(
-			`document.querySelector(${q(`${card("Operator")} [data-kurowire-port="right"]`)}).style.opacity = 1`,
+			`document.querySelector(${q(`${card("Nova")} [data-kurowire-port="right"]`)}).style.opacity = 1`,
 		);
-		await page.browser.drag(`${card("Operator")} [data-kurowire-port="right"]`, to.x, to.y + 60, () =>
+		await page.browser.drag(`${card("Nova")} [data-kurowire-port="right"]`, to.x, to.y + 60, () =>
 			shot("06-linking"),
 		);
 		await links(3);
 	});
 
 	it("groups agents into a cell, and the menu offers what one can do", async () => {
-		await click(`${card("Builder")} header strong`);
+		await click(`${card("Kaito")} header strong`);
 		await page.browser.evaluate(
-			`document.querySelector(${q(`${card("Reviewer")} header`)}).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, shiftKey: true, button: 0, pointerId: 1 }))`,
+			`document.querySelector(${q(`${card("Iris")} header`)}).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, shiftKey: true, button: 0, pointerId: 1 }))`,
 		);
 		await see(`${count("[data-kurowire-card][data-selected]")} === 2`);
 		await key("g", "KeyG", 4, 71);
@@ -250,7 +250,7 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 	});
 
 	it("takes an agent off, and puts it back as it was", async () => {
-		await click(`${card("Reviewer")} header strong`);
+		await click(`${card("Iris")} header strong`);
 		await key("Backspace", "Backspace", 0, 8);
 		const undo = `[...document.querySelectorAll("[data-kurowire-toast] button")].find((each) => each.textContent === "Undo")`;
 		await see(`${count("[data-kurowire-card]")} === 2 && ${undo} !== undefined`);
@@ -261,7 +261,7 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 	});
 
 	it("opens an agent large, and adds a note both can write in", async () => {
-		await click(`${card("Operator")} header strong`);
+		await click(`${card("Nova")} header strong`);
 		await key("f", "KeyF", 0, 70);
 		await see(`${count("[data-kurowire-large] [data-composer-field]")} === 1`);
 		await shot("16-large");
@@ -322,7 +322,7 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 	it("keeps the caret where the person writes while many other agents arrive", { timeout: 60_000 }, async () => {
 		await page.browser.escape();
 		await see(`${count("[data-kurowire-dialog]")} === 0`);
-		const field = `${card("Operator")} [data-composer-field] [contenteditable]`;
+		const field = `${card("Nova")} [data-composer-field] [contenteditable]`;
 		await key("!", "Digit1", 8, 49);
 		// The dialog gives the focus back as it goes; the person presses after that.
 		await new Promise((next) => setTimeout(next, 500));
@@ -332,7 +332,7 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await page.browser.call("Input.insertText", { text: "Half a sent" });
 		// The press that put it there is long past: what comes now is not the person's doing.
 		await new Promise((next) => setTimeout(next, 900));
-		const operator = await w.agent("Operator");
+		const operator = await w.agent("Nova");
 		await w.as(async ({ edit }, ctx) => {
 			for (let n = 0; n < 12; n++)
 				await edit.addAgent(

@@ -30,6 +30,7 @@ import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	agentName,
 	agentOf,
 	type Board,
 	branchName,
@@ -765,9 +766,10 @@ export async function applyProtocol(
 	const made: { id: SessionId; name: string }[] = [];
 	for (const agent of agents) {
 		const { board: now } = await boardOf(grid, root);
-		const name = freeName(
+		const name = agentName(
 			now.agents.map((each) => each.name),
 			agent.name,
+			agent.role,
 		);
 		const { id } = await addAgent(desk, actor, {
 			name,

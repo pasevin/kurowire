@@ -8,7 +8,7 @@ import { ErrorLine, useKindIcon, useThings, useWorkspace } from "@earendil-works
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { branchName, cellSize, freeName, notesOf } from "./board.ts";
+import { branchName, calledFor, cellSize, freeName, notesOf } from "./board.ts";
 import { asOne } from "./briefing.ts";
 import { StatusDot } from "./cards.tsx";
 import { useAllCollapsed } from "./collapsed.ts";
@@ -228,7 +228,7 @@ function AgentDialog({
 	const [role, setRole] = useState(agent?.role ?? start?.name ?? "");
 	const [brief, setBrief] = useState(agent?.brief ?? start?.brief ?? "");
 	const [operator, setOperator] = useState(agent?.operator ?? start?.operator ?? false);
-	const [name, setName] = useState(agent?.name ?? freeName(taken, start?.name ?? "Agent"));
+	const [name, setName] = useState(agent?.name ?? calledFor(taken, start?.name ?? "Agent"));
 	// A name the person typed stays; one the role gave goes with it.
 	const [named, setNamed] = useState(agent !== undefined);
 	const [first, setFirst] = useState("");
@@ -239,7 +239,7 @@ function AgentDialog({
 		setRole(to.name);
 		setBrief(to.brief);
 		setOperator(to.operator);
-		if (!named) setName(freeName(taken, to.name));
+		if (!named) setName(calledFor(taken, to.name));
 	};
 	const save = async () => {
 		if (agent !== undefined) {
@@ -629,7 +629,7 @@ function CellDialog({
 			const taken = data.agents.map((agent) => agent.name);
 			for (const role of roles)
 				for (let left = spawned[role.id] ?? 0; left > 0; left--) {
-					const called = freeName(taken, role.name);
+					const called = calledFor(taken, role.name);
 					taken.push(called);
 					await edit.addAgent({ name: called, role: role.name, brief: role.brief, sector, cell: made }, ctx);
 				}
@@ -1441,7 +1441,8 @@ export function Sketch({ plan }: { readonly plan: Protocol }) {
 	const boxes = [
 		...plan.agents
 			.filter(({ cell }) => !cells.some(({ key }) => key === cell))
-			.map((agent) => ({ ...agent, note: false, members: 0, hue: undefined })),
+			// By their roles: their names say nothing before they are there.
+			.map((agent) => ({ ...agent, name: agent.role || agent.name, note: false, members: 0, hue: undefined })),
 		...plan.notes.map((note) => ({ ...note, operator: false, note: true, cell: null, members: 0, hue: undefined })),
 		...cells,
 	];

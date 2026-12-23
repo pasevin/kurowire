@@ -671,7 +671,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				);
 			});
 			await settled(w, "agents", (agents) => agents.filter((each) => each.sector === sector.id).length === 2);
-			await h.there(card("Debugger"));
+			await h.there(card("Vex"));
 			await h.there('[data-kurowire-card][data-kind="pin"]');
 		});
 		it("names the files a merge would conflict in, and refuses it", async () => {
@@ -786,7 +786,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				`js:[...document.querySelectorAll('[data-kurowire-start="Bug hunt"]')].find((each) => each.checkVisibility())`,
 			);
 			await h.see(
-				`[...document.querySelectorAll('[data-kurowire-name="Debugger"]')].some((each) => each.checkVisibility())`,
+				`[...document.querySelectorAll('[data-kurowire-name="Vex"]')].some((each) => each.checkVisibility())`,
 			);
 			const shown = `js:[...document.querySelectorAll("[data-kurowire-stage]")].find((each) => each.checkVisibility())`;
 			await h.nap(500);
@@ -1271,7 +1271,15 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.words(submit("cell")), "Make a cell of 3");
 			await h.click(submit("cell"));
 			await h.gone(dialog("cell"));
-			for (const name of ["Bob", "Tester", "Tester 2"]) await h.there(`[data-kurowire-member="${name}"]`);
+			await h.there('[data-kurowire-member="Bob"]');
+			// Two testers, each with a name of its own.
+			const testers = (
+				await settled(w, "agents", (all) => all.filter((each) => each.role === "Tester").length === 2)
+			)
+				.filter((each) => each.role === "Tester")
+				.map(({ name }) => name);
+			for (const name of testers) await h.there(`[data-kurowire-member="${name}"]`);
+			assert.ok(new Set(testers).size === 2 && !testers.some((name) => /tester/i.test(name)));
 			const crewed = (await settled(w, "cells", (all) => all.length === 2)).find((each) => each.name === "Crew")!;
 			assert.equal(crewed.spawner, (await w.agent("Ann")).id);
 			// Nothing sticks out of it, and there is no gap: a row a head, and its foot.
@@ -1287,7 +1295,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				JSON.stringify(gaps),
 			);
 			await w.as(async ({ edit }, ctx) => {
-				const ids = (await Promise.all(["Tester", "Tester 2"].map((name) => w.agent(name)))).map(({ id }) => id);
+				const ids = (await Promise.all(testers.map((name) => w.agent(name)))).map(({ id }) => id);
 				await edit.dissolveCell({ id: crewed.id }, ctx);
 				await edit.remove({ ids: [...ids, note.id], archive: true }, ctx);
 			});

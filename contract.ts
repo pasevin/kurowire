@@ -474,6 +474,12 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({ protocol: opt(Id), plan: opt(Protocol), task: opt(Words), call: str({ max: 150 }) }),
 			obj({ agents: arr(obj({ id: SessionId, name: str() })), told: str() }),
 		),
+		/** Names agents anew, each by the name it has, for an agent that may make sessions in the grid's project. */
+		rename: method(
+			obj({
+				names: arr(obj({ agent: Name, name: Name, role: opt(str({ max: 60 })) }), { min: 1, max: 200 }),
+			}),
+		),
 		/** `to`: an agent, or a cell: all who are in it. */
 		message: method(obj({ to: Id, text: Words, call: str({ max: 150 }) })),
 		assign: method(
@@ -508,6 +514,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			gives: [
 				"desk",
 				"begin",
+				"rename",
 				"message",
 				"assign",
 				"report",

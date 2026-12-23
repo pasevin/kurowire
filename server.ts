@@ -37,6 +37,7 @@ import {
 	membersOf,
 	nextTime,
 	reached,
+	recalled,
 	voiceOf,
 	waitsOn,
 	withCell,
@@ -233,7 +234,14 @@ export default defineFacet((host) => {
 									operator,
 									sponsor: operator ? (agent.sponsor ?? actor.sponsor) : null,
 								};
-								return { ...board, agents: board.agents.map((each) => (each.id === id ? next : each)) };
+								// Whoever is told of it by its name, in a brief, is told the new one.
+								const agents = board.agents.map((each) => {
+									const said = each.id === id ? next : each;
+									if (next.name === agent.name || (each.id === id && change.brief !== undefined)) return said;
+									const brief = recalled(said.brief, agent.name, next.name);
+									return brief === said.brief || brief.length > 8_000 ? said : { ...said, brief };
+								});
+								return { ...board, agents };
 							},
 							root,
 						);
@@ -485,20 +493,44 @@ export default defineFacet((host) => {
 						return { id: plan.id };
 					}),
 
+				rename: ({ names }, ctx) =>
+					asServer(ctx, async (root) => {
+						const { board, place } = await boardOf(grid, root);
+						await checkMakes(place, caller, root);
+						const wanted = names.map(({ agent, ...to }) => {
+							const found = board.agents.find((each) => each.name.toLowerCase() === agent.trim().toLowerCase());
+							if (found === undefined)
+								throw invalid(
+									"args",
+									`kurowire: nobody is named ${agent}. There are: ${board.agents.map((each) => each.name).join(", ") || "none"}`,
+								);
+							return { id: found.id, from: found.name, ...to };
+						});
+						for (const { id, from, name, role } of wanted) {
+							await edit(
+								grid,
+								(now) => {
+									checkName(now, name, id);
+									return {
+										...now,
+										agents: now.agents.map((each) => {
+											const brief = recalled(each.brief, from, name);
+											const said = brief.length > 8_000 ? each : { ...each, brief };
+											return each.id === id ? { ...said, name, role: role ?? each.role } : said;
+										}),
+									};
+								},
+								root,
+							);
+							await renamed(id, name, root);
+						}
+						return null;
+					}),
 				begin: ({ protocol, plan, task, call }, ctx) =>
 					asServer(ctx, async (root) => {
 						const session = sessionOfAgent(caller);
 						const { board, place } = await boardOf(grid, root);
-						// It may do here what it may do in the project itself: make sessions there.
-						const things = await root.get(Things, {});
-						const own = await things.answerOf(
-							{ workspace: place, thing: place, callerKey: callerKeyOf(caller) },
-							root,
-						);
-						if (own?.ticks.includes("make") !== true)
-							throw forbidden(
-								"kurowire: starting a grid needs Editor in its project (a person may, on the grid itself)",
-							);
+						await checkMakes(place, caller, root);
 						if (board.agents.length > 0)
 							throw invalid("args", "kurowire: that grid has agents already; its operator takes it from there");
 						const desk: ops.Desk = { grid, place, keep: connections.value, root };
@@ -719,6 +751,14 @@ const notHere = () => forbidden("kurowire: you are not on this grid any more");
 
 async function placeOfPi(root: Root): Promise<WorkspaceId> {
 	return (await root.get(Things, {})).pi({}, root);
+}
+
+/** Refuses an agent on no grid that may not do so in the project itself: make sessions there. */
+async function checkMakes(place: WorkspaceId, caller: Caller, root: Root): Promise<void> {
+	const things = await root.get(Things, {});
+	const own = await things.answerOf({ workspace: place, thing: place, callerKey: callerKeyOf(caller) }, root);
+	if (own?.ticks.includes("make") !== true)
+		throw forbidden("kurowire: that needs Editor in the grid's project (a person may, on the grid itself)");
 }
 
 /** Gives session `session` the name its card has. */

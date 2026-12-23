@@ -87,9 +87,9 @@ export const PROTOCOLS: readonly Protocol[] = [
 		name: "Build and review",
 		description: "An operator who plans, a builder and a reviewer. The place to start.",
 		agents: [
-			part("operator", "Operator", "Operator", 0, 280),
-			part("builder", "Builder", "Builder", 560, 0),
-			part("reviewer", "Reviewer", "Reviewer", 560, 580),
+			part("operator", "Nova", "Operator", 0, 280),
+			part("builder", "Kaito", "Builder", 560, 0),
+			part("reviewer", "Iris", "Reviewer", 560, 580),
 		],
 		cells: [],
 		notes: [],
@@ -101,10 +101,10 @@ export const PROTOCOLS: readonly Protocol[] = [
 		description:
 			"An operator who opens a sector per feature, each with a builder on its own branch, and a reviewer for all.",
 		agents: [
-			part("operator", "Operator", "Operator", 0, 0, {
-				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have Reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
+			part("operator", "Rook", "Operator", 0, 0, {
+				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have the reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
 			}),
-			part("reviewer", "Reviewer", "Reviewer", 560, 0),
+			part("reviewer", "Sable", "Reviewer", 560, 0),
 		],
 		cells: [],
 		notes: [],
@@ -115,13 +115,14 @@ export const PROTOCOLS: readonly Protocol[] = [
 		name: "Research desk",
 		description: "Three researchers who compare notes as a cell, and a writer who turns it into one report.",
 		agents: [
-			part("operator", "Editor", "Operator", 0, 0, {
+			part("operator", "Juno", "Operator", 0, 0, {
+				role: "Editor",
 				brief: "Split the question into three angles that don't overlap and assign one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
 			}),
-			part("one", "Researcher 1", "Researcher", 620, 120, { cell: "desk" }),
-			part("two", "Researcher 2", "Researcher", 620, 120, { cell: "desk" }),
-			part("three", "Researcher 3", "Researcher", 620, 120, { cell: "desk" }),
-			part("writer", "Writer", "Writer", 0, 580),
+			part("one", "Mika", "Researcher", 620, 120, { cell: "desk" }),
+			part("two", "Orin", "Researcher", 620, 120, { cell: "desk" }),
+			part("three", "Wren", "Researcher", 620, 120, { cell: "desk" }),
+			part("writer", "Quill", "Writer", 0, 580),
 		],
 		cells: [
 			{
@@ -140,7 +141,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 		id: "kurowire:bug",
 		name: "Bug hunt",
 		description: "One agent finds the cause, one tries to break the fix, with a shared note of what is known.",
-		agents: [part("debugger", "Debugger", "Debugger", 0, 0), part("tester", "Tester", "Tester", 560, 0)],
+		agents: [part("debugger", "Vex", "Debugger", 0, 0), part("tester", "Dex", "Tester", 560, 0)],
 		cells: [],
 		notes: [
 			{
