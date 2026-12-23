@@ -52,7 +52,7 @@ for (const [name, seconds] of suites) {
 console.log(\`\${passed} passed, 0 failed\`);
 `,
 		// What somebody without a project of code looks things up with, for as long as a scene wants.
-		"look-up": 'sleep "$2"; echo "$1: found"\n',
+		query: 'sleep "$2"; echo "$1: found"\n',
 		"src/shop.js": `export const cart = [];\n\nexport function add(item) {\n\tcart.push(item);\n}\n`,
 		"README.md": "# Nightmarket\n\nA shop that opens after dark.\n",
 	},
@@ -664,8 +664,8 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		});
 	},
 
-	/** Nothing to do with code: a party, asked for in one sentence, planned by four. */
-	async everyday(stage) {
+	/** Research: one question, three lines of evidence, one finding in a note. */
+	async research(stage) {
 		const { film, w, page } = stage;
 		const nova = await put(
 			stage,
@@ -675,43 +675,43 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 					[
 						{
 							to: "Haru",
-							title: "Find a place",
-							details: "30 people, a Saturday in May, a garden if it can be.",
+							title: "Find where it starts",
+							details: "By day, platform and step. Name the first bad day.",
 						},
-						{ to: "Suki", title: "Plan the food", details: "Three vegetarians, one nut allergy." },
-						{ to: "Wren", title: "Keep the budget", details: "2,000 euros in all. Say what to drop first." },
+						{ to: "Suki", title: "Read the tickets", details: "Everything from March that mentions checkout." },
+						{ to: "Wren", title: "Match the releases", details: "What shipped in the two days before the drop." },
 					],
 					true,
 				),
-				"Haru looks for a place, Suki plans the food, Wren watches the money. I'll write it up when they're back.",
+				"Haru has the numbers, Suki the tickets, Wren the release history. I'll write up what they agree on.",
 				script(
-					`await tools.ghost__kurowire__grid__add_note({ name: "Mum turns 60", text: ${JSON.stringify("# Mum turns 60\n\nSaturday 16 May, 30 guests\n\n- The Old Orchard, garden and barn: 600\n- Long table, all vegetarian, no nuts: 840\n- Cake from Rosa's: 120\n- Her old band, two hours: 300\n\nLeft over: 140\n")} });`,
+					`await tools.ghost__kurowire__grid__add_note({ name: "Why conversion fell", text: ${JSON.stringify("# Why conversion fell\n\n- Starts 4 March, on mobile only\n- New address form shipped the day before\n- 38 of 52 tickets name the postcode field\n\nNext: bring the old form back for half of mobile and compare for a week.\n")} });`,
 				),
-				"It's planned: the Old Orchard on 16 May, a long table for 30, her old band, and 140 euros left. The whole plan is in the note.",
+				"It's the new address form: the drop starts the day after it shipped, on mobile only. Evidence and next step are in the note.",
 			],
 			{ role: "Operator", operator: true, x: 0, y: -170, ...CARD },
 		);
 		const helpers = [
 			[
 				"Haru",
-				"Venue scout",
+				"Analyst",
 				0,
-				'bash look-up "gardens for 30, Saturday 16 May" 3',
-				"The Old Orchard is free on 16 May: a garden, a barn if it rains, 600 euros.",
+				'bash query "conversion by day and platform" 3',
+				"Mobile falls from 3.1 to 2.2 percent on 4 March. Desktop does not move.",
 			],
 			[
 				"Suki",
-				"Cook",
+				"Researcher",
 				1,
-				'bash look-up "vegetarian, no nuts, for 30" 4.4',
-				"One long table, all vegetarian, no nuts: 840 euros. Rosa's makes the cake.",
+				'bash query "tickets: checkout, March" 4.4',
+				"38 of 52 tickets say the same: the postcode field rejects a valid code.",
 			],
 			[
 				"Wren",
-				"Budget",
+				"Engineer",
 				2,
-				'bash look-up "what is left of 2,000" 5.6',
-				"That leaves 440. Her old band plays for 300. Drop the cake last.",
+				'bash query "releases, 1 to 5 March" 5.6',
+				"One release fits: the new address form, on 3 March. Nothing else touched checkout.",
 			],
 		] as const;
 		for (const [name, role, at, command, words] of helpers) {
@@ -722,10 +722,10 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		}
 		await look(stage, -120, -205, 0.82);
 		await awake(stage);
-		await film.record("everyday", async () => {
+		await film.record("research", async () => {
 			await later(300);
 			await film.click(composer("Nova"), 700);
-			await film.type("Plan mum's 60th. 30 people, a Saturday in May, 2,000 euros.", 20);
+			await film.type("Conversion dropped in March. Find out why.", 20);
 			await later(250);
 			await page.browser.enter();
 			await film.move({ x: 420, y: 700 }, 900);
@@ -734,7 +734,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await see(stage, `${many("[data-kurowire-flow]")} === 3`);
 			await later(900);
 			await film.skipping(() => running(stage, "Haru", "Suki", "Wren"));
-			// The plan stands where one sees it, under who wrote it.
+			// The finding stands where one sees it, under who wrote it.
 			const plan = async () => {
 				for (let tries = 0; tries < 600; tries++) {
 					const [note] = await w.as(async ({ read }) => read.pins.value);
@@ -746,9 +746,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				}
 			};
 			void plan();
-			await says(nova, /whole plan is in the note/, w);
+			await says(nova, /are in the note/, w);
 			await later(900);
-			await film.still("still-everyday");
+			await film.still("still-research");
 			await later(3_000);
 		});
 	},

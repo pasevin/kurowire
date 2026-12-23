@@ -12,7 +12,7 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | `../assets/promo.mp4` | The film: 68 seconds, 1920 by 1080, with sound. The larger master is `../promo/out/promo.mp4` |
 | `social-card.png` | Link previews, 1200 by 630 |
 | `gif/` | Films for posts and READMEs, 800 to 960 wide |
-| `../assets/*.mp4` | The short films, 1920 wide |
+| `films/` | The short films, 1920 wide (made by `../build.sh`) |
 | `screenshots/` | Screenshots, 2560 by 1440 |
 
 Colours: seal red `#ff3a1d`, ink `#0a0a0c`, void `#05070b`, arc `#35dcff`. Type: Dela Gothic One for headlines, Saira for
@@ -22,12 +22,12 @@ the rest (both SIL Open Font License, in `../fonts`).
 
 **One line:** Run a crew of agents on one grid.
 
-**In a paragraph:** Kurowire is a plugin for Pi Roam that puts a crew of AI agents on one live grid. Say what you want
-once. One agent splits the work, the others do it side by side, each in a git worktree of its own where code is involved,
-and one answer comes back. You see all of it, and nothing lands until you say so.
+**In a paragraph:** Kurowire is a plugin for Pi Roam that puts multi-agent orchestration on one live grid. An operator
+breaks a goal into tasks and delegates them, agents work in parallel, each in a git worktree of its own where code is
+involved, and you decide what gets merged. It is made for work that outgrows a single context window.
 
-**Short, for a post:** I tell one agent what I want. It splits the work between a crew and brings me back one answer. I
-watch it happen on one grid. It's a plugin for Pi Roam.
+**Short, for a post:** Multi-agent orchestration you can see: an operator delegates, agents work in parallel in their own
+worktrees, and I review and merge. A plugin for Pi Roam.
 
 ## Pi's logo
 

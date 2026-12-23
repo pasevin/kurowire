@@ -1,5 +1,4 @@
-// The page's few moving parts: the wire, the grid to try, films that play while they are seen, and the two looks.
-import { tryGrid } from "./try.ts";
+// The page's few moving parts: the wire, films that play while they are seen, and the promo.
 import { wire } from "./wire.ts";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,12 +28,6 @@ for (const film of document.querySelectorAll<HTMLElement>("[data-film]")) {
 	show();
 }
 
-const looks = document.querySelector<HTMLElement>("[data-looks]");
-const slide = looks?.querySelector<HTMLInputElement>("input");
-slide?.addEventListener("input", () => looks!.style.setProperty("--at", `${slide.value}%`));
-
-const grid = document.querySelector<HTMLElement>("[data-try]");
-if (grid !== null) tryGrid(grid);
 wire();
 
 const cinema = document.querySelector<HTMLDialogElement>("[data-cinema]");

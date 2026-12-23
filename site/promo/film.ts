@@ -492,13 +492,13 @@ for (const [n, copy] of COPIES.entries()) {
 // ---- 4. A note, and what else one might ask
 
 const PLAN = [
-	"The Old Orchard, garden and barn",
-	"One long table for thirty",
-	"Rosa’s lemon cake",
-	"Her old band, two hours",
+	"Starts 4 March, mobile only",
+	"Day before: new address form",
+	"38 tickets name the postcode",
+	"Next: test the old form",
 ];
 const note = put(
-	`<h3>Mum turns 60</h3>${PLAN.map(() => "<p><span></span></p>").join("")}`,
+	`<h3>Why conversion fell</h3>${PLAN.map(() => "<p><span></span></p>").join("")}`,
 	6_480,
 	-110,
 	620,
@@ -534,10 +534,10 @@ each((t) => {
 	}
 });
 const ASKS = [
-	{ text: "Plan mum’s 60th.", x: 6_170, y: -225, at: 34, z: 120 },
-	{ text: "Compare these three flats.", x: 6_830, y: -240, at: 35, z: 50 },
-	{ text: "Find the bug from last night.", x: 6_850, y: 290, at: 36, z: 40 },
-	{ text: "Write us a bedtime story.", x: 6_065, y: 150, at: 37, z: 60 },
+	{ text: "Why did p95 double?", x: 6_170, y: -225, at: 34, z: 120 },
+	{ text: "Migrate us to Postgres 17.", x: 6_830, y: -240, at: 35, z: 50 },
+	{ text: "Port the SDK to Rust.", x: 6_850, y: 290, at: 36, z: 40 },
+	{ text: "Audit our deps.", x: 6_150, y: 150, at: 37, z: 60 },
 ] as const;
 for (const ask of ASKS) {
 	const element = put(ask.text, ask.x, ask.y, 10, 60, "ask");
@@ -791,13 +791,13 @@ const WORDS: readonly Title[] = [
 	{ html: "Small teams.", a: 18.6, b: 20.6 },
 	{ html: "One answer.", a: 21.9, b: 23.9 },
 	{
-		html: "Everyone gets a copy.",
+		html: "A worktree per feature.",
 		a: 25.5,
 		b: 29.3,
-		small: "Nobody breaks yours. <code>git worktree</code>, done for you.",
+		small: "A branch and a folder each. Your checkout stays as it is.",
 	},
 	{ html: "Nothing lands<br>until you say so.", a: 29.8, b: 33.2 },
-	{ html: "Not just for code.", a: 34.4, b: 39.6 },
+	{ html: "Built for long runs.", a: 34.4, b: 39.6 },
 	{ html: "Five agents.", a: 41, b: 42.4 },
 	{ html: "Fifty.", a: 42.5, b: 43.9 },
 	{ html: "As many as it takes.", a: 44, b: 46.4 },
