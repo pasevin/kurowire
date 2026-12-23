@@ -8,7 +8,16 @@ import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { DescriptionIcon, HostedView, LinkIcon, MoreHorizIcon, useKindIcon } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { SessionComposer, Transcript, TranscriptDock, useMarkRead } from "@earendil-works/pi-roam/v1/web/transcript";
-import { memo, type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+	type MouseEvent,
+	memo,
+	type PointerEvent,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { type Kind, useCollapsed } from "./collapsed.ts";
 import type { Agent, Pin } from "./contract.ts";
 import type { Box, Side } from "./geometry.ts";
@@ -265,6 +274,20 @@ export const Conversation = memo(function Conversation({ id }: { readonly id: Se
 	return <Talk id={id} main={main.main} onShown={shown} />;
 });
 
+/** A press anywhere in the box one writes in puts the caret there, at the end of what it holds; its buttons keep theirs. */
+function writeAt(event: MouseEvent): void {
+	const target = event.target as Element;
+	const box = target.closest("[data-composer-field]");
+	if (event.button !== 0 || box === null || target.closest("button, a, input, [contenteditable]") !== null) return;
+	const field = box.querySelector<HTMLElement>("[contenteditable]");
+	if (field === null) return;
+	// It would take the focus from the field again.
+	event.preventDefault();
+	field.focus({ preventScroll: true });
+	getSelection()?.selectAllChildren(field);
+	getSelection()?.collapseToEnd();
+}
+
 const Talk = memo(function Talk({
 	id,
 	main,
@@ -275,12 +298,13 @@ const Talk = memo(function Talk({
 	readonly onShown: Parameters<typeof Transcript>[0]["onShown"];
 }) {
 	return (
-		<>
+		// biome-ignore lint/a11y/noStaticElementInteractions: the field in it is what takes the keys.
+		<div className={styles.talk} onMouseDown={writeAt}>
 			<Transcript conversation={main} session={id} {...(onShown === undefined ? {} : { onShown })} />
 			<TranscriptDock>
 				<SessionComposer conversation={main} session={id} />
 			</TranscriptDock>
-		</>
+		</div>
 	);
 });
 

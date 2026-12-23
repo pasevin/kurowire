@@ -484,6 +484,8 @@
 	--paper: color-mix(in srgb, var(--operator) var(--operator-tint), var(--semantic-color-background-surface));
 	--line: color-mix(in srgb, var(--operator) 30%, var(--semantic-color-border-secondary));
 	--field: color-mix(in srgb, var(--operator) 13%, var(--semantic-color-background-fill-secondary));
+	--field-hover: color-mix(in srgb, var(--operator) 17%, var(--semantic-color-background-fill-secondary-hover));
+	--field-active: color-mix(in srgb, var(--operator) 20%, var(--semantic-color-background-fill-secondary-active));
 }
 .card[data-tone="working"] {
 	border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -605,6 +607,9 @@
 	overflow: hidden;
 	border-radius: 0 0 14px 14px;
 }
+.talk {
+	display: contents;
+}
 /* What nobody can read from here costs nothing, and hears nothing of the zoom. */
 .body,
 .largeCard {
@@ -616,6 +621,8 @@
 }
 .card[data-operator] .body {
 	--semantic-color-background-fill-secondary: var(--field);
+	--semantic-color-background-fill-secondary-hover: var(--field-hover);
+	--semantic-color-background-fill-secondary-active: var(--field-active);
 }
 .card[data-far] .body,
 .body:not([data-shows="shown"]) {
@@ -829,7 +836,12 @@
 
 /* What a conversation runs on and what it came to: in the composer's own last row, between its buttons, and only while
    the card is pointed at or written in. An open picker, or a refusal, stays. */
+/* All of the box is to write in (`writeAt` in `cards.tsx`): a press between its buttons goes through to it. */
+.body [data-composer-field] {
+	cursor: text;
+}
 .body [data-composer-footer] {
+	pointer-events: none;
 	z-index: 1;
 	flex-wrap: nowrap;
 	block-size: 32px;
@@ -859,6 +871,9 @@
 }
 .body [data-composer-footer] :is([aria-expanded="true"], [data-error-line]) {
 	visibility: visible;
+}
+.body [data-composer-footer] :is(button, a, [data-error-line]) {
+	pointer-events: auto;
 }
 
 /* What a press on the fold button would put away, while that is pointed at. */
@@ -1668,6 +1683,91 @@ g:not([data-own]) > .wire {
 }
 .hues > button[aria-pressed="true"] {
 	border-color: color-mix(in srgb, var(--hue) 45%, transparent);
+}
+.startWith {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.startWith > legend {
+	margin-block-end: 8px;
+	padding: 0;
+	font: var(--semantic-typography-ui-label);
+}
+.crewChoice {
+	position: relative;
+	display: grid;
+	grid-template-columns: 62px minmax(0, 1fr);
+	align-items: center;
+	gap: 11px;
+	padding: 9px 11px 9px 9px;
+	border: 1px solid var(--line);
+	border-radius: 11px;
+	cursor: pointer;
+}
+.crewChoice:hover {
+	border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+.crewChoice[data-picked] {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+.crewChoice:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.crewChoice > input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.crewChoice > .sketch {
+	block-size: 46px;
+	margin: 0;
+}
+.crewChoice > .sketch text {
+	display: none;
+}
+.crewChoice strong {
+	display: block;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 650;
+}
+.crewChoice small {
+	display: block;
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.nobodyYet {
+	display: grid;
+	inline-size: 40px;
+	block-size: 40px;
+	justify-self: center;
+	border: 1.5px dashed color-mix(in srgb, var(--quiet) 60%, transparent);
+	border-radius: 9px;
+	color: var(--quiet);
+	font-size: 20px;
+	place-items: center;
+}
+.details > summary {
+	color: var(--quiet);
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+}
+.details > summary code {
+	color: var(--semantic-color-text-primary);
+}
+.details[open] > summary {
+	margin-block-end: 12px;
+}
+@media (width < 40rem) {
+	.startWith {
+		grid-template-columns: 1fr;
+	}
 }
 .explained {
 	display: flex;

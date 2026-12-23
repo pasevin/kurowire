@@ -200,6 +200,33 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await move(await bare());
 			await h.see(`${shown} === "visible"`);
 		});
+		it("takes the caret wherever in its box one presses, and keeps its tint", async () => {
+			const box = await h.js<{ x: number; y: number; w: number; h: number }>(
+				`(() => { const b = document.querySelector(${JSON.stringify(`${card("Ann")} [data-composer-field]`)}).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`,
+			);
+			const writes = `document.querySelector(${JSON.stringify(composer("Ann"))}) === document.activeElement`;
+			for (const [x, y] of [
+				[0.4, 0.2],
+				[0.4, 0.6],
+				[0.45, 0.85],
+				[0.05, 0.96],
+			] as const) {
+				await h.gridKey("Escape");
+				await h.see(`!(${writes})`);
+				await h.point({ x: box.x + box.w * x, y: box.y + box.h * y });
+				await h.see(writes);
+			}
+			// Ann leads: her box is in her card's colour, pointed at and written in too, not the grey of Bob's.
+			const colour = (name: string) =>
+				h.js<string>(
+					`getComputedStyle(document.querySelector(${JSON.stringify(card(name))} + " [data-composer-field]")).backgroundColor`,
+				);
+			await h.nap(300);
+			const ann = await colour("Ann");
+			await h.click(composer("Bob"));
+			await h.nap(300);
+			assert.notEqual(ann, await colour("Bob"));
+		});
 		it("keeps every key inside its menu", async () => {
 			for (const open of [() => h.menuOn(head("Ann")), () => h.click("[data-kurowire-more]")]) {
 				await calm();
@@ -666,9 +693,11 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		});
 		it("opens one with a protocol on it", async () => {
 			const sector = await open("Hunt", async () => {
-				await h.js(
-					`(() => { const list = document.querySelector(${JSON.stringify(`${dialog("sector")} select`)}); list.value = "kurowire:bug"; list.dispatchEvent(new Event("change", { bubbles: true })); })()`,
-				);
+				// Each crew is there to be seen, the one that opens sectors itself left out.
+				assert.equal(await h.count("[data-kurowire-start-with]"), 4);
+				await h.click('[data-kurowire-start-with="Bug hunt"]');
+				await h.there('[data-kurowire-start-with="Bug hunt"][data-picked]');
+				await h.shot("sector-crews");
 			});
 			await settled(w, "agents", (agents) => agents.filter((each) => each.sector === sector.id).length === 2);
 			await h.there(card("Vex"));

@@ -1032,24 +1032,33 @@ function SectorDialog({
 				{kind === "worktree" ? (
 					<>
 						<WorktreeWords />
-						<div className={styles.pair}>
-							<Field.Root>
-								<Field.Label>Branch</Field.Label>
-								<Input
-									onValueChange={setBranch}
-									placeholder={name.trim() === "" ? "from the name" : branchName(name)}
-									value={branch ?? ""}
-								/>
-							</Field.Root>
-							<Field.Root>
-								<Field.Label>Starts from</Field.Label>
-								<Input
-									onValueChange={setBase}
-									placeholder={core?.branch ? `${core.branch}, as it is` : "the project's commit"}
-									value={base}
-								/>
-							</Field.Root>
-						</div>
+						<details className={styles.details} data-kurowire-branch="">
+							<summary>
+								Branch{" "}
+								<code>
+									{(branch ?? "").trim() || (name.trim() === "" ? "named after it" : branchName(name))}
+								</code>
+								, from <code>{base.trim() || core?.branch || "the project's commit"}</code>
+							</summary>
+							<div className={styles.pair}>
+								<Field.Root>
+									<Field.Label>Branch</Field.Label>
+									<Input
+										onValueChange={setBranch}
+										placeholder={name.trim() === "" ? "from the name" : branchName(name)}
+										value={branch ?? ""}
+									/>
+								</Field.Root>
+								<Field.Root>
+									<Field.Label>Starts from</Field.Label>
+									<Input
+										onValueChange={setBase}
+										placeholder={core?.branch ? `${core.branch}, as it is` : "the project's commit"}
+										value={base}
+									/>
+								</Field.Root>
+							</div>
+						</details>
 						{(core?.dirty ?? 0) > 0 ? (
 							<Toggle
 								checked={carry}
@@ -1074,17 +1083,7 @@ function SectorDialog({
 						research, writing and planning, or a project without git.
 					</p>
 				)}
-				<label className={styles.inline}>
-					Start with
-					<select className={styles.select} onChange={(event) => setPlan(event.target.value)} value={plan}>
-						<option value="">an empty grid</option>
-						{protocols.map((each) => (
-							<option key={each.id} value={each.id}>
-								{each.name}
-							</option>
-						))}
-					</select>
-				</label>
+				<StartWith onPick={setPlan} picked={plan} protocols={protocols} />
 				<Actions error={error} onClose={onClose}>
 					<Button
 						data-kurowire-submit=""
@@ -1098,6 +1097,44 @@ function SectorDialog({
 				</Actions>
 			</form>
 		</Frame>
+	);
+}
+
+/** Who works in a new sector from the start: each crew drawn, with what it is good for; nobody, to begin with. */
+function StartWith({
+	protocols,
+	picked,
+	onPick,
+}: {
+	readonly protocols: readonly Protocol[];
+	readonly picked: string;
+	readonly onPick: (id: string) => void;
+}) {
+	// The one that opens sectors itself belongs in Core.
+	const crews = protocols.filter(({ id }) => id !== "kurowire:parallel");
+	const choice = (id: string, name: string, words: string, plan?: Protocol) => (
+		<label
+			className={styles.crewChoice}
+			data-kurowire-start-with={name}
+			data-picked={picked === id ? "" : undefined}
+			key={id}
+		>
+			<input checked={picked === id} name="start-with" onChange={() => onPick(id)} type="radio" value={id} />
+			{plan === undefined ? <span className={styles.nobodyYet}>+</span> : <Sketch plan={plan} />}
+			<span>
+				<strong>{name}</strong>
+				<small>{words}</small>
+			</span>
+		</label>
+	);
+	return (
+		<fieldset className={styles.startWith}>
+			<legend>Who works here?</legend>
+			{choice("", "Nobody yet", "Open it empty and add agents yourself.")}
+			{crews.map((plan) =>
+				choice(plan.id, plan.name, plan.description || `${plan.agents.length} agents, saved by you`, plan),
+			)}
+		</fieldset>
 	);
 }
 

@@ -85,7 +85,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 	{
 		id: "kurowire:build-review",
 		name: "Build and review",
-		description: "An operator who plans, a builder and a reviewer. The place to start.",
+		description: "One plans, one builds, one checks the result. For a feature or a fix.",
 		agents: [
 			part("operator", "Nova", "Operator", 0, 280),
 			part("builder", "Kaito", "Builder", 560, 0),
@@ -98,8 +98,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 	{
 		id: "kurowire:parallel",
 		name: "Parallel sectors",
-		description:
-			"An operator who opens a sector per feature, each with a builder on its own branch, and a reviewer for all.",
+		description: "One lead splits the work, and each feature is built on its own branch at the same time.",
 		agents: [
 			part("operator", "Rook", "Operator", 0, 0, {
 				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have the reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
@@ -113,7 +112,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 	{
 		id: "kurowire:research",
 		name: "Research desk",
-		description: "Three researchers who compare notes as a cell, and a writer who turns it into one report.",
+		description: "Three dig into a question together, one writes it up. For a report or a decision.",
 		agents: [
 			part("operator", "Juno", "Operator", 0, 0, {
 				role: "Editor",
@@ -140,7 +139,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 	{
 		id: "kurowire:bug",
 		name: "Bug hunt",
-		description: "One agent finds the cause, one tries to break the fix, with a shared note of what is known.",
+		description: "One finds the cause, one tries to break the fix. They share a note of what is known.",
 		agents: [part("debugger", "Vex", "Debugger", 0, 0), part("tester", "Dex", "Tester", 560, 0)],
 		cells: [],
 		notes: [

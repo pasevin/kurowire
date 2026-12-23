@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1]
+
+- A press anywhere in a card's message box puts the caret there. Since its last row holds the model and the cost, more than
+  half of the box took no press.
+- The box keeps its card's tint while it is pointed at and written in.
+- A new sector asks who works there with each crew drawn and in plain words, instead of a list of names. Its branch is one
+  line, opened to be changed.
+
 ## [0.9.0]
 
 - Agents have names of their own from the start (Nova, Kaito, Iris…), not their role's, which stands beside it. So have
