@@ -10,6 +10,7 @@
 	--line: var(--semantic-color-border-secondary);
 	--paper: var(--semantic-color-background-surface);
 	--ground: var(--semantic-color-background-canvas);
+	--operator: #e8323c;
 	--note: var(--semantic-color-text-message-sender-6);
 	--note-paper: color-mix(in srgb, var(--note) 5%, var(--paper));
 	--lift: 0 1px 2px rgb(0 0 0 / 8%), 0 6px 20px rgb(0 0 0 / 9%);
@@ -101,7 +102,7 @@
 }
 .dot[data-tone="working"] {
 	--tone: var(--accent);
-	animation: breathe 1.6s ease-in-out infinite;
+	animation: breathe 1.6s steps(10) infinite;
 }
 .dot[data-tone="waiting"] {
 	border: 2px solid var(--accent);
@@ -463,6 +464,13 @@
 	box-shadow: 0 0 0 calc(2px * var(--kurowire-unzoom, 1)) var(--good);
 }
 
+/* An operator's card is on red paper, whatever it does: all that is drawn on it takes that paper. How it does stays its
+   edge's and its pill's to say, so those come after. */
+.card[data-operator] {
+	--paper: color-mix(in srgb, var(--operator) 12%, var(--semantic-color-background-surface));
+	--line: color-mix(in srgb, var(--operator) 38%, var(--semantic-color-border-secondary));
+}
+
 .card[data-tone="working"] {
 	border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
@@ -514,8 +522,8 @@
 
 /* A note is paper of its own tint, and reads as the cards do: in the hand of the page, not a book's. */
 .card[data-kind="pin"] {
+	--paper: var(--note-paper);
 	border-color: color-mix(in srgb, var(--note) 26%, var(--line));
-	background: var(--note-paper);
 }
 .card[data-kind="pin"] .head {
 	border-block-end-color: color-mix(in srgb, var(--note) 20%, var(--line));
@@ -587,6 +595,10 @@
 .body,
 .largeCard {
 	--kurowire-unzoom: 1;
+}
+/* What a conversation or a note lays over its own page (the fade at its top, a bar) is of its card's paper. */
+.body {
+	--semantic-color-background-canvas: var(--paper);
 }
 .card[data-far] .body,
 .body:not([data-shows="shown"]) {
@@ -836,6 +848,8 @@
 /* ---- Links ---- */
 
 .links {
+	/* From afar a line keeps most of its width on the screen, so what goes over it is seen from there. */
+	--thick: clamp(1, var(--kurowire-unzoom, 1) * 0.85, 3.4);
 	position: absolute;
 	inline-size: 1px;
 	block-size: 1px;
@@ -847,10 +861,8 @@
 	stroke: color-mix(in srgb, var(--quiet) 62%, transparent);
 	stroke-linecap: round;
 	stroke-linejoin: round;
-	stroke-width: 2;
-	transition:
-		stroke 160ms,
-		stroke-width 160ms;
+	stroke-width: calc(2px * var(--thick));
+	transition: stroke 160ms;
 }
 /* No link of anyone's: drawn only while something goes that way. */
 g:not([data-own]) > .wire {
@@ -869,30 +881,31 @@ g:not([data-own]) > .wire {
 .links g:hover > .wire,
 [data-picked] > .wire {
 	stroke: var(--accent);
-	stroke-width: 3;
+	stroke-width: calc(3px * var(--thick));
 }
 [data-flowing] > .wire {
 	stroke: color-mix(in srgb, var(--accent) 45%, transparent);
-	stroke-width: 3;
+	stroke-width: calc(3px * var(--thick));
 }
 .links [data-hint] > .wire {
 	stroke: var(--accent);
-	stroke-width: 3;
+	stroke-width: calc(3px * var(--thick));
 }
 .flow {
 	fill: none;
 	stroke: var(--accent);
-	stroke-dasharray: 10 14;
+	stroke-dasharray: calc(10px * var(--thick)) calc(14px * var(--thick));
 	stroke-linecap: round;
-	stroke-width: 3;
-	animation: flow 900ms linear infinite;
+	stroke-width: calc(3px * var(--thick));
+	/* Twenty steps a second look as smooth as a screen's sixty or more here, and each one drawn costs the same. */
+	animation: flow 900ms steps(18) infinite;
 }
 .flow[data-back] {
 	animation-direction: reverse;
 }
 @keyframes flow {
 	to {
-		stroke-dashoffset: -24;
+		stroke-dashoffset: calc(-24px * var(--thick));
 	}
 }
 .hit {
@@ -920,7 +933,7 @@ g:not([data-own]) > .wire {
 	stroke-dasharray: 0.14 2;
 	stroke-dashoffset: 0.14;
 	stroke-linecap: round;
-	stroke-width: 6;
+	stroke-width: calc(6px * var(--thick));
 	animation: pulse 1.1s var(--ease) both;
 }
 .pulse[data-back] {
@@ -1351,7 +1364,8 @@ g:not([data-own]) > .wire {
 	stroke-width: 7;
 }
 .sketch rect[data-operator] {
-	stroke: var(--accent);
+	fill: color-mix(in srgb, var(--operator) 14%, var(--ground));
+	stroke: color-mix(in srgb, var(--operator) 70%, transparent);
 }
 .sketch rect[data-note] {
 	stroke-dasharray: 26 18;
@@ -1500,6 +1514,7 @@ g:not([data-own]) > .wire {
 
 .dialog,
 .wide {
+	--operator: #e8323c;
 	--accent: var(--semantic-color-text-information);
 	--quiet: var(--semantic-color-text-secondary);
 	--line: var(--semantic-color-border-secondary);
@@ -1795,13 +1810,30 @@ g:not([data-own]) > .wire {
 
 /* ---- The neon theme (its colours are in `neon.module.css`) ---- */
 
-/* Light around an uplink: a wider, fainter line under it, cheaper to draw than a blur. */
+/* Light around an uplink: a wider, fainter line under it, cheaper to draw than a blur. It pulses while work goes over the
+   uplink; in neon every other one has a faint one too. */
 .glow {
 	display: none;
 	fill: none;
 	stroke: color-mix(in srgb, var(--accent) 7%, transparent);
+	stroke-linecap: round;
 	stroke-linejoin: round;
-	stroke-width: 9;
+	stroke-width: calc(9px * var(--thick));
+}
+[data-flowing] > .glow {
+	display: inline;
+	stroke: color-mix(in srgb, var(--accent) 30%, transparent);
+	stroke-width: calc(12px * var(--thick));
+	animation: glow 1.8s steps(9) infinite;
+}
+@keyframes glow {
+	0%,
+	100% {
+		opacity: 0.25;
+	}
+	50% {
+		opacity: 1;
+	}
 }
 
 :root[data-kurowire-neon] {
@@ -1889,6 +1921,9 @@ g:not([data-own]) > .wire {
 	}
 	.card[data-tone="working"] {
 		--edge: var(--accent);
+	}
+	/* From afar its edge says it, in the width it has on the screen. */
+	.card[data-tone="working"]:not([data-far]) {
 		box-shadow:
 			var(--lift),
 			0 0 26px color-mix(in srgb, var(--accent) 17%, transparent);
@@ -1899,6 +1934,8 @@ g:not([data-own]) > .wire {
 	}
 	.card[data-tone="needs"] {
 		--edge: var(--warn);
+	}
+	.card[data-tone="needs"]:not([data-far]) {
 		box-shadow:
 			var(--lift),
 			0 0 26px color-mix(in srgb, var(--warn) 20%, transparent);
@@ -1925,8 +1962,8 @@ g:not([data-own]) > .wire {
 		stroke: color-mix(in srgb, var(--accent) 50%, transparent);
 	}
 	[data-flowing] > .glow {
-		stroke: color-mix(in srgb, var(--accent) 17%, transparent);
-		stroke-width: 13;
+		stroke: color-mix(in srgb, var(--accent) 34%, transparent);
+		stroke-width: calc(14px * var(--thick));
 	}
 	.flowLabel,
 	.pulseWords {

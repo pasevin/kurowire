@@ -124,6 +124,11 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await w.scripted(await id("Reviewer"), [call("bash", { command: "sleep 3" }), "No findings."]);
 		await tell("Operator", "Build a slugify function");
 		await see(`${count("[data-kurowire-flow]")} === 2`);
+		// Every line with work on it moves and glows, all on one beat.
+		await see(`(() => {
+			const all = [...document.querySelectorAll("svg g[data-flowing]")].flatMap((each) => each.getAnimations({ subtree: true }));
+			return all.length === 4 && all.every((each) => each.playState === "running" && each.startTime === 0);
+		})()`);
 		await new Promise((next) => setTimeout(next, 700));
 		await shot("03-working");
 		assert.match(await text(`${card("Builder")} header`), /Waiting on Reviewer/);

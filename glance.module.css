@@ -332,7 +332,6 @@
 	flex-direction: column;
 	box-sizing: border-box;
 	block-size: 100%;
-	background: var(--note-paper);
 }
 /* Never smaller on the screen than can be read, as long as the card holds it. */
 .farIn {

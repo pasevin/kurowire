@@ -219,8 +219,14 @@ const Line = memo(function Line(props: {
 }) {
 	const { wire, path, own, flowing, back, picked, hinted, label, from, onPick } = props;
 	const [x, y] = from.split(" ");
+	const line = useRef<SVGGElement>(null);
+	// Every line steps on the same beat: the page is drawn anew for all of them at once, not for each in its own time.
+	useEffect(() => {
+		if (flowing) for (const each of line.current?.getAnimations({ subtree: true }) ?? []) each.startTime = 0;
+	}, [flowing]);
 	return (
 		<g
+			ref={line}
 			data-flowing={flowing ? "" : undefined}
 			data-hint={hinted ? "" : undefined}
 			data-own={own ? "" : undefined}

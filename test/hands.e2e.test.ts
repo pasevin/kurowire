@@ -1219,6 +1219,52 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				await edit.remove({ ids: [...ids, note.id], archive: true }, ctx);
 			});
 		});
+		it("shows itself from afar with nothing of its rows through it, and no card changes its colour", async () => {
+			await w.add("Row one", ["Done."], { cell: (await settled(w, "cells", () => true))[0]!.id });
+			await w.as(({ edit }, ctx) => edit.addNote({ name: "Tinted", text: "x" }, ctx));
+			await h.there(card("Tinted"));
+			await calm();
+			await h.gridKey("0");
+			await h.nap(500);
+			/** The paper each kind of card is on: what it shows from afar where it does, else its own. */
+			const papers = () =>
+				h.js<Record<string, string>>(`Object.fromEntries(["Ann", "Bob", "Tinted"].map((name) => {
+					const card = document.querySelector('[data-kurowire-name="' + name + '"]');
+					const far = card.querySelector('[class*="glance_far"]');
+					return [name, getComputedStyle(far ?? card).backgroundColor];
+				}))`);
+			const near = await papers();
+			assert.equal(new Set(Object.values(near)).size, 3, "an operator, an agent and a note each have their own");
+			await h.gridKey("!", { shift: true });
+			for (let n = 0; n < 4; n++)
+				await h.page.browser.call("Input.dispatchMouseEvent", {
+					type: "mouseWheel",
+					x: 1_000,
+					y: 450,
+					deltaX: 0,
+					deltaY: 40,
+					modifiers: 2,
+				});
+			await h.there(`${cells}[data-far]`);
+			await h.there(`${card("Ann")}[data-far]`);
+			assert.deepEqual(await papers(), near);
+			await h.shot("cell-far");
+			const through = await h.js<string[]>(`(() => {
+				const cell = document.querySelector("${cells}");
+				const box = cell.getBoundingClientRect();
+				const far = cell.querySelector('[class*="cells_far"]').getBoundingClientRect();
+				const out = [...cell.querySelectorAll('[class*="cells_far"] [class*="cells_faces"] > *')].filter((each) => each.checkVisibility() && each.getBoundingClientRect().bottom > far.bottom).map(() => "a face sticks out");
+				const drawn = [...cell.querySelectorAll("[data-kurowire-member]")].filter((each) => each.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })).map((each) => each.textContent);
+				return box.width > 0 ? [...out, ...drawn] : ["no cell"];
+			})()`);
+			assert.deepEqual(through, []);
+			await w.as(async ({ edit, read }, ctx) => {
+				void read;
+				const [one, note] = [(await w.agent("Row one")).id, (await settled(w, "pins", () => true))[0]!.id];
+				await edit.remove({ ids: [one, note], archive: true }, ctx);
+			});
+			await h.gone(card("Tinted"));
+		});
 		it("goes when it is dissolved, and comes back by undo", async () => {
 			await calm();
 			await h.menuOn(cells);

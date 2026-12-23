@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1]
+
+- An operator's card is on red paper, so it stands out among those it leads.
+- An uplink with work on it pulses with light in every theme, not only in neon, and stays wide enough to be seen from
+  afar. All of them move on one beat, at a quarter of what they cost to draw before.
+- Zoomed out, a cell shows its name, how it does and its agents; no more of its rows come through.
+- Zoomed out, agents keep their colour: they took the notes' tint. In neon a running card has its bright edge there too.
+
 ## [0.7.0]
 
 - A cell is a card of its own now, not a frame around cards: agents who work as one, a row for each with whose model it is,

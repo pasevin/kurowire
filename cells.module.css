@@ -471,49 +471,121 @@
 
 /* ---- From far away ---- */
 
+/* As an agent's card from there (`glance.module.css`): who, how it does, and whom it holds, in letters that can be read. */
 .far {
+	--under: color-mix(in srgb, var(--hue) 9%, var(--paper));
 	position: absolute;
 	inset: 0;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 0.5em;
+	container-type: size;
 	overflow: hidden;
-	padding: 0 24px;
 	border-radius: inherit;
-	background: color-mix(in srgb, var(--hue) 9%, var(--paper));
+	background: var(--under);
 	cursor: grab;
-	font-size: clamp(22px, calc(10px * var(--kurowire-unzoom, 1)), 34px);
 	touch-action: none;
 	user-select: none;
 }
-.farHead {
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-	min-inline-size: 0;
+.far:active {
+	cursor: grabbing;
 }
-.farHead > strong {
-	overflow: hidden;
-	font-size: 1.16em;
-	font-weight: 700;
+/* What it covers isn't drawn: a row's tile stands above its line, and would stand above this. */
+.cell[data-far] > .body {
+	content-visibility: hidden;
+	visibility: hidden;
+}
+.farIn {
+	display: grid;
+	grid-template-areas:
+		"tile who"
+		"pill pill"
+		"faces faces";
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: auto auto 1fr;
+	align-items: center;
+	box-sizing: border-box;
+	block-size: 100%;
+	gap: 0.6em 0.66em;
+	padding: 0.8em 0.9em;
+	font-size: clamp(24px, calc(9.5px * var(--kurowire-unzoom, 1)), 32px);
+}
+.farIn > .mark {
+	grid-area: tile;
+}
+.farWho {
+	display: flex;
+	grid-area: who;
+	flex-direction: column;
+	min-inline-size: 0;
 	line-height: 1.2;
+}
+.farWho > * {
+	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.farWho > strong {
+	font-size: 1.14em;
+	font-weight: 700;
+}
+.farWho > span {
+	color: var(--quiet);
+	font-size: 0.86em;
+}
 .faces {
+	position: relative;
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0.3em;
-	max-block-size: 1.7em;
-	overflow: hidden;
+	grid-area: faces;
+	align-items: center;
+	align-self: end;
+	justify-self: start;
+	gap: 0.42em;
+	color: var(--quiet);
+}
+/* They hang on one line here too. */
+.faces::before {
+	position: absolute;
+	inset-block-start: calc(50% - 0.05em);
+	inset-inline: 0.5em;
+	block-size: 0.1em;
+	background: color-mix(in srgb, var(--hue) 45%, transparent);
+	content: "";
+}
+.faces > span {
+	position: relative;
+}
+/* How many more: the line ends before it. */
+.faces > :not(.farFace) {
+	margin-inline-start: -0.42em;
+	padding-inline-start: 0.42em;
+	background: var(--under);
+	font-size: 0.86em;
+}
+@container (height < 300px) {
+	.farIn {
+		row-gap: 0.44em;
+		padding-block: 0.68em;
+		font-size: clamp(22px, calc(8.6px * var(--kurowire-unzoom, 1)), 28px);
+	}
+}
+@container (height < 225px) {
+	.farIn {
+		grid-template-areas:
+			"tile who"
+			"tile pill";
+		grid-template-rows: auto auto;
+		align-content: center;
+		row-gap: 0.3em;
+	}
+	.farWho > span,
+	.faces {
+		display: none;
+	}
 }
 .farFace {
 	--tone: transparent;
 	display: grid;
 	border-radius: 0.5em;
-	box-shadow: inset 0 0 0 0.12em var(--tone);
-	font-size: 0.62em;
+	box-shadow: 0 0 0 0.14em var(--tone);
+	font-size: 0.6em;
 }
 .farFace:is([data-tone="working"], [data-tone="waiting"]) {
 	--tone: var(--accent);

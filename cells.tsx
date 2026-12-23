@@ -88,6 +88,8 @@ function useCellDoing(ids: readonly string[]): {
 	}, [said]);
 }
 
+/** How many of its agents a cell shows from afar. */
+const FACES = 5;
 /** How long a word between two of them is seen to go. */
 const SPARK_MS = 1_500;
 
@@ -338,17 +340,25 @@ export const CellCard = memo(
 				)}
 				{isFar ? (
 					<div className={styles.far} {...drags}>
-						<div className={styles.farHead}>
+						<div className={styles.farIn}>
 							<span aria-hidden="true" className={styles.mark}>
 								<CellIcon />
 							</span>
-							<strong>{cell.name}</strong>
-						</div>
-						{members.length === 0 ? null : <PillView fresh={tone === "answered"} pill={pill} title={pill.word} />}
-						<div className={styles.faces}>
-							{members.slice(0, 8).map((agent) => (
-								<FarFace agent={agent} key={agent.id} />
-							))}
+							<div className={styles.farWho}>
+								<strong>{cell.name}</strong>
+								<span>{count}</span>
+							</div>
+							{members.length === 0 ? null : (
+								<PillView fresh={tone === "answered"} pill={pill} title={pill.word} />
+							)}
+							{members.length === 0 ? null : (
+								<div className={styles.faces}>
+									{members.slice(0, members.length > FACES ? FACES - 1 : FACES).map((agent) => (
+										<FarFace agent={agent} key={agent.id} />
+									))}
+									{members.length > FACES ? <span>+{members.length - FACES + 1}</span> : null}
+								</div>
+							)}
 						</div>
 					</div>
 				) : null}

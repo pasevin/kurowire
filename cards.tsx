@@ -29,6 +29,7 @@ function Shell({
 	name,
 	tone,
 	kind,
+	leads = false,
 	head,
 	menu,
 	far,
@@ -45,6 +46,8 @@ function Shell({
 	readonly name: string;
 	readonly tone: string;
 	readonly kind: Kind;
+	/** An operator's: it stands out among those it leads. */
+	readonly leads?: boolean;
 	readonly head: ReactNode;
 	readonly menu: ReactNode;
 	/** What it says in large, zoomed out. */
@@ -106,6 +109,7 @@ function Shell({
 			data-kind={kind}
 			data-kurowire-card={id}
 			data-kurowire-name={name}
+			data-operator={leads ? "" : undefined}
 			data-selected={selected ? "" : undefined}
 			data-tone={tone}
 			onPointerDownCapture={onDown}
@@ -222,6 +226,7 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 				id={agent.id}
 				isFar={isFar}
 				kind="agent"
+				leads={agent.operator}
 				menu={
 					mayEdit ? (
 						<CardMenu label={`${agent.name}'s menu`}>
