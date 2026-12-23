@@ -16,7 +16,7 @@ if [ -f promo/out/promo.mp4 ]; then
 	ffmpeg -y -loglevel error -ss 9 -i promo/out/promo.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
 fi
 mkdir -p press/screenshots
-node build.mjs
+
 cp footage/still-*.png press/screenshots/
 ../node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2022 --outfile=app.js --log-level=warning
 
@@ -28,3 +28,5 @@ if [ -n "${CHROMIUM_BIN:-}" ]; then
 	"$CHROMIUM_BIN" --headless --virtual-time-budget=2500 --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/press/social-card.png" "file://$PWD/press/social-card.html" 2>/dev/null
 	"$CHROMIUM_BIN" --headless --hide-scrollbars --window-size=512,512 --screenshot="$PWD/press/kurowire-icon.png" "file://$PWD/press/kurowire-icon.svg" 2>/dev/null
 fi
+# Last: the page has every file's content in its address.
+node build.mjs
