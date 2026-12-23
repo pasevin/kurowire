@@ -7,6 +7,8 @@
 			"!site/*.html",
 			"!site/*.css",
 			"!site/app.js",
+			"!site/promo/film.js",
+			"!site/promo/out",
 			"!site/press",
 			"!site/assets",
 			"!site/fonts",

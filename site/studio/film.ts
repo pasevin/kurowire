@@ -2,6 +2,7 @@
 // made with ffmpeg. Frames keep the time they were painted at, so a clip runs as fast as the app did.
 import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenedPage } from "@earendil-works/pi-roam/v1/testing";
 
@@ -55,6 +56,7 @@ export class Film {
 	readonly #out: string;
 	readonly #frame: Frame;
 	readonly #scale: number;
+	#skipped: { readonly from: number; readonly to: number }[] = [];
 
 	constructor(page: OpenedPage, session: Session, out: string, frame: Frame, scale: number) {
 		this.#page = page;
@@ -88,6 +90,14 @@ export class Film {
 			if (part === 1) return;
 			await later(8);
 		}
+	}
+
+	/** Leaves out of the film the time `wait` takes, but its first moment: nothing is to be seen in it. */
+	async skipping(wait: () => Promise<unknown>): Promise<void> {
+		const from = Date.now() / 1_000 + 0.35;
+		await wait();
+		const to = Date.now() / 1_000 - 0.05;
+		if (to > from) this.#skipped.push({ from, to });
 	}
 
 	async middle(selector: string): Promise<Point> {
@@ -142,7 +152,8 @@ export class Film {
 	/** Records while `act` runs, as `<name>.mp4` and its poster; `from`: seconds left out at the start. */
 	async record(name: string, act: () => Promise<void>, { speed = 1 }: { speed?: number } = {}): Promise<void> {
 		const { width, height, top, left } = this.#frame;
-		const folder = join(this.#out, `frames-${name}`);
+		// Never in the repository: a running Pi reads the plugin's folder again at every change in it.
+		const folder = join(tmpdir(), `kurowire-frames-${name}`);
 		await rm(folder, { recursive: true, force: true });
 		await mkdir(folder, { recursive: true });
 		const frames: { readonly file: string; readonly at: number }[] = [];
@@ -162,17 +173,31 @@ export class Film {
 			frames.push({ file, at: metadata.timestamp });
 			writes.push(writeFile(file, bytes));
 		});
-		await this.#session.call("Page.startScreencast", { format: "jpeg", quality: 94, everyNthFrame: 1 });
+		this.#skipped = [];
+		await this.#session.call("Page.startScreencast", { format: "jpeg", quality: 94, everyNthFrame: 2 });
 		const began = Date.now() / 1_000;
 		await act();
-		await this.#session.call("Page.stopScreencast", {});
 		const ended = Date.now() / 1_000;
+		// The pictures come later than they were painted: the film isn't over until its last ones are here.
+		for (let tries = 0, had = -1; tries < 60; tries++) {
+			const last = frames.at(-1)?.at ?? 0;
+			if (last >= ended || (frames.length === had && tries > 6)) break;
+			had = frames.length;
+			await later(250);
+		}
+		await this.#session.call("Page.stopScreencast", {});
 		await Promise.all(writes);
 		// The page paints only what changes: a frame lasts until the next one.
-		const shown = frames.filter((frame) => frame.at >= began - 0.05);
+		const shown = frames.filter((frame) => frame.at >= began - 0.05 && frame.at <= ended);
+		/** How much of the time between two moments is in the film. */
+		const lasts = (from: number, to: number) =>
+			this.#skipped.reduce(
+				(left, skip) => left - Math.max(0, Math.min(to, skip.to) - Math.max(from, skip.from)),
+				to - from,
+			);
 		const lines = shown.flatMap((frame, index) => [
 			`file '${frame.file}'`,
-			`duration ${Math.max(0.001, (shown[index + 1]?.at ?? ended) - frame.at).toFixed(4)}`,
+			`duration ${Math.max(0.0001, lasts(frame.at, shown[index + 1]?.at ?? ended)).toFixed(4)}`,
 		]);
 		lines.push(`file '${shown.at(-1)!.file}'`);
 		await writeFile(join(folder, "list.txt"), lines.join("\n"));

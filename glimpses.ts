@@ -5,6 +5,7 @@
 import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import type { AssistantMessage, ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useSyncExternalStore } from "react";
+import { askedOf } from "./briefing.ts";
 
 /** What a tool is for: a card shows one icon for each. */
 export type Using = "run" | "read" | "edit" | "script" | "crew" | "web" | "note" | "plug" | "tool";
@@ -91,7 +92,7 @@ function jobIn(entry: EntryRecord): { readonly job: string; readonly at: number 
 		/^(\[(Answer to|No answer to|Cancelled:) |All \d+ tasks of this batch)/.test(text)
 	)
 		return undefined;
-	return { job: shortened(plainWords(text), JOB), at: message.timestamp };
+	return { job: shortened(plainWords(askedOf(text)), JOB), at: message.timestamp };
 }
 
 const answerIn = (entry: EntryRecord): AssistantMessage | undefined =>

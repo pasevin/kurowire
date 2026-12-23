@@ -494,3 +494,13 @@ describe("a crew described by names", () => {
 		assert.throws(() => planOf({ agents: [ann], uplinks: [["Ann", "Bob"]] }), /nobody and nothing named Bob/);
 	});
 });
+
+it("says what a cell was asked without what is told its agent alone", async () => {
+	const { asOne, askedOf } = await import("../briefing.ts");
+	assert.equal(
+		askedOf(`${asOne("Checkout [2", ["Kaito", "Iris"])}\n\nFind out why.\nFix it.`),
+		"Find out why.\nFix it.",
+	);
+	assert.equal(askedOf("[To all of Web] Stop there."), "Stop there.");
+	assert.equal(askedOf("[Draft] keep this"), "[Draft] keep this");
+});

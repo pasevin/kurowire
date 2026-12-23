@@ -7,9 +7,10 @@ type Tone = "idle" | "working" | "waiting" | "answered" | "alone";
 type Card = {
 	readonly id: string;
 	readonly name: string;
+	readonly role: string;
 	/** What it is asked to do, and what it says once it is done. */
-	readonly task: string;
-	readonly says: string;
+	task: string;
+	says: string;
 	x: number;
 	y: number;
 	tone: Tone;
@@ -19,50 +20,49 @@ type Card = {
 type Flow = { readonly from: string; readonly to: string; readonly title: string };
 
 const CREW = [
-	{ id: "operator", name: "Operator", task: "", says: "", at: [0.05, 0.37], small: [0.02, 0.02] },
-	{
-		id: "builder",
-		name: "Builder",
-		task: "Write the endpoint",
-		says: "Endpoint is in",
-		at: [0.4, 0.07],
-		small: [0.56, 0.17],
-	},
-	{
-		id: "reviewer",
-		name: "Reviewer",
-		task: "Read the diff",
-		says: "One finding, fixed",
-		at: [0.75, 0.2],
-		small: [0.56, 0.42],
-	},
-	{
-		id: "designer",
-		name: "Designer",
-		task: "Draw the screen",
-		says: "Three states drawn",
-		at: [0.4, 0.68],
-		small: [0.02, 0.44],
-	},
-	{
-		id: "tester",
-		name: "Tester",
-		task: "Break it",
-		says: "Could not break it",
-		at: [0.75, 0.74],
-		small: [0.02, 0.72],
-	},
+	{ id: "nova", name: "Nova", role: "Operator", at: [0.05, 0.37], small: [0.02, 0.02] },
+	{ id: "kaito", name: "Kaito", role: "Builder", at: [0.4, 0.07], small: [0.55, 0.17] },
+	{ id: "iris", name: "Iris", role: "Reviewer", at: [0.75, 0.2], small: [0.55, 0.42] },
+	{ id: "mika", name: "Mika", role: "Designer", at: [0.4, 0.68], small: [0.02, 0.44] },
+	{ id: "dex", name: "Dex", role: "Tester", at: [0.75, 0.74], small: [0.02, 0.72] },
 ] as const;
 const EXTRA = [
-	{ id: "writer", name: "Writer", task: "Write the notes", says: "Notes are written" },
-	{ id: "debugger", name: "Debugger", task: "Find the slow query", says: "It was the index" },
-	{ id: "researcher", name: "Researcher", task: "Check the docs", says: "Docs agree" },
+	{ id: "quill", name: "Quill", role: "Writer" },
+	{ id: "vex", name: "Vex", role: "Debugger" },
+	{ id: "wren", name: "Wren", role: "Researcher" },
 ];
+/** What each does in a job, and what it says once it is done. */
+const JOBS: Record<string, { readonly said: string; readonly parts: Record<string, readonly [string, string]> }> = {
+	feature: {
+		said: "“Ship passwordless login.” The job is out.",
+		parts: {
+			kaito: ["Write the endpoint", "Endpoint is in"],
+			iris: ["Read the diff", "One finding, fixed"],
+			mika: ["Draw the screen", "Three states drawn"],
+			dex: ["Break it", "Could not break it"],
+			quill: ["Write the notes", "Notes are written"],
+			vex: ["Find the slow query", "It was the index"],
+			wren: ["Check the docs", "Docs agree"],
+		},
+	},
+	party: {
+		said: "“Plan mum’s 60th, 30 people.” The job is out.",
+		parts: {
+			kaito: ["Find a place", "The Old Orchard"],
+			iris: ["Check the budget", "140 euros left"],
+			mika: ["Plan the food", "One long table"],
+			dex: ["What if it rains?", "There is a barn"],
+			quill: ["Write the invites", "Thirty written"],
+			vex: ["Who can’t come?", "Only Uncle Jo"],
+			wren: ["Find her old band", "They are free"],
+		},
+	},
+};
 const LINKS = [
-	["operator", "builder"],
-	["operator", "designer"],
-	["builder", "reviewer"],
-	["designer", "tester"],
+	["nova", "kaito"],
+	["nova", "mika"],
+	["kaito", "iris"],
+	["mika", "dex"],
 ] as const;
 
 const NS = "http://www.w3.org/2000/svg";
@@ -72,7 +72,7 @@ const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 export function tryGrid(root: HTMLElement): void {
 	const stage = root.querySelector<HTMLElement>("[data-stage]")!;
 	const note = root.querySelector<HTMLElement>("[data-said]")!;
-	const go = root.querySelector<HTMLButtonElement>("[data-go]")!;
+	const goes = [...root.querySelectorAll<HTMLButtonElement>("[data-go]")];
 	const spawn = root.querySelector<HTMLButtonElement>("[data-spawn]")!;
 	const svg = document.createElementNS(NS, "svg");
 	svg.setAttribute("class", "wires");
@@ -169,19 +169,21 @@ export function tryGrid(root: HTMLElement): void {
 	const join = (a: string, b: string) => {
 		if (a === b || links.has(keyOf(a, b))) return;
 		links.add(keyOf(a, b));
-		say(`${of(a)!.name} and ${of(b)!.name} are uplinked.`);
+		say(`${of(a)!.name} and ${of(b)!.name} can talk now.`);
 		paint();
 	};
 
-	const add = (crew: { id: string; name: string; task: string; says: string }, x: number, y: number) => {
+	const add = (crew: { id: string; name: string; role: string }, x: number, y: number) => {
 		const element = document.createElement("div");
 		element.className = "agent";
 		element.tabIndex = 0;
 		element.setAttribute("role", "group");
 		element.setAttribute("aria-label", `${crew.name}. Arrow keys move it.`);
-		element.innerHTML = `<i></i><b></b><small></small><button type="button" class="plug" tabindex="-1" aria-hidden="true"></button>`;
+		element.innerHTML = `<i></i><b></b><em></em><small></small><button type="button" class="plug" tabindex="-1" aria-hidden="true"></button>`;
 		element.querySelector("b")!.textContent = crew.name;
-		const card: Card = { ...crew, x, y, tone: "idle", words: "Idle", element };
+		element.querySelector("em")!.textContent = crew.role;
+		element.toggleAttribute("data-lead", crew.id === "nova");
+		const card: Card = { ...crew, task: "", says: "", x, y, tone: "idle", words: "Ready", element };
 		stage.append(element);
 		cards.push(card);
 		element.addEventListener("pointerdown", (event) => grab(card, event));
@@ -289,15 +291,19 @@ export function tryGrid(root: HTMLElement): void {
 		if (mine === round) paint();
 		return answers + 1;
 	};
-	const run = async () => {
+	const run = async (name: string) => {
+		const job = JOBS[name]!;
 		const mine = ++round;
 		flows = [];
 		pulses = [];
-		for (const card of cards) set(card, "idle", "Idle");
-		go.disabled = true;
-		const operator = of("operator")!;
-		const asked = new Set(["operator"]);
-		say("The job is out.");
+		for (const card of cards) {
+			set(card, "idle", "Ready");
+			[card.task, card.says] = job.parts[card.id] ?? ["", ""];
+		}
+		for (const go of goes) go.disabled = true;
+		const operator = of("nova")!;
+		const asked = new Set(["nova"]);
+		say(job.said);
 		const answers = await work(operator, undefined, asked, mine);
 		if (mine !== round) return;
 		const alone = cards.filter((card) => !asked.has(card.id));
@@ -306,10 +312,10 @@ export function tryGrid(root: HTMLElement): void {
 		const names = alone.map((card) => card.name);
 		say(
 			answers === 0
-				? "The Operator reaches nobody. Draw it an uplink."
-				: `${answers} answer${answers === 1 ? "" : "s"}, one result.${names.length === 0 ? "" : ` ${names.join(" and ")} sat it out: no uplink reaches ${names.length === 1 ? "it" : "them"}.`}`,
+				? "Nova reaches nobody. Draw a line from its dot."
+				: `${answers} answer${answers === 1 ? "" : "s"}, one result.${names.length === 0 ? "" : ` ${names.join(" and ")} sat it out: no line reaches ${names.length === 1 ? "it" : "them"}.`}`,
 		);
-		go.disabled = false;
+		for (const go of goes) go.disabled = false;
 		paint();
 	};
 
@@ -326,12 +332,12 @@ export function tryGrid(root: HTMLElement): void {
 			add(crew, x * stage.clientWidth, y * stage.clientHeight);
 		}
 		for (const card of cards) move(card, card.x, card.y);
-		go.disabled = false;
+		for (const go of goes) go.disabled = false;
 		spawn.disabled = false;
-		say("Drag a card, cut an uplink, or draw one from a card's dot.");
+		say("Drag a card, cut a line, or draw one from a card’s dot.");
 		paint();
 	};
-	go.addEventListener("click", () => void run());
+	for (const go of goes) go.addEventListener("click", () => void run(go.dataset.go!));
 	root.querySelector("[data-reset]")!.addEventListener("click", reset);
 	spawn.addEventListener("click", () => {
 		const next = EXTRA.find((each) => of(each.id) === undefined);
@@ -348,8 +354,8 @@ export function tryGrid(root: HTMLElement): void {
 		}) ?? [0.4, 0.4];
 		const card = add(next, free[0] * stage.clientWidth, free[1] * stage.clientHeight);
 		move(card, card.x, card.y);
-		links.add(keyOf("operator", next.id));
-		say(`${next.name} is on the grid, uplinked to the Operator.`);
+		links.add(keyOf("nova", next.id));
+		say(`${next.name} is on the grid, with a line to Nova.`);
 		spawn.disabled = EXTRA.every((each) => of(each.id) !== undefined);
 		paint();
 	});
@@ -366,7 +372,7 @@ export function tryGrid(root: HTMLElement): void {
 		([entry]) => {
 			if (entry?.isIntersecting !== true) return;
 			seen.disconnect();
-			if (round <= 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) void run();
+			if (round <= 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) void run("feature");
 		},
 		{ threshold: 0.6 },
 	);

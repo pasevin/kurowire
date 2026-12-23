@@ -19,7 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 // The camera's own line to the page, beside the driver's.
 import { pageSession } from "../../node_modules/@earendil-works/pi-roam/dist/src/api/v1/testing/browser.js";
-import { type GridRef, pluginCopy, run, type World, world } from "../../test/kit.ts";
+import { type GridRef, pluginCopy, run, script, type World, world } from "../../test/kit.ts";
 import { Film, later } from "./film.ts";
 
 const OUT = fileURLToPath(new URL("../footage/", import.meta.url));
@@ -51,6 +51,8 @@ for (const [name, seconds] of suites) {
 }
 console.log(\`\${passed} passed, 0 failed\`);
 `,
+		// What somebody without a project of code looks things up with, for as long as a scene wants.
+		"look-up": 'sleep "$2"; echo "$1: found"\n',
 		"src/shop.js": `export const cart = [];\n\nexport function add(item) {\n\tcart.push(item);\n}\n`,
 		"README.md": "# Nightmarket\n\nA shop that opens after dark.\n",
 	},
@@ -93,6 +95,22 @@ const key = async ({ page }: Stage, name: string, code: string, modifiers = 0, k
 };
 const see = ({ page }: Stage, expression: string) => page.browser.wait(expression);
 
+/** Wakes every agent: a session that sleeps takes a moment to take its first task. */
+const awake = async ({ w }: Stage) => {
+	for (const { id } of await w.agents()) await w.said(id);
+	await later(2_500);
+};
+
+/** Once somebody works: until then nothing moves. */
+const working = (stage: Stage) => see(stage, `${many("[data-kurowire-working]")} > 0`);
+
+/** Once a command runs on the cards of all of `names`: their sessions are awake by then. */
+const running = (stage: Stage, ...names: string[]) =>
+	see(
+		stage,
+		`${JSON.stringify(names)}.every((name) => /running|ran a|used/i.test(document.querySelector('[data-kurowire-name="' + name + '"] [data-kurowire-scrolls]')?.textContent ?? ""))`,
+	);
+
 /** Shows the grid from `x`, `y` at `zoom`, as if it had been left there. */
 async function look(stage: Stage, x: number, y: number, zoom: number, sector = "core"): Promise<void> {
 	const { page, w, film } = stage;
@@ -109,6 +127,15 @@ async function look(stage: Stage, x: number, y: number, zoom: number, sector = "
 const rail = ({ page }: Stage, folded: boolean) =>
 	page.browser.evaluate(`localStorage.setItem("ghost.kurowire.rail", ${folded ? '"folded"' : '""'})`);
 const many = (selector: string) => `document.querySelectorAll(${JSON.stringify(selector)}).length`;
+/** Until so many conversations are there: a card that still opens is no picture to end on. */
+const opened = ({ film, ...stage }: Stage, cards: number) =>
+	film.skipping(() =>
+		see(
+			{ film, ...stage },
+			`[...document.querySelectorAll("[data-kurowire-card]")].filter((card) => card.textContent.includes("Message Pi") || card.querySelector("[contenteditable], textarea")).length >= ${cards}`,
+		),
+	);
+
 const idOf = async (w: World, name: string) => (await w.agent(name)).id;
 const item = (words: string) =>
 	`[...document.querySelectorAll('[role="menuitem"]')].find((each) => each.textContent.startsWith(${JSON.stringify(words)}))`;
@@ -178,27 +205,27 @@ const LOGIN = {
 		assign(
 			[
 				{
-					to: "Builder",
+					to: "Kaito",
 					title: "Magic-link endpoint",
-					details: "Add POST /login/link: single-use, expires in 10 minutes. Have Reviewer check it.",
+					details: "Add POST /login/link: single-use, expires in 10 minutes. Have Iris check it.",
 				},
 				{
-					to: "Designer",
+					to: "Mika",
 					title: "Sign-in screen",
 					details: "One email field. Cover sent, expired and already used.",
 				},
 			],
 			true,
 		),
-		"Builder has the endpoint, Designer has the screen. I'll put both together when they're back.",
+		"Kaito has the endpoint, Mika has the screen. I'll put both together when they're back.",
 		"Passwordless login is ready to merge. Links work once, expire in 10 minutes and only open in the browser that asked. Passwords still work. Reviewed, 24 tests pass.",
 	],
 	builder: [
 		report("Writing the magic-link endpoint", "working", 0.3),
-		sh("npm test -- links:1.3"),
+		sh("npm test -- links:1.6"),
 		assign([
 			{
-				to: "Reviewer",
+				to: "Iris",
 				title: "Review the endpoint",
 				details: "Read src/login/link.js. Look for replay and theft.",
 			},
@@ -207,21 +234,21 @@ const LOGIN = {
 		"POST /login/link is in. Links are now bound to the browser that asked, as the review found.",
 	],
 	reviewer: [
-		sh("git diff --stat && npm test -- replay:2.4"),
+		sh("git diff --stat && npm test -- replay:3.4"),
 		"One finding: a stolen link opens in any browser. Bind it to the one that asked.",
 	],
-	designer: [sh("npm test -- screen:4.6"), "The screen has one field and three states: sent, expired, already used."],
+	designer: [sh("npm test -- screen:9"), "The screen has one field and three states: sent, expired, already used."],
 };
 
 /** The four of the login story, uplinked. */
 async function loginCrew(stage: Stage): Promise<SessionId> {
-	const operator = await put(stage, "Operator", LOGIN.operator, {
+	const operator = await put(stage, "Nova", LOGIN.operator, {
 		...{ role: "Operator", operator: true, x: 0, y: 195 },
 		...CARD,
 	});
-	const builder = await put(stage, "Builder", LOGIN.builder, { role: "Builder", x: 570, y: 0, ...CARD });
-	const reviewer = await put(stage, "Reviewer", LOGIN.reviewer, { role: "Reviewer", x: 1140, y: 0, ...CARD });
-	const designer = await put(stage, "Designer", LOGIN.designer, { role: "Designer", x: 570, y: 390, ...CARD });
+	const builder = await put(stage, "Kaito", LOGIN.builder, { role: "Builder", x: 570, y: 0, ...CARD });
+	const reviewer = await put(stage, "Iris", LOGIN.reviewer, { role: "Reviewer", x: 1140, y: 0, ...CARD });
+	const designer = await put(stage, "Mika", LOGIN.designer, { role: "Designer", x: 570, y: 390, ...CARD });
 	await uplink(stage, [operator, builder], [operator, designer], [builder, reviewer]);
 	return operator;
 }
@@ -234,13 +261,17 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await look(stage, -20, -80, 0.78);
 		await film.record("crew", async () => {
 			await later(300);
-			await film.click(composer("Operator"), 700);
+			await film.click(composer("Nova"), 700);
 			await film.type("Ship passwordless login. Keep passwords working.");
 			await later(250);
 			await page.browser.enter();
 			await film.move({ x: 420, y: 700 }, 900);
 			await film.hideCursor();
-			await see(stage, `${many("[data-kurowire-flow]")} === 3`);
+			await film.skipping(() => working(stage));
+			await see(stage, `${many("[data-kurowire-flow]")} >= 2`);
+			await later(700);
+			await film.skipping(() => running(stage, "Kaito", "Mika"));
+			await see(stage, `${many("[data-kurowire-flow]")} >= 3 || /ready to merge/.test(document.body.textContent)`);
 			await later(900);
 			await film.still("still-crew");
 			await says(operator, /ready to merge/, w);
@@ -254,21 +285,21 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		const features = [
 			{
 				name: "Search",
-				agent: "Search builder",
+				agent: "Juno",
 				file: "search",
 				seconds: 3.2,
 				done: "Search finds products as you type",
 			},
 			{
 				name: "Reviews",
-				agent: "Reviews builder",
+				agent: "Orin",
 				file: "reviews",
 				seconds: 4.6,
 				done: "Star ratings, verified buyers only",
 			},
 			{
 				name: "Gift cards",
-				agent: "Gift card builder",
+				agent: "Dex",
 				file: "gift",
 				seconds: 6,
 				done: "Gift cards work at checkout",
@@ -276,7 +307,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		];
 		const operator = await put(
 			stage,
-			"Operator",
+			"Nova",
 			[
 				callsAnswer(features.map(({ name }) => ({ tool: "open_sector", args: { name } }))),
 				sh("ls src test && npm test -- smoke:3"),
@@ -297,12 +328,13 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await look(stage, -310, -110, 0.95);
 		await film.record("sectors", async () => {
 			await later(300);
-			await film.click(composer("Operator"), 600);
+			await film.click(composer("Nova"), 600);
 			await film.type("Build search, reviews and gift cards. In parallel.");
 			await later(200);
 			await page.browser.enter();
 			await film.move({ x: 900, y: 660 }, 800);
 			await film.hideCursor();
+			await film.skipping(() => working(stage));
 			await see(stage, `${many("[data-kurowire-show-sector]")} === 4`);
 			const sectors = await w.as(async ({ read }) => {
 				for (let tries = 0; tries < 200; tries++) {
@@ -341,15 +373,15 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 	/** An uplink drawn by hand, and an agent spawned at the end of another. */
 	async uplink(stage) {
 		const { film, w } = stage;
-		await put(stage, "Builder", ["Ready when you are."], { role: "Builder", x: 0, y: 60, ...CARD });
-		await put(stage, "Reviewer", ["Ready when you are."], { role: "Reviewer", x: 640, y: -40, ...CARD });
+		await put(stage, "Kaito", ["Ready when you are."], { role: "Builder", x: 0, y: 60, ...CARD });
+		await put(stage, "Iris", ["Ready when you are."], { role: "Reviewer", x: 640, y: -40, ...CARD });
 		await look(stage, -130, -190, 0.92);
 		await film.record("uplink", async () => {
 			await later(300);
-			await film.move(await film.middle(`${card("Builder")} header strong`), 500);
+			await film.move(await film.middle(`${card("Kaito")} header strong`), 500);
 			await later(150);
-			const port = await film.middle(`${card("Builder")} [data-kurowire-port="right"]`);
-			const target = await film.middle(`${card("Reviewer")} header`);
+			const port = await film.middle(`${card("Kaito")} [data-kurowire-port="right"]`);
+			const target = await film.middle(`${card("Iris")} header`);
 			await film.drag(
 				port,
 				[
@@ -361,9 +393,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			);
 			await see(stage, `${many("[data-kurowire-link]")} === 1`);
 			await later(900);
-			await film.move(await film.middle(`${card("Reviewer")} header strong`), 600);
+			await film.move(await film.middle(`${card("Iris")} header strong`), 600);
 			await later(150);
-			const below = await film.middle(`${card("Reviewer")} [data-kurowire-port="bottom"]`);
+			const below = await film.middle(`${card("Iris")} [data-kurowire-port="bottom"]`);
 			await film.drag(below, [{ x: below.x - 210, y: below.y + 150 }], 800, 350);
 			await see(stage, `${many('[data-kurowire-dialog="agent"]')} === 1`);
 			await later(700);
@@ -371,11 +403,13 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(700);
 			await film.still("still-spawn");
 			await film.click('[data-kurowire-dialog="agent"] [data-kurowire-submit]', 700);
-			await see(stage, `${many(card("Tester"))} === 1`);
-			await w.scripted(await idOf(w, "Tester"), ["Ready when you are."]);
+			await see(stage, `${many("[data-kurowire-card]")} === 3`);
+			const tester = (await w.agents()).find(({ role }) => role === "Tester")!;
+			await w.scripted(tester.id, ["Ready when you are."]);
 			await film.move({ x: 1_120, y: 700 }, 900);
 			await film.hideCursor();
-			await later(1_500);
+			await opened(stage, 3);
+			await later(2_000);
 		});
 	},
 
@@ -385,7 +419,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		const sector = await edits(stage, (edit, ctx) => edit.openSector({ name: "Passwordless login" }, ctx));
 		const builder = await put(
 			stage,
-			"Builder",
+			"Kaito",
 			[
 				report("Writing the magic-link endpoint", "working", 0.4),
 				sh("npm test -- login:0.6"),
@@ -396,11 +430,11 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		);
 		const reviewer = await put(
 			stage,
-			"Reviewer",
+			"Iris",
 			["No findings left. Links are single-use and bound to the browser that asked for them."],
 			{ role: "Reviewer", sector: sector.id, x: 600, y: 0, w: 420, h: 400 },
 		);
-		await put(stage, "Operator", ["Passwordless login is ready to merge."], {
+		await put(stage, "Nova", ["Passwordless login is ready to merge."], {
 			role: "Operator",
 			operator: true,
 			x: 0,
@@ -408,7 +442,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			w: 440,
 			h: 400,
 		});
-		await uplink(stage, [builder, reviewer], [builder, await idOf(w, "Operator")]);
+		await uplink(stage, [builder, reviewer], [builder, await idOf(w, "Nova")]);
 		for (const [path, text, message] of COMMITS) {
 			await mkdir(dirname(join(sector.workdir, path)), { recursive: true });
 			await writeFile(join(sector.workdir, path), text);
@@ -416,7 +450,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await run(sector.workdir, "git", "commit", "-qm", message);
 		}
 		await prompt(w, builder, "Build passwordless login.");
-		await prompt(w, await idOf(w, "Operator"), "Is anything ready?");
+		await prompt(w, await idOf(w, "Nova"), "Is anything ready?");
 		await prompt(w, reviewer, "Review the login sector.");
 		await says(builder, /Three commits/, w);
 		await rail(stage, false);
@@ -431,7 +465,13 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(1_500);
 			await film.still("still-merge");
 			await film.click('[data-kurowire-dialog="merge"] [data-kurowire-submit]', 900);
-			await see(stage, `${many('[data-kurowire-show-sector="Passwordless login"]')} === 0`);
+			await film.skipping(() => see(stage, `${many('[data-kurowire-show-sector="Passwordless login"]')} === 0`));
+			await film.skipping(() =>
+				see(
+					stage,
+					`/ready to merge/.test(document.querySelector('${card("Nova")} [data-kurowire-scrolls]')?.textContent ?? "")`,
+				),
+			);
 			await film.move({ x: 1_000, y: 560 }, 700);
 			await film.hideCursor();
 			await later(2_300);
@@ -447,9 +487,11 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await film.record("protocol", async () => {
 			await later(500);
 			await film.click('[data-kurowire-start="Research desk"]', 800);
-			await see(stage, `${many("[data-kurowire-card]")} === 5`);
+			await see(stage, `${many("[data-kurowire-card]")} === 2 && ${many("[data-kurowire-member]")} === 3`);
+			for (const { id } of await stage.w.agents()) await stage.w.scripted(id, ["Ready when you are."]);
 			await film.move({ x: 1_180, y: 420 }, 700);
 			await film.hideCursor();
+			await opened(stage, 2);
 			await later(2_600);
 		});
 		await key(stage, "b", "KeyB", 0, 66);
@@ -458,102 +500,256 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await film.still("still-protocols");
 	},
 
-	/** Twenty-five agents in four cells, from one card to all of them. */
+	/** Twenty-five agents: one who leads, four cells of six, from one card to all of them and back into one cell. */
 	async scale(stage) {
 		const { film, w } = stage;
-		const operator = await put(stage, "Operator", ["Four cells are on it. I'll bring you one result."], {
-			...{ role: "Operator", operator: true, x: 1_420, y: 1_120, w: 440, h: 420 },
+		const operator = await put(stage, "Nova", ["Four cells are on it. I'll bring you one result."], {
+			...{ role: "Operator", operator: true, x: 620, y: 230, w: 440, h: 420 },
 		});
 		const cells = [
-			{ name: "Checkout", hue: "green", x: 0, y: 0 },
-			{ name: "Search", hue: "violet", x: 1_900, y: 0 },
-			{ name: "Payments", hue: "amber", x: 0, y: 1_620 },
-			{ name: "Support", hue: "teal", x: 1_900, y: 1_620 },
+			{ name: "Checkout", hue: "green", x: 0, y: -40, goal: "Nobody waits, nobody gives up at the till." },
+			{ name: "Search", hue: "violet", x: 1_340, y: -40, goal: "Find it, however badly you spell it." },
+			{ name: "Payments", hue: "amber", x: 0, y: 460, goal: "Every payment goes through exactly once." },
+			{ name: "Support", hue: "teal", x: 1_340, y: 460, goal: "An answer before anybody gets angry." },
 		] as const;
-		const roles = ["Builder", "Builder", "Reviewer", "Tester", "Designer", "Writer"];
-		const work = [
-			"Cart totals",
-			"Empty cart",
-			"Read the diff",
-			"Break the totals",
-			"Error states",
-			"Release notes",
-			"Typo search",
-			"Ranking",
-			"Read the diff",
-			"Slow networks",
-			"Result cards",
-			"Search tips",
-			"Refunds",
-			"Card vault",
-			"Audit the vault",
-			"Double charges",
-			"Receipt",
-			"Refund policy",
-			"Help widget",
-			"Canned replies",
-			"Read the diff",
-			"Angry customers",
-			"Chat bubble",
-			"Help articles",
-		];
-		let n = 0;
-		for (const cell of cells) {
-			const members: SessionId[] = [];
-			for (const [index, role] of roles.entries()) {
-				const title = work[n]!;
-				const seconds = 6 + ((n * 7) % 11) * 1.6;
-				members.push(
-					await put(
-						stage,
-						`${cell.name} ${role.toLowerCase()}${index === 1 ? " 2" : ""}`,
-						[
-							sh(`npm test -- ${title.toLowerCase().replaceAll(" ", "-")}:${seconds}`),
-							`${title}: done. Tests pass, nothing left open.`,
-						],
-						{ role, x: cell.x + (index % 3) * 440, y: cell.y + Math.floor(index / 3) * 500, w: 400, h: 450 },
-					),
-				);
-				n++;
-			}
+		const crew = [
+			["Kaito", "Builder", "Cart totals"],
+			["Rook", "Builder", "Empty cart"],
+			["Iris", "Reviewer", "Read the diff"],
+			["Vex", "Tester", "Break the totals"],
+			["Mika", "Designer", "Error states"],
+			["Quill", "Writer", "Release notes"],
+			["Juno", "Builder", "Typo search"],
+			["Orin", "Builder", "Ranking"],
+			["Sable", "Reviewer", "Read the diff"],
+			["Dex", "Tester", "Slow networks"],
+			["Lyra", "Designer", "Result cards"],
+			["Haru", "Writer", "Search tips"],
+			["Onyx", "Builder", "Refunds"],
+			["Koda", "Builder", "Card vault"],
+			["Vera", "Reviewer", "Audit the vault"],
+			["Jax", "Tester", "Double charges"],
+			["Suki", "Designer", "Receipt"],
+			["Wren", "Writer", "Refund policy"],
+			["Milo", "Builder", "Help widget"],
+			["Ren", "Builder", "Canned replies"],
+			["Noor", "Reviewer", "Read the diff"],
+			["Ash", "Tester", "Angry customers"],
+			["Cleo", "Designer", "Chat bubble"],
+			["Echo", "Writer", "Help articles"],
+		] as const;
+		for (const [at, { goal, ...cell }] of cells.entries()) {
 			const { id } = await edits(stage, (edit, ctx) =>
-				edit.makeCell({ name: cell.name, hue: cell.hue, members }, ctx),
+				edit.makeCell({ ...cell, goal, members: [], spawner: operator }, ctx),
 			);
-			await uplink(stage, [operator, id]);
+			for (const [index, [name, role, title]] of crew.slice(at * 6, at * 6 + 6).entries()) {
+				const n = at * 6 + index;
+				const seconds = 6 + ((n * 7) % 11) * 1.6;
+				await put(
+					stage,
+					name,
+					[
+						sh(`npm test -- ${title.toLowerCase().replaceAll(" ", "-")}:${seconds}`),
+						`${title}: done. Tests pass, nothing left open.`,
+					],
+					{ role, cell: id },
+				);
+			}
 		}
-		const agents = await w.agents();
 		await w.scripted(operator, [
 			assign(
-				agents
-					.filter(({ id }) => id !== operator)
-					.map(({ name }, index) => ({
-						to: name,
-						title: work[index]!,
-						details: `${work[index]}. Answer when the tests pass.`,
-					})),
+				crew.map(([to, , title]) => ({ to, title, details: `${title}. Answer when the tests pass.` })),
 				true,
 			),
 			"Twenty-four tasks are out, six to a cell. I'll bring you one result.",
 			"All 24 are back. The release is ready to merge.",
 		]);
+		await awake(stage);
 		// The operator in the middle of the view: the grid zooms out around it.
-		await look(stage, 996, 951, 0.95);
-		film.at = { x: 732, y: 400 };
+		await look(stage, 200, 60, 1);
+		film.at = { x: 704, y: 400 };
 		await prompt(w, operator, "Get the winter release ready.");
 		await see(
 			stage,
-			`document.querySelector(${JSON.stringify(`${card("Operator")} header`)}).textContent.includes("Waiting on")`,
+			`document.querySelector(${JSON.stringify(`${card("Nova")} header`)}).textContent.includes("Waiting on")`,
 		);
 		await film.record("scale", async () => {
-			await later(900);
-			await film.zoom(0.285, 2_600);
+			await later(1_000);
+			await film.zoom(0.66, 2_600);
 			await film.hideCursor();
-			await later(3_800);
+			await later(4_200);
 			await film.still("still-scale");
-			await film.move({ x: 520, y: 235 }, 600);
+			await film.move({ x: 1_130, y: 250 }, 700);
 			await film.hideCursor();
-			await film.zoom(3, 2_200);
-			await later(1_800);
+			await film.zoom(1.5, 2_000);
+			await later(3_200);
+		});
+	},
+
+	/** A cell: given one task, its agents share it out among themselves, and one of them answers for all. */
+	async cell(stage) {
+		const { film, w, page } = stage;
+		const nova = await put(stage, "Nova", ["Ready when you are."], {
+			...{ role: "Operator", operator: true, x: 0, y: 0, ...CARD },
+		});
+		const note = await edits(stage, (edit, ctx) =>
+			edit.addNote(
+				{
+					name: "What we know",
+					x: 940,
+					y: 0,
+					text: "# What we know\n\n- Checkout takes 4 seconds since Monday\n- Only with more than 20 items\n- The database is fine\n",
+				},
+				ctx,
+			),
+		);
+		const { id: cell } = await edits(stage, (edit, ctx) =>
+			edit.makeCell(
+				{
+					...{ name: "Checkout", hue: "violet", members: [], x: 490, y: 0 },
+					goal: "Find out why checkout is slow, and fix it.",
+					spawner: nova,
+					notes: [note.id],
+				},
+				ctx,
+			),
+		);
+		await put(
+			stage,
+			"Dex",
+			[
+				assign(
+					[
+						{ to: "Kaito", title: "Total the cart once", details: "It is worked out again for each item." },
+						{ to: "Iris", title: "Check the totals agree", details: "Old and new, on 500 real carts." },
+					],
+					true,
+				),
+				"Found it: the cart is totalled again for every item in it. Kaito is on the fix, Iris checks the sums.",
+				"Checkout is fast again: 4 seconds down to 0.3. The cart was totalled once for every item in it. The new totals match the old ones on 500 real carts.",
+			],
+			{ role: "Debugger", cell },
+		);
+		await put(stage, "Kaito", [sh("npm test -- totals:2.6"), "Totalled once now. 0.3 seconds."], {
+			role: "Builder",
+			cell,
+		});
+		await put(stage, "Iris", [sh("npm test -- carts:4"), "All 500 agree."], { role: "Reviewer", cell });
+		await put(stage, "Quill", ["Ready."], { role: "Writer", cell });
+		await look(stage, -90, -170, 0.86);
+		await awake(stage);
+		await film.record("cell", async () => {
+			await later(500);
+			await film.move(await film.middle("[data-kurowire-cell-head]"), 700);
+			await later(250);
+			await film.click("[data-kurowire-cell-write]", 500);
+			await see(stage, `${many('[data-kurowire-dialog="write"]')} === 1`);
+			await later(300);
+			await film.type("Checkout is slow since Monday. Find out why and fix it.", 20);
+			await later(300);
+			await film.click('[data-kurowire-dialog="write"] [data-kurowire-submit]', 600);
+			await film.move({ x: 620, y: 690 }, 800);
+			await film.hideCursor();
+			await film.skipping(() => see(stage, `${many('[data-kurowire-member][data-tone="working"]')} >= 1`));
+			await see(stage, `${many('[data-kurowire-member][data-tone="working"]')} >= 2`);
+			await later(1_300);
+			await film.still("still-cell");
+			await says(await idOf(w, "Dex"), /fast again/, w);
+			await later(500);
+			await film.click('[data-kurowire-member="Dex"] button', 800);
+			await film.move({ x: 1_010, y: 690 }, 900);
+			await film.hideCursor();
+			await later(2_600);
+			void page;
+		});
+	},
+
+	/** Nothing to do with code: a party, asked for in one sentence, planned by four. */
+	async everyday(stage) {
+		const { film, w, page } = stage;
+		const nova = await put(
+			stage,
+			"Nova",
+			[
+				assign(
+					[
+						{
+							to: "Haru",
+							title: "Find a place",
+							details: "30 people, a Saturday in May, a garden if it can be.",
+						},
+						{ to: "Suki", title: "Plan the food", details: "Three vegetarians, one nut allergy." },
+						{ to: "Wren", title: "Keep the budget", details: "2,000 euros in all. Say what to drop first." },
+					],
+					true,
+				),
+				"Haru looks for a place, Suki plans the food, Wren watches the money. I'll write it up when they're back.",
+				script(
+					`await tools.ghost__kurowire__grid__add_note({ name: "Mum turns 60", text: ${JSON.stringify("# Mum turns 60\n\nSaturday 16 May, 30 guests\n\n- The Old Orchard, garden and barn: 600\n- Long table, all vegetarian, no nuts: 840\n- Cake from Rosa's: 120\n- Her old band, two hours: 300\n\nLeft over: 140\n")} });`,
+				),
+				"It's planned: the Old Orchard on 16 May, a long table for 30, her old band, and 140 euros left. The whole plan is in the note.",
+			],
+			{ role: "Operator", operator: true, x: 0, y: -170, ...CARD },
+		);
+		const helpers = [
+			[
+				"Haru",
+				"Venue scout",
+				0,
+				'bash look-up "gardens for 30, Saturday 16 May" 3',
+				"The Old Orchard is free on 16 May: a garden, a barn if it rains, 600 euros.",
+			],
+			[
+				"Suki",
+				"Cook",
+				1,
+				'bash look-up "vegetarian, no nuts, for 30" 4.4',
+				"One long table, all vegetarian, no nuts: 840 euros. Rosa's makes the cake.",
+			],
+			[
+				"Wren",
+				"Budget",
+				2,
+				'bash look-up "what is left of 2,000" 5.6',
+				"That leaves 440. Her old band plays for 300. Drop the cake last.",
+			],
+		] as const;
+		for (const [name, role, at, command, words] of helpers) {
+			const id = await put(stage, name, [sh(command), words], {
+				...{ role, x: 560, y: at * 290 - 170, w: 370, h: 250 },
+			});
+			await uplink(stage, [nova, id]);
+		}
+		await look(stage, -120, -205, 0.82);
+		await awake(stage);
+		await film.record("everyday", async () => {
+			await later(300);
+			await film.click(composer("Nova"), 700);
+			await film.type("Plan mum's 60th. 30 people, a Saturday in May, 2,000 euros.", 20);
+			await later(250);
+			await page.browser.enter();
+			await film.move({ x: 420, y: 700 }, 900);
+			await film.hideCursor();
+			await film.skipping(() => working(stage));
+			await see(stage, `${many("[data-kurowire-flow]")} === 3`);
+			await later(900);
+			await film.skipping(() => running(stage, "Haru", "Suki", "Wren"));
+			// The plan stands where one sees it, under who wrote it.
+			const plan = async () => {
+				for (let tries = 0; tries < 600; tries++) {
+					const [note] = await w.as(async ({ read }) => read.pins.value);
+					if (note !== undefined)
+						return edits(stage, (edit, ctx) =>
+							edit.place({ boxes: [{ id: note.id, x: 0, y: 215, w: 420, h: 330 }] }, ctx),
+						);
+					await later(40);
+				}
+			};
+			void plan();
+			await says(nova, /whole plan is in the note/, w);
+			await later(900);
+			await film.still("still-everyday");
+			await later(3_000);
 		});
 	},
 
@@ -563,9 +759,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await loginCrew(stage);
 		await page.browser.evaluate(`localStorage.setItem("ghost.kurowire.neon", "off")`);
 		await look(stage, -20, -80, 0.78);
-		const operator = await idOf(w, "Operator");
-		await w.scripted(await idOf(w, "Reviewer"), [sh("npm test -- replay:22"), "Done."]);
-		await w.scripted(await idOf(w, "Designer"), [sh("npm test -- screen:22"), "Done."]);
+		const operator = await idOf(w, "Nova");
+		await w.scripted(await idOf(w, "Iris"), [sh("npm test -- replay:22"), "Done."]);
+		await w.scripted(await idOf(w, "Mika"), [sh("npm test -- screen:22"), "Done."]);
 		await prompt(w, operator, "Ship passwordless login. Keep passwords working.");
 		await see(stage, `${many("[data-kurowire-flow]")} === 3`);
 		await later(1_300);
@@ -597,7 +793,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				ctx,
 			);
 			await edit.place({ boxes: [{ id, x: 0, y: 590, ...CARD }] }, ctx);
-			await edit.link({ a: id, b: (await w.agent("Designer")).id }, ctx);
+			await edit.link({ a: id, b: (await w.agent("Mika")).id }, ctx);
 			const daily: Rule = { kind: "weekly", days: [1, 2, 3, 4, 5], at: "09:00" };
 			await edit.putDaemon(
 				{ name: "Morning report", prompt: "What changed since yesterday?", to: operator, rule: daily },
@@ -607,7 +803,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				{
 					name: "Dependency watch",
 					prompt: "Check for security updates.",
-					to: await idOf(w, "Reviewer"),
+					to: await idOf(w, "Iris"),
 					rule: { kind: "every", minutes: 360 },
 				},
 				ctx,
@@ -644,7 +840,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await film.still("still-daemons");
 		await page.browser.escape();
 		await later(400);
-		await film.click(`${card("Operator")} header strong`, 200);
+		await film.click(`${card("Nova")} header strong`, 200);
 		await key(stage, "f", "KeyF", 0, 70);
 		await see(stage, `${many("[data-kurowire-large] [data-composer-field]")} === 1`);
 		await later(900);

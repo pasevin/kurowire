@@ -486,22 +486,21 @@ function WriteDialog({
 }) {
 	const { data, acts, statuses } = useKurowire();
 	const [text, setText] = useState("");
-	const [pending, setPending] = useState(false);
 	const [way, setWay] = useState<"one" | "all">("one");
 	const agents = data.agents.filter((agent) => ids.includes(agent.id));
 	const cell = data.cells.find(({ id }) => id === of);
 	const alone = cell !== undefined && way === "one";
-	const send = async () => {
+	// A session that sleeps takes a while to take it: nobody waits here for that, and one not sent is told of (`write`).
+	const send = () => {
 		const words = text.trim();
 		const voice = agents.find(({ id }) => statuses.of(id).activity !== "working") ?? agents[0];
 		if (voice === undefined) return;
-		setPending(true);
 		if (alone) {
 			const mates = agents.filter((agent) => agent !== voice).map(({ name }) => name);
-			await write([voice.id], mates.length === 0 ? words : `${asOne(cell.name, mates)}\n\n${words}`);
+			void write([voice.id], mates.length === 0 ? words : `${asOne(cell.name, mates)}\n\n${words}`);
 			acts.say(`${voice.name} answers for ${cell.name}`, () => acts.show(voice.sector, voice.id), "Show");
 		} else {
-			await write(ids, words);
+			void write(ids, words);
 			acts.say(`Sent to ${agents.length} agents`);
 		}
 		onClose();
@@ -516,7 +515,7 @@ function WriteDialog({
 				className={styles.form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (text.trim() !== "") void send();
+					if (text.trim() !== "") send();
 				}}
 			>
 				{cell === undefined || agents.length < 2 ? null : (
@@ -547,13 +546,7 @@ function WriteDialog({
 					value={text}
 				/>
 				<Actions error={undefined} onClose={onClose}>
-					<Button
-						data-kurowire-submit=""
-						disabled={text.trim() === ""}
-						hierarchy="primary"
-						pending={pending}
-						type="submit"
-					>
+					<Button data-kurowire-submit="" disabled={text.trim() === ""} hierarchy="primary" type="submit">
 						Send
 					</Button>
 				</Actions>

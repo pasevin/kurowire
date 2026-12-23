@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.2]
+
+- Writing to a cell or to several agents closes its dialog at once. It waited until every session had woken up.
+- A cell shows what was asked of it, not the line that tells the agent it answers for the whole cell.
+
 ## [0.9.1]
 
 - A press anywhere in a card's message box puts the caret there. Since its last row holds the model and the cost, more than

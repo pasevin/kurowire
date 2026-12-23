@@ -3,9 +3,6 @@
 **Run a crew of agents on one grid.** Each card is a live Pi session. Uplinks let agents give each other tasks, sectors
 give each line of work its own git branch and folder, and every answer finds its way back to whoever asked.
 
-*Kuro* (黒) is Japanese for black. Kurowire is the black wire: the line between your agents that you never have to touch,
-and that lights up when work goes over it.
-
 ## Start
 
 In a project: **New → Kurowire grid**. An empty grid offers four protocols; **Build and review** is a good first one.
@@ -38,8 +35,8 @@ on a small model, and a shared note").
   agent there, or on a cell to join it.
 - **Select:** drag over empty space, or Shift-click. **Look around:** scroll, hold Space and drag, or use the hand.
   Ctrl/⌘ and scroll, or pinch, to zoom.
-- **Read an uplink:** a line that moves is work under way (in neon it pulses too), from who gave it to who does it. Click any uplink for what
-  went over it, or to cut it.
+- **Read an uplink:** a line that moves is work under way (in neon it pulses too), from who gave it to who does it. Click
+  any uplink for what went over it, or to cut it.
 
 | Keys | |
 | --- | --- |

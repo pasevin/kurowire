@@ -18,6 +18,10 @@ const listed = (names: readonly string[]) =>
 export const asOne = (cell: string, mates: readonly string[]) =>
 	`[For the whole cell ${cell}] You answer for all of it${mates.length === 0 ? "" : ` (you and ${listed(mates)})`}. Do it yourself, talk it over or split it among you, as suits the work; your final answer is the cell's.`;
 
+/** What was asked of an agent, without what stands before it for the agent alone: that it answers for a cell. */
+export const askedOf = (text: string): string =>
+	text.replace(/^\s*\[For the whole cell [^\]]*\][^\n]*\n+/, "").replace(/^\s*\[To all of [^\]]*\] /, "");
+
 /** `space`: the namespace the other tools are in, as a script calls them. */
 export function briefing(desk: Desk, space: string): string {
 	const { me, sector, peers, sectors, notes, cells } = desk;

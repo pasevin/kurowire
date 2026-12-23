@@ -3,150 +3,156 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kurowire: run a crew of agents on one grid</title>
-<meta name="description" content="Give the work once. Kurowire splits it between live agents, each on its own git branch if you like, and brings you back one answer. A plugin for Pi Roam.">
-<meta property="og:title" content="Kurowire: run a crew of agents on one grid">
-<meta property="og:description" content="Kuro is Japanese for black. Kurowire is the black wire between your agents, and it lights up when work goes over it.">
+<title>Kurowire for Pi Roam: a crew of AI agents on one grid</title>
+<meta name="description" content="One AI is a chat. This is a crew. Say what you want once: a lead splits the work, agents do it side by side, and one answer comes back. A plugin for Pi Roam.">
+<meta property="og:title" content="One AI is a chat. This is a crew.">
+<meta property="og:description" content="Kurowire puts a whole crew of AI agents on one live grid. A plugin for Pi Roam.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kurowire.fly.dev/">
 <meta property="og:image" content="https://kurowire.fly.dev/press/social-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Run a crew of agents on one grid, beside the Japanese character for black">
+<meta property="og:image:alt" content="One AI is a chat. This is a crew. A grid of agents joined by glowing lines">
+<meta property="og:video" content="https://kurowire.fly.dev/assets/promo.mp4">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://kurowire.fly.dev/">
-<meta name="theme-color" content="#ff3a1d">
-<link rel="icon" href="press/kurowire-icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="press/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/mona.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-words="plain">
 <a class="skip" href="#main">Skip to the page</a>
-<header class="hero" data-hero>
-<nav aria-label="Page">
-<a class="brand" href="#" aria-label="Kurowire, top of the page"><span data-mark><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 5V59M12 32H22L44 10H58M22 32L44 54H58" fill="none" stroke="currentColor" stroke-width="10"/></svg></span>Kurowire</a>
-<ul><li><a href="#try">Try it</a></li><li><a href="#work">How it works</a></li><li><a href="#all">Everything it does</a></li><li><a class="small-hide" href="#words">The words</a></li></ul>
-</nav>
-<svg class="kuro" viewBox="14 -743 968 750" role="img" aria-label="Kuro, the Japanese character for black"><path transform="scale(1,-1)" d="M856 196 896 146Q946 85 982 35Q886 22 777 -4Q757 38 734 82Q712 127 686 170Q786 184 844 196H38V304H397V321H80V403H397V420H68V743H934V420H605V403H922V321H605V304H964V196ZM397 641H274V622H397ZM605 622H728V641H605ZM274 545V526H397V545ZM605 526H728V545H605ZM656 185Q676 152 698 104Q719 55 733 6Q644 7 535 -5Q526 41 513 94Q500 147 491 172Q600 178 656 185ZM108 182Q167 177 255 177Q266 176 287 176Q283 118 275 78Q267 39 251 -7Q129 11 14 21Q54 63 73 98Q92 133 108 182ZM467 180 478 128Q495 56 503 6Q404 6 302 -5Q308 121 307 173Q359 172 467 180Z"/></svg>
-<div class="hero-words" data-hero-words>
-<h1>Run a crew of agents on one grid.</h1>
-<p>Give the work once. Kurowire splits it between live agents, each on its own git branch if you like, and brings you back one answer.</p>
-<p class="acts"><a class="button" href="#start">Get started</a> <a class="link" href="#try">Pull the wires yourself</a></p>
-</div>
-<div class="screen" data-first-port data-out-port>
-<figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/crew.webp" aria-label="Kurowire at work: one request goes to the Operator, uplinks light up as it gives tasks to a Builder and a Designer, a Reviewer checks the work, and one answer comes back"><source src="assets/crew.mp4" type="video/mp4"></video>
-<button type="button">Play</button>
-</figure>
-</div>
+<svg class="spine" data-spine aria-hidden="true"></svg>
+<header class="top">
+<a class="brand" href="#" aria-label="Kurowire, top of the page"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="11" width="10" height="10" rx="2.5"/><rect x="20" y="3" width="10" height="10" rx="2.5"/><rect x="20" y="19" width="10" height="10" rx="2.5"/><path d="M12 16h4V8h4M16 16v8h4"/></svg>Kurowire</a>
+<nav aria-label="Page"><a href="#ideas">The ideas</a><a href="#see">See it work</a><a href="#pi-roam">Pi Roam</a><a class="button small" href="#start">Get it</a></nav>
 </header>
 
-<main id="main" data-night>
-<section class="meaning">
-<svg class="wirekuro" viewBox="40 -816 920 900" aria-hidden="true"><path transform="scale(1,-1)" d="M534 446H840V765H154V446H460V338H99V379H415V404H109V807H885V404H579V379H901V338H534ZM534 729H772V623H534ZM228 729H460V623H228ZM579 691V661H727V691ZM273 691V661H415V691ZM534 591H772V482H534ZM228 591H460V482H228ZM579 553V520H727V553ZM273 553V520H415V553ZM534 306H901V265H579V238H934V194H534ZM66 238H415V265H99V306H460V194H66ZM909 -24Q884 11 859 44Q834 77 805 108H666Q679 79 694 43Q709 7 722 -31L670 -46Q658 -6 644 32Q630 70 613 108H452Q466 72 479 38Q492 4 502 -35L453 -48Q442 -4 428 32Q415 68 398 108H196Q152 43 87 -9L49 23Q79 43 100 64Q120 86 137 108H66V152H934V108H867Q886 86 908 58Q929 29 950 0ZM567 -73Q557 -29 544 12Q532 53 517 86L562 102Q579 65 590 26Q602 -13 615 -60ZM818 -74Q795 -30 769 8Q743 45 716 79L759 99Q785 68 812 30Q838 -9 864 -50ZM346 -72Q339 -29 328 10Q318 48 304 86L350 98Q365 59 376 21Q386 -17 395 -61ZM126 -43Q161 -14 188 20Q216 55 241 94L280 72Q250 26 224 -7Q199 -40 163 -73Z"/></svg>
-<div>
-<h2 data-port>Kuro is black. Kurowire is the black wire.</h2>
-<p><svg class="ja" viewBox="14 -743 968 750" role="img" aria-label="黒"><path transform="scale(1,-1)" d="M856 196 896 146Q946 85 982 35Q886 22 777 -4Q757 38 734 82Q712 127 686 170Q786 184 844 196H38V304H397V321H80V403H397V420H68V743H934V420H605V403H922V321H605V304H964V196ZM397 641H274V622H397ZM605 622H728V641H605ZM274 545V526H397V545ZM605 526H728V545H605ZM656 185Q676 152 698 104Q719 55 733 6Q644 7 535 -5Q526 41 513 94Q500 147 491 172Q600 178 656 185ZM108 182Q167 177 255 177Q266 176 287 176Q283 118 275 78Q267 39 251 -7Q129 11 14 21Q54 63 73 98Q92 133 108 182ZM467 180 478 128Q495 56 503 6Q404 6 302 -5Q308 121 307 173Q359 172 467 180Z"/></svg>, read <i>kuro</i>, is Japanese for black. The black wire is the line between your agents. You never have to touch it, and it lights up when work goes over it.</p>
+<main id="main">
+<section class="hero">
+<p class="made"><img src="assets/pi/pi-logo-on-dark.svg" alt="" width="26" height="26"> A plugin for Pi Roam</p>
+<h1>One AI is a chat.<br><em>This is a crew.</em></h1>
+<p class="lead">Say what you want once. A lead splits up the work, the others do it side by side, and one answer comes back to you. You see all of it, live, on one grid.</p>
+<p class="acts"><button class="button" type="button" data-watch>Watch the film <small>1 min</small></button><a class="button quiet" href="#try">Try it right here</a></p>
+<figure class="film hero-film" data-film data-port="top">
+<video muted loop playsinline preload="metadata" poster="assets/crew.webp" aria-label="One request goes to Nova, who leads. Lines light up as she gives parts of it to Kaito and Mika, Iris checks the work, and one answer comes back"><source src="assets/crew.mp4" type="video/mp4"></video>
+<button type="button">Pause</button>
+</figure>
+</section>
+
+<section class="shift">
+<h2 data-port>You were never meant to be the messenger.</h2>
+<div class="two">
+<article class="before"><svg viewBox="0 0 420 230" aria-hidden="true"><g class="chat"><rect x="150" y="14" width="120" height="202" rx="14"/><path d="M168 42h58M194 66h58M168 92h72M206 118h46M168 144h50M188 170h64"/></g><path class="hands" d="M40 60h84M296 60h84M40 116h84M296 116h84M40 172h84M296 172h84"/></svg>
+<h3>With one chat</h3><p>You ask, wait, read, copy, paste it into the next one, and remember where everything is. One thing at a time, and all of it goes through you.</p></article>
+<article class="after"><svg viewBox="0 0 420 230" aria-hidden="true"><path class="w" d="M118 115h52q8 0 8-8V52q0-8 8-8h50M118 115h118M118 115h52q8 0 8 8v55q0 8 8 8h50M322 44h20q8 0 8 8v55q0 8 8 8"/><path class="run" d="M118 115h52q8 0 8-8V52q0-8 8-8h50M118 115h118M118 115h52q8 0 8 8v55q0 8 8 8h50"/><rect class="lead-card" x="30" y="83" width="88" height="64" rx="9"/><rect x="236" y="17" width="86" height="54" rx="9"/><rect x="236" y="88" width="86" height="54" rx="9"/><rect x="236" y="159" width="86" height="54" rx="9"/><rect x="342" y="115" width="60" height="44" rx="8"/></svg>
+<h3>With a crew</h3><p>You ask once. They hand work to each other, check it, and come back together. You stay with the part only you can do: what to make, and whether it is good.</p></article>
 </div>
 </section>
 
 <section class="try" id="try" data-try>
-<div class="head">
-<h2 data-port>Pull the wires yourself.</h2>
-<p>Cut an uplink and those two can’t reach each other. Draw a new one and they can. Then give the crew a job and see who gets it.</p>
-</div>
+<div class="head"><h2 data-port>Go on, run one.</h2>
+<p>Pick a job and watch it travel. Then click a line to cut it, or draw a new one from a card’s dot. No line, no talking: that is the whole rule.</p></div>
 <div class="stage" data-stage></div>
 <div class="desk"><p data-said aria-live="polite"></p>
-<div><button type="button" class="button" data-go>Give them a job</button><button type="button" class="ghost" data-spawn>Spawn an agent</button><button type="button" class="ghost" data-reset>Start over</button></div></div>
+<div><button type="button" class="button" data-go="feature">Ship a feature</button><button type="button" class="button" data-go="party">Plan a party</button><button type="button" class="button quiet" data-spawn>Add someone</button><button type="button" class="button quiet" data-reset>Start over</button></div></div>
 </section>
 
-<section class="work" id="work">
-<h2 data-port>From one sentence to a merge.</h2>
-<article data-port="top">
-<div><h3>It splits the work</h3><p>The Operator opens a sector for each feature. A sector is a git branch with a folder of its own, ready to run, so three builders can work at once without touching each other’s files.</p><p>You see where each one stands without opening anything.</p></div>
-<div><figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/sectors.webp" aria-label="An Operator opens three sectors, Search, Reviews and Gift cards. Each shows its progress until all three are ready to review"><source src="assets/sectors.mp4" type="video/mp4"></video>
-<button type="button">Play</button>
-</figure></div>
-</article>
-<article data-port="top">
-<div><h3>Uplinks carry it</h3><p>Two agents with an uplink can give each other tasks. Without one, they can’t talk. Draw it from a card’s edge, or let go over empty space to spawn someone new at the end of it.</p><p>Nobody waits, polls or asks how it’s going. The answer comes back by itself.</p></div>
-<div><figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/uplink.webp" aria-label="An uplink is dragged from a Builder to a Reviewer, then another into empty space, where a Tester is spawned"><source src="assets/uplink.mp4" type="video/mp4"></video>
-<button type="button">Play</button>
-</figure></div>
-</article>
-<article data-port="top">
-<div><h3>You merge it</h3><p>When a sector is ready, you see how much it changes and any conflicts before you decide. The merge happens on your machine. Kurowire never pushes.</p><p>If it can’t go through cleanly, nothing changes.</p></div>
-<div><figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/merge.webp" aria-label="A sector called Passwordless login is merged into main and closes"><source src="assets/merge.mp4" type="video/mp4"></video>
-<button type="button">Play</button>
-</figure></div>
-</article>
+<section class="ideas" id="ideas">
+<div class="head"><h2 data-port>If you’ve ever worked in a team, you know this already.</h2>
+<p>Eight ideas, and that is all there is to learn. Read them your way:</p>
+<div class="switch" role="group" aria-label="How to explain it"><button type="button" data-say="plain" aria-pressed="true">In plain words</button><button type="button" data-say="dev" aria-pressed="false">In developer words</button></div></div>
+<ul class="cards">
+<li data-hue="magenta"><svg viewBox="0 0 220 110" aria-hidden="true"><path class="w" d="M78 55h26q8 0 8-8V34q0-8 8-8h22M78 55h26q8 0 8 8v13q0 8 8 8h22"/><path class="run" d="M78 55h26q8 0 8-8V34q0-8 8-8h22M78 55h26q8 0 8 8v13q0 8 8 8h22"/><rect class="on" x="18" y="32" width="60" height="46" rx="8"/><rect x="142" y="8" width="54" height="36" rx="7"/><rect x="142" y="66" width="54" height="36" rx="7"/></svg>
+<h3>Operator</h3><p class="is"><span data-plain>The project lead</span><span data-dev>An orchestrator</span></p>
+<p data-plain>Tell it the goal, not the steps. It finds the right people, gives each their part and puts the results together.</p>
+<p data-dev>It spawns workers, fans tasks out and gathers the results. It alone can create agents and open branches; merging stays yours unless you allow it.</p></li>
+<li data-hue="plain"><svg viewBox="0 0 220 110" aria-hidden="true"><rect x="56" y="10" width="108" height="90" rx="10"/><path class="lines" d="M72 32h40M72 50h76M72 64h62"/><circle class="beat" cx="146" cy="32" r="5"/></svg>
+<h3>Agent</h3><p class="is"><span data-plain>A colleague at a desk</span><span data-dev>A live session</span></p>
+<p data-plain>It has a name, a job and its own way of working. Look over its shoulder at any time, or tell it something.</p>
+<p data-dev>Its own context, model, effort and tools, kept on your machine. Open it, scroll back, write to it as in any Pi session.</p></li>
+<li data-hue="cyan"><svg viewBox="0 0 220 110" aria-hidden="true"><path class="w" d="M74 38h30q8 0 8 8v18q0 8 8 8h26"/><path class="run" d="M74 38h30q8 0 8 8v18q0 8 8 8h26"/><rect x="18" y="16" width="56" height="44" rx="8"/><rect x="146" y="50" width="56" height="44" rx="8"/></svg>
+<h3>Uplink</h3><p class="is"><span data-plain>A phone line between two desks</span><span data-dev>An edge in the graph</span></p>
+<p data-plain>With a line, they can ask each other for things. Without one, they can’t. You see every call, and you can cut any line.</p>
+<p data-dev>Explicit message passing: no edge, no call. Tasks go down it, results come back by themselves, even after a restart. Nobody polls.</p></li>
+<li data-hue="violet"><svg viewBox="0 0 220 110" aria-hidden="true"><rect class="on" x="62" y="8" width="96" height="94" rx="13"/><path class="w" d="M82 28v54"/><circle class="spark" cx="82" cy="28" r="4"/><g class="rows"><rect x="75" y="21" width="14" height="14" rx="4"/><rect x="75" y="48" width="14" height="14" rx="4"/><rect x="75" y="75" width="14" height="14" rx="4"/><path class="lines" d="M98 28h44M98 55h34M98 82h40"/></g></svg>
+<h3>Cell</h3><p class="is"><span data-plain>A small team around one table</span><span data-dev>A worker pool with one address</span></p>
+<p data-plain>Give the table a task and they sort out who does what. They talk when it helps, and one of them answers for all.</p>
+<p data-dev>Send one task to the cell. Its members share a channel, split the work among themselves, and exactly one of them returns the result.</p></li>
+<li data-hue="green"><svg viewBox="0 0 220 110" aria-hidden="true"><path class="w" d="M20 80h180"/><path class="branch" d="M46 80q16 0 16-16V44q0-16 16-16h64q16 0 16 16v20q0 16 16 16"/><circle cx="46" cy="80" r="5"/><circle class="grow a" cx="88" cy="28" r="5"/><circle class="grow b" cx="110" cy="28" r="5"/><circle class="grow c" cx="132" cy="28" r="5"/><circle class="grow d" cx="174" cy="80" r="6"/></svg>
+<h3>Sector</h3><p class="is"><span data-plain>A room with its own copy of everything</span><span data-dev>A git worktree</span></p>
+<p data-plain>They can move the furniture, repaint, break things. Your own house stays as it is until you say: yes, bring that in.</p>
+<p data-dev><code>git worktree add</code>, done for you: a branch in a folder of its own, dependencies and all. You see the diff and any conflicts, then merge. It never pushes.</p></li>
+<li data-hue="amber"><svg viewBox="0 0 220 110" aria-hidden="true"><rect class="on" x="60" y="10" width="100" height="90" rx="8"/><path class="lines type" d="M76 32h52M76 50h68M76 64h60M76 78h36"/></svg>
+<h3>Note</h3><p class="is"><span data-plain>The whiteboard</span><span data-dev>Shared state you can read</span></p>
+<p data-plain>You write on it, they write on it, at the same time. Good for the brief, the shopping list, or the finished plan.</p>
+<p data-dev>A live Markdown document. Uplink agents or a cell to it, and they read and edit it with you, without conflicts.</p></li>
+<li data-hue="cyan"><svg viewBox="0 0 220 110" aria-hidden="true"><g class="stamp"><path class="w" d="M92 55h18q6 0 6-6V38q0-6 6-6h12M92 55h18q6 0 6 6v11q0 6 6 6h12"/><rect x="54" y="38" width="38" height="34" rx="6"/><rect x="134" y="18" width="38" height="28" rx="6"/><rect x="134" y="64" width="38" height="28" rx="6"/></g></svg>
+<h3>Protocol</h3><p class="is"><span data-plain>A team you can hire again</span><span data-dev>A template for a crew</span></p>
+<p data-plain>Found a line-up that works? Save it. Next time it is there in one click, everyone in place and briefed.</p>
+<p data-dev>Agents, briefs, cells, notes and edges, saved as one thing and instantiated on any grid. Four come with it.</p></li>
+<li data-hue="magenta"><svg viewBox="0 0 220 110" aria-hidden="true"><circle cx="110" cy="55" r="40"/><path class="hand" d="M110 55V28"/><path class="w" d="M110 55h18"/><path class="lines" d="M110 19v6M146 55h-6M110 91v-6M74 55h6"/></svg>
+<h3>Daemon</h3><p class="is"><span data-plain>An alarm clock with instructions</span><span data-dev>Cron, for prompts</span></p>
+<p data-plain>“Every weekday at nine, tell me what changed.” It keeps going until you say stop.</p>
+<p data-dev>A prompt on a schedule: an interval, chosen days, or once. Runs that would overlap a busy agent are skipped.</p></li>
+</ul>
+</section>
+
+<section class="see" id="see">
+<h2 data-port>See it work.</h2>
+<article data-port="top"><div><h3>It isn’t only for code</h3><p>A party, a trip, a report, a house move. If you would ask three friends to help, you can ask a crew. Here one sentence becomes a venue, a menu, a budget and a plan in a note.</p></div>
+<figure class="film" data-film><video muted loop playsinline preload="none" poster="assets/everyday.webp" aria-label="Nova is asked to plan a sixtieth birthday. Haru looks for a place, Suki plans the food, Wren keeps the budget, and the finished plan appears as a note"><source src="assets/everyday.mp4" type="video/mp4"></video><button type="button">Play</button></figure></article>
+<article data-port="top"><div><h3>Everyone works at once</h3><p data-plain>Three jobs, three rooms, nobody in anybody’s way. The list on the left tells you how far each one is, without opening anything.</p><p data-dev>Three features, three worktrees, three branches. No stashing, no switching, no two agents in one file. Progress and changed lines are in the list on the left.</p></div>
+<figure class="film" data-film><video muted loop playsinline preload="none" poster="assets/sectors.webp" aria-label="Nova opens three sectors, Search, Reviews and Gift cards. Each shows its progress until all three are ready to review"><source src="assets/sectors.mp4" type="video/mp4"></video><button type="button">Play</button></figure></article>
+<article data-port="top"><div><h3>Teams that sort it out</h3><p>Give a cell one task. Dex takes it, Kaito writes the fix, Iris checks the sums, and Dex answers for all of them. You asked once and heard back once.</p></div>
+<figure class="film" data-film><video muted loop playsinline preload="none" poster="assets/cell.webp" aria-label="A cell of four gets one task. A light runs along the line between its members as they hand work to each other, then one of them answers"><source src="assets/cell.mp4" type="video/mp4"></video><button type="button">Play</button></figure></article>
+<article data-port="top"><div><h3>Nothing lands until you say so</h3><p data-plain>When a room is ready, you see what changed and decide. If it doesn’t fit cleanly, nothing happens to your work.</p><p data-dev>Commits, lines and conflicts first, then a local merge or a squash. If it can’t go through cleanly it is refused and your branch is untouched.</p></div>
+<figure class="film" data-film><video muted loop playsinline preload="none" poster="assets/merge.webp" aria-label="A sector called Passwordless login is merged into main and closes"><source src="assets/merge.mp4" type="video/mp4"></video><button type="button">Play</button></figure></article>
 </section>
 
 <section class="scale">
 <div class="head"><h2 data-port>Twenty-five agents. One look.</h2>
-<p>There is no limit on agents. Step back and every card tells you who it is, what it’s doing and whether it needs you. Frame a few as a cell, and one uplink reaches them all.</p></div>
-<figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/scale.webp" aria-label="The view pulls back from one Operator to twenty-five agents in four cells, some working, some with new answers"><source src="assets/scale.mp4" type="video/mp4"></video>
-<button type="button">Play</button>
-</figure>
+<p>There is no limit on how many. Step back and every card says who it is, what it is doing and whether it needs you.</p></div>
+<figure class="film" data-film><video muted loop playsinline preload="none" poster="assets/scale.webp" aria-label="The view pulls back from one operator to twenty-five agents in four cells, then moves in on one cell"><source src="assets/scale.mp4" type="video/mp4"></video><button type="button">Play</button></figure>
 </section>
 
-<section class="press">
-<div class="head"><h2 data-port>One press, one crew.</h2>
-<p>A protocol is a crew you’ve saved: the agents, their briefs, who reaches whom. Four come with it. Save your own and it’s there on every grid.</p></div>
-<figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/protocol.webp" aria-label="Pressing the Research desk protocol on an empty grid puts five agents on it: an Editor, a Writer and a cell of three Researchers"><source src="assets/protocol.mp4" type="video/mp4"></video>
-<button type="button">Play</button>
-</figure>
+<section class="asks-for">
+<div class="head"><h2 data-port>What to ask for.</h2><p>Copy one, change it, send it to your operator.</p></div>
+<ul data-plain><li>Plan mum’s 60th. 30 people, a Saturday in May, 2,000 euros.</li><li>Compare these three flats: rent, commute, noise. Tell me which one, and why.</li><li>Read this contract. One of you defends me, one of you defends them. Then tell me what to ask for.</li><li>Every Friday, sum up my week and list what I promised to whom.</li><li>Write a bedtime story in five chapters. One writes, one draws the characters in words, one checks that it holds together.</li><li>Find me four days in Lisbon with a toddler. Book nothing, show me the plan.</li></ul>
+<ul data-dev><li>Build search, reviews and gift cards. In parallel, one sector each.</li><li>Checkout is slow since Monday. Find out why, fix it, and prove it is fixed.</li><li>Upgrade the framework in a sector of its own. If it breaks more than ten tests, stop and tell me.</li><li>Two of you try this refactor, each your own way. I’ll merge the one I like.</li><li>Review my branch: one for correctness, one for security, one for how it reads.</li><li>Every weekday at nine: what merged since yesterday, and what looks risky?</li></ul>
 </section>
 
 <section class="looks">
-<div class="head"><h2 data-port>Wear it your way.</h2>
-<p>By default the grid follows Pi’s own look, light or dark. Press <kbd>⇧N</kbd> for neon. Only you see it.</p></div>
-<div class="pair" data-looks>
-<img src="assets/still-light.webp" alt="The grid in Pi’s light theme" width="1600" height="900" loading="lazy">
-<img class="over" src="assets/still-neon.webp" alt="The same grid in the neon theme" width="1600" height="900" loading="lazy">
-<input type="range" min="0" max="100" value="50" aria-label="How much of the neon theme to show">
-<span aria-hidden="true"></span>
+<div class="head"><h2 data-port>Quiet by default. Neon if you like.</h2><p>It follows Pi Roam’s own look, light or dark. Press <kbd>⇧N</kbd> and it glows. Only you see that.</p></div>
+<div class="pair" data-looks><img src="assets/still-light.webp" alt="The grid in Pi Roam’s light theme" width="1600" height="900" loading="lazy"><img class="over" src="assets/still-neon.webp" alt="The same grid in the neon theme" width="1600" height="900" loading="lazy"><input type="range" min="0" max="100" value="50" aria-label="How much of the neon theme to show"><span aria-hidden="true"></span></div>
+</section>
+
+<section class="pi" id="pi-roam">
+<div class="pi-in" data-port="top">
+<img class="pi-logo" src="assets/pi/pi-logo-wordmark-horizontal-on-dark.svg" alt="Pi" width="168" height="60">
+<h2>Made for Pi Roam.</h2>
+<p class="lead">Pi Roam is the open-source home for agents you run yourself, by Earendil. Everything in it is a plugin, even its coding app. Kurowire is one more: it takes Pi Roam’s sessions, documents and tools and puts them on a grid.</p>
+<ul><li><b>Any model you like</b><span>Each agent can run on its own: a small one for simple parts, a large one to think.</span></li><li><b>On your machine</b><span>Your conversations, files and keys stay where you run it.</span></li><li><b>With other people</b><span>Send a link. They see the same grid, live, and may do what you allow.</span></li><li><b>On any screen</b><span>The desktop app, a browser, your phone.</span></li></ul>
+<p class="acts"><a class="button" href="https://pi.dev/roam">Get Pi Roam</a><a class="button quiet" href="https://docs.earendil.com/pi/latest/roam">How it works, and how to build a plugin</a></p>
+<p class="fine">Pi Roam is a public alpha. Kurowire is an independent plugin: it is not made or endorsed by Earendil.</p>
 </div>
-</section>
-
-<section class="all" id="all">
-<h2 data-port>Everything it does.</h2>
-<div class="index"><div><h3>The grid</h3><ul><li>An endless surface to pan and zoom, with a map in the corner</li><li>Cards align with each other as you drag them</li><li>Tidy up lays everything out by its uplinks</li><li>Undo and redo</li><li>From far away, every card says who it is and what it is doing</li><li>Find an agent by name or role, or jump to the next one that needs you</li><li>A key for everything, and every key is yours to change</li></ul></div><div><h3>Agents</h3><ul><li>Every card is a live session: read it, write to it, scroll back</li><li>Eight roles to start from, or write your own brief</li><li>A model of its own for each agent</li><li>Open one large, or write to several at once</li><li>Bring in sessions you already have, and take them off again as they were</li><li>No limit on how many</li></ul></div><div><h3>Uplinks and tasks</h3><ul><li>No uplink, no contact</li><li>Lines turn at right angles and go around the cards</li><li>Lit and named while work is under way</li><li>The answer comes back by itself, even after a restart</li><li>Several tasks can come back together as one answer</li><li>Uplinks reach across sectors</li><li>Click an uplink to see what went over it, or to cut it</li><li>If an agent fails or is stopped, whoever asked is told</li></ul></div><div><h3>Operators</h3><ul><li>Spawn the agents a job needs</li><li>Open and close sectors, add uplinks, set daemons</li><li>Merge only if you allow it</li><li>Never restore an uplink you cut</li></ul></div><div><h3>Sectors</h3><ul><li>A git branch and folder each, ready to run</li><li>Or share the project’s own folder</li><li>Status, progress and changed files at a glance</li><li>Merge every commit, or squash to one</li><li>Conflicts are shown before you merge</li><li>A merge that can’t go through changes nothing</li><li>Nothing is ever pushed</li><li>Close one early and its work stays in git</li></ul></div><div><h3>Cells</h3><ul><li>Frame agents that belong together: they all reach each other</li><li>One uplink reaches the whole cell</li><li>Drag a card in to join, out to leave</li></ul></div><div><h3>Notes</h3><ul><li>Markdown documents on the grid</li><li>You and your agents edit them live</li></ul></div><div><h3>Protocols</h3><ul><li>Save any arrangement of agents, cells, notes and uplinks</li><li>Four to start with</li><li>Offered on every grid</li></ul></div><div><h3>Daemons</h3><ul><li>Send a prompt on chosen days, every so many minutes, or once</li><li>Skip a turn while the agent is busy</li><li>Run while Pi runs</li></ul></div><div><h3>Control</h3><ul><li>Freeze holds everything the agents send each other</li><li>The kill switch ends every run</li><li>An hourly limit on messages, if you want one</li><li>Activity keeps every task and answer</li><li>People who can only look can’t change anything</li></ul></div></div>
-<ul class="shots" tabindex="0" aria-label="Screenshots, scroll sideways">
-<li><img src="assets/still-spawn.webp" alt="The dialog for spawning an agent, with eight roles and a brief" width="1600" height="900" loading="lazy" decoding="async"><p>Spawn an agent: a role, a brief, a first message</p></li>
-<li><img src="assets/still-note.webp" alt="A shared note on the grid beside four agents" width="1600" height="900" loading="lazy" decoding="async"><p>Notes you and your agents write together</p></li>
-<li><img src="assets/still-daemons.webp" alt="Three daemons: a morning report, a dependency watch and a Friday clean-up" width="1600" height="900" loading="lazy" decoding="async"><p>Daemons that work by the clock</p></li>
-<li><img src="assets/still-kill.webp" alt="The freeze and kill switch controls" width="1600" height="900" loading="lazy" decoding="async"><p>Freeze, or pull the kill switch</p></li>
-<li><img src="assets/still-activity.webp" alt="The activity panel with three finished tasks" width="1600" height="900" loading="lazy" decoding="async"><p>Every task and its answer, kept</p></li>
-<li><img src="assets/still-protocols.webp" alt="The protocols dialog with four saved crews" width="1600" height="900" loading="lazy" decoding="async"><p>Protocols, on every grid</p></li>
-<li><img src="assets/still-merge.webp" alt="The merge dialog: three commits, 35 lines added" width="1600" height="900" loading="lazy" decoding="async"><p>What you merge, before you merge it</p></li>
-<li><img src="assets/still-large.webp" alt="One agent opened large" width="1600" height="900" loading="lazy" decoding="async"><p>One agent, opened large</p></li>
-</ul>
-</section>
-
-<section class="words" id="words">
-<h2 data-port>The words.</h2>
-<dl><div><dt>Grid</dt><dd>The surface your agents are on.</dd></div><div><dt>Agent</dt><dd>A card with a live session, a role and a brief.</dd></div><div><dt>Operator</dt><dd>An agent that runs others: it spawns them, gives them tasks and opens sectors.</dd></div><div><dt>Uplink</dt><dd>The line that lets two agents reach each other.</dd></div><div><dt>Task</dt><dd>Work one agent gives another. The answer comes back by itself.</dd></div><div><dt>Sector</dt><dd>A line of work with its own grid, git branch and folder.</dd></div><div><dt>Core</dt><dd>The sector that is your project itself.</dd></div><div><dt>Merge</dt><dd>A sector’s branch goes into your project, on your machine.</dd></div><div><dt>Cell</dt><dd>Agents framed together, who all reach each other.</dd></div><div><dt>Protocol</dt><dd>A saved crew, ready to run again.</dd></div><div><dt>Daemon</dt><dd>A prompt sent by the clock.</dd></div><div><dt>Freeze</dt><dd>Holds what agents send each other until you unfreeze.</dd></div></dl>
 </section>
 
 <section class="asks">
 <h2 data-port>Straight answers.</h2>
-<div><details><summary>What do I need?</summary><p>Pi Roam: Kurowire is a plugin for it. Sectors also need git, on macOS or Linux.</p></details><details><summary>Which agents does it run?</summary><p>Pi agents, on any model you have set up in Pi. Each can have its own.</p></details><details><summary>What does a big crew cost?</summary><p>Every agent that works uses your model quota. Kurowire sets no limit on agents, so it gives you a freeze, a kill switch and an optional hourly limit on messages.</p></details><details><summary>Does anything leave my machine?</summary><p>Kurowire never pushes. Your agents talk to the model provider you chose in Pi, and can run commands as they do in any Pi session.</p></details><details><summary>Can agents see my secrets?</summary><p>Files git ignores, such as <code>.env</code>, are copied into each sector so your project runs there. Agents in a sector can read them.</p></details><details><summary>Is an uplink a wall?</summary><p>It decides who talks to whom. It does not decide which files an agent can open: agents in one sector share its folder.</p></details></div>
+<div><details><summary>Do I need to write code?</summary><p>No. You write what you want, in your own words. Sectors, branches and merging are there for people who build software; everything else works without them.</p></details><details><summary>What does it cost?</summary><p>Your agents use the models you have set up in Pi, so a bigger crew uses more of them. Every card shows what it has cost so far. There is a freeze, a kill switch, and a limit on messages an hour if you want one.</p></details><details><summary>Can they run off and do something silly?</summary><p>Agents run commands on your machine as in any Pi session, so give them work you would give Pi. Uplinks decide who talks to whom, sectors keep their changes apart from yours, and nothing is ever pushed. Freeze holds everything they send each other; the kill switch ends every run.</p></details><details><summary>Can they see my secrets?</summary><p>Files git ignores, such as <code>.env</code>, are copied into each sector so your project runs there. Agents in a sector can read them.</p></details><details><summary>What do I need?</summary><p>Pi Roam. Sectors also need git, on macOS or Linux.</p></details>
+<details><summary>Everything it does, in one list</summary><div class="index"><div><h3>The grid</h3><ul><li>Endless: pan, zoom, a map in the corner</li><li>Cards that say the job at a glance: how it does, what it was asked, cost and time</li><li>Fold a whole crew behind its operator</li><li>Tidy up, undo, redo, a key for everything</li></ul></div><div><h3>Agents</h3><ul><li>A name and a role of their own</li><li>Any model and effort for each</li><li>Eight roles to start from, or your own</li><li>Bring in sessions you already have</li></ul></div><div><h3>Tasks</h3><ul><li>Answers come back by themselves</li><li>Several can come back together</li><li>If an agent fails, whoever asked is told</li><li>Every task and answer is kept in Activity</li></ul></div><div><h3>Sectors</h3><ul><li>A worktree each, ready to run</li><li>Status, progress, changed lines</li><li>Merge or squash, conflicts first</li><li>Closed early, the work stays in git</li></ul></div><div><h3>Cells and notes</h3><ul><li>A goal, a lead and notes for each cell</li><li>Drag agents in and out</li><li>Notes you and your agents edit live</li></ul></div><div><h3>Control</h3><ul><li>Freeze and kill switch</li><li>An hourly limit, if you want one</li><li>Merging by operators is off unless you allow it</li><li>People who may only look can’t change anything</li></ul></div></div></details></div>
 </section>
 
 <section class="start" id="start">
-<div data-port class="block">
-<h2>Plug in your crew.</h2>
-<ol><li>Add Kurowire on Pi’s Plugins page.</li><li>In a project, choose <b>New</b>, then <b>Kurowire grid</b>.</li><li>Pick <b>Build and review</b> and tell the Operator what you want.</li></ol>
-</div>
+<div data-port="top"><h2>Put your crew on the grid.</h2>
+<ol><li><b>Get Pi Roam</b><span>From <a href="https://pi.dev/roam">pi.dev/roam</a>, for macOS or any machine with a browser.</span></li><li><b>Add Kurowire</b><span>On Pi Roam’s Plugins page. Its public address comes with the first public release.</span></li><li><b>Say what you want</b><span>New, Kurowire grid, pick “Build and review”, and tell the operator.</span></li></ol>
+<p class="acts"><a class="button" href="https://pi.dev/roam">Get Pi Roam</a><button class="button quiet" type="button" data-watch>Watch the film again</button></p></div>
 </section>
 </main>
-<footer><p>Kurowire is a plugin for Pi Roam. Every film and picture here is Kurowire itself, with agents that follow a script.</p></footer>
+<footer><p>Kurowire is an independent plugin for Pi Roam. Every film and picture of the app here is the app itself, with agents that follow a script. “The film” is drawn, except for its eight seconds of the app.</p></footer>
+<dialog data-cinema aria-label="The film"><video controls playsinline preload="none" poster="assets/promo.webp"><source src="assets/promo.mp4" type="video/mp4"></video><button type="button" data-close aria-label="Close the film">×</button></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
