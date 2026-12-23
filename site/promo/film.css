@@ -10,7 +10,19 @@
 	src: url("../fonts/geist-mono.woff2") format("woff2");
 	font-weight: 400 600;
 }
+/* What speaks is in the site's own letters; the cards keep the app's. */
+@font-face {
+	font-family: "Dela Gothic One";
+	src: url("../fonts/dela.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Saira";
+	src: url("../fonts/saira.woff2") format("woff2");
+	font-weight: 100 900;
+}
 :root {
+	--red: #ff3a1d;
+	--ink: #0a0a0c;
 	--void: #04060a;
 	--panel: #0a0f17;
 	--cyan: #35dcff;
@@ -39,6 +51,7 @@ body {
 #stage,
 #fx,
 #reel,
+#red,
 #scrim,
 #titles,
 #end,
@@ -498,12 +511,21 @@ svg {
 	position: absolute;
 	inset: auto auto 84px 110px;
 	margin: 0;
-	font-size: 118px;
-	font-stretch: 116%;
-	font-weight: 800;
-	letter-spacing: -0.042em;
-	line-height: 0.98;
+	font:
+		400 108px / 1.02 "Dela Gothic One",
+		sans-serif;
+	letter-spacing: -0.025em;
 	white-space: nowrap;
+}
+/* Four words in a row, on the site's red. */
+#red {
+	display: none;
+	background: var(--red);
+}
+.title.loud {
+	inset: auto auto 366px 130px;
+	color: var(--ink);
+	font-size: 290px;
 }
 .title.mid {
 	inset: 0;
@@ -516,10 +538,10 @@ svg {
 	display: block;
 	margin-block-start: 20px;
 	color: #b7c7d6;
-	font-size: 36px;
-	font-stretch: 100%;
-	font-weight: 550;
-	letter-spacing: -0.01em;
+	font:
+		500 38px / 1.3 Saira,
+		sans-serif;
+	letter-spacing: 0;
 }
 .title small code {
 	color: var(--green);
@@ -536,63 +558,79 @@ svg {
 	text-shadow: 0 0 70px rgb(53 220 255 / 65%);
 }
 
-/* ---- The end ---- */
+/* ---- The end: the site's red, its character and its cord ---- */
 #end {
 	display: none;
-	background: radial-gradient(circle at 50% 42%, #0b1a26, var(--void) 62%);
+	overflow: hidden;
+	background: var(--red);
+	color: var(--ink);
+}
+#end .kuro {
+	position: absolute;
+	inset: 86px -58px auto auto;
+	inline-size: 860px;
+	fill: var(--ink);
+	transform-origin: 46% 46%;
+}
+#end .cord {
+	position: absolute;
+	inset: 0;
+	fill: none;
+	stroke: var(--ink);
+	stroke-dasharray: 1;
+	stroke-width: 19;
 }
 #end .mark {
 	position: absolute;
-	inset: 214px auto auto 50%;
-	inline-size: 210px;
+	inset: 48px auto auto 52px;
+	inline-size: 92px;
 	fill: none;
-	stroke: var(--cyan);
-	stroke-width: 2.3;
-	translate: -50%;
-}
-#end .mark .m {
-	stroke: var(--magenta);
+	stroke: var(--ink);
+	stroke-dasharray: 1;
+	stroke-width: 10;
 }
 #end h1,
 #end p,
 #end .pi {
 	position: absolute;
-	inset-inline: 0;
+	inset-inline-start: 180px;
 	margin: 0;
-	text-align: center;
+	white-space: nowrap;
 }
 #end h1 {
-	inset-block-start: 452px;
-	font-size: 156px;
-	font-stretch: 118%;
-	font-weight: 820;
-	letter-spacing: -0.045em;
-	line-height: 1;
+	inset-block-start: 330px;
+	font:
+		400 158px / 1 "Dela Gothic One",
+		sans-serif;
+	letter-spacing: -0.03em;
 }
 #end p {
-	inset-block-start: 632px;
-	color: #c2d1df;
-	font-size: 42px;
-	font-weight: 550;
-	letter-spacing: -0.012em;
+	inset-block-start: 520px;
+	font:
+		600 49px / 1.25 Saira,
+		sans-serif;
 }
 #end .pi {
-	inset-block-start: 800px;
+	inset-block-start: 660px;
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	font-size: 34px;
-	font-weight: 650;
-	gap: 26px;
+	gap: 18px;
+	padding: 14px 28px 14px 20px;
+	background: var(--ink);
+	color: #fff;
+	font:
+		600 37px / 1.2 Saira,
+		sans-serif;
 }
 #end .pi img {
-	block-size: 56px;
+	block-size: 44px;
 }
 #end .pi code {
-	color: var(--dim);
-	font:
-		500 27px "Geist Mono",
-		monospace;
+	position: absolute;
+	inset: 0 auto auto calc(100% + 34px);
+	color: var(--ink);
+	font: inherit;
+	line-height: 74px;
 }
 /* The app itself, filmed. */
 #reel {
@@ -615,11 +653,10 @@ svg {
 	inline-size: 1540px;
 	block-size: 866px;
 	overflow: hidden;
-	border: 1.5px solid rgb(53 220 255 / 42%);
-	border-radius: 16px;
+	border: 3px solid var(--cyan);
 	background: #03060a;
 	box-shadow:
-		0 0 110px rgb(53 220 255 / 20%),
+		0 0 110px rgb(53 220 255 / 26%),
 		0 60px 140px rgb(0 0 0 / 70%);
 }
 .shot > .picture {

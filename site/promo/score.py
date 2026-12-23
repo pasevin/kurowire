@@ -227,8 +227,10 @@ add(dry, 2.1, tick(880), 0.2, 0, 0.5)
 add(dry, 2.16, tick(1_320), 0.16, 0, 0.5)
 for n, note in enumerate((50, 50, 49, 48)):
     at = 3.5 + n * 0.5
-    add(dry, at, kick(0.8), 0.34)
-    add(dry, at, pluck(note, 0.4, 900, 11), 0.34, 0, 0.6)
+    add(dry, at, kick(1.2), 0.6)
+    add(dry, at, clap(), 0.3, 0, 0.5)
+    add(dry, at, pluck(note, 0.45, 1_500, 9), 0.5, 0, 0.6)
+    add(dry, at, bass(note - 12, 0.42, 520), 0.3)
 add(dry, 3.9, fade(riser(1.98), 0.2, 0.02), 0.34)
 
 # The crew.

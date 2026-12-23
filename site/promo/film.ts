@@ -801,11 +801,11 @@ const WORDS: readonly Title[] = [
 	{ html: "Five agents.", a: 41, b: 42.4 },
 	{ html: "Fifty.", a: 42.5, b: 43.9 },
 	{ html: "As many as it takes.", a: 44, b: 46.4 },
-	{ html: "Work with AI<br>the way you work with people.", a: 47, b: 51 },
+	{ html: "Work with AI the way<br>you work with people.", a: 47, b: 51 },
 ];
 const say = ({ html, a, b, small, quick }: Title, each: (run: Run) => unknown) => {
 	const element = document.createElement("h2");
-	element.className = "title";
+	element.className = quick === true ? "title loud" : "title";
 	const lines = html.split("<br>").map((line) => {
 		const strong = line.startsWith("<em>");
 		const words = line
@@ -927,33 +927,21 @@ for (const [n, shot] of SHOTS.entries()) {
 
 const brand = await (await fetch("../brand.json")).json();
 const end = document.getElementById("end")!;
-end.innerHTML = `<svg class="mark" viewBox="0 0 32 32"><rect class="m" x="2" y="11" width="10" height="10" rx="2.5"/><path d="M12 16h4V8h4M16 16v8h4" pathLength="1"/><rect x="20" y="3" width="10" height="10" rx="2.5"/><rect x="20" y="19" width="10" height="10" rx="2.5"/></svg><h1></h1><p>A crew of AI agents, on one grid.</p><div class="pi"><img src="../assets/pi/pi-logo-on-dark.svg" alt="">A plugin for Pi Roam<code>${brand.url.replace(/^https:\/\/|\/$/g, "")}</code></div>`;
+end.innerHTML = `<svg class="kuro" viewBox="14 -743 968 750"><path transform="scale(1,-1)" d="M856 196 896 146Q946 85 982 35Q886 22 777 -4Q757 38 734 82Q712 127 686 170Q786 184 844 196H38V304H397V321H80V403H397V420H68V743H934V420H605V403H922V321H605V304H964V196ZM397 641H274V622H397ZM605 622H728V641H605ZM274 545V526H397V545ZM605 526H728V545H605ZM656 185Q676 152 698 104Q719 55 733 6Q644 7 535 -5Q526 41 513 94Q500 147 491 172Q600 178 656 185ZM108 182Q167 177 255 177Q266 176 287 176Q283 118 275 78Q267 39 251 -7Q129 11 14 21Q54 63 73 98Q92 133 108 182ZM467 180 478 128Q495 56 503 6Q404 6 302 -5Q308 121 307 173Q359 172 467 180Z"/></svg><svg class="cord" viewBox="0 0 1920 1080"><path pathLength="1" d="M75 158V912Q75 932 95 932H1940"/></svg><svg class="mark" viewBox="0 0 64 64"><path pathLength="1" d="M12 5V59M12 32H22L44 10H58M22 32L44 54H58"/></svg><h1></h1><p>Run a crew of agents on one grid.</p><div class="pi"><img src="../assets/pi/pi-logo-on-dark.svg" alt="">A plugin for Pi Roam<code>${brand.url.replace(/^https:\/\/|\/$/g, "")}</code></div>`;
 end.querySelector("h1")!.innerHTML = [...(brand.name as string)]
 	.map((letter) => `<span class="w" style="display:inline-block">${letter}</span>`)
 	.join("");
 each((t) => {
 	end.style.display = t >= 52 ? "block" : "none";
 	if (t < 52) return;
-	const [lead, path, one, two] = [...end.querySelectorAll<SVGElement>(".mark > *")] as [
-		SVGElement,
-		SVGElement,
-		SVGElement,
-		SVGElement,
-	];
-	const pop = (element: SVGElement, at: number) => {
-		const k = part(t, at, at + 0.7);
-		element.style.transformBox = "fill-box";
-		element.style.transformOrigin = "center";
-		element.style.transform = `scale(${spring(k)})`;
-		element.style.opacity = `${part(t, at, at + 0.08)}`;
-	};
-	pop(lead, 52.05);
-	path.style.strokeDasharray = "1";
-	path.style.strokeDashoffset = `${1 - out(part(t, 52.25, 52.85))}`;
-	pop(one, 52.6);
-	pop(two, 52.75);
-	const mark = end.querySelector<SVGElement>(".mark")!;
-	mark.style.filter = `drop-shadow(0 0 ${26 + 12 * Math.sin(t * 2)}px rgb(53 220 255 / 65%))`;
+	// The character lands on the beat, as heavy as it looks.
+	const lands = out(part(t, 51.98, 52.12));
+	const shake = Math.exp(-(t - 52.08) * 8) * Math.sin((t - 52.08) * 62);
+	const kuro = end.querySelector<SVGElement>(".kuro")!;
+	kuro.style.transform = `translateY(${t > 52.08 ? shake * 13 : 0}px) scale(${mix(1.7, 1, lands) + (t - 52) * 0.004})`;
+	kuro.style.opacity = `${part(t, 51.98, 52.02)}`;
+	end.querySelector<SVGElement>(".mark")!.style.strokeDashoffset = `${1 - out(part(t, 52.3, 53))}`;
+	end.querySelector<SVGElement>(".cord")!.style.strokeDashoffset = `${1 - inOut(part(t, 52.7, 54.1))}`;
 	for (const [n, letter] of [...end.querySelectorAll<HTMLElement>("h1 .w")].entries()) {
 		const k = out(part(t, 52.9 + n * 0.045, 53.6 + n * 0.045));
 		letter.style.transform = `translateY(${(1 - k) * 80}px)`;
@@ -974,6 +962,7 @@ each((t) => {
 const stage = document.getElementById("stage")!;
 const scrim = document.getElementById("scrim")!;
 const flash = document.getElementById("flash")!;
+const red = document.getElementById("red")!;
 function seek(real: number): Promise<unknown> {
 	const t = real < REEL.from ? real : Math.max(REEL.from, real - REEL.long);
 	const filmed = real >= REEL.from && real < REEL.from + REEL.long;
@@ -997,11 +986,12 @@ function seek(real: number): Promise<unknown> {
 	reel.style.display = filmed ? "block" : "none";
 	drawSky(t);
 	drawLights(t);
+	red.style.display = t >= 3.5 && t < 5.7 ? "block" : "none";
 	const dark = t >= 52 || filmed;
 	stage.style.display = dark ? "none" : "block";
 	scrim.style.opacity = `${filmed ? 1 : dark ? 0 : WORDS.reduce((most, { a, b }) => Math.max(most, part(t, a - 0.1, a + 0.3) * (1 - part(t, b, b + 0.4))), 0)}`;
 	document.getElementById("fx")!.style.display = dark ? "none" : "block";
-	flash.style.opacity = `${Math.max((t > 51.55 ? part(t, 51.55, 52) ** 2 : 0) * (t < 52 ? 1 : 1 - out(part(t, 52, 52.7))), t >= 6 && t < 6.5 ? 0.55 * (1 - out(part(t, 6, 6.5))) : 0, real >= REEL.from && real < 49 ? 0.34 * (1 - out(part((real - REEL.from) % 2, 0, 0.35))) * (real < 48.4 ? 1 : 0) : 0)}`;
+	flash.style.opacity = `${Math.max((t > 51.55 ? part(t, 51.55, 52) ** 2 : 0) * (t < 52 ? 1 : 1 - out(part(t, 52, 52.25))), t >= 6 && t < 6.5 ? 0.55 * (1 - out(part(t, 6, 6.5))) : 0, real >= REEL.from && real < 49 ? 0.34 * (1 - out(part((real - REEL.from) % 2, 0, 0.35))) * (real < 48.4 ? 1 : 0) : 0)}`;
 	return Promise.all(waits);
 }
 await document.fonts.ready;
