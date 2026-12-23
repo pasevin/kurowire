@@ -135,6 +135,8 @@ export type Still = Pick<Kurowire, "workspace" | "mayEdit" | "acts" | "boxes" | 
 		readonly crews: ReadonlyMap<string, readonly string[]>;
 		/** Lit up: what a press would fold away. */
 		readonly hinted: ReadonlySet<string>;
+		/** Folded away behind who leads them. */
+		readonly away: ReadonlySet<string>;
 	}>;
 	readonly glimpses: GlimpseStore;
 	readonly turns: Turns;
@@ -218,6 +220,14 @@ export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string)
 	if (task !== undefined) return { tone: "waiting", words: `Next: ${task.title}` };
 	if (status.activity === "answered") return { tone: "answered", words: "New answer" };
 	return { tone: "idle", words: status.answeredAt === 0 ? "Ready" : "Done" };
+}
+
+/** What agent `agent` is, as its card says beside its name: always there, so a name is never taken for it. */
+export function roleOf({ name, role, operator }: Pick<Agent, "name" | "role" | "operator">): string {
+	const said = role.trim();
+	if (!operator) return said || "Agent";
+	const own = said !== "" && said.toLowerCase() !== name.toLowerCase() && !/\boperator\b/i.test(said);
+	return own ? `Operator · ${said}` : said !== "" && /\boperator\b/i.test(said) ? said : "Operator";
 }
 
 /** A command's title without the plugin's name in front, for its own menus. */

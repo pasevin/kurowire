@@ -19,7 +19,7 @@ on a small model, and a shared note").
 | --- | --- |
 | **Grid** | The endless surface your agents are on. |
 | **Agent** | A card with a session of its own, a role and a brief. |
-| **Operator** | An agent that may spawn others, add uplinks, and open and close sectors itself. It reaches every agent. Its card is red. |
+| **Operator** | An agent that may spawn others, add uplinks, and open and close sectors itself. It reaches every agent. Its card is teal, in neon magenta. |
 | **Uplink** | Lets two agents, in any sectors, give each other tasks and messages. No uplink, no contact. |
 | **Task** | Work one agent gives another. The final answer goes back by itself; several can come back together. |
 | **Sector** | A **git worktree** with a grid of its own: a branch in a folder beside the project, so its agents change nothing of yours until you merge. |
@@ -38,7 +38,7 @@ on a small model, and a shared note").
   agent there, or on a cell to join it.
 - **Select:** drag over empty space, or Shift-click. **Look around:** scroll, hold Space and drag, or use the hand.
   Ctrl/⌘ and scroll, or pinch, to zoom.
-- **Read an uplink:** a line that moves and pulses is work under way, from who gave it to who does it. Click any uplink for what
+- **Read an uplink:** a line that moves is work under way (in neon it pulses too), from who gave it to who does it. Click any uplink for what
   went over it, or to cut it.
 
 | Keys | |

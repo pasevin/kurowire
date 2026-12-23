@@ -200,10 +200,6 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 	const does = useDoing(agent.id);
 	if (box === undefined) return null;
 	const { tone } = does;
-	// Said once: an agent named for its role needs no second word for it.
-	const role = agent.name.toLowerCase().startsWith(agent.role.toLowerCase()) ? "" : agent.role;
-	const badge = agent.operator && ![agent.name, role].some((each) => /\boperator\b/i.test(each));
-	const about = [role, badge ? "Operator" : ""].filter((each) => each !== "").join(" · ");
 	return (
 		<>
 			{inView && (isFar || collapsed || shows !== "shown") ? <GlanceFeed id={agent.id} /> : null}
@@ -219,7 +215,7 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 				far={<Far agent={agent} does={does} />}
 				head={
 					<>
-						<Face agent={agent} does={does} {...(collapsed ? {} : { line: about })} />
+						<Face agent={agent} does={does} open={!collapsed} />
 						{collapsed ? null : <CrewFold id={agent.id} />}
 					</>
 				}
@@ -370,13 +366,18 @@ type Stub = {
 	readonly sector: string;
 	readonly at: string;
 	readonly open: boolean;
+	readonly hue: string;
+	/** Whether a press on the fold button pointed at would fold it away. */
+	readonly hint: boolean;
+	/** Folded away with a crew: a small round mark is left of it. */
+	readonly folded: boolean;
 };
 
 /** Below the card of an agent or a cell, `of`: the agents and cells in other sectors it is linked to, each a way there. */
 export function Stubs({ of, sector }: { readonly of: string; readonly sector: string }) {
 	const { now, acts } = useStill();
 	// In one word while it stays: most agents reach no other sector, and none of them renders for the grid's changes.
-	const far = useNow(now, ({ data }) => {
+	const far = useNow(now, ({ data, hinted, away }) => {
 		if (data.sectors.length < 2) return "[]";
 		const inside = (id: string) => data.agents.filter(({ cell }) => cell === id).map((agent) => agent.id as string);
 		const mine = new Set([of, ...inside(of)]);
@@ -393,6 +394,9 @@ export function Stubs({ of, sector }: { readonly of: string; readonly sector: st
 					name: other.name,
 					sector: other.sector,
 					at: data.sectors.find(({ id }) => id === other.sector)?.name ?? "",
+					hue: data.sectors.find(({ id }) => id === other.sector)?.hue ?? "blue",
+					hint: hinted.has(other.id),
+					folded: away.has(other.id),
 					open: data.tasks.some(
 						({ state, from, to }) =>
 							state === "open" &&
@@ -404,25 +408,38 @@ export function Stubs({ of, sector }: { readonly of: string; readonly sector: st
 	});
 	if (far === "[]") return null;
 	const stubs = JSON.parse(far) as Stub[];
+	const small = stubs.filter(({ folded }) => folded);
+	const shown = [...stubs.filter(({ folded }) => !folded).slice(0, 4), ...small.slice(0, 10)];
+	const more = stubs.length - shown.length;
 	return (
 		<div className={styles.stubs}>
-			{stubs.slice(0, 4).map((other) => (
+			{shown.map((other) => (
 				<button
+					aria-label={`Go to ${other.name} in ${other.at}`}
 					className={styles.stub}
-					data-open={other.open ? "" : undefined}
+					data-folded={other.folded ? "" : undefined}
+					data-hint={other.hint ? "" : undefined}
+					data-hue={other.hue}
 					data-kurowire-stub={other.name}
+					data-open={other.open ? "" : undefined}
 					key={other.id}
 					onClick={() => acts.show(other.sector, other.id)}
 					onPointerDown={(event) => event.stopPropagation()}
-					title={`Go to ${other.name}`}
+					title={other.folded ? `${other.name}, in ${other.at}` : `Go to ${other.name}`}
 					type="button"
 				>
-					<LinkIcon />
-					{other.name}
-					<span>{other.at}</span>
+					{other.folded ? (
+						other.name.slice(0, 1).toUpperCase()
+					) : (
+						<>
+							<LinkIcon />
+							{other.name}
+							<span>{other.at}</span>
+						</>
+					)}
 				</button>
 			))}
-			{stubs.length > 4 ? <span className={styles.stub}>+{stubs.length - 4}</span> : null}
+			{more > 0 ? <span className={styles.stub}>+{more}</span> : null}
 		</div>
 	);
 }

@@ -1,6 +1,11 @@
 /* Kurowire: a quiet grid, cards that lift, uplinks that light up while work goes over them. Elanor's tokens throughout,
    so it follows the reader's theme; one accent of its own, and a hue per sector and cell. */
 
+/* An operator's own colour: its card's, its role's, and its icon's in Pi's sidebar, outside the grid. */
+:root {
+	--kurowire-operator: var(--semantic-color-text-message-sender-5);
+}
+
 .kurowire {
 	--accent: var(--semantic-color-text-information);
 	--good: var(--semantic-color-text-positive);
@@ -10,7 +15,7 @@
 	--line: var(--semantic-color-border-secondary);
 	--paper: var(--semantic-color-background-surface);
 	--ground: var(--semantic-color-background-canvas);
-	--operator: #e8323c;
+	--operator: var(--kurowire-operator);
 	--note: var(--semantic-color-text-message-sender-6);
 	--note-paper: color-mix(in srgb, var(--note) 5%, var(--paper));
 	--lift: 0 1px 2px rgb(0 0 0 / 8%), 0 6px 20px rgb(0 0 0 / 9%);
@@ -102,7 +107,6 @@
 }
 .dot[data-tone="working"] {
 	--tone: var(--accent);
-	animation: breathe 1.6s steps(10) infinite;
 }
 .dot[data-tone="waiting"] {
 	border: 2px solid var(--accent);
@@ -464,13 +468,14 @@
 	box-shadow: 0 0 0 calc(2px * var(--kurowire-unzoom, 1)) var(--good);
 }
 
-/* An operator's card is on red paper, whatever it does: all that is drawn on it takes that paper. How it does stays its
-   edge's and its pill's to say, so those come after. */
+/* An operator's card is on paper of its own colour, whatever it does: all that is drawn on it takes that paper, the field
+   one writes in too. How it does stays its edge's and its pill's to say, so those come after. */
 .card[data-operator] {
-	--paper: color-mix(in srgb, var(--operator) 12%, var(--semantic-color-background-surface));
-	--line: color-mix(in srgb, var(--operator) 38%, var(--semantic-color-border-secondary));
+	--operator-tint: 11%;
+	--paper: color-mix(in srgb, var(--operator) var(--operator-tint), var(--semantic-color-background-surface));
+	--line: color-mix(in srgb, var(--operator) 30%, var(--semantic-color-border-secondary));
+	--field: color-mix(in srgb, var(--operator) 13%, var(--semantic-color-background-fill-secondary));
 }
-
 .card[data-tone="working"] {
 	border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
@@ -599,6 +604,9 @@
 /* What a conversation or a note lays over its own page (the fade at its top, a bar) is of its card's paper. */
 .body {
 	--semantic-color-background-canvas: var(--paper);
+}
+.card[data-operator] .body {
+	--semantic-color-background-fill-secondary: var(--field);
 }
 .card[data-far] .body,
 .body:not([data-shows="shown"]) {
@@ -788,6 +796,28 @@
 	color: var(--accent);
 }
 
+.stub[data-hint] {
+	border-color: var(--accent);
+	border-style: solid;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+/* Folded away with its crew: its first letter in its sector's colour. */
+.stub[data-folded] {
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: 26px;
+	block-size: 26px;
+	padding: 0;
+	border: 1.5px solid color-mix(in srgb, var(--hue) 60%, transparent);
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--hue) 15%, var(--paper));
+	color: var(--hue);
+	font-weight: 650;
+}
+.stub[data-folded][data-open] {
+	border-color: var(--accent);
+}
+
 /* What a conversation runs on and what it came to: in the composer's own last row, between its buttons, and only while
    the card is pointed at or written in. An open picker, or a refusal, stays. */
 .body [data-composer-footer] {
@@ -896,9 +926,9 @@ g:not([data-own]) > .wire {
 	stroke: var(--accent);
 	stroke-dasharray: calc(10px * var(--thick)) calc(14px * var(--thick));
 	stroke-linecap: round;
-	stroke-width: calc(3px * var(--thick));
+	stroke-width: calc(2.5px * var(--thick));
 	/* Twenty steps a second look as smooth as a screen's sixty or more here, and each one drawn costs the same. */
-	animation: flow 900ms steps(18) infinite;
+	animation: flow 1.8s steps(36) infinite;
 }
 .flow[data-back] {
 	animation-direction: reverse;
@@ -933,7 +963,7 @@ g:not([data-own]) > .wire {
 	stroke-dasharray: 0.14 2;
 	stroke-dashoffset: 0.14;
 	stroke-linecap: round;
-	stroke-width: calc(6px * var(--thick));
+	stroke-width: calc(4px * var(--thick));
 	animation: pulse 1.1s var(--ease) both;
 }
 .pulse[data-back] {
@@ -992,18 +1022,15 @@ g:not([data-own]) > .wire {
 .pulseWords {
 	display: block;
 	overflow: hidden;
-	border-color: transparent;
-	background: var(--accent);
-	color: var(--ground);
 	pointer-events: none;
 	text-overflow: ellipsis;
 	animation: pass 2.6s both;
 }
 .pulseWords[data-kind="result"] {
-	background: var(--good);
+	border-color: color-mix(in srgb, var(--good) 55%, var(--line));
 }
 .pulseWords[data-kind="failed"] {
-	background: var(--bad);
+	border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
 }
 @keyframes pass {
 	0% {
@@ -1514,7 +1541,7 @@ g:not([data-own]) > .wire {
 
 .dialog,
 .wide {
-	--operator: #e8323c;
+	--operator: var(--kurowire-operator);
 	--accent: var(--semantic-color-text-information);
 	--quiet: var(--semantic-color-text-secondary);
 	--line: var(--semantic-color-border-secondary);
@@ -1810,8 +1837,8 @@ g:not([data-own]) > .wire {
 
 /* ---- The neon theme (its colours are in `neon.module.css`) ---- */
 
-/* Light around an uplink: a wider, fainter line under it, cheaper to draw than a blur. It pulses while work goes over the
-   uplink; in neon every other one has a faint one too. */
+/* Light around an uplink, in neon alone: a wider, fainter line under it, cheaper to draw than a blur. It pulses while work
+   goes over the uplink. */
 .glow {
 	display: none;
 	fill: none;
@@ -1819,12 +1846,6 @@ g:not([data-own]) > .wire {
 	stroke-linecap: round;
 	stroke-linejoin: round;
 	stroke-width: calc(9px * var(--thick));
-}
-[data-flowing] > .glow {
-	display: inline;
-	stroke: color-mix(in srgb, var(--accent) 30%, transparent);
-	stroke-width: calc(12px * var(--thick));
-	animation: glow 1.8s steps(9) infinite;
 }
 @keyframes glow {
 	0%,
@@ -1837,7 +1858,10 @@ g:not([data-own]) > .wire {
 }
 
 :root[data-kurowire-neon] {
+	--kurowire-operator: light-dark(#b3128f, #ff5fd7);
+
 	.kurowire {
+		--operator: #ff4fd2;
 		--line: #1b2838;
 		--lift: 0 0 0 1px rgb(0 0 0 / 60%), 0 10px 30px rgb(0 0 0 / 55%);
 		--lift-high: 0 0 34px color-mix(in srgb, var(--accent) 22%, transparent), 0 20px 60px rgb(0 0 0 / 70%);
@@ -1962,8 +1986,9 @@ g:not([data-own]) > .wire {
 		stroke: color-mix(in srgb, var(--accent) 50%, transparent);
 	}
 	[data-flowing] > .glow {
-		stroke: color-mix(in srgb, var(--accent) 34%, transparent);
-		stroke-width: calc(14px * var(--thick));
+		stroke: color-mix(in srgb, var(--accent) 42%, transparent);
+		stroke-width: calc(15px * var(--thick));
+		animation: glow 1.8s steps(9) infinite;
 	}
 	.flowLabel,
 	.pulseWords {
@@ -1976,10 +2001,41 @@ g:not([data-own]) > .wire {
 		box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent);
 	}
 	.pulseWords {
+		border-color: transparent;
+		background: var(--accent);
 		box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 45%, transparent);
+		color: var(--ground);
 	}
 	.pulseWords[data-kind="result"] {
+		background: var(--good);
 		box-shadow: 0 0 22px color-mix(in srgb, var(--good) 45%, transparent);
+	}
+	.pulseWords[data-kind="failed"] {
+		background: var(--bad);
+		box-shadow: 0 0 22px color-mix(in srgb, var(--bad) 45%, transparent);
+	}
+	/* What the page's own theme keeps still or quiet moves and shines here. */
+	.flow {
+		stroke-width: calc(3px * var(--thick));
+		animation: flow 900ms steps(18) infinite;
+	}
+	.pulse {
+		stroke-width: calc(7px * var(--thick));
+	}
+	.dot[data-tone="working"] {
+		animation: breathe 1.6s steps(10) infinite;
+	}
+	.card[data-operator] {
+		--edge: var(--operator);
+		--operator-tint: 14%;
+	}
+	.card[data-operator]:not([data-selected], [data-far]) {
+		box-shadow:
+			var(--lift),
+			0 0 30px color-mix(in srgb, var(--operator) 24%, transparent);
+	}
+	.card[data-kind="pin"] {
+		--edge: color-mix(in srgb, var(--note) 75%, transparent);
 	}
 
 	.dialog,

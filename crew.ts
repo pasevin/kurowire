@@ -30,7 +30,7 @@ export const Crew = obj({
 });
 export type Crew = Static<typeof Crew>;
 
-const HUES = ["violet", "green", "amber", "teal", "red", "blue"] as const;
+const HUES = ["violet", "green", "amber", "blue", "red", "teal"] as const;
 
 export function planOf(crew: Crew): Protocol {
 	const fold = (name: string) => name.trim().toLowerCase();

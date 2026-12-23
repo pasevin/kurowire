@@ -44,7 +44,7 @@ import {
 import { createPortal } from "react-dom";
 import { type Agent, GridKind } from "./contract.ts";
 import { type Ask, arranged, type Facts, folders, type GridRow, mostUrgent } from "./folders.ts";
-import { AgentIcon, CellIcon, NotesIcon, OperatorIcon } from "./icons.tsx";
+import { AgentIcon, CellIcon, NoteIcon, NotesIcon, OperatorIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import styles from "./sidebar.module.css";
@@ -365,12 +365,13 @@ function Contents({
 						count={notes.length}
 						depth={depth}
 						empty={false}
+						hue="amber"
 						name="Notes"
 						of={`${thing} notes`}
 					>
 						{notes.map((note) => (
 							<SideNavigation.Item data-kurowire-folder-item={note.thing} key={note.thing}>
-								<RailRowView model={model} row={note} />
+								<RailRowView model={cards} row={note} />
 							</SideNavigation.Item>
 						))}
 					</Group>
@@ -391,7 +392,8 @@ function onGrid(model: RailModel, grid: GridRow, operators: ReadonlySet<string>)
 		linkOf: (row) => model.linkOf(isAgent(row) ? grid : row),
 		look: (row) => {
 			const look = model.look(row);
-			if (!isAgent(row)) return look;
+			// A note's in the colour of its card.
+			if (!isAgent(row)) return { ...look, icon: { kind: "kind", component: NoteIcon } };
 			const component = operators.has(row.workspace) ? OperatorIcon : AgentIcon;
 			return { ...look, lead: look.lead === "none" ? "icon" : "fold", icon: { kind: "kind", component } };
 		},

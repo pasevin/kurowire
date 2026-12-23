@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.0]
+
+- An operator's card is teal, not red, which read as an error; in neon it is magenta. The field one writes in has the tint
+  too, and so have its role and its icon in Pi's sidebar. Notes there are amber, as on the grid.
+- Every card says its agent's role in a tag under the name, and always there: open, collapsed, from afar and in a cell.
+- Pi's own theme is calm: an uplink with work on it only moves, slowly, and nothing glows or breathes. Neon keeps all of
+  that, and shines more.
+- Pointing at the button that folds a crew away lights up the ways to its agents in other sectors as well. Folded, each is
+  a small round mark in its sector's colour; a press on one still goes there.
+
 ## [0.7.1]
 
 - An operator's card is on red paper, so it stands out among those it leads.

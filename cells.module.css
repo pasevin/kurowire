@@ -67,7 +67,7 @@
 	pointer-events: none;
 }
 .cell[data-tone="working"] > .membrane {
-	animation: breathe 3.4s ease-in-out infinite;
+	opacity: 0.4;
 }
 @keyframes breathe {
 	0%,
@@ -234,7 +234,6 @@
 	block-size: 8px;
 	border-radius: 50%;
 	background: var(--hue);
-	box-shadow: 0 0 10px 2px var(--hue);
 	animation: spark 1.4s var(--ease) both;
 }
 @keyframes spark {
@@ -310,7 +309,17 @@
 	min-inline-size: 0;
 	line-height: 1.32;
 }
-.words > strong {
+.called {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-inline-size: 0;
+}
+.called > [data-kurowire-role-of] {
+	max-inline-size: 45%;
+}
+.called > strong {
+	flex: 0 1 auto;
 	overflow: hidden;
 	font-weight: 600;
 	text-overflow: ellipsis;
@@ -458,12 +467,8 @@
 	font-weight: 650;
 	white-space: nowrap;
 }
-.readerHead > span {
+.readerHead > i {
 	flex: 1;
-	overflow: hidden;
-	color: var(--quiet);
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .coming {
 	padding: 6px 14px;
@@ -604,11 +609,18 @@
 	border-width: calc(1.5px * var(--kurowire-unzoom, 1));
 }
 
-/* In neon it has the grid's sharp edges, and glows in its own hue. */
+/* In neon it has the grid's sharp edges, and glows in its own hue; it breathes while one of them works. */
 :root[data-kurowire-neon] .cell {
+	border-color: color-mix(in srgb, var(--hue) 75%, transparent);
 	border-radius: 5px;
-	background: color-mix(in srgb, var(--hue) 7%, var(--paper));
-	box-shadow: 0 0 22px color-mix(in srgb, var(--hue) 13%, transparent);
+	background: color-mix(in srgb, var(--hue) 12%, var(--paper));
+	box-shadow: 0 0 28px color-mix(in srgb, var(--hue) 22%, transparent);
+}
+:root[data-kurowire-neon] .cell[data-tone="working"] > .membrane {
+	animation: breathe 3.4s ease-in-out infinite;
+}
+:root[data-kurowire-neon] .spark {
+	box-shadow: 0 0 12px 3px var(--hue);
 }
 :root[data-kurowire-neon] .cell[data-selected] {
 	box-shadow:

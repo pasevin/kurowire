@@ -34,7 +34,7 @@ import type { Agent } from "./contract.ts";
 import styles from "./glance.module.css";
 import { costWords, type Glimpse, glimpseOf, lasted, modelWords, type Using, useTurn } from "./glimpses.ts";
 import { AgentIcon, CircleIcon, ClockIcon, NotesIcon, StopIcon } from "./icons.tsx";
-import { type Doing, useStill } from "./kurowire.ts";
+import { type Doing, roleOf, useStill } from "./kurowire.ts";
 import { type Status, useNow, useStatus } from "./stores.ts";
 
 const USING = oneOf("run", "read", "edit", "script", "crew", "web", "note", "plug", "tool");
@@ -298,30 +298,35 @@ export const StatusPill = memo(function StatusPill({
 	);
 });
 
-/** A card's head: whose model, who it is, on what, and how it does. `line`: what an open card says under its name. */
+/** An agent's role, a tag of its own look: it stands by the name on every card, never in its place. */
+export const RoleTag = ({ agent }: { readonly agent: Agent }) => (
+	<span className={styles.role} data-kurowire-role-of={agent.name} data-operator={agent.operator ? "" : undefined}>
+		{roleOf(agent)}
+	</span>
+);
+
+/** A card's head: whose model, who it is, its role, on what, and how it does. `open`: an open card, whose job is said here. */
 export const Face = memo(function Face({
 	agent,
 	does,
-	line,
+	open = false,
 }: {
 	readonly agent: Agent;
 	readonly does: Doing;
-	readonly line?: string;
+	readonly open?: boolean;
 }) {
 	const runs = useRuns(agent.id);
 	const { now } = useGlimpse(agent.id);
-	const about = [agent.role, runs?.name ?? "", runs?.effort ?? ""].filter((each) => each !== "").join(" · ");
-	const under =
-		line === undefined
-			? (runs?.name ?? "")
-			: [line, detailOf(does) || (runs?.name ?? "")].filter(Boolean).join(" · ");
+	const about = [roleOf(agent), runs?.name ?? "", runs?.effort ?? ""].filter((each) => each !== "").join(" · ");
+	const under = (open ? detailOf(does) : "") || (runs?.name ?? "");
 	return (
 		<div className={styles.face} title={about}>
 			<Tile maker={runs?.maker ?? ""} />
 			<div className={styles.who}>
 				<strong className={styles.name}>{agent.name}</strong>
 				<span className={styles.under} data-kurowire-under="">
-					{under}
+					<RoleTag agent={agent} />
+					<span className={styles.on}>{under}</span>
 				</span>
 			</div>
 			<StatusPill does={does} id={agent.id} now={now} />

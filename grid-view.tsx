@@ -244,8 +244,11 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	}, [here, cellsHere, collapses, agents, data.pins, cells, links]);
 	// Before the paint: a card is never drawn where the grid no longer has it.
 	useLayoutEffect(() => boxes.base(drawn), [boxes, drawn]);
-	const [nowOn] = useState(() => new NowStore<Still["now"]["value"]>({ data, selected, crews, hinted }));
-	useLayoutEffect(() => nowOn.set({ data, selected, crews, hinted }), [nowOn, data, selected, crews, hinted]);
+	const [nowOn] = useState(() => new NowStore<Still["now"]["value"]>({ data, selected, crews, hinted, away }));
+	useLayoutEffect(
+		() => nowOn.set({ data, selected, crews, hinted, away }),
+		[nowOn, data, selected, crews, hinted, away],
+	);
 	const offered = useSessionModels(workspace, "new");
 	const models = offered.kind === "ready" ? offered.rows : undefined;
 
@@ -1481,7 +1484,7 @@ const freeCell = (cells: Data["cells"]): string => {
 	return `Cell ${n}`;
 };
 const hueOf = (cells: Data["cells"]) => HUES[(cells.length + 1) % HUES.length]!;
-const HUES = ["violet", "green", "amber", "teal", "red", "blue"] as const;
+const HUES = ["violet", "green", "amber", "blue", "red", "teal"] as const;
 const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 const portOf = (box: Box, side: Side): Point => ({

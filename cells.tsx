@@ -37,6 +37,7 @@ import {
 	Money,
 	PillView,
 	pillOf,
+	RoleTag,
 	StatusPill,
 	useGlimpse,
 	useJob,
@@ -412,9 +413,12 @@ const Row = memo(function Row({
 			>
 				<AgentTile id={agent.id} />
 				<span className={styles.words}>
-					<strong>{agent.name}</strong>
+					<span className={styles.called}>
+						<strong>{agent.name}</strong>
+						<RoleTag agent={agent} />
+					</span>
 					<span className={styles.job} data-none={job === "" ? "" : undefined}>
-						{job || agent.role || agent.brief}
+						{job || "No task yet"}
 					</span>
 				</span>
 				<JobTime id={agent.id} tone={does.tone} />
@@ -471,7 +475,8 @@ const Reader = memo(function Reader({
 		>
 			<header className={styles.readerHead}>
 				<strong>{agent.name}</strong>
-				<span>{agent.role}</span>
+				<RoleTag agent={agent} />
+				<i />
 				<IconButton
 					aria-label={`Open ${agent.name} large`}
 					onClick={() => acts.focus(agent.id)}

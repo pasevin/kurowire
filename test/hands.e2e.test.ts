@@ -1089,6 +1089,79 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		it("wrote no error to the page", () => noErrors(h));
 	});
 
+	describe("an operator with agents in other sectors", () => {
+		const boss = card("Editor");
+		before(async () => {
+			d = await desk();
+			({ h, w } = d);
+			const editor = await w.add("Editor", ["Done."], { x: 0, y: 0, operator: true, role: "Editor" });
+			await w.add("Ann", ["Done."], { x: 520, y: 0, role: "Reviewer" });
+			for (const name of ["Snake", "Memory"]) {
+				const { id } = await w.as(({ edit }, ctx) => edit.openSector({ name, kind: "shared" }, ctx));
+				const builder = await w.add(`${name} builder`, ["Done."], { sector: id, role: "Builder" });
+				await w.as(({ edit }, ctx) => edit.link({ a: editor, b: builder }, ctx));
+			}
+			await h.there(`${boss} [data-kurowire-stub="Memory builder"]`);
+			await calm();
+		});
+		after(() => d?.close());
+
+		it("says its role in a tag beside its name, open and collapsed", async () => {
+			const tags = () =>
+				h.js<string[]>(`["Editor", "Ann"].map((name) => {
+					const card = document.querySelector('[data-kurowire-name="' + name + '"]');
+					const seen = [...card.querySelectorAll("[data-kurowire-role-of]")].filter((each) => each.checkVisibility());
+					return card.querySelector("header strong").textContent + ": " + seen.at(-1)?.textContent;
+				})`);
+			assert.deepEqual(await tags(), ["Editor: Operator", "Ann: Reviewer"]);
+			await h.gridKey("c", { shift: true });
+			await h.there(`${boss}[data-collapsed]`);
+			assert.deepEqual(await tags(), ["Editor: Operator", "Ann: Reviewer"]);
+			await h.gridKey("c", { shift: true });
+			await h.there(`${boss} [data-composer-field]`);
+		});
+		it("tints the field one writes in as its card, and its icon in the sidebar too", async () => {
+			const colour = (what: string, of: string) =>
+				h.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(what)})).${of}`);
+			assert.notEqual(
+				await colour(`${boss} [data-composer-field]`, "backgroundColor"),
+				await colour(`${card("Ann")} [data-composer-field]`, "backgroundColor"),
+			);
+			await h.click('[data-kurowire-folder="Kurowire"]');
+			await h.there("[data-kurowire-folder-item]");
+			const icon = await h.js<string>(
+				`getComputedStyle([...document.querySelectorAll("[data-kurowire-folder-item]")].find((each) => each.textContent.startsWith("Editor")).querySelector("svg")).color`,
+			);
+			const own = await h.js<string>(`(() => {
+				const probe = document.body.appendChild(document.createElement("i"));
+				probe.style.color = "var(--kurowire-operator)";
+				const { color } = getComputedStyle(probe);
+				probe.remove();
+				return color;
+			})()`);
+			assert.equal(icon, own);
+		});
+		it("lights up the ways to them while its fold is pointed at, and leaves a round mark of each", async () => {
+			await calm();
+			const fold = `${boss} [data-kurowire-crew]`;
+			await h.page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await h.at(fold)) });
+			await h.see(`document.querySelectorAll('${boss} [data-kurowire-stub][data-hint]').length === 2`);
+			await h.click(fold);
+			await h.see(`document.querySelectorAll('${boss} [data-kurowire-stub][data-folded]').length === 2`);
+			const marks = await h.js<{ text: string; round: boolean }[]>(
+				`[...document.querySelectorAll('${boss} [data-kurowire-stub]')].map((each) => ({ text: each.textContent, round: each.offsetWidth === each.offsetHeight }))`,
+			);
+			assert.deepEqual(marks.map(({ text: letter }) => letter).sort(), ["M", "S"]);
+			assert.ok(marks.every(({ round }) => round));
+			// A press on one goes there, and brings the crew back.
+			await h.click(`${boss} [data-kurowire-stub="Snake builder"]`);
+			await h.there(card("Snake builder"));
+			await h.click('[data-kurowire-show-sector="Core"]');
+			await h.there(`${boss} [data-kurowire-stub="Snake builder"]:not([data-folded])`);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
 	describe("a cell nobody is in", () => {
 		const cells = "[data-kurowire-cell]";
 		before(async () => {
