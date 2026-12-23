@@ -1,22 +1,34 @@
-// What a conversation comes to in a glance, read from its feed: what the agent does right now, what it said last, how
-// full its context is and what it cost. Pure but for the turns, which keep a grid of many from asking all at once.
+// What a conversation comes to in a glance, read from its feed: what the agent was asked to do, since when and with
+// which tools, what it does right now, how full its context is and what it cost. Never what it says: that is for whoever
+// opens it. Pure but for the turns, which keep a grid of many from asking all at once.
 
+import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import type { AssistantMessage, ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useSyncExternalStore } from "react";
 
+/** What a tool is for: a card shows one icon for each. */
+export type Using = "run" | "read" | "edit" | "script" | "crew" | "web" | "note" | "plug" | "tool";
+
 export type Glimpse = {
-	/** What it does now, in its tool's words or its own; `""`: nothing, or nothing known. */
+	/** What it was asked last, by a person or in a task; `""`: nothing among what was read. */
+	readonly job: string;
+	/** When that was, and when it last answered or stopped since; 0: not known, or not yet. */
+	readonly startedAt: number;
+	readonly endedAt: number;
+	/** What it used for it, the one used last at the end; at most four. */
+	readonly using: readonly Using[];
+	/** What it does now, in its tool's words; `""`: nothing, or nothing known. */
 	readonly now: string;
-	/** Its newest answer, without its Markdown; `""`: none among what was read. */
-	readonly said: string;
 	/** The tokens its context holds, as its last request measured them; 0: not known. */
 	readonly tokens: number;
 	/** What the conversation cost so far, in dollars. */
 	readonly cost: number;
 };
 
-const SAID = 280;
+const JOB = 200;
 const NOW = 160;
+/** How many tools' icons fit beside a job. */
+const TOOLS = 4;
 
 type Spent = Readonly<Record<string, { readonly cost?: { readonly total?: number } }>>;
 
@@ -27,26 +39,80 @@ export function glimpseOf(view: ConversationView): Glimpse {
 		(sum, spent) => sum + Object.values(spent ?? {}).reduce((all, each) => all + (each.cost?.total ?? 0), 0),
 		0,
 	);
-	let said = "";
-	let tokens = 0;
-	for (let at = view.entries.length - 1; at >= 0 && (said === "" || tokens === 0); at--) {
-		const answer = answerIn(view.entries[at]!);
+	const nested = live?.nestedTools?.findLast((slot) => slot.status !== "done");
+	const used: Using[] = nested === undefined ? [] : [usingOf(nested.name)].filter((each) => each !== undefined);
+	let [job, startedAt, endedAt, tokens] = ["", 0, 0, 0];
+	for (let at = view.entries.length - 1; at >= 0; at--) {
+		const entry = view.entries[at]!;
+		const asked = jobIn(entry);
+		if (asked !== undefined) {
+			job = asked.job;
+			startedAt = asked.at;
+			break;
+		}
+		const answer = answerIn(entry);
 		if (answer === undefined) continue;
 		if (tokens === 0) tokens = tokensOf(answer);
-		if (said === "" && !answer.content.some((part) => part.type === "toolCall"))
-			said = shortened(plainWords(wordsOf(answer)), SAID);
+		if (endedAt === 0 && live?.run === undefined) endedAt = answer.timestamp;
+		for (const part of [...answer.content].reverse()) {
+			const using = part.type === "toolCall" ? usingOf(part.name) : undefined;
+			if (using !== undefined && !used.includes(using)) used.push(using);
+		}
 	}
-	return { now: nowOf(live, view.entries), said, tokens, cost };
+	return {
+		job,
+		startedAt,
+		endedAt: Math.max(endedAt, 0),
+		using: used.slice(0, TOOLS).reverse(),
+		now: nowOf(live, view.entries),
+		tokens,
+		cost,
+	};
+}
+
+/**
+ * What entry `entry` asks of the agent: a person's words, a daemon's prompt, a task by its title. An answer that comes
+ * back, or what another agent says beside its work, asks nothing new.
+ */
+function jobIn(entry: EntryRecord): { readonly job: string; readonly at: number } | undefined {
+	const message = entry.model?.find((each) => each.role === "user");
+	if (message === undefined) return undefined;
+	const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
+	const text = parts
+		.map((part) => ("text" in part && !part.text.startsWith("<sender ") ? part.text : ""))
+		.join("")
+		.trim();
+	const task = /^\[Task [^\]]+\] (.*)/.exec(text)?.[1];
+	if (task !== undefined) return { job: shortened(task, JOB), at: message.timestamp };
+	const by = inputAuthor(entry as never)?.kind;
+	if (
+		text === "" ||
+		by === "agent" ||
+		/^(\[(Answer to|No answer to|Cancelled:) |All \d+ tasks of this batch)/.test(text)
+	)
+		return undefined;
+	return { job: shortened(plainWords(text), JOB), at: message.timestamp };
 }
 
 const answerIn = (entry: EntryRecord): AssistantMessage | undefined =>
 	entry.model?.findLast((message): message is AssistantMessage => message.role === "assistant");
 
-const wordsOf = (answer: Pick<AssistantMessage, "content">): string =>
-	answer.content.map((part) => (part.type === "text" ? part.text : "")).join("");
-
 const tokensOf = ({ usage }: AssistantMessage): number =>
 	usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+
+/** What a tool is for; `undefined`: nothing worth an icon. */
+export function usingOf(tool: string): Using | undefined {
+	if (tool === "report_status") return undefined;
+	if (tool === "bash") return "run";
+	if (/^(read|ls|grep|find|glob)$/.test(tool)) return "read";
+	if (/^(edit|write)$/.test(tool)) return "edit";
+	if (tool === "codemode") return "script";
+	if (/^(assign_task|message_agent|spawn_agent|open_sector)$/.test(tool)) return "crew";
+	const name = tool.split("__").at(-1) ?? tool;
+	if (/web|search|fetch|browse|url/i.test(name)) return "web";
+	if (/document|note/i.test(tool)) return "note";
+	return tool.startsWith("mcp__") ? "plug" : "tool";
+}
 
 /** What runs now: the innermost tool, else the answer being written, else thinking; `""` while nothing does. */
 function nowOf(live: LiveState | undefined, entries: readonly EntryRecord[]): string {
@@ -61,13 +127,7 @@ function nowOf(live: LiveState | undefined, entries: readonly EntryRecord[]): st
 		return toolWords(slot.name, {});
 	}
 	if (live.generation?.retry !== undefined) return "Waiting to ask its model again";
-	const last = live.generation?.message?.content.at(-1);
-	if (last?.type === "text") {
-		const words = plainWords(last.text);
-		// Its newest words: what it is writing, not how it began.
-		return words.length <= NOW ? words : `…${words.slice(-NOW).replace(/^\S*\s/, "")}`;
-	}
-	return "Thinking";
+	return live.generation?.message?.content.at(-1)?.type === "text" ? "Writing its answer" : "Thinking";
 }
 
 /** What a call does, in a few words. */
@@ -124,6 +184,15 @@ export const plainWords = (markdown: string): string =>
 
 const shortened = (words: string, most: number): string =>
 	words.length <= most ? words : `${words.slice(0, most).replace(/\s\S*$/, "")}…`;
+
+/** `ms` in short: `45s`, `1m 18s`, `2h 4m`, `3d`. */
+export function lasted(ms: number): string {
+	const seconds = Math.max(0, Math.round(ms / 1_000));
+	if (seconds < 60) return `${seconds}s`;
+	if (seconds < 3_600) return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+	const hours = Math.floor(seconds / 3_600);
+	return hours < 24 ? `${hours}h ${Math.floor((seconds % 3_600) / 60)}m` : `${Math.floor(hours / 24)}d`;
+}
 
 /** `$0.02`; next to nothing says so, and nothing is `""`. */
 export const costWords = (dollars: number): string =>

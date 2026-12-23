@@ -262,7 +262,7 @@ export function TopControls({
 								hierarchy="tertiary"
 								iconStart={<span className={styles.dot} data-tone="working" />}
 							>
-								{working.length} working
+								{working.length} running
 							</Button>
 						}
 					/>

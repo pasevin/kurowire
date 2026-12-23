@@ -1,10 +1,15 @@
 // Which cards this person has collapsed, on this device: a small card that says how its agent does instead of showing
 // the conversation. Every agent starts as `all` says, new ones too; `but` are those the person turned the other way.
-// A note is open unless it is among `notes`.
+// A note is open unless it is among `notes`. An operator's crew may be folded away behind its card: `crews`.
 
 import { useSyncExternalStore } from "react";
 
-type Kept = { readonly all: boolean; readonly but: readonly string[]; readonly notes: readonly string[] };
+type Kept = {
+	readonly all: boolean;
+	readonly but: readonly string[];
+	readonly notes: readonly string[];
+	readonly crews: readonly string[];
+};
 export type Kind = "agent" | "pin";
 export type Which = { readonly id: string; readonly kind: Kind };
 
@@ -14,7 +19,7 @@ const MOST = 2_000;
 
 /** A collapsed card's size on the grid. */
 export const SMALL: Readonly<Record<Kind, { readonly w: number; readonly h: number }>> = {
-	agent: { w: 320, h: 160 },
+	agent: { w: 300, h: 140 },
 	pin: { w: 240, h: 44 },
 };
 
@@ -26,14 +31,19 @@ let notes = new Set(kept.notes);
 function read(): Kept {
 	try {
 		const value = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Kept> | null;
-		return { all: value?.all === true, but: value?.but ?? [], notes: value?.notes ?? [] };
+		return { all: value?.all === true, but: value?.but ?? [], notes: value?.notes ?? [], crews: value?.crews ?? [] };
 	} catch {
-		return { all: false, but: [], notes: [] };
+		return { all: false, but: [], notes: [], crews: [] };
 	}
 }
 
 function write(next: Kept): void {
-	kept = { all: next.all, but: next.but.slice(-MOST), notes: next.notes.slice(-MOST) };
+	kept = {
+		all: next.all,
+		but: next.but.slice(-MOST),
+		notes: next.notes.slice(-MOST),
+		crews: next.crews.slice(-MOST),
+	};
 	but = new Set(kept.but);
 	notes = new Set(kept.notes);
 	try {
@@ -55,18 +65,25 @@ export function collapse(which: readonly Which[], collapsed: boolean): void {
 		set.delete(id);
 		if (there) set.add(id);
 	}
-	write({ all: kept.all, but: [...agents], notes: [...pins] });
+	write({ ...kept, but: [...agents], notes: [...pins] });
 }
 
 /** Has every agent start collapsed, or open: those there now, each turned the same way, and every new one. */
-export const collapseAll = (all: boolean): void => write({ all, but: [], notes: kept.notes });
+export const collapseAll = (all: boolean): void => write({ ...kept, all, but: [] });
 
-const subscribe = (listener: () => void) => {
+/** The operators whose crews are folded away. */
+export const foldedCrews = (): readonly string[] => kept.crews;
+export function foldCrews(operators: readonly string[], folded: boolean): void {
+	const rest = kept.crews.filter((id) => !operators.includes(id));
+	write({ ...kept, crews: folded ? [...rest, ...operators] : rest });
+}
+
+export const onCollapse = (listener: () => void) => {
 	listeners.add(listener);
 	return () => listeners.delete(listener);
 };
 
-export const useCollapsed = (which: Which): boolean => useSyncExternalStore(subscribe, () => isCollapsed(which));
-export const useAllCollapsed = (): boolean => useSyncExternalStore(subscribe, () => kept.all);
+export const useCollapsed = (which: Which): boolean => useSyncExternalStore(onCollapse, () => isCollapsed(which));
+export const useAllCollapsed = (): boolean => useSyncExternalStore(onCollapse, () => kept.all);
 /** One value while nothing is collapsed or opened: what the cards' sizes are worked out from. */
-export const useCollapses = (): object => useSyncExternalStore(subscribe, () => kept);
+export const useCollapses = (): object => useSyncExternalStore(onCollapse, () => kept);

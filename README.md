@@ -59,8 +59,10 @@ Every key can be changed in Pi's own settings, and every command is in ⌘K unde
 
 ## Collapsed cards
 
-A card you don't need to read can say how its agent does instead: whether it works and on what, as it happens, what it
-answered last, its model, how full its context is and what it cost. The button on a card's head collapses it, **C** every
+A card you don't need to read can show the job instead of the conversation: whose model it is, how the agent does in one
+word, what it was asked for with the tools it uses for it, what it cost and how long it takes, as it happens. Nothing it
+says is on it; what runs right now is where you point at that word. An operator's card also counts the agents it leads: a
+press on the number folds them away behind it, and shows them again. The button on a card's head collapses it, **C** every
 card selected, a cell's menu the whole cell. **⇧C**, the button by the zoom, or **Grid settings → Collapse every agent**
 make it how all agents start, those here now and every new one; any card still opens by itself. A double click opens the
 conversation large without opening the card. It is yours alone, kept on your device. Zoomed out, every card shows the same

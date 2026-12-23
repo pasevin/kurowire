@@ -706,9 +706,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 
 	describe("a card collapsed", () => {
 		const collapsed = (name: string) => `${card(name)}[data-collapsed]`;
-		const ends = (name: string, words: string) =>
+		const job = (name: string, words: string) =>
 			h.see(
-				`document.querySelector(${JSON.stringify(`${card(name)} [data-kurowire-glance]`)})?.textContent.includes(${JSON.stringify(words)})`,
+				`document.querySelector(${JSON.stringify(`${card(name)} [data-kurowire-job]`)})?.textContent.includes(${JSON.stringify(words)})`,
 			);
 		const sizeOf = (name: string) =>
 			h.js<{ w: number; h: number }>(
@@ -725,6 +725,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 					root,
 				),
 			);
+		const pill = (name: string, word: string) => `${card(name)} [data-kurowire-pill="${word}"]`;
 		let ann: SessionId;
 		before(async () => {
 			d = await desk();
@@ -734,15 +735,15 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				y: 0,
 			});
 			await w.add("Bob", [call("bash", { command: "sleep 4 && echo built" }), "Built it."], { x: 520, y: 0 });
-			await w.add("Cy", [], { x: 1_040, y: 0, brief: "Reads the web." });
+			await w.add("Cy", [call("bash", { command: "sleep 30" }), "ok"], { x: 1_040, y: 0, brief: "Reads the web." });
 			await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "Friday.", x: 1_560, y: 0 }, ctx));
 			await h.there(card("Plan"));
 			await calm();
 		});
 		after(() => d?.close());
 
-		it("shrinks by the button on its head to what its agent said last, and opens again as it was", async () => {
-			await tell(ann);
+		it("shrinks by the button on its head to what its agent was asked, and opens again as it was", async () => {
+			await tell(ann, "Fix the **date** helper by Friday");
 			await h.see(`document.querySelector(${JSON.stringify(card("Ann"))}).textContent.includes("14 tests")`);
 			await h.gridKey("0");
 			await h.nap(300);
@@ -750,8 +751,11 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.nap(600);
 			await h.click(`${card("Ann")} [data-kurowire-collapse]`);
 			await h.there(collapsed("Ann"));
-			await ends("Ann", "Result · Added 14 tests, see date.ts.");
-			assert.deepEqual(await sizeOf("Ann"), { w: 320, h: 160 });
+			await job("Ann", "Fix the date helper by Friday");
+			await h.there(pill("Ann", "Done"));
+			assert.ok(!(await h.words(card("Ann"))).includes("14 tests"), "it shows what its agent said");
+			assert.match(await h.words(`${card("Ann")} [data-kurowire-time]`), /^\d+s$/);
+			assert.deepEqual(await sizeOf("Ann"), { w: 300, h: 140 });
 			assert.equal(await h.count(`${card("Ann")} [data-composer-field]`), 0, "its conversation is still there");
 			assert.equal(await h.count("[data-collapsed]"), 1);
 			await h.click(`${card("Ann")} [data-kurowire-collapse]`);
@@ -772,20 +776,46 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.js(`document.activeElement === document.querySelector("[data-kurowire-stage]")`), true);
 			await calm();
 		});
-		it("says what its agent does while it works, and then what came of it", async () => {
+		it("says how its agent does as it goes: ready, running with what it uses and for how long, done", async () => {
 			await h.click(head("Bob"));
 			await h.gridKey("c");
 			await h.there(collapsed("Bob"));
-			await tell((await w.agent("Bob")).id);
+			await h.there(pill("Bob", "Ready"));
+			await tell((await w.agent("Bob")).id, "Build it");
 			await h.there(`${collapsed("Bob")}[data-tone="working"]`);
-			await ends("Bob", "$ sleep 4 && echo built");
-			await h.see(`/Working\\s*\\d+s/.test(document.querySelector(${JSON.stringify(card("Bob"))}).textContent)`);
-			await h.shot("collapsed-working");
-			await ends("Bob", "Built it.");
-			await h.there(`${collapsed("Bob")}:not([data-tone="working"])`);
+			await h.there(pill("Bob", "Running"));
+			await job("Bob", "Build it");
+			await h.there(`${card("Bob")} [data-using="run"][data-on]`);
 			await h.see(
-				`/\\d%/.test(document.querySelector(${JSON.stringify(`${card("Bob")} [data-kurowire-meters]`)}).textContent)`,
+				`document.querySelector(${JSON.stringify(pill("Bob", "Running"))}).title.includes("sleep 4 && echo built")`,
 			);
+			await h.see(
+				`/^[2-9]s$/.test(document.querySelector(${JSON.stringify(`${card("Bob")} [data-kurowire-time]`)}).textContent)`,
+			);
+			await h.shot("collapsed-working");
+			// Counted from when it was asked, not from when the page came.
+			await h.page.browser.reload();
+			await h.there(collapsed("Bob"));
+			await h.there(pill("Bob", "Done"));
+			await h.see(
+				`/^[45]s$/.test(document.querySelector(${JSON.stringify(`${card("Bob")} [data-kurowire-time]`)}).textContent)`,
+			);
+			await job("Bob", "Build it");
+			await h.there(`${card("Bob")} [data-using="run"]:not([data-on])`);
+			await h.there("[data-kurowire-stage]");
+			await calm();
+		});
+		it("says so when its agent was stopped", async () => {
+			await h.click(head("Cy"));
+			await h.gridKey("c");
+			const { id } = await w.agent("Cy");
+			await tell(id, "Read it all");
+			await h.there(pill("Cy", "Running"));
+			await w.as(({ edit }, ctx) => edit.stop({ ids: [id] }, ctx));
+			await h.there(pill("Cy", "Stopped"));
+			await job("Cy", "Read it all");
+			await h.gridKey("c");
+			await h.gone(collapsed("Cy"));
 		});
 		it("moves without forgetting the size it opens at, and is put back by undo", async () => {
 			const at = await h.at(head("Bob"));
@@ -798,7 +828,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.count(collapsed("Bob")), 1);
 		});
 		it("opens large by a double click, and to be written to by Enter", async () => {
-			await h.twice(`${card("Bob")} [data-kurowire-glance]`);
+			await h.twice(`${card("Bob")} [data-kurowire-job]`);
 			await h.there("[data-kurowire-large]");
 			await h.key("Escape");
 			await h.gridKey("Escape");
@@ -825,7 +855,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.there(collapsed("Ann"));
 			await h.there(collapsed("Dot"));
 			assert.equal(await h.count(collapsed("Cy")), 0);
-			await ends("Ann", "14 tests");
+			await job("Ann", "Fix the date helper");
 			await h.shot("collapsed-all");
 		});
 		it("is set in the grid's settings too", async () => {
@@ -851,6 +881,65 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			for (const a of agents)
 				for (const b of agents)
 					assert.ok(a.id === b.id || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
+	describe("an operator's crew", () => {
+		const fold = `${card("Boss")} [data-kurowire-crew]`;
+		const shown = (name: string) => h.js<boolean>(`document.querySelector(${JSON.stringify(card(name))}) !== null`);
+		before(async () => {
+			d = await desk();
+			({ h, w } = d);
+			const boss = await w.add("Boss", ["Done."], { x: 0, y: 0, operator: true });
+			for (const [at, name] of ["Ann", "Bob"].entries()) {
+				const id = await w.add(name, [call("bash", { command: "sleep 3" }), "Done."], { x: 520, y: at * 600 });
+				await w.as(({ edit }, ctx) => edit.link({ a: boss, b: id }, ctx));
+			}
+			await w.add("Cy", ["Done."], { x: 1_040, y: 0 });
+			await h.there(card("Cy"));
+			await h.gridKey("c", { shift: true });
+			await calm();
+		});
+		after(() => d?.close());
+
+		it("is counted on its card, and folds away behind it with its uplinks", async () => {
+			assert.equal(await h.words(fold), "2");
+			assert.equal(await h.count("[data-kurowire-link]"), 2);
+			await h.click(fold);
+			await h.gone(card("Ann"));
+			assert.deepEqual([await shown("Bob"), await shown("Cy"), await h.words(fold)], [false, true, "+2"]);
+			assert.equal(await h.count("[data-kurowire-link]"), 0);
+			assert.equal((await w.agents()).length, 4, "it is only out of sight");
+			await h.shot("crew-folded");
+		});
+		it("says while it is folded that one of it runs, and stays folded over a reload", async () => {
+			const { id } = await w.agent("Ann");
+			await w.asServer(async (root) =>
+				(await root.get(SessionControl, { session: id })).send(
+					{ text: "Go", author: { kind: "person", person: w.owner.person, name: "Ghost" }, requestId: "crew" },
+					root,
+				),
+			);
+			await h.there(`${fold}[data-tone="working"]`);
+			await h.there(`${fold}[data-tone=""]`);
+			await h.page.browser.reload();
+			await h.there(`${fold}[aria-expanded="false"]`);
+			assert.equal(await shown("Ann"), false);
+		});
+		it("comes back when one of it is asked for, and by its menu", async () => {
+			await calm();
+			await h.click("[data-kurowire-find]");
+			await h.there(dialog("find"));
+			await h.write("Ann");
+			await h.key("Enter");
+			await h.there(`${card("Ann")}[data-selected]`);
+			await h.there(card("Bob"));
+			await h.menuOn(head("Boss"));
+			await h.choose("Fold the 2 agents it leads");
+			await h.gone(card("Ann"));
+			await h.click(fold);
+			await h.there(card("Ann"));
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

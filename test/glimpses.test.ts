@@ -2,63 +2,115 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import { costWords, glimpseOf, modelWords, plainWords, Turns, toolWords } from "../glimpses.ts";
+import { costWords, glimpseOf, lasted, modelWords, plainWords, Turns, toolWords, usingOf } from "../glimpses.ts";
 
 const usage = (totalTokens: number) => ({ totalTokens, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
-const answer = (content: object[], tokens = 0) => ({
-	model: [{ role: "assistant", stopReason: "stop", content, usage: usage(tokens) }],
+const answer = (content: object[], { tokens = 0, at = 0 } = {}) => ({
+	kind: "pi.assistant",
+	model: [{ role: "assistant", stopReason: "stop", content, usage: usage(tokens), timestamp: at }],
 });
 const text = (words: string) => ({ type: "text", text: words });
-const call = (id: string, name: string, args: object) => ({ type: "toolCall", id, name, arguments: args });
+const call = (id: string, name: string, args: object = {}) => ({ type: "toolCall", id, name, arguments: args });
+/** An input as the harness commits it: a sender block, then the words. */
+const input = (words: string, author: object, at = 0) => ({
+	kind: "pi.harness.input",
+	data: { author },
+	model: [
+		{
+			role: "user",
+			timestamp: at,
+			content: [text(`<sender kind="${"kind" in author ? author.kind : ""}"/>`), text(words)],
+		},
+	],
+});
+const GHOST = { kind: "person", person: "p", name: "Ghost" };
+const BOSS = { kind: "agent", session: "s", name: "Boss" };
+const KUROWIRE = { kind: "plugin", plugin: "ghost.kurowire", name: "Kurowire" };
 // Only what a glimpse reads.
 const view = (entries: object[], docs: object = {}) =>
 	({ entries: entries.map((entry, id) => ({ id, ...entry })), docs }) as unknown as ConversationView;
 
 describe("a glimpse", () => {
-	it("says the last answer, not a step on the way to it, with how full and how dear it is", () => {
+	it("says what a person asked for, how long it took, what it cost, and nothing it said", () => {
 		const seen = glimpseOf(
 			view(
 				[
-					answer([text("Old.")], 90),
-					{ model: [{ role: "user", content: "Go" }] },
-					answer([text("**Done.**")], 1_200),
+					input("Before this.", GHOST, 1_000),
+					answer([text("Old.")], { at: 2_000 }),
+					input("## Launch the **pricing** page\n\nBy Friday.", GHOST, 10_000),
+					answer([call("1", "read")], { at: 11_000 }),
+					answer([call("2", "bash"), call("3", "bash")], { at: 12_000 }),
+					answer([text("**Done.** See the page.")], { tokens: 1_200, at: 25_000 }),
 				],
-				{
-					"pi.usage": { models: { a: { cost: { total: 0.02 } } }, tools: { b: { cost: { total: 0.01 } } } },
-				},
+				{ "pi.usage": { models: { a: { cost: { total: 0.02 } } }, tools: { b: { cost: { total: 0.01 } } } } },
 			),
 		);
 		assert.deepEqual(
 			{ ...seen, cost: Math.round(seen.cost * 100) },
-			{ now: "", said: "Done.", tokens: 1_200, cost: 3 },
+			{
+				job: "Launch the pricing page · By Friday.",
+				startedAt: 10_000,
+				endedAt: 25_000,
+				using: ["read", "run"],
+				now: "",
+				tokens: 1_200,
+				cost: 3,
+			},
 		);
-		const stepping = glimpseOf(
-			view([answer([text("First.")], 5), answer([text("Let me look."), call("1", "bash", {})], 7)]),
-		);
-		assert.deepEqual([stepping.said, stepping.tokens], ["First.", 7]);
+		assert.ok(!JSON.stringify(seen).includes("Done"));
 	});
-	it("says what runs now: the call, what a script calls, the words it writes, or that it thinks", () => {
-		const entries = [answer([call("c1", "bash", { command: "npm test\necho ok" })])];
-		const now = (live: object) => glimpseOf(view(entries, { "pi.live": live })).now;
-		assert.equal(now({ run: {}, tools: [{ callId: "c1", name: "bash", status: "running" }] }), "$ npm test");
+	it("takes a task by its title, and keeps the job while answers and other agents' words come in", () => {
+		const seen = glimpseOf(
+			view([
+				input("[Task z1] Fix the date bug\n\nLook at src/date.ts.", BOSS, 5_000),
+				input("By the way, it is urgent.", BOSS, 6_000),
+				input("[Answer to task z2: Read the logs]\n\nRead.", BOSS, 7_000),
+				input("All 3 tasks of this batch are back.\n\n## [Answer to task z3: x]", KUROWIRE, 8_000),
+				answer([text("Fixed.")], { at: 9_000 }),
+			]),
+		);
+		assert.deepEqual([seen.job, seen.startedAt, seen.endedAt], ["Fix the date bug", 5_000, 9_000]);
+	});
+	it("has not ended while it runs, and says what runs now", () => {
+		const entries = [
+			input("Go", GHOST, 1_000),
+			answer([call("c1", "bash", { command: "npm test\necho ok" })], { at: 2_000 }),
+		];
+		const seen = (live: object) => glimpseOf(view(entries, { "pi.live": live }));
+		const running = seen({ run: {}, tools: [{ callId: "c1", name: "bash", status: "running" }] });
+		assert.deepEqual([running.now, running.endedAt, running.using], ["$ npm test", 0, ["run"]]);
+		const nested = seen({
+			run: {},
+			nestedTools: [{ name: "read", status: "running", arguments: { path: "/a/b/src/date.ts" } }],
+		});
+		assert.deepEqual([nested.now, nested.using], ["Reading src/date.ts", ["run", "read"]]);
 		assert.equal(
-			now({ run: {}, nestedTools: [{ name: "read", status: "running", arguments: { path: "/a/b/src/date.ts" } }] }),
-			"Reading src/date.ts",
+			seen({ run: {}, generation: { message: { content: [text("Secret words")] } } }).now,
+			"Writing its answer",
 		);
-		assert.equal(
-			now({ run: {}, generation: { message: { content: [text("## Plan\n\nFirst, the tests.")] } } }),
-			"Plan · First, the tests.",
-		);
-		assert.equal(now({ run: {} }), "Thinking");
-		assert.equal(now({}), "");
+		assert.equal(seen({ run: {} }).now, "Thinking");
+		assert.equal(seen({}).now, "");
 	});
-	it("shows the newest words of a long answer as it is written", () => {
-		const long = Array.from({ length: 90 }, (_, n) => `word${n}`).join(" ");
-		const { now } = glimpseOf(
-			view([], { "pi.live": { run: {}, generation: { message: { content: [text(long)] } } } }),
-		);
-		assert.ok(now.startsWith("…word") && now.endsWith("word89") && now.length <= 161, now);
+	it("knows no job where it was asked further back than what was read", () => {
+		const seen = glimpseOf(view([answer([text("Still at it.")], { at: 3_000 })]));
+		assert.deepEqual([seen.job, seen.startedAt], ["", 0]);
 	});
+});
+
+it("tells tools apart by what they are for", () => {
+	const of = ["bash", "grep", "write", "codemode", "assign_task", "mcp__x__web_search", "mcp__github__create_issue"];
+	assert.deepEqual(of.map(usingOf), ["run", "read", "edit", "script", "crew", "web", "plug"]);
+	assert.equal(usingOf("report_status"), undefined);
+});
+
+it("says how long something took", () => {
+	assert.deepEqual([400, 45_000, 78_000, 3_600_000 * 2 + 240_000, 86_400_000 * 3].map(lasted), [
+		"0s",
+		"45s",
+		"1m 18s",
+		"2h 4m",
+		"3d",
+	]);
 });
 
 describe("its words", () => {

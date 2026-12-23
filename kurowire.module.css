@@ -476,6 +476,9 @@
 	touch-action: none;
 	user-select: none;
 }
+.card[data-kind="agent"] .head {
+	font: var(--semantic-typography-ui-secondary);
+}
 .head:active {
 	cursor: grabbing;
 }
@@ -483,12 +486,6 @@
 	min-block-size: 42px;
 }
 
-.who {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-inline-size: 0;
-}
 .name {
 	display: flex;
 	flex: 1;
@@ -501,53 +498,6 @@
 .name > span:first-child {
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-.operator {
-	padding: 0 6px;
-	border-radius: 5px;
-	background: color-mix(in srgb, var(--accent) 14%, transparent);
-	color: var(--accent);
-	font: var(--semantic-typography-ui-tertiary);
-	font-weight: 650;
-}
-.line {
-	display: flex;
-	gap: 6px;
-	overflow: hidden;
-	color: var(--quiet);
-	font: var(--semantic-typography-ui-tertiary);
-	white-space: nowrap;
-}
-.line > span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.line > span:first-child {
-	flex: none;
-}
-.words {
-	flex: 1;
-}
-.line > span + .words::before {
-	content: "· ";
-}
-.words[data-tone="working"],
-.words[data-tone="waiting"] {
-	color: var(--accent);
-}
-.words[data-tone="needs"] {
-	color: var(--warn);
-}
-.words[data-tone="failed"] {
-	color: var(--bad);
-}
-.words[data-tone="answered"] {
-	color: var(--good);
-}
-.elapsed {
-	margin-inline-start: 5px;
-	font-variant-numeric: tabular-nums;
-	opacity: 0.75;
 }
 .acts {
 	display: flex;
@@ -584,8 +534,46 @@
 	flex: none;
 	block-size: 120px;
 }
+/* Collapsed, a card is a quiet tile: its pill says how it does, so its edge says only whether it is selected. What it
+   offers comes in over the pill's word while it is pointed at. */
+.card[data-collapsed] {
+	border-radius: 12px;
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 5%),
+		0 2px 8px rgb(0 0 0 / 4%);
+}
+.card[data-collapsed]:not([data-selected]) {
+	border-color: var(--line);
+}
+.card[data-kind="agent"][data-tone="stopped"][data-collapsed]:not([data-far]) > :is(header, div) {
+	opacity: 0.55;
+}
 .card[data-collapsed] .head {
 	border-block-end-color: transparent;
+}
+.card[data-kind="agent"][data-collapsed] .head {
+	position: relative;
+	min-block-size: 0;
+	padding: 12px 14px 6px;
+}
+.card[data-kind="agent"][data-collapsed] .head > .acts {
+	position: absolute;
+	inset-block-start: 8px;
+	inset-inline-end: 8px;
+	padding-inline-start: 6px;
+	border-radius: 8px;
+	background: var(--paper);
+}
+@media (hover: hover) {
+	.card[data-kind="agent"][data-collapsed]:not(:hover, :focus-within) .head > .acts {
+		opacity: 0;
+	}
+}
+@media (hover: none) {
+	.card[data-kind="agent"][data-collapsed]:not([data-selected]) .head > .acts {
+		opacity: 0;
+		pointer-events: none;
+	}
 }
 .small {
 	display: flex;
@@ -813,6 +801,15 @@
 g:not([data-own]) > .wire {
 	stroke: color-mix(in srgb, var(--accent) 40%, transparent);
 	stroke-dasharray: 2 7;
+}
+/* Where a link leaves the agent that leads the other: a small ring on its card's edge. */
+.origin {
+	fill: var(--paper);
+	stroke: color-mix(in srgb, var(--quiet) 80%, var(--ground));
+	stroke-width: 2;
+}
+[data-flowing] > .origin {
+	stroke: var(--accent);
 }
 .links g:hover > .wire,
 [data-picked] > .wire {
@@ -1686,7 +1683,7 @@ g:not([data-own]) > .wire {
 		background: #070b11;
 	}
 
-	:is(.railHead h2, .activityBody h3, .count, .sectorFoot, .line) {
+	:is(.railHead h2, .activityBody h3, .count, .sectorFoot) {
 		font-family: var(--semantic-font-family-code);
 	}
 	:is(.railHead h2, .activityBody h3) {

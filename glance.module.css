@@ -1,67 +1,151 @@
-/* A card in a glance (glance.tsx): collapsed, and zoomed out. One tone runs through each: the ring around its face, its
-   words, its edge. What moves is moved by the compositor alone, so many at work cost no more than one. */
+/* A card in a glance (glance.tsx): a head, the job, a foot. Everything is measured in the card's own letters, so the same
+   card reads as well collapsed as it does zoomed out, where only its letters are larger. The pill alone carries the
+   state, in colour; the rest stays quiet. What moves is moved by the compositor, so many at work cost no more than one. */
 
-.glyph,
-.far,
-.farIn {
-	--tone: color-mix(in srgb, var(--quiet) 55%, transparent);
-}
-:is(.glyph, .farIn):is([data-tone="working"], [data-tone="waiting"]) {
-	--tone: var(--accent);
-}
-:is(.glyph, .farIn)[data-tone="needs"] {
-	--tone: var(--warn);
-}
-:is(.glyph, .farIn)[data-tone="failed"] {
-	--tone: var(--bad);
-}
-:is(.glyph, .farIn)[data-tone="answered"] {
-	--tone: var(--good);
-}
+/* ---- The head ---- */
 
-/* ---- Its face ---- */
-
-.glyph {
-	--size: 30px;
-	position: relative;
+.face {
 	display: grid;
-	flex: none;
-	inline-size: var(--size);
-	block-size: var(--size);
-	border-radius: 50%;
-	background: color-mix(in srgb, var(--tone) 13%, transparent);
-	color: var(--tone);
+	flex: 1;
+	grid-template-areas: "tile who pill";
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 0.72em;
+	min-inline-size: 0;
+}
+.tile {
+	display: grid;
+	grid-area: tile;
+	inline-size: 2.35em;
+	block-size: 2.35em;
+	box-sizing: border-box;
+	border: max(1px, 0.07em) solid var(--line);
+	border-radius: 0.62em;
+	background: var(--ground);
+	box-shadow: 0 0.07em 0.14em rgb(0 0 0 / 5%);
+	color: var(--semantic-color-text-primary);
 	place-items: center;
 }
-.glyph[data-tone="idle"] {
+.tile > svg {
+	inline-size: 1.3em;
+	block-size: 1.3em;
+}
+.tile[data-maker=""] {
 	color: var(--quiet);
 }
-.glyph > svg {
-	inline-size: 60%;
-	block-size: 60%;
+.tile[data-maker="anthropic"] {
+	color: #d97757;
 }
-.glyph::before {
+.tile[data-maker="google"] {
+	color: #4285f4;
+}
+.tile[data-maker="mistral"] {
+	color: #fa520f;
+}
+.tile[data-maker="deepseek"] {
+	color: #4d6bfe;
+}
+.who {
+	display: flex;
+	grid-area: who;
+	flex-direction: column;
+	min-inline-size: 0;
+	line-height: 1.28;
+}
+.name {
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	font-size: 1.08em;
+	font-weight: 600;
+	letter-spacing: -0.005em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.under {
+	overflow: hidden;
+	min-block-size: 1.28em;
+	color: var(--quiet);
+	font-size: 0.93em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pill {
+	--tone: var(--quiet);
+	position: relative;
+	display: inline-flex;
+	grid-area: pill;
+	align-items: center;
+	align-self: start;
+	justify-self: start;
+	gap: 0.36em;
+	margin-block-start: 0.12em;
+	padding: 0.2em 0.6em 0.2em 0.46em;
+	border-radius: 0.46em;
+	background: color-mix(in srgb, var(--tone) 13%, transparent);
+	color: var(--tone);
+	font-size: 0.93em;
+	font-weight: 500;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+.pill > svg {
+	flex: none;
+	inline-size: 1.12em;
+	block-size: 1.12em;
+}
+.pill:is([data-look="running"], [data-look="waiting"]) {
+	--tone: var(--accent);
+}
+.pill[data-look="needs"] {
+	--tone: var(--warn);
+}
+.pill[data-look="failed"] {
+	--tone: var(--bad);
+}
+.pill[data-look="done"] {
+	--tone: var(--good);
+}
+/* An answer nobody has seen yet. */
+.pill[data-new]::after {
 	position: absolute;
-	inset: 0;
-	border: calc(var(--size) / 15) solid color-mix(in srgb, var(--tone) 45%, transparent);
+	inset-block-start: -0.22em;
+	inset-inline-end: -0.22em;
+	inline-size: 0.6em;
+	block-size: 0.6em;
+	border: 0.14em solid var(--paper);
 	border-radius: 50%;
+	background: var(--tone);
 	content: "";
 }
-.glyph[data-tone="idle"]::before {
-	border-color: color-mix(in srgb, var(--quiet) 24%, transparent);
+/* Pointed at, a small card offers what one can do to it where its pill's word was. */
+@media (hover: hover) {
+	[data-collapsed]:not([data-far]):is(:hover, :focus-within) .pill {
+		margin-inline-end: 54px;
+		padding-inline-end: 0.46em;
+	}
+	[data-collapsed]:not([data-far]):is(:hover, :focus-within) .pillWord {
+		display: none;
+	}
 }
-.glyph:is([data-tone="needs"], [data-tone="failed"], [data-tone="answered"])::before {
-	border-color: var(--tone);
+@media (hover: none) {
+	[data-collapsed][data-selected]:not([data-far]) .pill {
+		margin-inline-end: 54px;
+	}
+	[data-collapsed][data-selected]:not([data-far]) .pillWord {
+		display: none;
+	}
 }
-.glyph[data-tone="waiting"]::before {
-	border-style: dashed;
-	border-color: var(--tone);
-}
-.glyph[data-tone="working"]::before {
-	border-color: color-mix(in srgb, var(--tone) 20%, transparent);
+.spinner {
+	flex: none;
+	box-sizing: border-box;
+	inline-size: 1em;
+	block-size: 1em;
+	border: 0.15em solid color-mix(in srgb, var(--tone) 24%, transparent);
 	border-block-start-color: var(--tone);
-	border-inline-end-color: color-mix(in srgb, var(--tone) 65%, transparent);
-	animation: turn 1s linear infinite;
+	border-inline-end-color: color-mix(in srgb, var(--tone) 70%, transparent);
+	border-radius: 50%;
+	animation: turn 0.9s linear infinite;
 	will-change: transform;
 }
 @keyframes turn {
@@ -70,94 +154,151 @@
 	}
 }
 
-/* ---- Collapsed ---- */
+/* ---- The job ---- */
 
-.glance {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 8px;
-	min-inline-size: 0;
-	padding: 2px 14px 11px;
-}
-.said {
+.job {
 	display: -webkit-box;
-	flex: 1;
 	overflow: hidden;
-	min-block-size: 0;
 	margin: 0;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-tertiary);
-	font-weight: 450;
-	line-height: 1.45;
+	-webkit-line-clamp: 2;
+	color: color-mix(in srgb, var(--semantic-color-text-primary) 68%, var(--quiet));
+	line-height: 1.42;
 	overflow-wrap: anywhere;
 }
-/* How long ago stands apart from the word before it; how long it works belongs to it. */
-[data-ago]::before {
-	content: "· ";
+.job[data-none] {
+	color: var(--quiet);
+	opacity: 0.75;
 }
-.said[data-kind="now"] {
+.tools {
+	display: inline-flex;
+	margin-inline-end: 0.5em;
+	vertical-align: -0.22em;
+}
+.toolMark {
+	display: grid;
+	inline-size: 1.42em;
+	block-size: 1.42em;
+	box-sizing: border-box;
+	border: max(1px, 0.06em) solid var(--line);
+	border-radius: 0.42em;
+	background: var(--ground);
+	color: var(--quiet);
+	place-items: center;
+	animation: arrive 260ms var(--ease);
+}
+.toolMark + .toolMark {
+	margin-inline-start: -0.22em;
+}
+.toolMark > svg {
+	inline-size: 1.02em;
+	block-size: 1.02em;
+}
+.toolMark[data-on] {
+	border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 	color: var(--accent);
 }
-.said[data-kind="brief"] {
-	color: var(--quiet);
-	opacity: 0.8;
+@keyframes arrive {
+	from {
+		opacity: 0;
+		scale: 0.7;
+	}
 }
 
-.meters {
+/* ---- The foot ---- */
+
+.foot {
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 10px;
 	color: var(--quiet);
-	font: var(--semantic-typography-ui-tertiary);
-	font-weight: 500;
 	font-variant-numeric: tabular-nums;
+	line-height: 1.5;
 	white-space: nowrap;
 }
-.model {
-	flex: 1;
-	overflow: hidden;
-	text-overflow: ellipsis;
+.cost {
+	color: var(--semantic-color-text-primary);
+	font-weight: 500;
 }
-.model > i {
-	margin-inline-start: 0.45em;
-	font-style: normal;
-	opacity: 0.7;
+.cost > span {
+	animation: tick 700ms ease-out;
 }
-.context {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.45em;
+@keyframes tick {
+	from {
+		opacity: 0.2;
+	}
 }
-.bar {
-	inline-size: 3.2em;
-	block-size: 0.3em;
-	overflow: hidden;
-	border-radius: 1em;
-	background: color-mix(in srgb, var(--quiet) 24%, transparent);
+.cost + .time:not(:empty)::before,
+.full::before {
+	margin-inline: 0.36em;
+	color: var(--quiet);
+	content: "·";
 }
-.bar > i {
-	display: block;
-	block-size: 100%;
-	border-radius: inherit;
-	background: color-mix(in srgb, var(--quiet) 80%, transparent);
-}
-.context[data-full="nearly"] {
+.full {
 	color: var(--warn);
 }
-.context[data-full="yes"] {
+.crew {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 0.14em;
+	margin-block: -0.1em;
+	margin-inline: auto -0.36em;
+	padding: 0.1em 0.3em 0.1em 0.5em;
+	border: 0;
+	border-radius: 0.46em;
+	background: none;
+	color: var(--quiet);
+	cursor: pointer;
+	font: inherit;
+}
+.crew:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+.crew:focus-visible {
+	outline: 2px solid var(--accent);
+}
+.crew > svg {
+	inline-size: 1.25em;
+	block-size: 1.25em;
+	transition: rotate 180ms;
+}
+.crew[aria-expanded="false"] {
+	background: color-mix(in srgb, var(--quiet) 14%, transparent);
+}
+.crew[aria-expanded="false"] > svg {
+	rotate: -90deg;
+}
+.crew[data-tone="working"] {
+	color: var(--accent);
+}
+.crew[data-tone="needs-you"] {
+	background: color-mix(in srgb, var(--warn) 15%, transparent);
+	color: var(--warn);
+}
+.crew[data-tone="failed"] {
+	background: color-mix(in srgb, var(--bad) 13%, transparent);
 	color: var(--bad);
 }
-.context[data-full] .bar > i {
-	background: currentcolor;
+
+/* ---- Collapsed ---- */
+
+.small {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 6px;
+	min-inline-size: 0;
+	padding: 2px 14px 11px;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 400;
 }
 
 /* ---- From far away ---- */
 
-/* Sized by the card, not by the page: a collapsed one says less, a large one its last words too. */
+/* Sized by the card, not by the page: a small one says less. */
 .far {
 	position: absolute;
 	inset: 0;
@@ -178,34 +319,97 @@
 		opacity: 0;
 	}
 }
-.farIn {
-	/* Never smaller on the screen than can be read, as long as the card holds it. */
-	--name: clamp(38px, calc(15px * var(--kurowire-unzoom, 1)), 62px);
-	--text: clamp(25px, calc(10.5px * var(--kurowire-unzoom, 1)), 42px);
-
-	position: relative;
+.farIn,
+.farPin {
 	display: flex;
 	flex-direction: column;
-	gap: calc(var(--text) * 0.42);
 	box-sizing: border-box;
 	block-size: 100%;
-	padding: 30px;
-	background: color-mix(in srgb, var(--tone) 6%, transparent);
-	font-size: var(--text);
-	line-height: 1.28;
 }
-.farIn[data-tone="idle"],
-.farIn:not([data-tone]) {
-	background: none;
+/* Never smaller on the screen than can be read, as long as the card holds it. */
+.farIn {
+	gap: 0.62em;
+	padding: 0.95em;
+	font-size: clamp(27px, calc(10.5px * var(--kurowire-unzoom, 1)), 37px);
+}
+[data-tone="stopped"] > .far > .farIn {
+	opacity: 0.55;
+}
+.farIn .face {
+	flex: none;
+	grid-template-areas:
+		"tile who"
+		"pill pill";
+	grid-template-columns: auto minmax(0, 1fr);
+	row-gap: 0.7em;
+}
+.farIn .name {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: 1.2em;
+	line-height: 1.12;
+	white-space: normal;
+}
+.farIn .job {
+	flex: none;
+	-webkit-line-clamp: 3;
+}
+.farIn .foot {
+	margin-block-start: auto;
+}
+.farIn .crew {
+	pointer-events: none;
+}
+@container (height < 460px) {
+	.farIn .job {
+		-webkit-line-clamp: 1;
+	}
+}
+@container (height < 380px) {
+	.farIn .job {
+		display: none;
+	}
+}
+@container (height < 300px) {
+	.farIn {
+		justify-content: center;
+		padding: 0 0.6em;
+		font-size: clamp(20px, calc(9px * var(--kurowire-unzoom, 1)), 29px);
+	}
+	.farIn .face {
+		grid-template-areas:
+			"tile who"
+			"tile pill";
+		column-gap: 0.55em;
+		row-gap: 0.24em;
+	}
+	.farIn .pill {
+		margin: 0;
+	}
+	.farIn :is(.under, .job, .foot) {
+		display: none;
+	}
+	.farIn .tile {
+		inline-size: 2.3em;
+		block-size: 2.3em;
+	}
+	.farIn .name {
+		-webkit-line-clamp: 1;
+		font-size: 1.08em;
+	}
+}
+
+.farPin {
+	--name: clamp(34px, calc(14px * var(--kurowire-unzoom, 1)), 54px);
+	justify-content: center;
+	padding: 0 24px;
 }
 .farHead {
 	display: flex;
 	align-items: center;
 	gap: calc(var(--name) * 0.34);
 	min-inline-size: 0;
-}
-.farHead .glyph {
-	--size: calc(var(--name) * 1.28);
 }
 .farNote {
 	display: grid;
@@ -221,90 +425,28 @@
 	overflow: hidden;
 	min-inline-size: 0;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
+	-webkit-line-clamp: 3;
 	font-size: var(--name);
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	line-height: 1.06;
-	overflow-wrap: anywhere;
-}
-.farRole {
-	overflow: hidden;
-	flex: none;
-	color: var(--quiet);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.farWords {
-	display: flex;
-	flex: none;
-	align-items: baseline;
-	gap: 0.5em;
-	color: var(--tone);
 	font-weight: 650;
-}
-.farIn[data-tone="idle"] .farWords {
-	color: var(--quiet);
-}
-.farWords > span:first-child {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-}
-.farWhen {
-	flex: none;
-	font-variant-numeric: tabular-nums;
-	font-weight: 500;
-	opacity: 0.75;
-	white-space: nowrap;
-}
-.farSaid {
-	flex: 1;
-	min-block-size: 0;
-	overflow: hidden;
-	margin: 0;
-	color: var(--semantic-color-text-primary);
-	line-height: 1.32;
+	letter-spacing: -0.01em;
+	line-height: 1.1;
 	overflow-wrap: anywhere;
-	mask-image: linear-gradient(#000 calc(100% - 1.4em), transparent);
-}
-.farSaid[data-kind="brief"] {
-	color: var(--quiet);
-}
-.farIn .meters {
-	font: inherit;
-	font-size: 0.82em;
-}
-@container (height < 300px) {
-	.farIn {
-		--name: clamp(30px, calc(14px * var(--kurowire-unzoom, 1)), 50px);
-		--text: clamp(22px, calc(10px * var(--kurowire-unzoom, 1)), 36px);
-
-		justify-content: center;
-		gap: calc(var(--text) * 0.3);
-		padding: 12px 18px;
-	}
-	.farIn :is(.farRole, .farSaid, .meters) {
-		display: none;
-	}
-	.farIn[data-tone] :is(.farName, .farWords > span:first-child) {
-		-webkit-line-clamp: 1;
-	}
 }
 @container (height < 100px) {
-	.farIn {
+	.farPin {
 		--name: 24px;
 		padding: 0 10px;
+	}
+	.farName {
+		-webkit-line-clamp: 1;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.glyph[data-tone="working"]::before {
-		animation: none;
-		border-color: var(--tone);
+	.spinner {
+		animation-duration: 6s;
 	}
-	.far {
+	:is(.far, .toolMark, .cost > span) {
 		animation: none;
 	}
 }

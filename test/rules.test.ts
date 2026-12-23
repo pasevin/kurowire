@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { type EpochMs, sessionOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	answerTo,
+	awayIn,
 	type Board,
 	boxesOn,
 	branchName,
@@ -11,6 +12,8 @@ import {
 	CELL_HEAD,
 	CELL_PAD,
 	checkName,
+	crewOf,
+	crewsOf,
 	deskOf,
 	EMPTY_CELL,
 	emptied,
@@ -191,6 +194,42 @@ describe("a cell nobody is in", () => {
 			gone.agents.map((each) => each.cell),
 			[null, null],
 		);
+	});
+});
+
+describe("a crew", () => {
+	const link = (a: string, b: string) => ({ a: id(a), b: id(b) });
+	const on = {
+		...board(
+			agent("Boss", { operator: true }),
+			agent("Ann"),
+			agent("Bob"),
+			agent("Sub", { operator: true, spawner: id("Boss") }),
+			agent("Cy", { spawner: id("Sub") }),
+			agent("Dee"),
+			agent("Peer", { operator: true }),
+		),
+		links: [link("Boss", "Ann"), link("Bob", "Boss"), link("Boss", "Peer"), link("Peer", "Bob")],
+	};
+	const names = (ids: Iterable<string>) => [...ids].map((each) => on.agents.find((one) => one.id === each)!.name);
+	it("is who an operator spawned, and those without a spawner it is uplinked to", () => {
+		assert.deepEqual(
+			crewOf(on, id("Boss")).map((each) => each.name),
+			["Ann", "Bob", "Sub"],
+		);
+		assert.deepEqual(crewOf(on, id("Ann")), []);
+		assert.deepEqual(names(crewsOf(on).get(id("Boss"))!).sort(), ["Ann", "Bob", "Cy", "Sub"]);
+	});
+	it("folds away with those below it, but one another operator leads too stays while that one shows", () => {
+		assert.deepEqual(names(awayIn(on, [id("Boss")])).sort(), ["Ann", "Cy", "Sub"]);
+		assert.deepEqual(names(awayIn(on, [id("Boss"), id("Peer")])).sort(), ["Ann", "Bob", "Cy", "Sub"]);
+		assert.deepEqual(names(awayIn(on, [id("Sub")])), ["Cy"]);
+		assert.equal(awayIn(on, []).size, 0);
+	});
+	it("comes to an end where two lead each other", () => {
+		const round = { ...on, agents: [agent("A", { spawner: id("B") }), agent("B", { spawner: id("A") })], links: [] };
+		assert.deepEqual(crewsOf(round).get(id("A")), [id("B")]);
+		assert.equal(awayIn(round, [id("A")]).has(id("B")), true);
 	});
 });
 

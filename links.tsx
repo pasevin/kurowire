@@ -5,12 +5,13 @@
 import { Button } from "@earendil-works/elanor-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { cellBoxes } from "./cells.tsx";
+import { isCollapsed, useCollapses } from "./collapsed.ts";
 import type { Link, Task, Traffic } from "./contract.ts";
 import type { Placed } from "./geometry.ts";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { type Route, routed, type Wire } from "./routing.ts";
-import { useBoxes } from "./stores.ts";
+import { useBoxes, useCamera } from "./stores.ts";
 
 /** How long a message's pulse and words show. */
 const PULSE_MS = 2_600;
@@ -30,7 +31,7 @@ export function Links({
 	/** The path of a link being drawn. */
 	readonly loose: string | undefined;
 }) {
-	const { data, boxes, sector, acts, mayEdit } = useKurowire();
+	const { data, boxes, camera, sector, acts, mayEdit } = useKurowire();
 	const version = useBoxes(boxes);
 	const pulses = usePulses(data.traffic);
 	const { agents, cells, links, tasks } = data;
@@ -78,6 +79,8 @@ export function Links({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what is dragged.
 	const routes = useMemo(() => routed(placed, [...wires.values()], boxes.dragging), [placed, wires, boxes, version]);
 
+	const isFar = useCamera(camera, ({ far }) => far);
+	useCollapses();
 	const flows = new Map<string, { readonly task: Task; readonly back: boolean; readonly more: number }>();
 	for (const task of open) {
 		const { wire, back } = wireOf(task.from, task.to);
@@ -89,6 +92,7 @@ export function Links({
 		cells.find((cell) => cell.id === id)?.name ??
 		data.pins.find((pin) => pin.id === id)?.name ??
 		"";
+	const leads = useMemo(() => new Set<string>(agents.flatMap(({ id, operator }) => (operator ? [id] : []))), [agents]);
 	const chosen = routes.find((route) => route.key === picked);
 	const chosenLink = picked === undefined ? undefined : wires.get(picked)?.own;
 	return (
@@ -101,6 +105,7 @@ export function Links({
 					return (
 						<Line
 							back={flow?.back ?? false}
+							from={originOf(route.points, wire, leads)}
 							flowing={flow !== undefined}
 							key={route.key}
 							label={`Uplink between ${nameOf(wire.a)} and ${nameOf(wire.b)}`}
@@ -130,7 +135,8 @@ export function Links({
 			</svg>
 			{routes.map((route) => {
 				const flow = flows.get(route.key);
-				if (flow === undefined) return null;
+				// The card of who has the task says it already, unless it shows the conversation.
+				if (flow === undefined || isFar || isCollapsed({ id: flow.task.to, kind: "agent" })) return null;
 				return (
 					<button
 						className={styles.flowLabel}
@@ -183,6 +189,17 @@ export function Links({
 	);
 }
 
+/** The size of the ring where a link leaves the agent that leads. */
+const RING = 4.5;
+/** The end of `wire` at the agent that leads the other. */
+const originOf = (points: Route["points"], { a, b }: Wire, leads: ReadonlySet<string>): string => {
+	if (leads.has(a) === leads.has(b)) return "";
+	const [at, next] = leads.has(a) ? [points[0], points[1]] : [points.at(-1), points.at(-2)];
+	if (at === undefined || next === undefined) return "";
+	// Beside the card, not under it.
+	return `${at.x + Math.sign(next.x - at.x) * RING} ${at.y + Math.sign(next.y - at.y) * RING}`;
+};
+
 const Line = memo(function Line(props: {
 	readonly wire: string;
 	readonly path: string;
@@ -191,14 +208,18 @@ const Line = memo(function Line(props: {
 	readonly back: boolean;
 	readonly picked: boolean;
 	readonly label: string;
+	/** Where it leaves who leads the other, as `x y`; `""`: neither does. */
+	readonly from: string;
 	readonly onPick: ((key: string | undefined) => void) | undefined;
 }) {
-	const { wire, path, own, flowing, back, picked, label, onPick } = props;
+	const { wire, path, own, flowing, back, picked, label, from, onPick } = props;
+	const [x, y] = from.split(" ");
 	return (
 		<g data-flowing={flowing ? "" : undefined} data-own={own ? "" : undefined} data-picked={picked ? "" : undefined}>
 			<path className={styles.glow} d={path} />
 			<path className={styles.wire} d={path} />
 			{flowing ? <path className={styles.flow} d={path} data-back={back ? "" : undefined} /> : null}
+			{from === "" ? null : <circle className={styles.origin} cx={x} cy={y} r={RING} />}
 			{onPick === undefined ? null : (
 				// biome-ignore lint/a11y/useSemanticElements: an SVG path can't be a <button>.
 				<path

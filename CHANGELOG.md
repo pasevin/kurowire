@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0]
+
+- Collapsed cards show the job, not the messages: whose model it is, the agent's name, how it does in one word (Ready,
+  Running, Waiting, Needs you, Failed, Stopped, Done), what it was asked for with the tools it uses for it, what it cost
+  and how long it took. Nothing it says is on them, or kept for them. Zoomed out, every card shows the same.
+- An operator's card counts the agents it leads; a press folds them away behind it, with a mark while one runs, failed or
+  needs you.
+- How long a job runs counts from when it was asked for, over a reload too.
+- Open cards have the same head. A link leaves the agent that leads with a small ring, and a task's name is on a link
+  only where the card it goes to shows its conversation.
+
 ## [0.5.0]
 
 - Cards collapse: to a small card that says live what its agent does, what it answered last, its model, how full its

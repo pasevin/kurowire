@@ -121,6 +121,59 @@ export function reachOf(board: Board, id: string): Agent[] {
 	);
 }
 
+type Crews = {
+	readonly agents: readonly Agent[];
+	readonly cells: readonly Cell[];
+	readonly links: readonly Link[];
+};
+
+/** Whom agent `id` leads: those it spawned, and for an operator the agents nobody spawned that an uplink joins to it. */
+export function crewOf(board: Crews, id: string): Agent[] {
+	const me = board.agents.find((agent) => agent.id === id);
+	if (me === undefined) return [];
+	const there = new Set<string>(board.agents.map((agent) => agent.id));
+	return board.agents.filter((other) => {
+		if (other.id === id) return false;
+		if (other.spawner !== null && there.has(other.spawner)) return other.spawner === id;
+		return me.operator && !other.operator && joined(board as unknown as Board, id, other.id);
+	});
+}
+
+/** Each agent that leads others, with all below it, theirs included. */
+export function crewsOf(board: Crews): ReadonlyMap<string, readonly string[]> {
+	const direct = new Map(
+		board.agents.flatMap(({ id }) => {
+			const crew = crewOf(board, id).map((agent) => agent.id as string);
+			return crew.length === 0 ? [] : [[id as string, crew] as const];
+		}),
+	);
+	const below = (id: string, seen: Set<string>): Set<string> => {
+		for (const each of direct.get(id) ?? [])
+			if (!seen.has(each)) {
+				seen.add(each);
+				below(each, seen);
+			}
+		return seen;
+	};
+	return new Map([...direct.keys()].map((id) => [id, [...below(id, new Set([id]))].filter((each) => each !== id)]));
+}
+
+/** Who is folded away while the crews of `folded` are: everyone all of whose leaders are folded, or away themselves. */
+export function awayIn(board: Crews, folded: readonly string[]): ReadonlySet<string> {
+	if (folded.length === 0) return new Set();
+	const leaders = new Map<string, string[]>();
+	for (const { id } of board.agents)
+		for (const member of crewOf(board, id)) leaders.set(member.id, [...(leaders.get(member.id) ?? []), id]);
+	const away = new Set<string>();
+	// Once more while it takes someone along: a folded operator's operator has a crew of its own.
+	for (let before = -1; before !== away.size; ) {
+		before = away.size;
+		for (const [id, over] of leaders)
+			if (over.every((leader) => folded.includes(leader) || away.has(leader))) away.add(id);
+	}
+	return away;
+}
+
 /** What agent `id` knows of the grid; `null`: it isn't on it. `home`: the project's folder. */
 export function deskOf(board: Board, id: string): Desk | null {
 	const me = agentOf(board, id);

@@ -28,9 +28,18 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { Activity } from "./activity.tsx";
-import { CARD, EMPTY_CELL, UNIT } from "./board.ts";
+import { awayIn, CARD, crewsOf, EMPTY_CELL, UNIT } from "./board.ts";
 import { AgentCard, PinCard } from "./cards.tsx";
-import { collapse, collapseAll, isCollapsed, SMALL, useAllCollapsed, useCollapses } from "./collapsed.ts";
+import {
+	collapse,
+	collapseAll,
+	foldCrews,
+	foldedCrews,
+	isCollapsed,
+	SMALL,
+	useAllCollapsed,
+	useCollapses,
+} from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
 import { CORE, type GitState, type GridKind, LibraryKind, type Role } from "./contract.ts";
 import { Dialogs, worded } from "./dialogs.tsx";
@@ -181,11 +190,16 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	});
 
 	const shownSector = data.sectors.some((each) => each.id === sector) ? sector : CORE;
-	const here = useMemo(
-		() => [...data.agents, ...data.pins].filter((each) => each.sector === shownSector),
-		[data.agents, data.pins, shownSector],
-	);
 	const collapses = useCollapses();
+	const { agents, cells, links } = data;
+	const crews = useMemo(() => crewsOf({ agents, cells, links }), [agents, cells, links]);
+	/** Who is folded away behind an operator. */
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `collapses` stands for whose crews are folded.
+	const away = useMemo(() => awayIn({ agents, cells, links }, foldedCrews()), [agents, cells, links, collapses]);
+	const here = useMemo(
+		() => [...agents, ...data.pins].filter((each) => each.sector === shownSector && !away.has(each.id)),
+		[agents, data.pins, shownSector, away],
+	);
 	const allCollapsed = useAllCollapsed();
 	/** The boxes on the grid: each card as this person has it, and the cells nobody is in. */
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `collapses` stands for what is collapsed.
@@ -203,8 +217,8 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	);
 	// Before the paint: a card is never drawn where the grid no longer has it.
 	useLayoutEffect(() => boxes.base(drawn), [boxes, drawn]);
-	const [nowOn] = useState(() => new NowStore<Still["now"]["value"]>({ data, selected }));
-	useLayoutEffect(() => nowOn.set({ data, selected }), [nowOn, data, selected]);
+	const [nowOn] = useState(() => new NowStore<Still["now"]["value"]>({ data, selected, crews }));
+	useLayoutEffect(() => nowOn.set({ data, selected, crews }), [nowOn, data, selected, crews]);
 	const offered = useSessionModels(workspace, "new");
 	const models = offered.kind === "ready" ? offered.rows : undefined;
 
@@ -213,7 +227,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	const protocols = library.protocols;
 
 	// What every handler reads as it is when it runs, so `acts` stays one object for the grid's life.
-	const now = { data, edit, read, sector: shownSector, selected, focused, here, host };
+	const now = { data, edit, read, sector: shownSector, selected, focused, here, host, crews };
 	const latest = useRef(now);
 	latest.current = now;
 
@@ -274,6 +288,9 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 			setFocused(undefined);
 			if (to !== from) setSector(to);
 			if (at === undefined) return;
+			// Folded away, it comes back with those it is folded with.
+			const over = foldedCrews().filter((id) => latest.current.crews.get(id)?.includes(at) === true);
+			if (over.length > 0) foldCrews(over, false);
 			setSelected(new Set([at]));
 			// Once its cards are there: a new one arrives with the grid's next state.
 			let tries = 0;
@@ -328,6 +345,15 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 				collapseAll(collapsed);
 				intent.current = NO_INTENT;
 				if (!collapsed) opened(() => true);
+			},
+			foldCrew: (operator, folded) => {
+				foldCrews([operator], folded);
+				const crew = latest.current.crews.get(operator) ?? [];
+				setSelected((before) => {
+					const left = [...before].filter((id) => !folded || !crew.includes(id));
+					return left.length === before.size ? before : new Set(left);
+				});
+				if (!folded) opened((id) => crew.includes(id));
 			},
 			newCell: (at) => {
 				const { data: all, sector: on } = latest.current;
@@ -1475,8 +1501,8 @@ const Watch = memo(function Watch({ id, statuses }: { readonly id: SessionId; re
 					? "working"
 					: summary === null
 						? "new"
-						: summary.run === "failed"
-							? "failed"
+						: summary.run === "failed" || summary.run === "stopped"
+							? summary.run
 							: "idle";
 		statuses.set(id, {
 			run,

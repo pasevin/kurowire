@@ -14,7 +14,7 @@ import { type Kind, useCollapsed } from "./collapsed.ts";
 import type { Agent, Pin } from "./contract.ts";
 import type { Box, Side } from "./geometry.ts";
 import glances from "./glance.module.css";
-import { Far, Glance, GlanceFeed, Glyph, When } from "./glance.tsx";
+import { CrewFold, Face, Far, Foot, GlanceFeed, Job } from "./glance.tsx";
 import { CollapseIcon, ExpandIcon, NotesIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { useDoing, useStill } from "./kurowire.ts";
@@ -188,10 +188,11 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 	const [inView, setInView] = useState(false);
 	const does = useDoing(agent.id);
 	if (box === undefined) return null;
-	const { tone, words } = does;
+	const { tone } = does;
 	// Said once: an agent named for its role needs no second word for it.
 	const role = agent.name.toLowerCase().startsWith(agent.role.toLowerCase()) ? "" : agent.role;
 	const badge = agent.operator && ![agent.name, role].some((each) => /\boperator\b/i.test(each));
+	const about = [role, badge ? "Operator" : ""].filter((each) => each !== "").join(" · ");
 	return (
 		<>
 			{inView && (isFar || collapsed || shows !== "shown") ? <GlanceFeed id={agent.id} /> : null}
@@ -199,26 +200,16 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 				after={<Stubs agent={agent} />}
 				box={box}
 				collapsed={collapsed}
-				cover={<Glance agent={agent} brief tone={tone} />}
-				far={
-					<Far agent={agent} doing={does} role={badge ? [role, "Operator"].filter(Boolean).join(" · ") : role} />
+				cover={
+					<div className={glances.small}>
+						<Job agent={agent} working={tone === "working"} />
+					</div>
 				}
+				far={<Far agent={agent} does={does} />}
 				head={
 					<>
-						<Glyph tone={tone} />
-						<div className={styles.who}>
-							<strong className={styles.name}>
-								<span>{agent.name}</span>
-								{badge ? <span className={styles.operator}>Operator</span> : null}
-							</strong>
-							<span className={styles.line} title={words}>
-								{role === "" ? null : <span>{role}</span>}
-								<span className={styles.words} data-tone={tone}>
-									{words}
-									<When className={styles.elapsed!} id={agent.id} tone={tone} />
-								</span>
-							</span>
-						</div>
+						<Face agent={agent} does={does} {...(collapsed ? {} : { line: about })} />
+						{collapsed ? null : <CrewFold id={agent.id} />}
 					</>
 				}
 				id={agent.id}
@@ -237,7 +228,10 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 				tone={tone}
 			>
 				{collapsed ? (
-					<Glance agent={agent} tone={tone} />
+					<div className={glances.small}>
+						<Job agent={agent} working={tone === "working"} />
+						<Foot id={agent.id} tone={tone} />
+					</div>
 				) : shows === "none" ? null : (
 					<Conversation id={agent.id} />
 				)}
@@ -297,7 +291,7 @@ export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
 			collapsed={collapsed}
 			cover={null}
 			far={
-				<div className={glances.farIn}>
+				<div className={glances.farPin}>
 					<div className={glances.farHead}>
 						<span className={glances.farNote}>
 							<NotesIcon />

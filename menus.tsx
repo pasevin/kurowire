@@ -10,6 +10,7 @@ import {
 	EditIcon,
 	HistoryIcon,
 	InboxIcon,
+	LanIcon,
 	LayersIcon,
 	OpenInFullIcon,
 	OpenInNewIcon,
@@ -19,7 +20,8 @@ import {
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import { isCollapsed, type Kind } from "./collapsed.ts";
+import { crewsOf } from "./board.ts";
+import { foldedCrews, isCollapsed, type Kind } from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
 import type { Agent, Cell, Link, Pin } from "./contract.ts";
 import type { Point } from "./geometry.ts";
@@ -55,6 +57,8 @@ function CollapseItem({ ids, kind, menu: M }: Of<{ readonly ids: readonly string
 export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 	const { acts, data, statuses, selected } = useKurowire();
 	const links = useLinks();
+	const crew = crewsOf(data).get(agent.id)?.length ?? 0;
+	const folded = foldedCrews().includes(agent.id);
 	// A menu on one of several selected agents is for them all.
 	const ids = selected.has(agent.id)
 		? data.agents.filter((each) => selected.has(each.id)).map((each) => each.id)
@@ -89,6 +93,11 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 				</>
 			)}
 			<CollapseItem ids={ids} kind="agent" menu={M} />
+			{crew === 0 ? null : (
+				<M.Item icon={<LanIcon />} onClick={() => acts.foldCrew(agent.id, !folded)}>
+					{folded ? "Show" : "Fold"} the {crew === 1 ? "agent" : `${crew} agents`} it leads
+				</M.Item>
+			)}
 			{ids.some((id) => statuses.of(id).activity === "working") ? (
 				<M.Item icon={<StopCircleIcon />} onClick={() => acts.stop(ids)}>
 					Stop {what}

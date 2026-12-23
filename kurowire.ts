@@ -92,6 +92,8 @@ export type Acts = {
 	readonly collapse: (ids: readonly string[], collapsed: boolean) => void;
 	/** The same for every agent, new ones too. */
 	readonly collapseAll: (collapsed: boolean) => void;
+	/** Folds an operator's crew away behind its card, or shows it again. */
+	readonly foldCrew: (operator: string, folded: boolean) => void;
 	/** Makes an empty cell, at `at` when given. */
 	readonly newCell: (at?: Point) => void;
 	/** Puts the caret in agent `id`'s composer. */
@@ -119,7 +121,12 @@ export type Kurowire = {
 
 /** What stays the same while the grid is used: a card reads this and its own part of `now`, and renders for that alone. */
 export type Still = Pick<Kurowire, "workspace" | "mayEdit" | "acts" | "boxes" | "camera" | "statuses" | "live"> & {
-	readonly now: NowStore<{ readonly data: Data; readonly selected: ReadonlySet<string> }>;
+	readonly now: NowStore<{
+		readonly data: Data;
+		readonly selected: ReadonlySet<string>;
+		/** Who leads others, with everyone below it. */
+		readonly crews: ReadonlyMap<string, readonly string[]>;
+	}>;
 	readonly glimpses: GlimpseStore;
 	readonly turns: Turns;
 	/** The models offered here, for their names and how much they hold. */
@@ -142,7 +149,7 @@ export function useKurowire(): Kurowire {
 }
 
 export type Doing = {
-	readonly tone: "working" | "waiting" | "needs" | "failed" | "answered" | "idle";
+	readonly tone: "working" | "waiting" | "needs" | "failed" | "stopped" | "answered" | "idle";
 	readonly words: string;
 };
 
@@ -177,11 +184,13 @@ export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string)
 	const task = open.find((task) => task.to === id);
 	switch (status.activity) {
 		case "working":
-			return { tone: "working", words: task === undefined ? "Working" : task.title };
+			return { tone: "working", words: task === undefined ? "Running" : task.title };
 		case "needs-you":
 			return { tone: "needs", words: "Needs you" };
 		case "failed":
 			return { tone: "failed", words: status.reason === "" ? "Failed" : `Failed: ${status.reason}` };
+		case "stopped":
+			return { tone: "stopped", words: "Stopped" };
 		default:
 			break;
 	}
@@ -192,7 +201,7 @@ export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string)
 		};
 	if (task !== undefined) return { tone: "waiting", words: `Next: ${task.title}` };
 	if (status.activity === "answered") return { tone: "answered", words: "New answer" };
-	return { tone: "idle", words: status.activity === "new" && status.main === undefined ? "Ready" : "Idle" };
+	return { tone: "idle", words: status.answeredAt === 0 ? "Ready" : "Done" };
 }
 
 /** A command's title without the plugin's name in front, for its own menus. */

@@ -213,7 +213,7 @@ const same = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.w === b.w && a.
 export const useBox = (store: BoxStore, id: string) => useSyncExternalStore(store.subscribe, () => store.of(id));
 export const useBoxes = (store: BoxStore) => useSyncExternalStore(store.subscribe, () => store.version);
 
-export type Activity = "working" | "needs-you" | "failed" | "answered" | "idle" | "new";
+export type Activity = "working" | "needs-you" | "failed" | "stopped" | "answered" | "idle" | "new";
 export type Status = {
 	readonly activity: Activity;
 	/** Why its last run failed, as its session says it. */
@@ -312,7 +312,10 @@ export class GlimpseStore extends Signal {
 		if (
 			before !== undefined &&
 			before.now === next.now &&
-			before.said === next.said &&
+			before.job === next.job &&
+			before.startedAt === next.startedAt &&
+			before.endedAt === next.endedAt &&
+			before.using.join() === next.using.join() &&
 			before.tokens === next.tokens &&
 			before.cost === next.cost
 		)
