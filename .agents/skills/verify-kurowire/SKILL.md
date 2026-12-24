@@ -11,10 +11,11 @@ Everything runs through one command, from the repository's root:
 V=.agents/skills/verify-kurowire/verify
 $V doctor                      # is this checkout worth driving, and is the map whole?
 $V prove cells                 # one feature, start to end
-$V prove "keeps the limits one types in"   # one behavior
+$V prove "keeps the limits one types in"   # one behavior, with the group it runs in
 $V prove all --installed       # all of it, on the Pi Roam that Pi's app runs here
 $V coverage                    # all of it, and which functions never ran
 $V upgrade                     # grids stored by every earlier release, opened by this one
+$V webkit                      # the main things in the engine of Pi's Mac app, with pictures
 ```
 
 What there is to verify is in `features/README.md`, one file for each feature. Read the feature's file first: it names every way in, what to run and what proves it.
@@ -26,7 +27,7 @@ What there is to verify is in `features/README.md`, one file for each feature. R
 - Before a release, or an update of the plugin in Ghost's Pi: `coverage`, then `prove all --installed`, then `webkit`, then look at the pictures.
 - Something new was built: write its test, put it on the map; `doctor` fails until it is there.
 
-`prove all` takes about 8 minutes, `coverage` 9, a feature from 10 seconds to 3 minutes. Exit code 0 is a pass; a test that didn't run is a failure.
+`prove all` takes about 8 minutes, `coverage` 9, a feature up to 3, `webkit` and `upgrade` half a minute. Exit code 0 is a pass; a test that didn't run is a failure.
 
 ## Launch
 
@@ -51,7 +52,7 @@ One at a time; it ends itself after half an hour of silence.
 
 ## Doctor
 
-`verify doctor` changes nothing and exits 1 when something is off: no browser (`npx playwright install chromium-headless-shell`), nothing installed (`npm ci`), or a test, command or agents' tool that is on no feature's page. It also says which Pi Roam the tests run on and which one Pi's app runs. Run it first whenever anything looks off.
+`verify doctor` changes nothing and exits 1 when something is off: no browser (`npx playwright install chromium-headless-shell webkit`), nothing installed (`npm ci`), or a test, command or agents' tool that is on no feature's page. It also says which Pi Roam the tests run on and which one Pi's app runs. Run it first whenever anything looks off.
 
 ## Drive
 
@@ -72,7 +73,8 @@ What counts as proof:
 
 - The way a person goes: a press on what is on top, a key where the focus is. Never a call into the plugin where a control exists; seeds may use the API.
 - The action and what came of it, in the state of the grid, in git, or in the other agent's conversation, not only on the page.
-- A fix has a test that fails without it. Take the fix away once and see it fail.
+- A fix has a test that fails without it. Take the fix away once, in a copy, and see that very test fail: another one that fails may only be flaky or miss what its group did before it.
+- One that hangs is a failure like any other: a test gives up after a minute, a step by hand after 10 seconds.
 - Look at the pictures. A test doesn't see an ugly card; for anything drawn, look at it in light, dark and neon.
 
 ## Cleanup

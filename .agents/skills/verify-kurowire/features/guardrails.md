@@ -24,7 +24,7 @@ Preconditions:
 - `verify doctor` is good. Each test opens a Pi of its own with an empty git project, a grid and scripted models.
 
 - **Set.** Run `verify prove "offers protocols, daemons and settings"`. Run `verify prove "keeps the limits one types in"`. They are stored, for every person.
-- **Freeze and stop.** Run `verify prove "freezes the grid and unfreezes it, and the kill switch stops who works"`. Run `verify prove "freezes from its settings, and says so on the grid until it is taken back"`. Run `verify prove "is held while the grid is frozen"`. Run `verify prove "nothing goes out while it is frozen, not a daemon either"`. No session runs; a held task goes on after.
+- **Freeze and stop.** Run `verify prove "freezes the grid and unfreezes it, and the kill switch stops who works"`. Run `verify prove "freezes from its settings, and says so on the grid until it is taken back"`. Run `verify prove "is held while the grid is frozen"`. Run `verify prove "has its answer held when the grid is frozen meanwhile, and told once it goes on"`. Run `verify prove "nothing goes out while it is frozen, not a daemon either"`. No session runs; a held task goes on after.
 - **How many.** Run `verify prove "adds no more agents than a person set, however many it asks for at once, and none once told not to"`. Run `verify prove "bound how many agents operators add"`. The refusal says the limit.
 - **Merging.** Run `verify prove "may not merge by default, and an agent that isn't one may do nothing of it"`. Run `verify prove "a merge is refused to an operator that isn't allowed, and there is no such tool"`. Git's log has no merge.
 - **An hour.** Run `verify prove "no more messages than were set go out in an hour"`. The rest is refused.

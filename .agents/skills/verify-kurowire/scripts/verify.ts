@@ -15,7 +15,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { bench, chromium, environment, installed, NODE, PI, PROOFS, REPO, SKILL, version } from "./bench.ts";
 import { tally } from "./count.ts";
-import { ALWAYS, features, gaps, tests } from "./map.ts";
+import { features, gaps, tests } from "./map.ts";
 
 const LIVE = join(PROOFS, "live");
 /** Whether one is open to drive: its process is there, not only what it wrote down. */
@@ -70,7 +70,11 @@ type Options = { readonly pi?: string | undefined; readonly counts?: string; rea
 function suites(names: readonly string[] | undefined, { pi, counts, proof }: Options): boolean {
 	const there = tests();
 	const files = [
-		...new Set(names === undefined ? [...there.values()].flat() : names.flatMap((name) => there.get(name) ?? [])),
+		...new Set(
+			(names === undefined ? [...there.values()].flat() : names.flatMap((name) => there.get(name) ?? [])).map(
+				({ file }) => file,
+			),
+		),
 	].toSorted((a, b) => Number(a.includes("e2e")) - Number(b.includes("e2e")));
 	const { folder, close } = bench({
 		...(counts === undefined ? {} : { counts }),
@@ -81,10 +85,12 @@ function suites(names: readonly string[] | undefined, { pi, counts, proof }: Opt
 	try {
 		for (const file of files) {
 			const page = file.includes(".e2e.");
-			const mine = names?.filter((name) => there.get(name)?.includes(file));
-			// A name is a whole one; what a group needs before it runs with it.
-			const only =
-				mine?.concat(page ? [ALWAYS] : []).map((name) => `--test-name-pattern=/(^| )${escaped(name)}$/`) ?? [];
+			const mine = names?.filter((name) => there.get(name)?.some((test) => test.file === file));
+			// By whole groups: a test may go on from the ones before it.
+			const groups = new Set(
+				mine?.map((name) => there.get(name)!.find((test) => test.file === file)!.group ?? name),
+			);
+			const only = [...groups].map((name) => `--test-name-pattern=/(^| )${escaped(name)}( |$)/`);
 			const to = join(proof, file.replace(/\.test\.ts$/, ""));
 			mkdirSync(to, { recursive: true });
 			const { stdout, stderr, status } = spawnSync(
@@ -118,7 +124,8 @@ function suites(names: readonly string[] | undefined, { pi, counts, proof }: Opt
 			passed += ran.length - bad.length;
 			failed.push(...bad.map((line) => `${file}: ${line.slice(5)}`));
 			// One asked for that never ran is no pass.
-			for (const name of mine ?? [...there].flatMap(([name, all]) => (all.includes(file) ? [name] : [])))
+			for (const name of mine ??
+				[...there].flatMap(([name, all]) => (all.some((test) => test.file === file) ? [name] : [])))
 				if (!ran.some((line) => line.slice(5) === name)) failed.push(`${file}: didn't run: ${name}`);
 			if (status !== 0 && bad.length === 0) failed.push(`${file}: ended with ${status}: ${join(to, "log.txt")}`);
 			console.log(`${file}: ${ran.length - bad.length} of ${ran.length} passed`);

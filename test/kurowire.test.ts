@@ -158,6 +158,22 @@ describe("a task", () => {
 		await heard(operator, /It is frozen/);
 		await w.as(async ({ read }) => assert.deepEqual(read.tasks.value, []));
 	});
+
+	it("has its answer held when the grid is frozen meanwhile, and told once it goes on", async () => {
+		const lead = await w.add("Lead", [assign([{ to: "Bob", title: "Job", details: "x" }]), "Asked.", "Thanks."], {
+			operator: true,
+		});
+		const bob = await w.add("Bob", [call("bash", { command: "sleep 2" }), "It is 42."]);
+		await prompt(lead, "Go");
+		await heard(lead, /Asked\./);
+		await w.as(({ edit }, ctx) => edit.setSettings({ frozen: true }, ctx));
+		await heard(bob, /It is 42/);
+		await new Promise((next) => setTimeout(next, 1_500));
+		assert.doesNotMatch((await w.said(lead)).map(({ text }) => text).join(), /42/, "it went out while frozen");
+		await w.as(({ read }) => Promise.resolve(assert.equal(read.settings.value.frozen, true)));
+		await w.as(({ edit }, ctx) => edit.setSettings({ frozen: false }, ctx));
+		await heard(lead, /42.*Thanks/s);
+	});
 });
 
 describe("an operator", () => {

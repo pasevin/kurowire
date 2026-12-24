@@ -24,12 +24,20 @@ export const features = (): readonly Feature[] =>
 			};
 		});
 
-/** Every test there is, by its name, with its file. */
-export const tests = (): ReadonlyMap<string, readonly string[]> => {
-	const found = new Map<string, string[]>();
-	for (const file of globSync(join(REPO, "test/*.test.ts")).toSorted())
-		for (const name of all(read(file), /\b(?:it|test)\(\s*"([^"]+)"/g))
-			found.set(name, [...(found.get(name) ?? []), basename(file)]);
+/** A test: its file, and the group it runs in; `undefined`: it stands by itself. */
+export type Test = { readonly file: string; readonly group: string | undefined };
+
+/** Every test there is, by its name. Some of a group go on from what those before them did: a group runs whole. */
+export const tests = (): ReadonlyMap<string, readonly Test[]> => {
+	const found = new Map<string, Test[]>();
+	for (const path of globSync(join(REPO, "test/*.test.ts")).toSorted()) {
+		const groups: { readonly depth: number; readonly name: string }[] = [];
+		for (const [, tabs, kind, name] of read(path).matchAll(/^(\t*)(describe|it)\(\s*"([^"]+)"/gm)) {
+			while (groups.length > 0 && groups.at(-1)!.depth >= tabs!.length) groups.pop();
+			if (kind === "describe") groups.push({ depth: tabs!.length, name: name! });
+			else found.set(name!, [...(found.get(name!) ?? []), { file: basename(path), group: groups.at(-1)?.name }]);
+		}
+	}
 	return found;
 };
 /** The last test of each group: nothing went wrong on the page, or on the server's log, all the while. */
