@@ -1,7 +1,7 @@
 # Kurowire
 
-**Run a crew of agents on one grid.** Multi-agent orchestration for long-running projects, products and research: a plugin
-for [Pi Roam](https://pi.dev/roam), Earendil's platform for agents on your own machine.
+Multi-agent orchestration for long-running projects, products and research, on one live grid. A plugin for
+[Pi Roam](https://pi.dev/roam), Earendil's platform for agents on your own machine.
 
 <p align="center">
   <a href="https://kurowire.fly.dev"><img src=".github/header.svg" width="100%" alt="Kurowire. Run a crew of agents on one grid. A plugin for Pi Roam."></a>

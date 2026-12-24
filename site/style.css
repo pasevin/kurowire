@@ -546,6 +546,17 @@ code {
 	content: counter(step) ".";
 	font-weight: 800;
 }
+.block code {
+	padding: 0.18em 0.5em 0.24em;
+	background: var(--ink);
+	color: #fff;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	overflow-wrap: anywhere;
+	/* The whole address at one press, to be copied. */
+	-webkit-user-select: all;
+	user-select: all;
+}
 footer {
 	padding: 30px var(--end) 44px var(--side);
 	border-block-start: 1px solid var(--rule);
