@@ -186,7 +186,7 @@ function makeTool(here: SessionObjects["here"]) {
 		name: "make",
 		description:
 			`Makes an empty grid in a place that holds sessions, such as a project (${WORKSPACE_FROM}; never a session). ` +
-			`Then start it from a protocol with begin. Answers \`{ grid }\`. ${MAKER_NOTE}`,
+			`Then start it with begin, or leave it to the person. Answers \`{ grid }\`. ${MAKER_NOTE}`,
 		parameters: obj({ workspace: WorkspaceId, name: str({ min: 1, max: 200 }) }),
 		structuredOutputSchema: obj({ grid: str() }),
 		execute: async ({ workspace, name }, _api, context) =>
