@@ -5,10 +5,10 @@
 		<lastmod>2026-12-24</lastmod>
 		<video:video>
 			<video:thumbnail_loc>https://kurowire.fly.dev/assets/promo.webp</video:thumbnail_loc>
-			<video:title>Kurowire: 184 days on one grid</video:title>
-			<video:description>One project on one grid, from the sentence that starts it to the old code's last line on day 184.</video:description>
+			<video:title>Kurowire: Opening day</video:title>
+			<video:description>A concert hall's ticket shop, built on one grid: from the sentence that starts it to the day it opens.</video:description>
 			<video:content_loc>https://kurowire.fly.dev/assets/promo.mp4</video:content_loc>
-			<video:duration>72</video:duration>
+			<video:duration>75</video:duration>
 			<video:publication_date>2026-12-24</video:publication_date>
 		</video:video>
 	</url>

@@ -546,7 +546,7 @@ export default defineFacet((host) => {
 						const { board, place } = await boardOf(grid, root);
 						await checkMakes(place, caller, root);
 						if (board.agents.length > 0)
-							throw invalid("args", "kurowire: that grid has agents already; its operator takes it from there");
+							throw invalid("args", "kurowire: that grid has agents already; begin is for an empty one");
 						const desk: ops.Desk = { grid, place, keep: connections.value, root };
 						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), operator: null, from: place };
 						if ((protocol === undefined) === (plan === undefined))

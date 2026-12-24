@@ -1,4 +1,5 @@
-// What an empty sector offers: a goal for an operator, who builds the crew; a crew saved before; or one agent.
+// What an empty sector offers: a word to an operator, a protocol to start from, or one agent. Nothing here says how one
+// has to work: an operator does alone or with a crew what it is asked for.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
@@ -8,21 +9,32 @@ import { CORE, type Protocol, type Settings } from "./contract.ts";
 import { Sketch } from "./dialogs.tsx";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
+import { ownFirst } from "./library.ts";
 
-/** What agents here do without asking, in a sentence. */
+/** What an operator here may do without asking, in two sentences. */
 const bounds = ({ operatorsSpawn, maxAgents, operatorsMerge, agentsPush }: Settings) => {
 	const crew = operatorsSpawn
-		? `The operator builds its own crew${maxAgents > 0 ? `, ${maxAgents} agents at most` : ""}`
-		: "The operator asks you before it adds agents";
+		? `Operators can spawn agents here${maxAgents > 0 ? `, up to ${maxAgents} on the grid` : ""}.`
+		: "Only you add agents here.";
 	const left = operatorsMerge
 		? agentsPush
-			? "merges and pushes finished work"
-			: "merges finished work, and leaves pushing to you"
+			? "Operators may merge and push."
+			: "Operators may merge. Pushing is yours."
 		: agentsPush
-			? "opens pull requests, and leaves merging to you"
-			: "leaves merging and pushing to you";
-	return operatorsSpawn ? `${crew} and ${left}.` : `${crew}. It ${left}.`;
+			? "Agents may open pull requests. Merging is yours."
+			: "Merging and pushing are yours.";
+	return `${crew} ${left}`;
 };
+
+/** What one might ask for: another each time, so nobody takes one of them for the way it is done. */
+const IDEAS = [
+	"read this project, and tell me what you would do first",
+	"spawn three agents on different models, ask all of them the same question, and show me where they differ",
+	"open two sectors, and try two ways to make the tests faster",
+	"put a builder and a reviewer in a cell, and give them the oldest open issue",
+	"wake up every morning, read what was committed the day before, and keep a note of it",
+	"plan the next release with me before you spawn anybody",
+] as const;
 
 export function Welcome({
 	protocols,
@@ -37,6 +49,7 @@ export function Welcome({
 	const { acts, sector, data, mayEdit } = useKurowire();
 	const [goal, setGoal] = useState("");
 	const [applying, setApplying] = useState<string>();
+	const [idea] = useState(() => IDEAS[Math.floor(Math.random() * IDEAS.length)]);
 	const core = sector === CORE;
 	const here = data.sectors.find((each) => each.id === sector);
 	if (!mayEdit) return <p className={styles.welcome}>There is nothing in this sector yet.</p>;
@@ -58,15 +71,16 @@ export function Welcome({
 		acts.show(sector, made);
 		await write([made], words);
 	};
+	const offered = ownFirst(protocols);
 	return (
 		<section className={styles.welcome} data-kurowire-welcome="">
-			<h2>{core ? "What should your crew work on?" : `What should be done in ${here?.name ?? "this sector"}?`}</h2>
+			<h2>{core ? "What do you want to do?" : `What should be done in ${here?.name ?? "this sector"}?`}</h2>
 			<p>
 				{core
-					? "Give an operator the goal. It plans the work, spawns the agents it needs and brings the results together. Step in whenever you like."
+					? "Write to an operator, an agent that can spawn others. It works alone, or with a crew you put together with it."
 					: here?.kind === "worktree"
-						? "This sector is a git worktree: its agents work on a branch and in a folder of their own, and touch nothing of yours until it is merged."
-						: "Its agents work in the project's own folder."}
+						? "This sector is a git worktree: a branch, in a folder of its own. What agents change here touches nothing of yours until it is merged."
+						: "Agents here work in the project's own folder."}
 			</p>
 			<form
 				className={styles.goal}
@@ -84,7 +98,7 @@ export function Welcome({
 						event.preventDefault();
 						void start();
 					}}
-					placeholder="Build it, fix it, find it out: say what you want at the end"
+					placeholder={`For example: ${idea}`}
 					rows={2}
 					value={goal}
 				/>
@@ -106,9 +120,9 @@ export function Welcome({
 					</Button>
 				</div>
 			</form>
-			<h3>Or start from a protocol, a crew that is ready</h3>
+			<h3>Or start from an example, and change what you like</h3>
 			<div className={styles.starters}>
-				{protocols.slice(0, 4).map((plan) => (
+				{offered.slice(0, 4).map((plan) => (
 					<button
 						className={styles.planPress}
 						data-kurowire-start={plan.name}
@@ -131,9 +145,16 @@ export function Welcome({
 					</button>
 				))}
 			</div>
-			<button className={styles.textButton} onClick={() => acts.open({ kind: "agent" })} type="button">
-				Spawn a single agent
-			</button>
+			<div className={styles.otherStarts}>
+				<button className={styles.textButton} onClick={() => acts.open({ kind: "agent" })} type="button">
+					Spawn a single agent
+				</button>
+				{offered.length > 4 ? (
+					<button className={styles.textButton} onClick={() => acts.open({ kind: "protocols" })} type="button">
+						All {offered.length} protocols
+					</button>
+				) : null}
+			</div>
 		</section>
 	);
 }

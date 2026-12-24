@@ -1,8 +1,8 @@
 # Kurowire
 
-> Kurowire is a free, open-source plugin (MIT) for Pi Roam that runs many AI agents side by side on one grid. An operator agent takes a goal, spawns the agents it needs, gives them tasks and brings back one result. Parallel branches of work run in git worktrees.
+> Kurowire is a free, open-source plugin (MIT) for Pi Roam that runs many AI agents side by side on one grid. It gives them uplinks for tasks and messages, groups, shared notes, git worktrees and schedules. Some agents can spawn others. None of these parts is required, and none prescribes a way to work: that comes from each agent's role and from the user.
 
-Version 0.11.0. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
+Version 0.12.0. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
 
 ## Install
 
@@ -10,21 +10,21 @@ In a terminal on the machine Pi Roam runs on:
 
     pi-roam plugin install git:github.com/pasevin/kurowire
 
-To stay on one version: `git:github.com/pasevin/kurowire@v0.11.0`. In Pi's interface: Plugins, Add plugin, then paste the same address. Then, in a project, choose New and Kurowire grid, and type a goal.
+To stay on one version: `git:github.com/pasevin/kurowire@v0.12.0`. In Pi's interface: Plugins, Add plugin, then paste the same address. Then, in a project, choose New and Kurowire grid. Write to an operator, start from a protocol or spawn a single agent.
 
 The plugin runs with access to the user's Pi. Ask the user before you install it.
 
 ## Words
 
 - Grid: the canvas the agents are on. A project can have several.
-- Agent: a card with a Pi session of its own, a role and a brief.
-- Operator: an agent that runs others. It spawns agents, adds uplinks, makes cells, opens and closes sectors, and merges them if allowed.
-- Uplink: lets two agents give each other tasks and messages. Without one they can't reach each other.
+- Agent: a card with a Pi session of its own. Its role, its brief and what it is asked say how it behaves.
+- Operator: an agent with one more ability. It can spawn agents and arrange the grid (uplinks, cells, sectors, notes, daemons), and merge sectors if allowed. It has no built-in job: its role says what it does with that.
+- Uplink: lets two agents give each other tasks and messages. Without one they can't reach each other, unless one is an operator or both are in one cell.
 - Task: work one agent gives another. The final answer returns by itself, also after a restart.
-- Sector: a git worktree with a grid of its own, on its own branch in `.kurowire/<project>/<branch>`.
-- Cell: agents who work as one behind one name. One of them answers for all.
+- Sector: a grid of its own in the same project. It can have a git worktree, on its own branch in `.kurowire/<project>/<branch>`, or share the project's folder. For example for a feature, a second attempt at a problem or a risky refactor.
+- Cell: a group of agents who all reach each other and can be given a task as one. One of them answers for all.
 - Note: a Markdown document that people and agents edit together.
-- Protocol: a saved crew with its roles, briefs, models and uplinks.
+- Protocol: a saved arrangement of agents with their roles, briefs, models and uplinks. Eight come with it as examples: Build and review, Research desk, Two attempts, Writers' room, Parallel sectors, Second opinions, Bug hunt, Night watch.
 - Daemon: a prompt sent to an agent on a schedule while Pi runs.
 
 ## What agents may do
@@ -49,5 +49,5 @@ Merge and spawn limits are enforced. Not pushing is an instruction: an agent has
 
 ## Optional
 
-- [Film, 72 seconds](https://kurowire.fly.dev/assets/promo.mp4): One project on one grid, from the sentence that starts it to the old code's last line on day 184.
+- [Film, 75 seconds](https://kurowire.fly.dev/assets/promo.mp4): A concert hall's ticket shop, built on one grid: from the sentence that starts it to the day it opens.
 - [Pi Roam's documentation](https://docs.earendil.com/pi/latest/roam)

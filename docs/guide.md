@@ -4,10 +4,27 @@ Everything on the grid and what it does. New here? Start with the [README](../RE
 
 ## Start
 
-In a project: **New → Kurowire grid**, and say what you want done. An operator takes the goal, spawns the agents it needs
-and brings the results together. You don't spawn anyone yourself, though you can: shape the crew with the operator ("add
-someone for security, on a small model"), step into any agent, or start from one of four protocols. When a crew has done
-well, ask the operator to save it, and every grid offers it from then on.
+In a project: **New → Kurowire grid**. There are three ways in, and you can mix them:
+
+- **Write to an operator**, an agent that can spawn others. Ask it to do something by itself, or put a crew together with
+  it ("add someone for security, on a small model").
+- **Start from a protocol.** Eight come with Kurowire as examples. Change anything once it is on the grid.
+- **Spawn agents yourself** and connect them by hand.
+
+Save an arrangement you want to use again as a protocol, or ask the operator to. Every grid offers it from then on.
+
+## Use what helps
+
+Everything below is a tool. None of it is required, and none of it is the way to work. One agent with a daemon is a fine
+grid, and so are thirty agents in six worktrees.
+
+How an agent behaves comes from its **role and brief**, and from what you ask of it. Kurowire tells each agent who it is,
+whom it reaches and what the tools do. It doesn't tell it what to do with them. Eight roles come with it, such as Builder
+or Reviewer: take one, change its brief, or write your own.
+
+**Operator** is an ability, not a role: such an agent can spawn others and arrange the grid. Give it a role to say what it
+should do with that. **Lead** is one for an agent that hands out work and brings the answers together. **Judge** in "Two
+attempts" compares two results, and **Watch** in "Night watch" spawns nobody unless something broke and you say so.
 
 Any Pi session with Editor in the project can start one too: "Start a Kurowire grid from build-review and have it do …".
 
@@ -16,29 +33,29 @@ Any Pi session with Editor in the project can start one too: "Start a Kurowire g
 | Word | What it is |
 | --- | --- |
 | **Grid** | The endless surface your agents are on. |
-| **Agent** | A card with a session of its own, a role and a brief. |
-| **Operator** | An agent that runs the others: it spawns them, adds uplinks, makes cells, opens and closes sectors, and merges them if you let it. It reaches every agent. Its card is teal, in neon magenta. |
-| **Uplink** | Lets two agents, in any sectors, give each other tasks and messages. No uplink, no contact. |
+| **Agent** | A card with a session of its own. Its role and brief say how it behaves. |
+| **Operator** | An agent that can spawn others and arrange the grid: add uplinks, make cells, open and close sectors, and merge them if you let it. It reaches every agent. What it does with that is up to its role. Its card is teal, in neon magenta. |
+| **Uplink** | Lets two agents, in any sectors, give each other tasks and messages. Without one they have no contact, unless they are in one cell or one is an operator. |
 | **Task** | Work one agent gives another. The final answer goes back by itself; several can come back together. |
-| **Sector** | A **git worktree** with a grid of its own: a branch in a folder beside the project, so its agents change nothing of yours until you merge. |
+| **Sector** | Another grid in the same project. It can have a **git worktree**, a branch in a folder beside the project, so agents there change nothing of yours until you merge. Or it shares the project's folder. |
 | **Core** | The sector that is the project itself. |
 | **Merge** | A sector's branch goes into the project's current branch, on this machine: by you, or by an operator you let. |
-| **Cell** | Agents who work as one on a common goal, in one card. They reach each other and whoever leads them; nobody in one spawns agents. |
+| **Cell** | A group of agents in one card. They all reach each other and whoever leads them, and can be given a task as one. Nobody in one spawns agents. |
 | **Note** | A Markdown document of the project that you and the uplinked agents write in. |
-| **Protocol** | A crew saved with its roles, briefs, models, cells, notes and uplinks, offered on every grid. You save one, or an operator does when you ask. |
+| **Protocol** | A saved arrangement: agents with their roles, briefs and models, cells, notes and uplinks. Every grid offers it. Eight come with Kurowire as examples. |
 | **Daemon** | A prompt sent to an agent by the clock, while Pi runs. |
 | **Freeze** | Holds everything the agents send each other. The **kill switch** ends their runs. |
 
 ## Guardrails
 
-Agents can take work from a goal to a merged branch or a pull request. How far they go without you is set for each grid,
-in the dock's **…** menu under **Grid settings**:
+Agents can take work as far as a merged branch or a pull request. What they may do without you is set for each grid, in the
+dock's **…** menu under **Grid settings**:
 
 | Guardrail | From the start |
 | --- | --- |
 | Operators may spawn agents | On |
 | Most agents on the grid | No limit |
-| Operators may merge sectors | Off: they tell you when one is ready |
+| Operators may merge sectors | Off: only you can |
 | Agents may push, and open pull requests | Off: they are told to leave it to you |
 | Most messages an hour between agents | No limit |
 
@@ -76,14 +93,14 @@ the number on an operator's card to see whom a press would fold away: their card
 
 ## Cells
 
-A cell is one card for agents who work as one: a row for each, with whose model it is, what it was asked for, how it does
-and for how long. The line through the rows sparks when two of them talk. At the foot: what all of it cost, how long the
+A cell is one card for a group of agents: a row for each, with whose model it is, what it was asked for, how it does and
+for how long. The line through the rows sparks when two of them talk. At the foot: what all of it cost, how long the
 work took, and the notes it reads.
 
-- **Make one:** right-click the grid, **New cell…**: what it is for, who leads it, which roles to spawn in it and which
-  notes it reads. Or select agents and press ⌘G; an operator among them leads it.
-- **Give it a task:** press Enter with it selected. One of the agents answers for all; they talk it over or split it among
-  them as suits the work, and don't where it doesn't. **Tell everyone** sends the same words to each.
+- **Make one:** right-click the grid, **New cell…**. Say what it is for, who leads it, which roles to spawn in it and which
+  notes it reads, or leave any of that out. Or select agents and press ⌘G; an operator among them leads it.
+- **Give it a task:** press Enter with it selected. One of the agents answers for all. They can talk it over or split it
+  among them, and don't have to. **Tell everyone** sends the same words to each.
 - **Read one of them:** press its row. Its conversation opens beside the rows; press again, or C, to close it.
 - **In and out:** drop a card on a cell to join it, drag a row out to leave. Drop a note on it and all of it reads and edits
   that note; drop an operator on it and that one leads it.
@@ -115,22 +132,23 @@ Pi, and opens its session there.
 Off by default: the grid follows Pi's own light or dark theme. **⇧N**, or **⋯ → Neon theme on**, gives it a dark grid
 with uplinks that glow. It is yours alone, on this device, and covers the grid and its dialogs, not the rest of Pi.
 
-## Sectors are git worktrees
+## Sectors and git worktrees
 
-If you know `git worktree add`, you know what a sector is: a second checkout of the same repository, in its own folder, on
-its own branch, made and cleaned up for you, with a grid of agents on it.
+If you know `git worktree add`, you know most of it: a second checkout of the same repository, in its own folder, on its own
+branch, made and cleaned up for you, with a grid of agents on it. You choose it when you open a sector. The other choice is
+**The project's folder**: a grid of its own, and no worktree.
 
-| Without | With a sector |
+| Without a worktree | With one |
 | --- | --- |
 | Two agents change one file and undo each other's work | Each sector has its own copy of every file |
 | A branch switch pulls the ground from under a running agent | Your checkout stays where it is; every branch is checked out at once |
 | An experiment leaves your folder half changed | Close the sector, and nothing happened |
-| You review a mix of several agents' changes | One branch, one diff, one merge for each line of work |
+| You review a mix of several agents' changes | One branch and one diff for each sector |
 
-**Good for** several features at once, a risky refactor or upgrade, a fix while a feature is under way, two attempts at one
-problem to compare, tests or a dev server on one version while you change another. **Not needed for** research, writing and
-planning, or a small change by one agent: work in Core, or open a sector on **The project's folder**, which has a grid of
-its own and no worktree. A cell is something else: it says who works together, a sector on which files.
+**Some uses:** several features at once, a risky refactor or upgrade, a fix while a feature is under way, two attempts at one
+problem to compare, a pull request to look at, tests or a dev server on one version while you change another. Much works
+without one: research, writing and planning, or one agent's small change. A cell is something else: it says who can talk to
+whom, a sector on which files they work.
 
 - A sector's folder is beside the project, in `.kurowire/<project>/<branch>`. What git ignores (dependencies, `.env`) is
   copied there so it runs at once; build outputs are not. **Agents there can read what is in `.env`.**
@@ -148,7 +166,8 @@ its own and no worktree. A cell is something else: it says who works together, a
 
 ## For agents
 
-An agent on a grid is told at each request who it is, where it works and whom it reaches. It has `assign_task`,
+An agent on a grid is told at each request who it is, where it works, whom it reaches and what the tools do. How to work is
+left to its role, its brief and you. It has `assign_task`,
 `message_agent` and `report_status`, the first two to a cell's name too; an operator also `spawn_agent` and `open_sector`,
 and in scripts the rest under `pasevin__kurowire__grid`, `make_cell` and `change_cell` among them. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
 "low"`) and may change both later. Agents that aren't operators spawn nobody. Its session's own agent-to-agent messaging is switched off while it is on the grid.

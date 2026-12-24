@@ -1,4 +1,7 @@
-// The roles and protocols Kurowire comes with. What people save is added to these in the library, never over them.
+// The roles and protocols Kurowire comes with: places to start from, not the way to work. A role's brief says how an agent
+// goes about things, and nothing else in Kurowire does. "Operator" is no such role: it is the ability to spawn agents and
+// arrange the grid, without a word on what to do with it. What people save is added to these in the library, never over
+// them.
 
 import type { Protocol, Role } from "./contract.ts";
 
@@ -10,10 +13,11 @@ const role = (id: string, name: string, brief: string, operator = false): Role =
 });
 
 export const ROLES: readonly Role[] = [
+	role("operator", "Operator", "", true),
 	role(
-		"operator",
-		"Operator",
-		"Turn what the person asks into tasks, assign each to the agent it suits, and bring the answers together into one result. Ask the person when a decision is theirs. Check what comes back against what was asked before you report it. Leave the work itself to the others unless it is quicker done than assigned.",
+		"lead",
+		"Lead",
+		"Turn what the person asks into tasks, assign each to the agent it suits, and bring the answers together. Ask the person when a decision is theirs. Check what comes back against what was asked before you pass it on. Leave the work itself to the others unless it is quicker done than assigned.",
 		true,
 	),
 	role(
@@ -81,13 +85,17 @@ const part = (
 };
 const links = (...pairs: readonly (readonly [string, string])[]) => pairs.map(([a, b]) => ({ a, b }));
 
+/** Those whose operator opens sectors for others to work in: they start in Core, not in a new sector. */
+export const OPENS_SECTORS: ReadonlySet<string> = new Set(["kurowire:parallel", "kurowire:attempts"]);
+
+/** Eight examples. Each puts the same few parts together in another way: with an operator or without, in sectors, in a cell. */
 export const PROTOCOLS: readonly Protocol[] = [
 	{
 		id: "kurowire:build-review",
 		name: "Build and review",
-		description: "One plans, one builds, one checks the result. For a feature or a fix.",
+		description: "One leads, one builds, one looks for what is wrong with it. For a feature or a fix.",
 		agents: [
-			part("operator", "Nova", "Operator", 0, 280),
+			part("operator", "Nova", "Lead", 0, 280),
 			part("builder", "Kaito", "Builder", 560, 0),
 			part("reviewer", "Iris", "Reviewer", 560, 580),
 		],
@@ -96,25 +104,12 @@ export const PROTOCOLS: readonly Protocol[] = [
 		links: links(["operator", "builder"], ["operator", "reviewer"], ["builder", "reviewer"]),
 	},
 	{
-		id: "kurowire:parallel",
-		name: "Parallel sectors",
-		description: "One lead splits the work, and each feature is built on its own branch at the same time.",
-		agents: [
-			part("operator", "Rook", "Operator", 0, 0, {
-				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have the reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
-			}),
-			part("reviewer", "Sable", "Reviewer", 560, 0),
-		],
-		cells: [],
-		notes: [],
-		links: links(["operator", "reviewer"]),
-	},
-	{
 		id: "kurowire:research",
 		name: "Research desk",
-		description: "Three dig into a question together, one writes it up. For a report or a decision.",
+		description:
+			"Three dig into a question and compare what they find, one writes it up. For a report or a decision.",
 		agents: [
-			part("operator", "Juno", "Operator", 0, 0, {
+			part("operator", "Juno", "Lead", 0, 0, {
 				role: "Editor",
 				brief: "Split the question into three angles that don't overlap and assign one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
 			}),
@@ -137,6 +132,95 @@ export const PROTOCOLS: readonly Protocol[] = [
 		links: links(["operator", "desk"], ["operator", "writer"]),
 	},
 	{
+		id: "kurowire:attempts",
+		name: "Two attempts",
+		description:
+			"The same task done twice, in two git worktrees, by two who don't know of each other. Keep the one you like.",
+		agents: [
+			part("operator", "Rook", "Operator", 0, 290, {
+				role: "Judge",
+				brief: "You have the same task done twice. Open two sectors and move one builder into each. Give both the task in the same words, and tell neither of the other. When both are done, show the person side by side what each does better, and what it costs. Which one to keep is theirs to say.",
+			}),
+			part("one", "Kaito", "Builder", 560, 0),
+			part("two", "Mika", "Builder", 560, 580),
+		],
+		cells: [],
+		notes: [],
+		links: links(["operator", "one"], ["operator", "two"]),
+	},
+	{
+		id: "kurowire:room",
+		name: "Writers' room",
+		description:
+			"A writer, an editor and a fact checker in one cell, around one draft. For a text that has to be right.",
+		agents: [
+			part("writer", "Quill", "Writer", 0, 0, { cell: "room" }),
+			part("editor", "Lyra", "Writer", 0, 0, {
+				cell: "room",
+				role: "Editor",
+				brief: "Make the draft shorter and clearer without changing what it says. Cut what the reader doesn't need, put the point first, and ask the writer where you don't understand something.",
+			}),
+			part("checker", "Wren", "Researcher", 0, 0, {
+				cell: "room",
+				role: "Fact checker",
+				brief: "Take every claim in the draft and look for its source. Say which hold, which don't and which nobody can prove. Change none of the words yourself: tell the writer.",
+			}),
+		],
+		cells: [
+			{
+				key: "room",
+				name: "Writers",
+				hue: "amber",
+				goal: "One text, in the shared draft: written, cut and checked.",
+				x: 0,
+				y: 0,
+			},
+		],
+		notes: [{ key: "draft", name: "Draft", text: "# Draft\n", x: 620, y: 0, w: 420, h: 420 }],
+		links: links(["room", "draft"]),
+	},
+	{
+		id: "kurowire:parallel",
+		name: "Parallel sectors",
+		description: "Several features at the same time, each on a branch of its own, and one reviewer for all of them.",
+		agents: [
+			part("operator", "Rook", "Lead", 0, 0, {
+				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have the reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
+			}),
+			part("reviewer", "Sable", "Reviewer", 560, 0),
+		],
+		cells: [],
+		notes: [],
+		links: links(["operator", "reviewer"]),
+	},
+	{
+		id: "kurowire:opinions",
+		name: "Second opinions",
+		description:
+			"Three answer one question on their own, a fourth shows where they differ. Give each another model, if you like.",
+		agents: [
+			part("host", "Echo", "Researcher", 480, 0, {
+				role: "Moderator",
+				brief: "Give the question to all three advisers in the same words, and gather their answers. Then show the person where they agree, where they differ, and what the difference hangs on. Don't settle it by majority, and don't answer it yourself.",
+			}),
+			...(
+				[
+					["one", "Haru", 0],
+					["two", "Zuri", 480],
+					["three", "Onyx", 960],
+				] as const
+			).map(([key, name, x]) =>
+				part(key, name, "Researcher", x, 620, {
+					role: "Adviser",
+					brief: "Answer from your own judgement: your answer first, then your reasons, and how sure you are. Others are asked the same, and none of you sees what the others say.",
+				}),
+			),
+		],
+		cells: [],
+		notes: [],
+		links: links(["host", "one"], ["host", "two"], ["host", "three"]),
+	},
+	{
 		id: "kurowire:bug",
 		name: "Bug hunt",
 		description: "One finds the cause, one tries to break the fix. They share a note of what is known.",
@@ -155,4 +239,24 @@ export const PROTOCOLS: readonly Protocol[] = [
 		],
 		links: links(["debugger", "tester"], ["facts", "debugger"], ["facts", "tester"]),
 	},
+	{
+		id: "kurowire:watch",
+		name: "Night watch",
+		description: "One agent wakes itself up by a daemon, looks after something, and writes down what changed.",
+		agents: [
+			part("watch", "Sable", "Operator", 0, 0, {
+				role: "Watch",
+				brief: "Ask the person what to look after and when, then start a daemon that wakes you at that time. Each time, look, and write in the log only what changed or needs somebody. If nothing did, leave the log as it is. If something broke, say so first, and offer to spawn an agent for it.",
+			}),
+		],
+		cells: [],
+		notes: [{ key: "log", name: "Log", text: "# Log\n", x: 560, y: 0, w: 420, h: 420 }],
+		links: links(["watch", "log"]),
+	},
 ];
+
+/** `all`, what a person saved before what comes with Kurowire, the newest first. */
+export const ownFirst = <T extends { readonly id: string }>(all: readonly T[]): T[] => {
+	const comes = ({ id }: T) => id.startsWith("kurowire:");
+	return [...all.filter((each) => !comes(each)).reverse(), ...all.filter(comes)];
+};

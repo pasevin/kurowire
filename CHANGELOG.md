@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.12.0]
+
+Kurowire's parts are tools, and it no longer tells you or your agents how to use them.
+
+- **Agents are told what they can do, not how to work.** That comes from their role, their brief and you. The standing
+  orders Kurowire added are gone, such as "work out whom it needs", "commit as you go" and "say where you stand".
+- **Operator is an ability, not a job.** An operator can spawn agents and arrange the grid. The built-in role by that name
+  has no brief now. For an agent that hands out work and brings the answers together, there is the new role **Lead**.
+  Agents already on your grids keep the brief they have.
+- **Eight protocols instead of four, as examples.** New: Two attempts (the same task in two git worktrees), Second opinions
+  (three answers to one question, compared), Writers' room (a cell around one draft) and Night watch (one agent that wakes
+  itself up). Protocols you saved come first, on the start page too.
+- An empty grid asks what you want to do, and shows another idea each time.
+- The New sector dialog is shorter: protocols are pictures with a name, and the one you pick says what it is for.
+- The dialogs, the settings and the guide say what each part does and give examples, no rules.
+
 ## [0.11.0]
 
 - The plugin is `pasevin.kurowire` now. It was `ghost.kurowire`. Your grids come over by themselves at the first start,

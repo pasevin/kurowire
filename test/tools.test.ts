@@ -185,7 +185,7 @@ describe("an operator's tools", () => {
 			id,
 			`const all = await grid.protocols(); return { all, run: await grid.run_protocol({ protocol: "kurowire:bug" }) };`,
 		);
-		assert.equal(said.all.length, 4);
+		assert.equal(said.all.length, 8);
 		assert.equal(said.run.agents.length, 2);
 		const links = (await now("links")) as { a: string; b: string }[];
 		for (const agent of (await w.agents()).filter((each) => each.id !== id))

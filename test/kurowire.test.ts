@@ -8,6 +8,7 @@ import { BACKGROUND_CONTEXT as context, until, Workspace, withTicks } from "@ear
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { callsAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { CORE } from "../contract.ts";
+import { PROTOCOLS } from "../library.ts";
 import { modelOf } from "../models.ts";
 import { assign, call, kurowireServer, run, script, type World, world } from "./kit.ts";
 import "./proof.ts";
@@ -592,6 +593,32 @@ describe("a person", () => {
 			for (const link of before.links) assert.ok(read.links.value.some(({ a, b }) => a === link.a && b === link.b));
 		});
 	});
+
+	it(
+		"puts every protocol it comes with on one grid, whole, with names nobody has twice",
+		{ timeout: 60_000 },
+		async () => {
+			for (const { id, name, agents } of PROTOCOLS) {
+				const made = await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: id }, ctx));
+				assert.equal(made.agents.length, agents.length, name);
+			}
+			const sum = (of: "agents" | "cells" | "notes" | "links") =>
+				PROTOCOLS.reduce((all, plan) => all + plan[of].length, 0);
+			await w.as(async ({ read }, ctx) => {
+				await until(read.links, (links) => links.length === sum("links"), within("the links", ctx));
+				const { agents, cells, pins } = {
+					agents: read.agents.value,
+					cells: read.cells.value,
+					pins: read.pins.value,
+				};
+				assert.deepEqual([agents.length, cells.length, pins.length], [sum("agents"), sum("cells"), sum("notes")]);
+				assert.equal(new Set(agents.map(({ name }) => name)).size, agents.length);
+				// Whoever may spawn has a role that says what for.
+				for (const { operator, role, brief } of agents)
+					assert.ok(!operator || (role !== "Operator" && brief !== ""));
+			});
+		},
+	);
 
 	it("sends by a daemon, asked for now or by the clock", async () => {
 		const ann = await w.add("Ann", ["First.", "Second."]);

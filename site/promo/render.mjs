@@ -1,9 +1,10 @@
 // Takes the film's pictures (film.ts) and puts them together with its sound (score.py).
 //
-//   CHROMIUM_APP=<a whole Chromium> node site/promo/render.mjs [from] [to] [--fps 60] [--blur 4] [--scale 1] [--still 3,12.5]
+//   CHROMIUM_APP=<a whole Chromium> node site/promo/render.mjs [--story opening-day] [from] [to] [--fps 60] [--blur 4]
+//     [--scale 1] [--still 3,12.5]
 //
 // `--blur n`: each picture is n moments of half its time, as a shutter sees them. Needs ffmpeg. Several browsers draw at
-// once, each a stretch of the film. The sound first: `python3 site/promo/score.py site/promo/out/score.wav`.
+// once, each a stretch of the film. The sound first: `python site/promo/score.py --story opening-day`.
 import { execFileSync, spawn } from "node:child_process";
 import {
 	createReadStream,
@@ -22,9 +23,12 @@ import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const SITE = join(HERE, "..");
-const LENGTH = JSON.parse(readFileSync(join(HERE, "beats.json"), "utf8")).length;
 const args = process.argv.slice(2);
 const option = (name, otherwise) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : otherwise);
+/** Which film: stories.ts has them. */
+const story = option("story", "opening-day");
+const sheet = JSON.parse(readFileSync(join(HERE, "beats.json"), "utf8"));
+const LENGTH = sheet[story].length ?? sheet.length;
 const numbers = args.filter((each, n) => /^[\d.]+$/.test(each) && !args[n - 1]?.startsWith("--")).map(Number);
 const [from = 0, to = LENGTH] = numbers;
 const fps = Number(option("fps", 60));
@@ -56,9 +60,18 @@ const TYPES = {
 	".jpg": "image/jpeg",
 };
 // The app's own films (studio/), as pictures the page can show at any moment.
-for (const film of ["promo-steer", "promo-wire", "promo-limits", "promo-again"]) {
+for (const film of [
+	"promo-steer",
+	"promo-wire",
+	"promo-limits",
+	"promo-again",
+	"launch-steer",
+	"launch-wire",
+	"launch-again",
+]) {
 	const pictures = join(HERE, "out/reel", film);
 	const source = join(SITE, "footage", `${film}.mp4`);
+	if (!existsSync(source)) continue;
 	if (existsSync(pictures) && statSync(pictures).mtimeMs > statSync(source).mtimeMs) continue;
 	rmSync(pictures, { recursive: true, force: true });
 	mkdirSync(pictures, { recursive: true });
@@ -126,7 +139,7 @@ async function open() {
 		deviceScaleFactor: scale,
 		mobile: false,
 	});
-	await call("Page.navigate", { url: `http://127.0.0.1:${port}/promo/film.html?still` });
+	await call("Page.navigate", { url: `http://127.0.0.1:${port}/promo/film.html?still&story=${story}` });
 	const js = async (expression) => {
 		const answer = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
 		if (answer.exceptionDetails) console.error(answer.exceptionDetails.exception?.description);
@@ -176,10 +189,10 @@ if (stills !== undefined) {
 		}),
 	);
 	console.log(`${count} pictures in ${((Date.now() - began) / 1_000).toFixed(0)} s`);
-	const music = join(out, "score.wav");
+	const music = join(out, `${story}.wav`);
 	const whole = from === 0 && existsSync(music);
 	const sound = whole ? ["-i", music] : [];
-	const film = join(out, whole ? "promo.mp4" : "part.mp4");
+	const film = join(out, whole ? `${story}.mp4` : "part.mp4");
 	// The moments of one picture together, light that spreads as in a lens, and a grain that keeps dark areas from banding.
 	const look = [
 		blur > 1

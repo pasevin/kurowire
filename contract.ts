@@ -1,7 +1,7 @@
-// Kurowire's two kinds. A grid (`pasevin.kurowire.grid`) holds agents, each a live session, in sectors (each its own git
-// worktree), joined by uplinks (`link` in the code) and cells, with pinned things, tasks and daemons. The library
-// (`pasevin.kurowire.library`, one per Pi) keeps the roles and protocols every grid offers. Data only: every facet
-// imports it.
+// Kurowire's two kinds. A grid (`pasevin.kurowire.grid`) holds agents, each a live session, in sectors (each a grid of its
+// own, on a git worktree or in the project's folder), joined by uplinks (`link` in the code) and cells, with pinned
+// things, tasks and daemons. The library (`pasevin.kurowire.library`, one per Pi) keeps the roles and protocols every
+// grid offers. Data only: every facet imports it.
 import {
 	arr,
 	bool,
@@ -84,9 +84,9 @@ export type Pin = Static<typeof Pin>;
 export const Goal = str({ max: 400 });
 
 /**
- * Agents of one sector that work as one: they all reach each other, and a link to the cell reaches every one. It is one
- * card on the grid, at `x` and `y`, whoever is in it, and stays until it is dissolved. An operator leads a cell and is
- * in none, so nobody in one spawns.
+ * Agents of one sector that can be given a task as one: they all reach each other, and a link to the cell reaches every
+ * one. It is one card on the grid, at `x` and `y`, whoever is in it, and stays until it is dissolved. An operator leads a
+ * cell and is in none, so nobody in one spawns.
  */
 export const Cell = obj({
 	id: Id,

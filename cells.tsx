@@ -1,4 +1,4 @@
-// A cell: agents who work as one, so one card. A row for each, strung along a line that sparks when they talk; what the
+// A cell: agents who all reach each other and can be given a task as one, so one card. A row for each, strung along a line that sparks when they talk; what the
 // cell is for, the notes it reads, and what all of it does and costs as one. A press on a row opens that agent's
 // conversation in the cell, beside the rows. Its agents have no cards of their own: pulled out of it, one gets its own.
 

@@ -1,8 +1,8 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pasevin.kurowire",
-	"version": "0.11.0",
+	"version": "0.12.0",
 	"title": "Kurowire",
-	"description": "Run a crew of agents on one grid: live agent cards joined by uplinks, sectors that are git worktrees, cells of agents who work as one, tasks whose answers come back by themselves, protocols and daemons.",
+	"description": "Many agents side by side on one live grid, arranged the way you like. Agents that spawn others, uplinks, cells, shared notes, sectors on git worktrees, tasks whose answers come back by themselves, protocols and daemons: use the parts you need.",
 	"icon": "lan"
 }

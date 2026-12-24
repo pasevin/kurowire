@@ -694,8 +694,8 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		});
 		it("opens one with a protocol on it", async () => {
 			const sector = await open("Hunt", async () => {
-				// Each crew is there to be seen, the one that opens sectors itself left out.
-				assert.equal(await h.count("[data-kurowire-start-with]"), 4);
+				// Each crew is there to be seen, those that open sectors themselves left out.
+				assert.equal(await h.count("[data-kurowire-start-with]"), 7);
 				await h.click('[data-kurowire-start-with="Bug hunt"]');
 				await h.there('[data-kurowire-start-with="Bug hunt"][data-picked]');
 				await h.shot("sector-crews");
@@ -813,10 +813,10 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				`[...document.querySelectorAll("[data-kurowire-start]")].filter((each) => each.checkVisibility()).length === 4`,
 			);
 			await h.click(
-				`js:[...document.querySelectorAll('[data-kurowire-start="Bug hunt"]')].find((each) => each.checkVisibility())`,
+				`js:[...document.querySelectorAll('[data-kurowire-start="Two attempts"]')].find((each) => each.checkVisibility())`,
 			);
 			await h.see(
-				`[...document.querySelectorAll('[data-kurowire-name="Vex"]')].some((each) => each.checkVisibility())`,
+				`[...document.querySelectorAll('[data-kurowire-name="Rook"]')].some((each) => each.checkVisibility())`,
 			);
 			const shown = `js:[...document.querySelectorAll("[data-kurowire-stage]")].find((each) => each.checkVisibility())`;
 			await h.nap(500);

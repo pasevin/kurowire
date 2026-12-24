@@ -52,6 +52,7 @@ import {
 	Words,
 } from "./contract.ts";
 import { Crew, planOf } from "./crew.ts";
+import { PROTOCOLS, ROLES } from "./library.ts";
 
 type Held = HeldThing<typeof GridKind>;
 type Root = Ctx<PiRoamPrincipal>;
@@ -64,7 +65,8 @@ const deskAt = (held: Held): Desk | null => gridAt(held)?.desk.value ?? null;
 
 export default defineFacet((_host, self) => {
 	thingTools(self, GridKind, {
-		description: "Kurowire grids: several agents side by side, joined by uplinks, in parallel git sectors.",
+		description:
+			"Kurowire grids: agents side by side, arranged as one likes with uplinks, cells, git sectors, notes and daemons.",
 		tools: ({ here }) => [makeTool(here), beginTool(), renameTool()],
 	});
 	thingHarness(self, GridKind, (things) => {
@@ -199,13 +201,17 @@ function beginTool() {
 		name: "begin",
 		description:
 			"Starts an empty grid (`grid` from make's answer) for a project you may make sessions in, with a `crew` you describe or from a " +
-			"`protocol`, one of them. A crew: its `agents` (each with a short name of its own, not its role; a built-in role brings its brief: Operator, Builder, Reviewer, Tester, Researcher, " +
-			"Writer, Designer, Debugger; `operator: true` lets one spawn others and open git sectors; `cell` names the cell one is in: agents who work as one and all reach " +
+			"`protocol`, one of them. A crew is whoever the work asks for: its `agents` (each with a short name of its own, not its role; `role` and `brief` are yours to write, " +
+			`and a built-in role brings its brief: ${ROLES.filter(({ brief }) => brief !== "")
+				.map(({ name }) => name)
+				.join(
+					", ",
+				)}; \`operator: true\` lets one spawn others and open sectors; \`cell\` names the cell one is in: agents who all reach ` +
 			"each other, led by an operator outside it; `model` and `effort` where the project's own aren't wanted), `cells`, what each is for (`goal`), `notes` they share, and `uplinks`, pairs of names of agents, " +
-			"cells and notes that reach each other (left out: each operator with everyone). It is laid out for you. Protocols: " +
-			"`kurowire:build-review` an operator, a builder and a reviewer; `kurowire:parallel` an operator who gives each feature " +
-			"its own git sector; `kurowire:research` three researchers, an editor and a writer; `kurowire:bug` a debugger and a tester; or one a " +
-			"person saved. `task` is told to its first operator, who takes it from there and reports on the grid.",
+			`cells and notes that reach each other (left out: each operator with everyone). It is laid out for you. Protocols to start from: ${PROTOCOLS.map(
+				({ id, description }) => `\`${id}\` (${description.replace(/\.$/, "")})`,
+			).join("; ")}; or one a person saved. ` +
+			"`task` is told to its first operator, or where there is none to its first agent.",
 		parameters: obj({
 			grid: str({ min: 1, max: 100 }),
 			protocol: opt(str({ min: 1, max: 80 })),
@@ -350,9 +356,13 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 				),
 				role: described(
 					str({ max: 60 }),
-					"Operator, Builder, Reviewer, Tester, Researcher, Writer, Designer, Debugger, or one of your own.",
+					`What it is, in a word or two of your own. One of Kurowire's brings its brief: ${ROLES.filter(
+						({ brief }) => brief !== "",
+					)
+						.map(({ name }) => name)
+						.join(", ")}.`,
 				),
-				brief: opt(described(Brief, "Standing instructions, kept for all its work; left out: the role's own.")),
+				brief: opt(described(Brief, "How it goes about things, kept for all its work; left out: the role's own.")),
 				sector: opt(SectorName),
 				cell: opt(described(Name, "A cell it is one of; it can't be an operator then.")),
 				operator: opt(described(bool(), "Whether it may spawn and open sectors itself.")),
@@ -395,10 +405,10 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 			direct: true,
 			scope: "main",
 			description:
-				"Opens a sector, a git worktree: its own branch in its own folder, ready to run, so agents there change files " +
-				"without touching anyone else's. Answers once it is ready. Then spawn agents in it.",
+				"Opens a sector, a grid of its own in this project: with a git worktree, its own branch in its own folder, ready to run, so what " +
+				"agents change there touches nobody else's files; or sharing the project's folder. Answers once it is ready for agents.",
 			parameters: obj({
-				name: described(Name, "What the work is, in a few words."),
+				name: described(Name, "Its name: what it is for, in a few words."),
 				branch: opt(described(str({ min: 1, max: 200 }), "The branch's name; left out: made from the sector's.")),
 				from: opt(
 					described(
@@ -554,9 +564,9 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 		defineTool({
 			...scripted("make_cell"),
 			description:
-				"Makes a cell of agents in one sector, who then work as one: they reach each other by themselves, and you and each of them reach " +
-				"each other. Assign a task to its name and one of it answers for all. `goal` is told to all of it; `notes`, names of notes on the " +
-				"grid, are given to it to read and edit. Leave `members` out and spawn agents into it with `cell`. Operators can't be in one.",
+				"Makes a cell: agents of one sector who all reach each other by themselves, and you them. A task assigned to its name is answered by " +
+				"one of them for all. `goal` is told to all of it; `notes`, names of notes on the grid, are given to it to read and edit. Leave " +
+				"`members` out to spawn agents into it with `cell`. Operators can't be in one.",
 			parameters: obj({
 				name: Name,
 				members: opt(arr(AgentName, { max: 100 })),

@@ -1,6 +1,6 @@
 # Cells
 
-A cell is agents on one card who work as one: led by an operator outside it, with a goal and notes they share, and each still open to be read beside its row.
+A cell is a group of agents on one card who all reach each other and can be given a task as one: with or without an operator who leads it, a goal and shared notes, and each still open to be read beside its row.
 
 ## Sub-features
 

@@ -301,6 +301,97 @@ const learns = async ({ w }: Stage, words: Record<string, readonly string[]>) =>
 	}
 };
 
+/** Somebody steps in and tells an agent at work what to do otherwise. */
+const steering =
+	(
+		scene: string,
+		words: { name: string; role: string; doing: string; runs: string; asked: string; told: string; says: string },
+	) =>
+	async (stage: Stage) => {
+		const { film, w, page } = stage;
+		const agent = await put(stage, words.name, [report(words.doing, "working", 0.4), sh(words.runs), words.says], {
+			...{ role: words.role, x: 0, y: 0, w: 420, h: 440 },
+		});
+		await look(stage, -432, -30, 1.4);
+		await prompt(w, agent, words.asked);
+		await running(stage, words.name);
+		await film.record(scene, async () => {
+			await later(200);
+			await film.click(composer(words.name), 800);
+			await film.type(words.told, 55);
+			await later(300);
+			await page.browser.enter();
+			await film.hideCursor();
+			await says(agent, new RegExp(words.says.slice(-12)), w);
+			await later(1_200);
+		});
+	};
+
+/** A builder connected by hand to who reviews and who tests. */
+const wiring =
+	(scene: string, words: { builder: readonly [string, string]; tester: string }) => async (stage: Stage) => {
+		const { film, w } = stage;
+		const [asked, done] = words.builder;
+		const kaito = await put(stage, "Kaito", [done], { role: "Builder", x: 0, y: 170, ...CARD });
+		const reads = "I read every diff before it is merged.";
+		const iris = await put(stage, "Iris", [reads], { role: "Reviewer", x: 560, y: 0, ...CARD });
+		const dex = await put(stage, "Dex", [words.tester], { role: "Tester", x: 560, y: 380, ...CARD });
+		await prompt(w, kaito, asked);
+		await prompt(w, iris, "What do you do?");
+		await prompt(w, dex, "And you?");
+		await says(kaito, /118 tests/, w);
+		await says(iris, /every diff/, w);
+		await says(dex, new RegExp(words.tester.slice(-10)), w);
+		await look(stage, -240, -40, 0.92);
+		await later(600);
+		await film.move(await film.middle(`${card("Kaito")} header strong`), 300);
+		await later(300);
+		await film.record(scene, async () => {
+			for (const name of ["Iris", "Dex"]) {
+				const port = await film.middle(`${card("Kaito")} [data-kurowire-port="right"]`);
+				const to = await film.middle(`${card(name)} header`);
+				await film.drag(port, [{ x: to.x - 90, y: to.y + (name === "Iris" ? 70 : 60) }], 1_100, 120);
+				await later(260);
+			}
+			await film.hideCursor();
+			await later(1_200);
+		});
+	};
+
+/** A crew that was saved as `protocol`, on an empty grid. */
+const reusing = (scene: string, protocol: string, description: string) => async (stage: Stage) => {
+	const { film } = stage;
+	await runsOn(stage, ["Ready."]);
+	const ids: SessionId[] = [];
+	for (const [name, role, x, y] of [
+		["Nova", "Operator", 0, 190],
+		["Kaito", "Builder", 500, 0],
+		["Iris", "Reviewer", 960, 0],
+		["Suki", "Data", 500, 400],
+		["Dex", "Tester", 960, 400],
+	] as const)
+		ids.push(await put(stage, name, ["Ready."], { role, operator: role === "Operator", x, y, ...CARD }));
+	const [nova, kaito, iris, suki, dex] = ids as [SessionId, SessionId, SessionId, SessionId, SessionId];
+	await uplink(stage, [nova, kaito], [kaito, iris], [nova, suki], [suki, dex]);
+	await edits(stage, (edit, ctx) => edit.saveProtocol({ name: protocol, description, ids }, ctx));
+	await edits(stage, (edit, ctx) => edit.remove({ ids, archive: true }, ctx));
+	await see(stage, `${many("[data-kurowire-welcome]")} === 1`);
+	await key(stage, "b", "KeyB", 0, 66);
+	await see(stage, `${many("[data-kurowire-protocol]")} === 9`);
+	await later(900);
+	await film.record(scene, async () => {
+		await later(250);
+		await film.click(`[data-kurowire-protocol="${protocol}"]`, 900);
+		await film.skipping(async () => {
+			await see(stage, `${many("[data-kurowire-card]")} === 5`);
+			await film.hideCursor();
+			await opened(stage, 5);
+			await later(500);
+		});
+		await later(2_000);
+	});
+};
+
 const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 	/** An empty grid, a goal; the operator spawns whom it needs, and the work goes round. */
 	async build(stage) {
@@ -407,7 +498,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await says(nova, /Every grid offers it now/, w);
 			await later(1_500);
 			await film.click("[data-kurowire-protocols]", 800);
-			await see(stage, `${many("[data-kurowire-protocol]")} === 5`);
+			await see(stage, `${many("[data-kurowire-protocol]")} === 9`);
 			await later(500);
 			await film.move(await film.middle('[data-kurowire-protocol="Billing crew"]'), 800);
 			await later(2_200);
@@ -686,35 +777,28 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		});
 	},
 
-	// ---- The promo's own: a second or two of each, large, on its project ("184 days")
+	// ---- The films' own (promo/stories.ts): a second or two of each, large, in the words of each story
 
-	/** Somebody steps in and tells an agent at work what to do otherwise. */
-	async "promo-steer"(stage) {
-		const { film, w, page } = stage;
-		const suki = await put(
-			stage,
-			"Suki",
-			[
-				report("Copying the ledger", "working", 0.4),
-				sh("sh query ledger 3.4"),
-				"Reading from the replica now. Production is left alone.",
-			],
-			{ role: "Data", x: 0, y: 0, w: 420, h: 440 },
-		);
-		await look(stage, -432, -30, 1.4);
-		await prompt(w, suki, "Copy the ledger while it is in use.");
-		await running(stage, "Suki");
-		await film.record("promo-steer", async () => {
-			await later(200);
-			await film.click(composer("Suki"), 800);
-			await film.type("Read from the replica.", 55);
-			await later(300);
-			await page.browser.enter();
-			await film.hideCursor();
-			await says(suki, /left alone/, w);
-			await later(1_200);
-		});
-	},
+	"promo-steer": steering("promo-steer", {
+		...{ name: "Suki", role: "Data", doing: "Copying the ledger", runs: "sh query ledger 3.4" },
+		...{ asked: "Copy the ledger while it is in use.", told: "Read from the replica." },
+		says: "Reading from the replica now. Production is left alone.",
+	}),
+	"promo-wire": wiring("promo-wire", {
+		builder: ["Move invoices out.", "Invoices run on their own. 118 tests pass."],
+		tester: "I replay last year's events.",
+	}),
+	"promo-again": reusing("promo-again", "Billing crew", "Build, review, data and tests. For work on money."),
+	"launch-steer": steering("launch-steer", {
+		...{ name: "Dex", role: "Tester", doing: "Testing with 1,000 buyers", runs: "sh query buyers 3.4" },
+		...{ asked: "Test the shop with 1,000 buyers.", told: "Make it 40,000." },
+		says: "40,000 buyers. No seat sold twice.",
+	}),
+	"launch-wire": wiring("launch-wire", {
+		builder: ["Build the seat map.", "The seat map is done. 118 tests pass."],
+		tester: "I try to buy one seat twice.",
+	}),
+	"launch-again": reusing("launch-again", "Launch crew", "Build, review, data and tests. For a new product."),
 
 	/** How far operators go by themselves. */
 	async "promo-limits"(stage) {
@@ -738,88 +822,6 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		});
 	},
 
-	/** A crew that was saved, on an empty grid. */
-	async "promo-again"(stage) {
-		const { film } = stage;
-		await runsOn(stage, ["Ready."]);
-		const ids: SessionId[] = [];
-		for (const [name, role, x, y] of [
-			["Nova", "Operator", 0, 190],
-			["Kaito", "Builder", 500, 0],
-			["Iris", "Reviewer", 960, 0],
-			["Suki", "Data", 500, 400],
-			["Dex", "Tester", 960, 400],
-		] as const)
-			ids.push(await put(stage, name, ["Ready."], { role, operator: role === "Operator", x, y, ...CARD }));
-		const [nova, kaito, iris, suki, dex] = ids as [SessionId, SessionId, SessionId, SessionId, SessionId];
-		await uplink(stage, [nova, kaito], [kaito, iris], [nova, suki], [suki, dex]);
-		await edits(stage, (edit, ctx) =>
-			edit.saveProtocol(
-				{ name: "Billing crew", description: "Build, review, data and tests. For work on money.", ids },
-				ctx,
-			),
-		);
-		await edits(stage, (edit, ctx) => edit.remove({ ids, archive: true }, ctx));
-		await see(stage, `${many("[data-kurowire-welcome]")} === 1`);
-		await key(stage, "b", "KeyB", 0, 66);
-		await see(stage, `${many("[data-kurowire-protocol]")} === 5`);
-		await later(900);
-		await film.record("promo-again", async () => {
-			await later(250);
-			await film.click('[data-kurowire-protocol="Billing crew"]', 900);
-			await film.skipping(async () => {
-				await see(stage, `${many("[data-kurowire-card]")} === 5`);
-				await film.hideCursor();
-				await opened(stage, 5);
-				await later(500);
-			});
-			await later(2_000);
-		});
-	},
-
-	/** Two agents connected by hand. */
-	async "promo-wire"(stage) {
-		const { film, w } = stage;
-		const kaito = await put(stage, "Kaito", ["Invoices run on their own. 118 tests pass."], {
-			role: "Builder",
-			x: 0,
-			y: 170,
-			...CARD,
-		});
-		const iris = await put(stage, "Iris", ["I read every diff before it is merged."], {
-			role: "Reviewer",
-			x: 560,
-			y: 0,
-			...CARD,
-		});
-		const dex = await put(stage, "Dex", ["I replay last year's events."], {
-			role: "Tester",
-			x: 560,
-			y: 380,
-			...CARD,
-		});
-		await prompt(w, kaito, "Move invoices out.");
-		await prompt(w, iris, "What do you do?");
-		await prompt(w, dex, "And you?");
-		await says(kaito, /118 tests/, w);
-		await says(iris, /every diff/, w);
-		await says(dex, /last year/, w);
-		await look(stage, -240, -40, 0.92);
-		await later(600);
-		await film.move(await film.middle(`${card("Kaito")} header strong`), 300);
-		await later(300);
-		await film.record("promo-wire", async () => {
-			for (const name of ["Iris", "Dex"]) {
-				const port = await film.middle(`${card("Kaito")} [data-kurowire-port="right"]`);
-				const to = await film.middle(`${card(name)} header`);
-				await film.drag(port, [{ x: to.x - 90, y: to.y + (name === "Iris" ? 70 : 60) }], 1_100, 120);
-				await later(260);
-			}
-			await film.hideCursor();
-			await later(1_200);
-		});
-	},
-
 	/** A whole crew from one press. */
 	async protocol(stage) {
 		const { film } = stage;
@@ -837,7 +839,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(2_600);
 		});
 		await key(stage, "b", "KeyB", 0, 66);
-		await see(stage, `${many("[data-kurowire-protocol]")} === 4`);
+		await see(stage, `${many("[data-kurowire-protocol]")} === 8`);
 		await later(600);
 		await film.still("still-protocols");
 	},

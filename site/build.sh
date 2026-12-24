@@ -10,15 +10,16 @@ film() {
 	ffmpeg -y -loglevel error -ss "$2" -i "footage/$1.mp4" -frames:v 1 /tmp/poster.png && cwebp -quiet -q 86 -resize 1600 0 /tmp/poster.png -o "assets/$1.webp"
 }
 film build 11.5; film shape 11.5; film sectors 17; film cell 9; film guardrails 7.6; film research 13
-# The film: the master for posting, a lighter one for the page. promo/render.mjs, promo/score.py and promo/takes.py make it.
-if [ -f promo/out/promo.mp4 ]; then
-	ffmpeg -y -loglevel error -i promo/out/promo.mp4 -c:v libx264 -preset slow -crf 25 -aq-mode 3 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -c:a aac -b:a 192k assets/promo.mp4
-	ffmpeg -y -loglevel error -ss 63.4 -i promo/out/promo.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
+# The film on the page is "Opening day"; "184 days" is an alternative, in the press folder. promo/render.mjs, promo/score.py
+# and promo/takes.py make both. The page has a lighter one than the press folder.
+if [ -f promo/out/opening-day.mp4 ]; then
+	ffmpeg -y -loglevel error -i promo/out/opening-day.mp4 -c:v libx264 -preset slow -crf 25 -aq-mode 3 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -c:a aac -b:a 192k assets/promo.mp4
+	ffmpeg -y -loglevel error -ss 3.7 -i promo/out/opening-day.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
 fi
 mkdir -p press/screenshots press/films
 rm -f press/films/*.mp4
-for each in footage/*.mp4; do case "$each" in */promo-*) ;; *) cp "$each" press/films/ ;; esac; done
-if [ -f promo/out/promo.mp4 ]; then cp promo/out/promo.mp4 press/films/184-days.mp4; fi
+for each in footage/*.mp4; do case "$each" in */promo-* | */launch-*) ;; *) cp "$each" press/films/ ;; esac; done
+for film in opening-day 184-days; do if [ -f "promo/out/$film.mp4" ]; then cp "promo/out/$film.mp4" press/films/; fi; done
 cp footage/still-*.png press/screenshots/
 ../node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2022 --outfile=app.js --log-level=warning
 

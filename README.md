@@ -21,8 +21,9 @@ Earendil's platform for agents on your own machine.
   <b><a href="CHANGELOG.md">Changelog</a></b>
 </p>
 
-Give an operator the goal. It spawns the agents it needs, hands out the work and brings back one result. Every card is a
-regular Pi session. You can read along, step in, or build the crew by hand.
+Put agents side by side and connect them the way you like. Some can spawn others, some can have their own git worktree,
+one can wake up every night and look after something. Every card is a regular Pi session, so you can read along and step in
+at any time.
 
 <p align="center">
   <img src=".github/media/crew.webp" width="100%" alt="An operator is asked to ship passwordless login. It gives a builder the endpoint and a designer the screen, the builder has a reviewer check its work, and the answers come back along the uplinks.">
@@ -34,23 +35,23 @@ regular Pi session. You can read along, step in, or build the crew by hand.
 <tr>
 <td width="50%" valign="top">
 <img src=".github/media/sectors.webp" alt="One operator with three sectors open at the left: search, gift cards and reviews, each with its own progress.">
-<h3>Parallel work that doesn't collide</h3>
-A <b>sector</b> is a git worktree with agents of its own. Several features go on at once, each on its own branch.
-Nothing touches your checkout until it is merged.
+<h3>Branches that stay apart</h3>
+A <b>sector</b> is another grid in the same project, and it can have its own <b>git worktree</b>. Use one for a feature, a
+second attempt at a bug or a risky refactor. Nothing touches your checkout until it is merged.
 </td>
 <td width="50%" valign="top">
 <img src=".github/media/cell.webp" alt="A cell of four agents on one card, led by an operator and reading a shared note.">
-<h3>Agents who work as one</h3>
-A <b>cell</b> puts agents with a common goal on one card. Give it a task. They split the work or talk it over, and one of
-them answers for all.
+<h3>Groups you can give a task</h3>
+Agents in a <b>cell</b> can all talk to each other. Give the cell a task, and one of them answers for all. Whether they
+split the work or talk it over is up to them and to the goal you give the cell.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 <img src=".github/media/research.webp" alt="Three agents answered an operator's question, and their finding stands on the grid as a shared note.">
 <h3>Answers return by themselves</h3>
-Agents give each other work along <b>uplinks</b>. Each answer goes back to whoever asked, also after a restart. What
-they learn stays in <b>notes</b> that you all write in.
+Agents with an <b>uplink</b> can give each other tasks. Each answer goes back to whoever asked, also after a restart.
+<b>Notes</b> are Markdown documents that you can all write in.
 </td>
 <td width="50%" valign="top">
 <img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push.">
@@ -61,8 +62,25 @@ grid at any time, or end every run with the kill switch.
 </tr>
 </table>
 
-When a crew works well, save it as a **protocol** and start the next project from it. A **daemon** sends an agent a prompt
-on a schedule. <kbd>⇧N</kbd> turns the neon theme on and off.
+## Use it your way
+
+All of these are tools, and none is required. How an agent behaves comes from its **role**, which you can write yourself.
+An **operator** is an agent that can spawn others. What it does with that is up to its role and to you.
+
+Eight **protocols** come with Kurowire as ideas. Start from one, change what you like, and save your own:
+
+| Protocol | What happens | Uses |
+| --- | --- | --- |
+| Two attempts | Two agents do the same task without knowing of each other. You keep the better one. | Operator, git worktrees |
+| Second opinions | Three agents answer one question on their own, each on another model if you like. A fourth shows where they differ. | Uplinks |
+| Night watch | One agent wakes itself up, looks after something and writes down what changed. | Daemon, note |
+| Writers' room | A writer, an editor and a fact checker work on one draft. | Cell, note |
+| Bug hunt | One agent finds the cause. Another tries to break the fix. | Uplinks, note |
+| Build and review | One leads, one builds and one looks for what is wrong with it. | Operator, uplinks |
+| Research desk | Three agents dig into a question and compare notes. One writes it up. | Operator, cell |
+| Parallel sectors | Several features at the same time, each on its own branch. | Operator, git worktrees |
+
+A **daemon** sends an agent a prompt on a schedule. <kbd>⇧N</kbd> turns the neon theme on and off.
 
 <p align="center">
   <img src=".github/media/light.webp" width="49%" alt="The grid in the light theme.">
@@ -82,9 +100,9 @@ You need [Pi Roam](https://pi.dev/roam) 1.10 or newer, which is in public alpha,
    Or from a terminal: `pi-roam plugin install git:github.com/pasevin/kurowire`
 
 2. In a project, choose **New → Kurowire grid**.
-3. Type a goal and press Enter.
+3. Say what you want, start from a protocol, or spawn your first agent.
 
-To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.11.0`.
+To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.12.0`.
 
 > [!NOTE]
 > Like any Pi plugin, Kurowire runs with access to your Pi's data. Its agents have a shell, as in every Pi session, and use
@@ -94,7 +112,7 @@ To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.11.0`.
 ## Learn more
 
 - **[The guide](docs/guide.md)** has every word, key and setting: [cells](docs/guide.md#cells),
-  [sectors](docs/guide.md#sectors-are-git-worktrees), [guardrails](docs/guide.md#guardrails),
+  [sectors](docs/guide.md#sectors-and-git-worktrees), [guardrails](docs/guide.md#guardrails),
   [the keys](docs/guide.md#the-grid), and [what agents can do](docs/guide.md#for-agents).
 - **[kurowire.fly.dev](https://kurowire.fly.dev)** shows it at work, with a short film. AI agents can read
   [llms.txt](https://kurowire.fly.dev/llms.txt).

@@ -45,6 +45,7 @@ import { type Agent, CORE, type Pin } from "../contract.ts";
 import { planOf } from "../crew.ts";
 import { newId } from "../deliver.ts";
 import { overlapping } from "../geometry.ts";
+import { OPENS_SECTORS, PROTOCOLS, roleNamed } from "../library.ts";
 import { modelNamed } from "../models.ts";
 import "./proof.ts";
 
@@ -449,7 +450,7 @@ describe("a model named in words", () => {
 describe("a crew described by names", () => {
 	const plan = planOf({
 		agents: [
-			{ name: "Mayor", role: "Operator" },
+			{ name: "Mayor", role: "Lead" },
 			...["North", "South"].flatMap((cell) =>
 				[1, 2, 3].map((n) => ({
 					name: `${cell} ${n}`,
@@ -553,19 +554,75 @@ it("says what a cell was asked without what is told its agent alone", async () =
 	assert.equal(askedOf("[Draft] keep this"), "[Draft] keep this");
 });
 
+describe("what comes with it", () => {
+	it("leaves an operator's work to its brief: the role by that name has none, and the ability is told as one", () => {
+		const operator = roleNamed("operator")!;
+		assert.deepEqual([operator.operator, operator.brief], [true, ""]);
+		const on = board(agent("Boss", { operator: true, role: "Operator", brief: "" }), agent("Ann", { role: "Poet" }));
+		const boss = briefing(deskOf(on, id("Boss"))!, "grid");
+		assert.match(boss, /That is an ability, not a job/);
+		assert.doesNotMatch(boss, /Your brief/);
+		// Nobody is told how to work: that is a role's, a brief's and the person's.
+		for (const name of ["Boss", "Ann"])
+			assert.match(briefing(deskOf(on, id(name))!, "grid"), /not how you are to work: that comes from your role/);
+		assert.doesNotMatch(briefing(deskOf(on, id("Ann"))!, "grid"), /You are an operator|spawn_agent/);
+	});
+	it("has protocols that each put the parts together in another way, with no card on another", () => {
+		const shapes = new Set<string>();
+		for (const plan of PROTOCOLS) {
+			const keys = [...plan.agents, ...plan.cells, ...plan.notes].map(({ key }) => key);
+			assert.equal(new Set(keys).size, keys.length, plan.name);
+			for (const { a, b } of plan.links) assert.ok(keys.includes(a) && keys.includes(b), `${plan.name}: ${a}, ${b}`);
+			for (const { cell, operator } of plan.agents) {
+				assert.ok(cell === null || plan.cells.some(({ key }) => key === cell), plan.name);
+				assert.ok(cell === null || !operator, `${plan.name}: an operator in a cell`);
+			}
+			const boxes = [
+				...plan.agents.filter(({ cell }) => cell === null),
+				...plan.notes,
+				...plan.cells.map((cell) => ({
+					x: cell.x ?? 0,
+					y: cell.y ?? 0,
+					...cellSize(plan.agents.filter((each) => each.cell === cell.key).length, (cell.goal ?? "") !== ""),
+				})),
+			];
+			for (const [n, one] of boxes.entries())
+				for (const other of boxes.slice(n + 1))
+					assert.ok(
+						one.x + one.w <= other.x ||
+							other.x + other.w <= one.x ||
+							one.y + one.h <= other.y ||
+							other.y + other.h <= one.y,
+						`${plan.name}: a card on another`,
+					);
+			shapes.add(
+				JSON.stringify([
+					plan.agents.length,
+					plan.agents.some((each) => each.operator),
+					plan.cells.length,
+					plan.notes.length,
+				]),
+			);
+		}
+		assert.ok(shapes.size >= 6, "they are all alike");
+		assert.ok(PROTOCOLS.some(({ agents }) => !agents.some(({ operator }) => operator)));
+		for (const each of OPENS_SECTORS) assert.ok(PROTOCOLS.some((plan) => plan.id === each));
+	});
+});
+
 describe("the guardrails", () => {
 	const on = board(agent("Boss", { operator: true }), agent("Ann"));
 	const told = (change: Partial<Board["settings"]>, name = "Boss") =>
 		briefing(deskOf({ ...on, settings: { ...on.settings, ...change } }, id(name))!, "grid");
 
 	it("tell an operator what it may do by itself, and what is the person's", () => {
-		assert.match(told({}), /spawn them yourself with spawn_agent/);
-		assert.match(told({}), /Merging a sector is the person's.*Pushing is the person's too/);
+		assert.match(told({}), /Spawn agents with spawn_agent/);
+		assert.match(told({}), /Merging a sector is the person's.*\n- Pushing is the person's too/);
 		assert.match(told({ maxAgents: 6 }), /may have 6 agents and has 2/);
 		assert.doesNotMatch(told({ operatorsSpawn: false }), /spawn_agent|run protocols/);
 		assert.match(
 			told({ operatorsMerge: true, agentsPush: true }),
-			/You may merge a finished sector.*push the project's branch after a merge/,
+			/- Merge a sector into the project's branch\.\n- Push the project's branch/,
 		);
 	});
 	it("bound how many agents operators add", () => {

@@ -1566,6 +1566,11 @@ g:not([data-own]) > .wire {
 	margin-block: 5px;
 }
 .takeBack,
+.otherStarts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+}
 .textButton,
 .whoLink {
 	align-self: flex-start;
@@ -1731,9 +1736,10 @@ g:not([data-own]) > .wire {
 	border-color: color-mix(in srgb, var(--hue) 45%, transparent);
 }
 .startWith {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
+	display: flex;
+	flex-direction: column;
 	gap: 8px;
+	min-inline-size: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -1743,16 +1749,28 @@ g:not([data-own]) > .wire {
 	padding: 0;
 	font: var(--semantic-typography-ui-label);
 }
+.crews {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+	/* Two rows of them, and the edge of the next where there are more. */
+	max-block-size: 236px;
+	padding: 3px;
+	margin: -3px;
+	overflow-y: auto;
+}
 .crewChoice {
 	position: relative;
-	display: grid;
-	grid-template-columns: 62px minmax(0, 1fr);
+	display: flex;
+	flex-direction: column;
 	align-items: center;
-	gap: 11px;
-	padding: 9px 11px 9px 9px;
+	justify-content: flex-start;
+	gap: 7px;
+	padding: 10px 6px 9px;
 	border: 1px solid var(--line);
 	border-radius: 11px;
 	cursor: pointer;
+	text-align: center;
 }
 .crewChoice:hover {
 	border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
@@ -1779,20 +1797,14 @@ g:not([data-own]) > .wire {
 	display: none;
 }
 .crewChoice strong {
-	display: block;
-	font: var(--semantic-typography-ui-secondary);
-	font-weight: 650;
-}
-.crewChoice small {
-	display: block;
-	color: var(--quiet);
 	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 650;
+	line-height: 1.25;
 }
 .nobodyYet {
 	display: grid;
-	inline-size: 40px;
-	block-size: 40px;
-	justify-self: center;
+	inline-size: 43px;
+	block-size: 43px;
 	border: 1.5px dashed color-mix(in srgb, var(--quiet) 60%, transparent);
 	border-radius: 9px;
 	color: var(--quiet);
@@ -1811,8 +1823,8 @@ g:not([data-own]) > .wire {
 	margin-block-end: 12px;
 }
 @media (width < 40rem) {
-	.startWith {
-		grid-template-columns: 1fr;
+	.crews {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 .explained {

@@ -313,7 +313,7 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 
 	it("offers protocols, daemons and settings", async () => {
 		await key("b", "KeyB", 0, 66);
-		await see(`${count("[data-kurowire-protocol]")} === 4`);
+		await see(`${count("[data-kurowire-protocol]")} === 8`);
 		await shot("18-protocols");
 		await page.browser.escape();
 		await see(`${count("[data-kurowire-dialog]")} === 0`);

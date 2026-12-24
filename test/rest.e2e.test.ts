@@ -75,7 +75,7 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 				h.see(
 					`document.querySelector("[data-kurowire-welcome] form").textContent.includes(${JSON.stringify(words)})`,
 				);
-			await says("leaves merging and pushing to you");
+			await says("Operators can spawn agents here. Merging and pushing are yours.");
 			await h.click(text("[data-kurowire-welcome] button", "Guardrails"));
 			await h.there(dialog("settings"));
 			for (const name of ["operators-spawn", "operators-merge", "agents-push"])
@@ -87,15 +87,15 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			);
 			await h.click(text(`${dialog("settings")} button`, "Done"));
 			await h.gone(dialog("settings"));
-			await says("asks you before it adds agents. It merges and pushes finished work.");
+			await says("Only you add agents here. Operators may merge and push.");
 			await w.as(({ edit }, ctx) =>
 				edit.setSettings({ operatorsSpawn: true, maxAgents: 5, agentsPush: false }, ctx),
 			);
-			await says("5 agents at most and merges finished work, and leaves pushing to you");
+			await says("up to 5 on the grid. Operators may merge. Pushing is yours.");
 			await w.as(({ edit }, ctx) =>
 				edit.setSettings({ maxAgents: 0, agentsPush: true, operatorsMerge: false }, ctx),
 			);
-			await says("opens pull requests, and leaves merging to you");
+			await says("Agents may open pull requests. Merging is yours.");
 		});
 		it("freezes from its settings, and says so on the grid until it is taken back", async () => {
 			await h.click("[data-kurowire-more]");
@@ -258,7 +258,7 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.menuOn(`${frame} header`);
 			await h.choose("Spawn an agent in it");
 			await h.there(dialog("agent"));
-			assert.match(await h.words(dialog("agent")), /spawns no agents itself/);
+			assert.match(await h.words(dialog("agent")), /Nobody in a cell spawns agents/);
 			await h.fill(field("name"), "Dee");
 			await h.click(submit("agent"));
 			await h.there(`${frame} [data-kurowire-member="Dee"]`);

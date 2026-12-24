@@ -2,31 +2,31 @@
 
 # Run a crew of agents on one grid.
 
-Multi-agent orchestration for projects that run for months. Give an operator the goal. It spawns the agents, hands out the work and brings back one result.
+Multi-agent orchestration for projects that run for months. Agents that spawn agents, tasks between them, shared notes, git worktrees, schedules: use the parts you need and arrange them your way.
 
 [Get started](https://kurowire.fly.dev/#start)
 
 ## Orchestration you can see.
 
-A large task outgrows one context window. Kurowire splits it among agents and shows you who is working, who waits for whom and what came back.
+A large task outgrows one context window. Spread it over as many agents as you like, and see who is working, who waits for whom and what came back.
 
-## How it works.
+## What you can do.
 
-### Build the crew
+### Build a crew
 
-Place agents and uplinks by hand, or tell an operator what you need. When a crew works well, save it as a protocol and start the next project with it.
+Place agents and uplinks by hand, or talk to an operator, an agent that can spawn others. Save a crew as a protocol to use it again.
 
 (Film) Nova suggests a crew for a billing rewrite. Asked to add someone for security, it spawns five agents around itself, then saves them as a protocol that every grid offers.
 
-### Work in parallel
+### Keep branches apart
 
-Each feature gets a sector, which is a git worktree with agents of its own. Nothing touches your checkout until it is merged.
+A sector can have its own git worktree. Use one for a feature, a second attempt at a bug or a risky refactor. Nothing touches your checkout until it is merged.
 
 (Film) Nova opens three sectors, Search, Reviews and Gift cards. Each shows its progress until all three are ready to review.
 
-### Delegate to a team
+### Give a group one task
 
-A cell takes one task and divides it among its members. One result comes back.
+Agents in a cell can all talk to each other. Give the cell a task, and one of them answers for all.
 
 (Film) A cell of four gets one task. A light runs along the line between its members as they hand work to each other, then one of them answers.
 
@@ -38,21 +38,34 @@ Agents can spawn others, merge branches and open pull requests. Guardrails say w
 
 ## Built for long runs.
 
-Answers still arrive after the server restarts. Notes keep what the crew decided, and daemons run checks every night.
+Answers still arrive after the server restarts. A note can hold what was decided. A daemon can run a check every night.
 
 (Film) Nova is asked why conversion dropped in March. Haru looks at the numbers, Suki reads the tickets, Wren checks the releases, and their finding appears as a shared note.
 
+## Ideas.
+
+These eight come with it as protocols. Start from one and change what you like.
+
+- **Two attempts**: Two agents do the same task in two git worktrees. You keep the better one.
+- **Second opinions**: Three agents answer one question on their own. A fourth shows where they differ.
+- **Night watch**: One agent wakes itself up, looks after something and writes down what changed.
+- **Writers’ room**: A writer, an editor and a fact checker work on one draft.
+- **Bug hunt**: One agent finds the cause. Another tries to break the fix.
+- **Build and review**: One leads, one builds and one looks for what is wrong with it.
+- **Research desk**: Three agents dig into a question and compare notes. One writes it up.
+- **Parallel sectors**: Several features at the same time, each on its own branch.
+
 ## Concepts.
 
-If you know orchestration, worktrees and cron, you know most of it.
+All of these are tools, and none is required. How an agent behaves comes from its role.
 
-- **Operator**: Your orchestrator. It turns a goal into tasks and spawns agents for them.
-- **Agent**: A Pi session with its own context, model and role.
-- **Uplink**: The route between two agents. Tasks go out on it and results return.
-- **Cell**: A team behind one name. It divides a task and returns one result.
-- **Sector**: A git worktree with its own agents.
+- **Agent**: A Pi session with its own context, model and role. You can write the role yourself.
+- **Operator**: An agent that can spawn others. What it does with that is up to its role.
+- **Uplink**: A route between two agents. Tasks go out on it and results return.
+- **Cell**: A group whose agents all reach each other. You can give it a task as one.
+- **Sector**: Another grid in the same project, with its own git worktree if you want one.
 - **Note**: A Markdown document that you and your agents edit together.
-- **Protocol**: A crew saved with its roles, briefs and uplinks.
+- **Protocol**: A saved arrangement of agents, roles and uplinks.
 - **Daemon**: A prompt on a schedule, such as a nightly check.
 
 ## Made for Pi Roam.
@@ -62,6 +75,10 @@ Pi Roam is Earendil’s open-source platform for agents on your own machine. Kur
 [Get Pi Roam](https://pi.dev/roam) [Read the docs](https://docs.earendil.com/pi/latest/roam)
 
 ## Questions.
+
+### Do I have to work in a certain way?
+
+No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say.
 
 ### What do I need?
 
@@ -96,7 +113,7 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 
 - Model and reasoning effort per agent
 - Spawned by an operator, or by you
-- Eight roles, or a brief of your own
+- Roles you write, or eight to start from
 - Bring in sessions you already have
 
 #### Tasks
@@ -108,7 +125,8 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 
 #### Sectors
 
-- A worktree each, set up to run
+- A git worktree each, or the project’s folder
+- Set up to run, with your local settings
 - Status, progress and changed lines
 - Merge or squash, conflicts first
 - Closed early, its work stays in git
@@ -130,7 +148,7 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 
 1. Install [Pi Roam](https://pi.dev/roam).
 2. On its Plugins page, choose Add plugin and paste `git:github.com/pasevin/kurowire`
-3. Create a **Kurowire grid** and type your goal.
+3. Create a **Kurowire grid**. Say what you want, start from an idea, or place your first agent.
 
 Or have an agent install it. Point it to [llms.txt](https://kurowire.fly.dev/llms.txt).
 

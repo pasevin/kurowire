@@ -15,6 +15,7 @@ import { useAllCollapsed } from "./collapsed.ts";
 import { CORE, type Daemon, type DaemonRule, type Hue, type Protocol, type Role, type Settings } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
+import { OPENS_SECTORS, ownFirst } from "./library.ts";
 import { setNeon, useNeon } from "./look.ts";
 import { useStatuses } from "./stores.ts";
 
@@ -328,7 +329,7 @@ function AgentDialog({
 						data-kurowire-field="brief"
 						maxLength={8_000}
 						onValueChange={setBrief}
-						placeholder="Standing instructions: what it does, how, and what it leaves to others"
+						placeholder="How it goes about things, in your words. It can stay empty."
 						rows={5}
 						value={brief}
 					/>
@@ -336,15 +337,14 @@ function AgentDialog({
 				{cell === undefined ? (
 					<Toggle
 						checked={operator}
-						hint="May spawn agents, add uplinks, and open and close sectors itself"
+						hint="Can spawn agents and arrange the grid: uplinks, cells, sectors. What it does with that is for its brief, and you, to say."
 						label="Operator"
 						name="operator"
 						onChange={setOperator}
 					/>
 				) : (
 					<p className={styles.muted}>
-						It works in {cell.name} as one with the others there, and spawns no agents itself: that is for the
-						operator who leads the cell.
+						It and the others in {cell.name} all reach each other. Nobody in a cell spawns agents.
 					</p>
 				)}
 				{agent === undefined ? (
@@ -641,8 +641,8 @@ function CellDialog({
 			>
 				{cell === undefined ? (
 					<p className={styles.muted}>
-						Agents who work as one on a common goal. They talk to each other when it helps, and with whoever leads
-						them. Give the cell a task, and one of them answers for all.
+						Agents who all reach each other, and whoever leads them. They can talk, and don't have to. A task you
+						give the cell is answered by one of them for all.
 					</p>
 				) : null}
 				<div className={styles.pair}>
@@ -1072,8 +1072,8 @@ function SectorDialog({
 					</>
 				) : (
 					<p className={styles.muted}>
-						No worktree: only the grid is its own, and its agents change the same files as Core's. Right for
-						research, writing and planning, or a project without git.
+						No worktree: only the grid is its own, and agents here change the same files as Core's. For example
+						for research, writing, planning, a second crew, or a project without git.
 					</p>
 				)}
 				<StartWith onPick={setPlan} picked={plan} protocols={protocols} />
@@ -1093,7 +1093,7 @@ function SectorDialog({
 	);
 }
 
-/** Who works in a new sector from the start: each crew drawn, with what it is good for; nobody, to begin with. */
+/** Who works in a new sector from the start: each crew drawn, and what the one picked is for; nobody, to begin with. */
 function StartWith({
 	protocols,
 	picked,
@@ -1103,30 +1103,33 @@ function StartWith({
 	readonly picked: string;
 	readonly onPick: (id: string) => void;
 }) {
-	// The one that opens sectors itself belongs in Core.
-	const crews = protocols.filter(({ id }) => id !== "kurowire:parallel");
+	const crews = ownFirst(protocols).filter(({ id }) => !OPENS_SECTORS.has(id));
+	const wordsOf = (plan: Protocol) => plan.description || `${plan.agents.length} agents, saved by you.`;
 	const choice = (id: string, name: string, words: string, plan?: Protocol) => (
 		<label
 			className={styles.crewChoice}
 			data-kurowire-start-with={name}
 			data-picked={picked === id ? "" : undefined}
 			key={id}
+			title={words}
 		>
 			<input checked={picked === id} name="start-with" onChange={() => onPick(id)} type="radio" value={id} />
 			{plan === undefined ? <span className={styles.nobodyYet}>+</span> : <Sketch plan={plan} />}
-			<span>
-				<strong>{name}</strong>
-				<small>{words}</small>
-			</span>
+			<strong>{name}</strong>
 		</label>
 	);
+	const nobody = "Open it empty, and add whom you like.";
+	const plan = crews.find(({ id }) => id === picked);
 	return (
 		<fieldset className={styles.startWith}>
-			<legend>Who works here?</legend>
-			{choice("", "Nobody yet", "Open it empty and add agents yourself.")}
-			{crews.map((plan) =>
-				choice(plan.id, plan.name, plan.description || `${plan.agents.length} agents, saved by you`, plan),
-			)}
+			<legend>Start with</legend>
+			<div className={styles.crews}>
+				{choice("", "Nobody yet", nobody)}
+				{crews.map((each) => choice(each.id, each.name, wordsOf(each), each))}
+			</div>
+			<p className={styles.muted} data-kurowire-start-words="">
+				{plan === undefined ? nobody : wordsOf(plan)}
+			</p>
 		</fieldset>
 	);
 }
@@ -1136,19 +1139,19 @@ function WorktreeWords() {
 	return (
 		<div className={styles.explained} data-kurowire-worktree="">
 			<p>
-				A sector is a <b>git worktree</b>: a second checkout of this repository, in a folder of its own, on a branch
-				of its own.
+				This sector gets a <b>git worktree</b>: a second checkout of this repository, in a folder of its own, on a
+				branch of its own.
 			</p>
 			<ul>
-				<li>Its agents change the files there, not yours and not another sector's.</li>
+				<li>What agents change there touches neither your files nor another sector's.</li>
 				<li>
 					It is ready to run: dependencies and local settings such as <code>.env</code> are copied along.
 				</li>
 				<li>You see its diff, and merge it into your branch when it is good. Or close it, and nothing happened.</li>
 			</ul>
 			<p className={styles.muted}>
-				Good for features built at the same time, a risky refactor, a fix while a feature is under way, or two
-				attempts at one problem.
+				For example for features built at the same time, a risky refactor, a fix while something else is under way,
+				two attempts at one problem, or a look at a pull request.
 			</p>
 		</div>
 	);
@@ -1429,7 +1432,7 @@ function ProtocolsDialog({
 	return (
 		<Frame name="protocols" onClose={onClose} title="Protocols" wide>
 			<div className={styles.gallery}>
-				{protocols.map((plan) => (
+				{ownFirst(protocols).map((plan) => (
 					<article className={styles.plan} key={plan.id}>
 						<button
 							aria-label={`Put ${plan.name} on the grid`}
@@ -1822,12 +1825,12 @@ function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
 					<section className={styles.settings}>
 						<h3>Guardrails</h3>
 						<p className={styles.muted}>
-							How far agents go without asking you. You can step into any of them at any time, whatever is set
+							What agents may do without asking you. You can step into any of them at any time, whatever is set
 							here.
 						</p>
 						<Toggle
 							checked={settings.operatorsSpawn}
-							hint="They assemble the crew a goal needs. Off: they tell you whom to add."
+							hint="They can add agents to the grid without you. Off: they can ask you to."
 							label="Operators may spawn agents"
 							name="operators-spawn"
 							onChange={(operatorsSpawn) => set({ operatorsSpawn })}
@@ -1841,14 +1844,14 @@ function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
 						/>
 						<Toggle
 							checked={settings.operatorsMerge}
-							hint="A sector with its work committed and no conflicts goes into the project's branch. Off: they tell you when it is ready."
+							hint="They can merge a sector whose work is committed, without conflicts, into the project's branch. Off: only you can."
 							label="Operators may merge sectors"
 							name="operators-merge"
 							onChange={(operatorsMerge) => set({ operatorsMerge })}
 						/>
 						<Toggle
 							checked={settings.agentsPush}
-							hint="They push finished branches and open pull requests, with your git sign-in. Off: they are told to leave that to you."
+							hint="They can push branches and open pull requests, with your git sign-in. Off: they are told to leave that to you."
 							label="Agents may push"
 							name="agents-push"
 							onChange={(agentsPush) => set({ agentsPush })}

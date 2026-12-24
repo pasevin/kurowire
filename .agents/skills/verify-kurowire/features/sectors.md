@@ -1,6 +1,6 @@
 # Sectors (git worktrees)
 
-A sector is a git worktree with a branch and agents of its own: opened, worked in, merged back and closed without losing anything.
+A sector is another grid in the project, with a git worktree and a branch of its own or in the project's folder: opened, worked in, merged back and closed without losing anything.
 
 ## Sub-features
 

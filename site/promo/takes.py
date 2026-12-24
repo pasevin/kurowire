@@ -1,17 +1,21 @@
 """Records the score again: a music model hears it as score.py plays it, and plays it with better instruments.
 
-    python score.py out/guide.wav --music
+    python score.py out/guide.wav --music [--story 184-days]
     cd <ACE-Step-1.5> && uv run python <here>/takes.py <here>/out/guide.wav <here>/out/takes 11 12 13
 
 ACE-Step 1.5 (https://github.com/ace-step/ACE-Step-1.5, MIT) starts from the recording with some noise over it, not from
 noise alone. So it keeps the notes, the chords and every beat where the film has them. NEAR says how much: at 0.4 it is
-new instruments in the same room, below 0.3 it forgets the chords. Each number is a take; the film has number 16.
+new instruments in the same room, below 0.3 it forgets the chords. Each number is a take: "Opening day" has number 13,
+"184 days" number 16.
 """
 
 import os
 import sys
+import wave
 
 guide, folder, *seeds = sys.argv[1:]
+with wave.open(guide) as sound:
+    LONG = round(sound.getnframes() / sound.getframerate())
 sys.path.insert(0, os.getcwd())
 from acestep.handler import AceStepHandler  # noqa: E402
 from acestep.inference import GenerationConfig, GenerationParams, generate_music  # noqa: E402
@@ -42,7 +46,7 @@ for seed in map(int, seeds or ["16"]):
             bpm=120,
             keyscale="D minor",
             timesignature="4",
-            duration=72,
+            duration=LONG,
             thinking=False,
             seed=seed,
         ),

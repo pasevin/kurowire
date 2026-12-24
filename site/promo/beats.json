@@ -1,5 +1,6 @@
 {
-	"about": "When everything happens, in seconds. 120 beats a minute: a beat is 0.5, a bar 2. film.ts draws to it, score.py plays to it.",
+	"about": "When everything happens, in seconds. 120 beats a minute: a beat is 0.5, a bar 2. film.ts draws to it, score.py plays to it. What a film has otherwise stands under its name; `lead`: how long before second 0 it starts.",
+	"lead": 0,
 	"length": 72,
 	"hook": {
 		"hit": 0.0,
@@ -77,5 +78,27 @@
 	"end": 64,
 	"wire": [64.5, 66.0],
 	"strokes": [65.5, 65.75, 66.0, 66.25],
-	"home": 67.5
+	"home": 67.5,
+	"184-days": {},
+	"opening-day": {
+		"lead": 2,
+		"length": 75,
+		"opening": {
+			"tests": -2,
+			"last": -1.2,
+			"deploy": -1,
+			"stages": [-0.9, -0.75, -0.5, -0.125],
+			"live": 0,
+			"thanks": 1
+		},
+		"tests": [60.0, 60.05, 60.1, 60.15, 60.2, 60.25, 60.3, 60.35, 60.4, 60.45, 60.5, 60.55],
+		"last_test": 60.75,
+		"gates": [61.25, 61.625],
+		"live": 62,
+		"thanks": [64.25, 64.375, 64.5, 64.625, 64.75, 64.875, 65.0, 65.125, 65.25, 65.375, 65.5, 65.625],
+		"end": 66,
+		"wire": [66.5, 68.0],
+		"strokes": [67.5, 67.75, 68.0, 68.25],
+		"home": 69.5
+	}
 }

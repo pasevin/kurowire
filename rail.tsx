@@ -38,7 +38,7 @@ export function Rail({
 		<nav aria-label="Sectors" className={styles.rail} data-folded={folded ? "" : undefined} data-kurowire-rail="">
 			<header className={styles.railHead}>
 				{folded ? null : (
-					<h2 title="Each sector but the core is a git worktree: a branch and a folder of its own, so its agents touch nothing of yours until you merge">
+					<h2 title="Each is a grid of its own in this project. It can have a git worktree, a branch in a folder of its own: what agents change there touches nothing of yours until you merge">
 						Sectors<small>git worktrees</small>
 					</h2>
 				)}

@@ -1,6 +1,6 @@
 # Start a grid
 
-An empty grid asks for a goal; an operator takes it and spawns its crew, or a person starts from a protocol or a single agent.
+An empty grid asks what one wants to do; an operator is asked for it, or a person starts from a protocol or a single agent.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ An empty grid asks for a goal; an operator takes it and spawns its crew, or a pe
 ## How to get to it (user POV)
 
 - Open an empty grid and write in the big field; press Enter or Start.
-- Pick a protocol under the field.
+- Pick one of four protocols under the field, one's own first, or "All … protocols".
 - Choose "Spawn a single agent".
 - Choose "Guardrails" to change what the page promises.
 

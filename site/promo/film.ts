@@ -1,10 +1,22 @@
-// "184 days": one project on one grid, from the sentence that starts it to the old code's last line. Time runs along the
-// grid from left to right, `main` is the wire it runs on, and `seek(t)` puts everything where it is at second `t`.
+// One project on one grid, from the sentence that starts it to day 184. Time runs along the grid from left to right,
+// `main` is the wire it runs on, and `seek(t)` puts everything where it is at second `t`.
 //
-// beats.json says when things happen; score.py plays to the same sheet. render.mjs takes the pictures.
+// stories.ts has what is told (`?story=` says which); beats.json says when things happen, and score.py plays to the same
+// sheet. render.mjs takes the pictures.
 import { rounded } from "../../routing.ts";
-import BEATS from "./beats.json";
+import SHEET from "./beats.json";
+import { along, clamp, dice, inOut, mix, out, part, soft, spring, thousands } from "./easing.ts";
 import { CHECK, CLOCK, DOTS, FOLD, FORK, HIVE, NOTE, PLUS, ROBOT, UP } from "./icons.ts";
+import { opening } from "./opening.ts";
+import { shop } from "./shop.ts";
+import { STORIES, type Story, type StoryName } from "./stories.ts";
+
+const NAME = (new URLSearchParams(location.search).get("story") ?? "opening-day") as StoryName;
+const STORY: Story = STORIES[NAME];
+/** Whether it is the shop that goes live, not the old code that goes. */
+const LAUNCH = NAME === "opening-day";
+/** The sheet with what this film has otherwise. What only the other has is there, too, and isn't drawn. */
+const BEATS = { ...SHEET["opening-day"], ...SHEET, ...SHEET[NAME] };
 
 await document.fonts.ready;
 await Promise.all(
@@ -14,39 +26,13 @@ await Promise.all(
 		"400 20px 'Niphra Mono'",
 		"400 20px 'Dela Gothic One'",
 		"600 20px Saira",
+		"800 20px 'Mona Sans'",
 	].map((font) => document.fonts.load(font)),
 );
 
 const $ = <T extends Element = HTMLElement>(selector: string, from: ParentNode = document) =>
 	from.querySelector<T & HTMLElement>(selector)!;
 const world = $("#world");
-
-// ---- Numbers
-
-const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
-/** How far `t` is from `a` to `b`: 0 to 1. */
-const part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const out = (k: number) => 1 - (1 - k) ** 4;
-const inOut = (k: number) => (k < 0.5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2);
-const soft = (k: number) => k * k * (3 - 2 * k);
-/** Over its mark and back: something that lands. */
-const spring = (k: number) =>
-	k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2 ** (-10 * k) * Math.sin((k * 8 - 0.75) * ((2 * Math.PI) / 3));
-/** The same "random" number for the same `n`. */
-const dice = (n: number) => {
-	const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-	return x - Math.floor(x);
-};
-/** What stands at `at` between the points of `line`, straight from one to the next. */
-const along = (line: readonly (readonly [number, number])[], at: number): number => {
-	const next = line.findIndex(([x]) => x > at);
-	if (next === 0) return line[0]![1];
-	if (next < 0) return line.at(-1)![1];
-	const [a, b] = [line[next - 1]!, line[next]!];
-	return mix(a[1], b[1], (at - a[0]) / (b[0] - a[0]));
-};
-const thousands = (n: number) => Math.round(n).toLocaleString("en-US");
 
 // ---- Days
 
@@ -100,9 +86,25 @@ type View = {
 	readonly rx?: number;
 	readonly ry?: number;
 	readonly rz?: number;
+	/** How far below the middle of the picture lies what it looks at. */
+	readonly dy?: number;
 	/** A cut: nothing leads here from the one before. */
 	readonly cut?: true;
 };
+const DEPTH = 1_700;
+/** Standing on the road at `eye`, `up` above it, looking along it to where it ends: the horizon at `high` in the picture. */
+function onRoad(t: number, eye: number, up: number, high: number, tilt: number): View {
+	const turn = (tilt * Math.PI) / 180;
+	return {
+		t,
+		x: eye + up * Math.tan(turn),
+		y: 0,
+		s: (DEPTH * Math.cos(turn)) / up,
+		rx: tilt,
+		rz: -90,
+		dy: high - 540 + DEPTH / Math.tan(turn),
+	};
+}
 const VIEWS: readonly View[] = [
 	// One sentence: the field somebody writes in.
 	{ t: 4, x: 28, y: -290, s: 2.2, rx: 6, ry: -8, cut: true },
@@ -138,15 +140,28 @@ const VIEWS: readonly View[] = [
 	{ t: 56, x: 14_350, y: -60, s: 0.64, rx: 47, rz: -14, cut: true },
 	{ t: 57.6, x: 15_800, y: -40, s: 0.52, rx: 51, rz: -8 },
 	{ t: 59.1, x: 18_500, y: -30, s: 0.56, rx: 47, rz: 3 },
-	{ t: 60.2, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
-	{ t: 61.7, x: 20_800, y: -366, s: 0.83, rx: 5, ry: 2 },
-	// And all of it, looking back.
-	{ t: 62.7, x: 19_900, y: -40, s: 0.74, rx: 67, rz: 87 },
-	{ t: 64.4, x: 19_350, y: -20, s: 0.66, rx: 72, rz: 91.5 },
+	...(NAME === "opening-day"
+		? ([
+				// The tests; then down onto the road, through both gates, and back until all of it is in the picture.
+				{ t: 60.1, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
+				{ t: 60.8, x: 20_800, y: -360, s: 0.83, rx: 7, ry: -3 },
+				onRoad(61.34, 19_750, 560, 700, 78),
+				onRoad(61.64, 21_500, 560, 720, 78),
+				onRoad(61.98, 22_750, 600, 900, 78),
+				onRoad(62.25, 22_650, 620, 915, 78),
+				onRoad(63.8, 13_900, 980, 480, 72),
+				onRoad(66.2, 12_500, 1_060, 446, 71),
+			] satisfies View[])
+		: ([
+				{ t: 60.2, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
+				{ t: 61.7, x: 20_800, y: -366, s: 0.83, rx: 5, ry: 2 },
+				// And all of it, looking back.
+				{ t: 62.7, x: 19_900, y: -40, s: 0.74, rx: 67, rz: 87 },
+				{ t: 64.4, x: 19_350, y: -20, s: 0.66, rx: 72, rz: 91.5 },
+			] satisfies View[])),
 ];
-const DEPTH = 1_700;
-type Camera = { x: number; y: number; s: number; rx: number; ry: number; rz: number };
-const CHANNELS = ["x", "y", "s", "rx", "ry", "rz"] as const;
+type Camera = { x: number; y: number; s: number; rx: number; ry: number; rz: number; dy: number };
+const CHANNELS = ["x", "y", "s", "rx", "ry", "rz", "dy"] as const;
 /** One value through all the views' values, without a stop at any and never past one (Fritsch and Carlson). */
 function through(times: readonly number[], values: readonly number[], t: number): number {
 	const next = times.findIndex((time) => time > t);
@@ -180,6 +195,7 @@ function cameraAt(t: number): Camera {
 			rx: mix(30, 38, Math.sin(k * Math.PI)),
 			ry: 0,
 			rz: mix(7, -4, k),
+			dy: 0,
 		};
 	}
 	let from = 0;
@@ -201,6 +217,8 @@ function cameraAt(t: number): Camera {
 	return { ...at, s: Math.exp(at.s) };
 }
 let matrix = new DOMMatrix();
+/** How far down the picture lies what the camera looks at. */
+let horizon = 540;
 /** Where a point of the grid is on the screen, and how large something there is; `k` below 0: behind the camera. */
 function seen(x: number, y: number, z = 0): { x: number; y: number; k: number } {
 	const [px, py, pz] = [
@@ -211,7 +229,7 @@ function seen(x: number, y: number, z = 0): { x: number; y: number; k: number } 
 	const far = DEPTH - pz;
 	if (far < 40) return { x: 0, y: 0, k: -1 };
 	const k = DEPTH / far;
-	return { x: 960 + px * k, y: 540 + py * k, k };
+	return { x: 960 + px * k, y: horizon + py * k, k };
 }
 
 // ---- What stands on the grid
@@ -243,6 +261,8 @@ function put(html: string, x: number, y: number, w: number, h: number, className
 }
 type Pose = { x?: number; y?: number; z?: number; s?: number; o?: number };
 const hidden = new Set<HTMLElement>();
+/** What stands on the ground and faces who comes along the road: where it lies says nothing about whether it is seen. */
+const upright = new Set<HTMLElement>();
 function place({ el, x: left, y: top, w, h }: Item, { x = 0, y = 0, z = 0, s = 1, o = 1 }: Pose): void {
 	el.style.transform = `translate3d(${left + x + (w * (1 - s)) / 2}px, ${top + y + (h * (1 - s)) / 2}px, ${z}px) scale(${s})`;
 	el.style.opacity = `${o}`;
@@ -618,8 +638,12 @@ function drawGround(t: number): void {
 	pen.fillRect(0, 0, 1_920, 1_080);
 	// The grid: only lines near enough to be told apart.
 	const gap = s > 0.75 ? 40 : 200;
-	const reach = (rz > 40 ? 9_000 : 2_600) / Math.max(0.35, s);
-	const [left, right] = [Math.floor((x - reach) / gap) * gap, x + (rz > 40 ? 1_500 : reach)];
+	// Looking along the road, back or ahead, it goes far.
+	const reach = (Math.abs(rz) > 40 ? 9_000 : 2_600) / Math.max(0.35, s);
+	const [left, right] = [
+		Math.floor((x - (rz < -40 ? 2_500 : reach)) / gap) * gap,
+		x + (rz > 40 ? 1_500 : rz < -40 ? Math.min(reach, 9_500) : reach),
+	];
 	const [top, bottom] = [-2_400, 2_400];
 	pen.strokeStyle = "#7fb4dc";
 	const run = (ax: number, ay: number, bx: number, by: number, alpha: number) => {
@@ -665,7 +689,7 @@ function drawTrunk(t: number): void {
 
 // ---- 1. One sentence
 
-const GOAL = "Move billing out of the monolith. No downtime.";
+const GOAL = STORY.goal;
 const nova = card(
 	"Nova",
 	"Operator",
@@ -683,7 +707,7 @@ const nova = card(
 		{ at: BEATS.tasks[0]!, html: '<div class="tool"><i></i>Used assign_task<u>0s</u></div>' },
 		{
 			at: BEATS.answers[3]!,
-			html: '<div class="says">Invoices run on their own. The ledger is next.</div>',
+			html: `<div class="says">${STORY.next}</div>`,
 		},
 	],
 	{
@@ -702,7 +726,7 @@ const nova = card(
 each((t) =>
 	nova.set(t, {
 		is: t < BEATS.send ? "idle" : t < BEATS.tasks[3]! ? "run" : t < BEATS.answers[3]! ? "wait" : "done",
-		doing: t < BEATS.tasks[0]! ? "" : t < BEATS.answers[3]! ? "Waiting on 4 agents" : "Billing",
+		doing: t < BEATS.tasks[0]! ? "" : t < BEATS.answers[3]! ? "Waiting on 4 agents" : STORY.about,
 		on: t >= 4 && t < BEATS.send + 1,
 	}),
 );
@@ -712,16 +736,17 @@ each((t) =>
 const task = (from: string, title: string) => `<div class="from"><u>${from}</u>${title}</div>`;
 const tool = (words: string, took: string, dot = "#ff8a5c") =>
 	`<div class="tool" style="--dot:${dot}"><i></i><code>${words}</code><u>${took}</u></div>`;
+const [KAITO, IRIS, SUKI, DEX] = STORY.crew;
 const CREW = [
 	{
 		card: card("Kaito", "Builder", 760, -910, 390, [
-			{ at: BEATS.tasks[0]! + 0.35, html: task("Nova", "Extract the invoices from the monolith.") },
-			{ at: 13.4, html: tool("npm test -- invoices", "8s") },
+			{ at: BEATS.tasks[0]! + 0.35, html: task("Nova", KAITO.ask) },
+			{ at: 13.4, html: tool(KAITO.tool, KAITO.took) },
 			{
 				at: 14.1,
-				html: '<div class="diff"><span class="no">- total: number</span><span class="yes">+ total: Cents</span></div>',
+				html: `<div class="diff"><span class="no">${KAITO.diff![0]}</span><span class="yes">${KAITO.diff![1]}</span></div>`,
 			},
-			{ at: 15, html: '<div class="says">Done. 118 tests pass.</div>' },
+			{ at: 15, html: `<div class="says">${KAITO.says}</div>` },
 		]),
 		line: line([
 			[440, -580],
@@ -729,33 +754,32 @@ const CREW = [
 			[600, -715],
 			[760, -715],
 		]),
-		title: "Extract invoices",
+		title: KAITO.title,
 		label: [600, -650],
 		done: BEATS.answers[1]!,
 	},
 	{
 		card: card("Iris", "Reviewer", 1_340, -910, 390, [
-			{ at: BEATS.tasks[3]! + 0.35, html: task("Kaito", "Review src/invoices.") },
-			{ at: 14.2, html: tool("git diff main --stat", "1s") },
+			{ at: BEATS.tasks[3]! + 0.35, html: task("Kaito", IRIS.ask) },
+			{ at: 14.2, html: tool(IRIS.tool, IRIS.took) },
 			{
 				at: 15.1,
-				html: (t) =>
-					`<div class="says">${typed("One finding. Tax was rounded twice. Kaito fixed it.", t, 15.1, 60)}</div>`,
+				html: (t) => `<div class="says">${typed(IRIS.says, t, 15.1, 60)}</div>`,
 			},
 		]),
 		line: line([
 			[1_180, -715],
 			[1_340, -715],
 		]),
-		title: "Review",
+		title: IRIS.title,
 		label: [1_260, -715],
 		done: BEATS.answers[0]!,
 	},
 	{
 		card: card("Suki", "Data", 760, -460, 390, [
-			{ at: BEATS.tasks[1]! + 0.35, html: task("Nova", "Copy the ledger while it is in use.") },
-			{ at: 13.8, html: tool("copy ledger --follow", "41m", "#35dcff") },
-			{ at: 16.9, html: '<div class="says">38 GB copied. Both sides agree.</div>' },
+			{ at: BEATS.tasks[1]! + 0.35, html: task("Nova", SUKI.ask) },
+			{ at: 13.8, html: tool(SUKI.tool, SUKI.took, "#35dcff") },
+			{ at: 16.9, html: `<div class="says">${SUKI.says}</div>` },
 		]),
 		line: line([
 			[440, -400],
@@ -763,24 +787,24 @@ const CREW = [
 			[600, -265],
 			[760, -265],
 		]),
-		title: "Copy the ledger",
+		title: SUKI.title,
 		label: [600, -330],
 		done: BEATS.answers[3]!,
 	},
 	{
 		card: card("Dex", "Tester", 1_340, -460, 390, [
-			{ at: BEATS.tasks[2]! + 0.35, html: task("Suki", "Replay last year against both.") },
-			{ at: 14.4, html: tool("npm test -- replay:2025", "12m") },
+			{ at: BEATS.tasks[2]! + 0.35, html: task("Suki", DEX.ask) },
+			{ at: 14.4, html: tool(DEX.tool, DEX.took) },
 			{
 				at: 16.3,
-				html: (t) => `<div class="says">${typed("1.2 million events. The same totals.", t, 16.3, 60)}</div>`,
+				html: (t) => `<div class="says">${typed(DEX.says, t, 16.3, 60)}</div>`,
 			},
 		]),
 		line: line([
 			[1_180, -265],
 			[1_340, -265],
 		]),
-		title: "Replay 2025",
+		title: DEX.title,
 		label: [1_260, -265],
 		done: BEATS.answers[2]!,
 	},
@@ -819,34 +843,10 @@ for (const at of BEATS.answers)
 // ---- 3. Sectors: a branch, a folder and agents each
 
 const SECTORS = [
-	{
-		name: "invoices",
-		y: -850,
-		hue: "#37f5a0",
-		from: 2_950,
-		to: 6_620,
-		who: ["Kaito", "Builder"],
-		job: "PDFs, numbers and credit notes",
-	},
-	{
-		name: "ledger",
-		y: -575,
-		hue: "#b18cff",
-		from: 3_250,
-		to: 6_160,
-		who: ["Suki", "Data"],
-		job: "Double entry, one row per event",
-	},
-	{
-		name: "webhooks",
-		y: -300,
-		hue: "#ffbf47",
-		from: 3_550,
-		to: 5_700,
-		who: ["Juno", "Builder"],
-		job: "Retries without charging twice",
-	},
-] as const;
+	{ y: -850, hue: "#37f5a0", from: 2_950, to: 6_620 },
+	{ y: -575, hue: "#b18cff", from: 3_250, to: 6_160 },
+	{ y: -300, hue: "#ffbf47", from: 3_550, to: 5_700 },
+].map((one, n) => ({ ...one, ...STORY.sectors[n]! }));
 const GIT = ["a41f09c", "7be22d1", "c09f3aa", "18d4e70", "f3b7715", "52ac9e8", "e6610bd", "90c1f24"];
 const branchOf = (from: number, to: number, y: number, bend = 200) =>
 	line([
@@ -875,7 +875,7 @@ const sectors = SECTORS.map((one, n) => {
 		"branch",
 	);
 	sign.el.style.setProperty("--c", one.hue);
-	const who = mini(one.who[0], one.who[1], one.from + 1_010, one.y - 196, one.job);
+	const who = mini(one.who, one.role, one.from + 1_010, one.y - 196, one.job);
 	each((t) => {
 		place(sign, { o: part(t, at + 0.2, at + 0.5), x: -40 * (1 - out(part(t, at + 0.2, at + 0.8))), z: 2 });
 		who.set(
@@ -913,18 +913,18 @@ for (const [n, [tests, plus]] of DIFFS.entries()) {
 // ---- 4. A cell on one problem
 
 const issue = put(
-	"<u>Day 47, 02:04</u><b>3 of 41,882 invoices<br>are off by one cent.</b><code>old  1,204.63\nnew  1,204.62</code>",
+	`<u>Day 47, 02:04</u><b>${STORY.issue.words}</b><code>${STORY.issue.code}</code>`,
 	...([7_180, -520, 470, 290] as const),
 	"issue",
 );
 const TEAM = [
-	["Dex", "Debugger", "All three end in half a cent"],
-	["Suki", "Data", "Find every such invoice"],
-	["Iris", "Reviewer", "Read both rounding rules"],
-	["Quill", "Writer", "Write down what we decide"],
+	["Dex", "Debugger", STORY.cell.jobs[0]],
+	["Suki", "Data", STORY.cell.jobs[1]],
+	["Iris", "Reviewer", STORY.cell.jobs[2]],
+	["Quill", "Writer", STORY.cell.jobs[3]],
 ] as const;
 const cell = put(
-	`<header><span class="tile">${HIVE}</span><div class="who"><b>Off by one cent</b><span>4 agents · led by Nova</span></div><span class="pill"></span></header><p class="goal">Find out why, and fix it.</p><div class="thread" style="top:150px;height:192px"></div>${TEAM.map(([name, role]) => `<div class="member"><span class="tile">${ROBOT}</span><div class="who"><b>${name}</b><i class="role">${role}</i><small></small></div><span class="pill"></span></div>`).join("")}<p class="goal" style="margin-top:14px"></p>`,
+	`<header><span class="tile">${HIVE}</span><div class="who"><b>${STORY.cell.name}</b><span>4 agents · led by Nova</span></div><span class="pill"></span></header><p class="goal">Find out why, and fix it.</p><div class="thread" style="top:150px;height:192px"></div>${TEAM.map(([name, role]) => `<div class="member"><span class="tile">${ROBOT}</span><div class="who"><b>${name}</b><i class="role">${role}</i><small></small></div><span class="pill"></span></div>`).join("")}<p class="goal" style="margin-top:14px"></p>`,
 	...([7_800, -566, 520, 500] as const),
 	"cell",
 );
@@ -936,7 +936,7 @@ const HOPS = [
 	[0, 1],
 	[1, 3],
 ] as const;
-const FOUND = "Old code rounds half up. New code rounds half to even.";
+const FOUND = STORY.cell.found;
 const toCell = line([
 	[7_650, -375],
 	[7_800, -375],
@@ -979,12 +979,7 @@ const memberAt = (n: number) => ({ x: 7_800 + 39, y: -566 + 150 + n * 64 });
 
 // ---- 5. Months: what was decided, and a night after another
 
-const DECIDED = [
-	["Day 3", "Money is stored in cents."],
-	["Day 17", "A webhook may arrive twice."],
-	["Day 47", "Round half to even."],
-	["Day 52", "Each service has its own tables."],
-] as const;
+const DECIDED = STORY.decided;
 const note = put(
 	`<header>${NOTE}Decisions</header><h3>What we decided</h3>${DECIDED.map(([day]) => `<p><u>${day}</u><span></span></p>`).join("")}`,
 	...([9_340, -480, 660, 392] as const),
@@ -1017,7 +1012,7 @@ const squares = [...nights.el.children] as HTMLElement[];
 const cameAt = (day: number) =>
 	day <= 52 ? 35.5 + (day / 52) * 2.4 : (BEATS.nights[day - 53] ?? 56 + ((day - 132) / 52) * 4);
 const check = put(
-	`${CLOCK}<div>Check the totals<small>Every night at 02:00. <span></span></small></div>`,
+	`${CLOCK}<div>${STORY.nightly.name}<small>Every night at 02:00. <span></span></small></div>`,
 	...([NIGHTS.x, NIGHTS.y - 118, 0, 0] as const),
 	"check",
 );
@@ -1061,12 +1056,13 @@ each((t) => {
 		square.style.boxShadow = k < 1 ? `0 0 ${34 * (1 - k)}px rgb(${colour} / ${0.9 * (1 - k)})` : "";
 		square.style.transform = k < 1 ? `scale(${1 + 0.22 * (1 - out(k))})` : "";
 	}
-	show($("span", check.el), last > 47 ? `${last - 47} nights without a difference.` : "");
+	show($("span", check.el), last > 47 ? `${last - 47} ${STORY.nightly.without}` : "");
 });
 
 // ---- 6. The server goes, and is back
 
 const [LEFT, UPLINK, RIGHT, ALL] = BEATS.back as [number, number, number, number];
+const LATER = STORY.pending;
 const nova2 = card(
 	"Nova",
 	"Operator",
@@ -1074,23 +1070,23 @@ const nova2 = card(
 	-540,
 	470,
 	[
-		{ at: 0, html: '<div class="me">Copy July, then switch it over.</div>' },
+		{ at: 0, html: `<div class="me">${LATER.goal}</div>` },
 		{ at: 0, html: '<div class="tool"><i></i>Used assign_task<u>0s</u></div>' },
-		{ at: 0, html: '<div class="says">Suki copies July. I switch over when both sides agree.</div>' },
-		{ at: BEATS.pending[1]!, html: `${task("Suki", "July is copied. Both sides agree.")}` },
+		{ at: 0, html: `<div class="says">${LATER.waits}</div>` },
+		{ at: BEATS.pending[1]!, html: task(LATER.name, LATER.says) },
 	],
 	{ lead: true },
 );
-const suki2 = card("Suki", "Data", 13_640, -540, 390, [
-	{ at: 0, html: task("Nova", "Copy July.") },
-	{ at: 0, html: tool("copy ledger --month 7", "3h", "#35dcff") },
-	{ at: BEATS.pending[0]! - 0.3, html: '<div class="says">July is copied. Both sides agree.</div>' },
+const taker2 = card(LATER.name, LATER.role, 13_640, -540, 390, [
+	{ at: 0, html: task("Nova", LATER.ask) },
+	{ at: 0, html: tool(LATER.tool, LATER.took, "#35dcff") },
+	{ at: BEATS.pending[0]! - 0.3, html: `<div class="says">${LATER.says}</div>` },
 ]);
 const again = line([
 	[13_380, -345],
 	[13_640, -345],
 ]);
-const againLabel = put("Copy July", 13_510, -345, 0, 0, "label");
+const againLabel = put(LATER.title, 13_510, -345, 0, 0, "label");
 /** Off until its moment, a flicker, then on. */
 const flicker = (t: number, at: number) =>
 	t < 44 || t >= at + 0.32
@@ -1110,12 +1106,12 @@ each((t) => {
 	const there = t < 43.4 ? 0 : 1;
 	nova2.set(t, {
 		is: t < BEATS.pending[1]! ? "wait" : "run",
-		doing: t < BEATS.pending[1]! ? "Waiting on Suki" : "",
+		doing: t < BEATS.pending[1]! ? `Waiting on ${LATER.name}` : "",
 		pose: { o: there * flicker(t, LEFT) },
 	});
-	suki2.set(t, {
+	taker2.set(t, {
 		is: t < BEATS.pending[0]! - 0.3 ? "run" : "done",
-		doing: "Copy July",
+		doing: LATER.title,
 		pose: { o: there * flicker(t, RIGHT) },
 	});
 	againLabel.el.style.transform = `translate3d(${againLabel.x}px, ${againLabel.y}px, 8px) translate(-50%, -50%)`;
@@ -1129,14 +1125,10 @@ flashes.push({ x: 13_380, y: -345, at: BEATS.pending[1]!, colour: "#37f5a0", siz
 
 // ---- 7. The same crew on the next service, and the next
 
-const NEXT = [
-	["payments", "tax", "refunds", "dunning", "payouts", "receipts"],
-	["credits", "coupons", "exports", "currency", "disputes", "audit"],
-] as const;
 const PEOPLE = ["Kaito", "Suki", "Juno", "Mika", "Orin", "Wren", "Haru", "Quill", "Rook", "Vera", "Dex", "Iris"];
 const HUES = ["#37f5a0", "#b18cff", "#ffbf47", "#35dcff", "#2ae8dc", "#ff8a5c"];
 // The outer ones leave first and come home last, so none crosses another.
-const services = NEXT.flatMap((side, below) =>
+const services = STORY.more.flatMap((side, below) =>
 	side.map((name, n) => {
 		const order = n * 2 + below;
 		const at = BEATS.stamps[order]!;
@@ -1160,54 +1152,191 @@ const services = NEXT.flatMap((side, below) =>
 			const when = at + 0.5 + ((home - 0.6 - at - 0.5) * k) / 12;
 			return { when, ...pointOn(of, headAt(when)) };
 		});
-		return { of, headAt, at, lands: home, beads, hue };
+		return { of, headAt, at, lands: home, beads, hue, order, from, y, who };
 	}),
 );
 
-// ---- 8. The old code
+// ---- 8. What all of it was for
 
-const ROWS = 42 * 3;
-const wall = put(
-	`<h4>monolith/billing<span>214 files, 18,402 lines</span></h4><div class="code">${Array.from(
-		{ length: ROWS },
-		(_, n) => {
-			const [deep, long] = [[0, 1, 1, 2, 2, 3, 1][Math.floor(dice(n) * 7)]!, 0.28 + 0.6 * dice(n + 500)];
-			return `<i style="margin-left:${deep * 26}px;width:${dice(n + 900) < 0.12 ? 0 : (long * (1 - deep * 0.12) * 100).toFixed(1)}%;background:${["#33445a", "#2a3a4d", "#3b4f68", "#4a4166", "#2f4a52"][Math.floor(dice(n + 77) * 5)]}"></i>`;
-		},
-	).join("")}</div>`,
-	...([20_560, -1_000, 1_330, 930] as const),
-	"wall",
-);
-const rows = [...wall.el.querySelectorAll<HTMLElement>(".code i")];
-const colours = rows.map((row) => row.style.background);
-const goneAt = rows.map((_, n) => {
-	const beat = BEATS.deletes[Math.floor((n / ROWS) * BEATS.deletes.length)]!;
-	return beat + dice(n + 40) * 0.05;
-});
-const gone = (t: number) => part(t, BEATS.deletes[0]!, BEATS.deletes.at(-1)! + 0.06);
-each((t) => {
-	place(wall, { o: part(t, 57.5, 58.5) });
-	for (const [n, row] of rows.entries()) {
-		const k = part(t, goneAt[n]!, goneAt[n]! + 0.22);
-		row.style.transform = k > 0 ? `scaleX(${1 - k ** 3})` : "";
-		row.style.background = k > 0 ? "#ff3a1d" : colours[n]!;
-	}
-	const count = $("h4 span", wall.el);
-	show(
-		count,
-		gone(t) >= 1
-			? "deleted"
-			: gone(t) > 0
-				? `<s style="color:#ff8a72;text-decoration:none">−${thousands(18_402 * gone(t))}</s>`
-				: "214 files, 18,402 lines",
+/** What the end draws on the ground, and what shines over it. */
+type Ending = { readonly lines: Run; readonly shine: Run };
+
+/** The old code goes, line by line. */
+function oldCode(): Ending {
+	const ROWS = 42 * 3;
+	const wall = put(
+		`<h4>monolith/billing<span>214 files, 18,402 lines</span></h4><div class="code">${Array.from(
+			{ length: ROWS },
+			(_, n) => {
+				const [deep, long] = [[0, 1, 1, 2, 2, 3, 1][Math.floor(dice(n) * 7)]!, 0.28 + 0.6 * dice(n + 500)];
+				return `<i style="margin-left:${deep * 26}px;width:${dice(n + 900) < 0.12 ? 0 : (long * (1 - deep * 0.12) * 100).toFixed(1)}%;background:${["#33445a", "#2a3a4d", "#3b4f68", "#4a4166", "#2f4a52"][Math.floor(dice(n + 77) * 5)]}"></i>`;
+			},
+		).join("")}</div>`,
+		...([20_560, -1_000, 1_330, 930] as const),
+		"wall",
 	);
-});
+	const rows = [...wall.el.querySelectorAll<HTMLElement>(".code i")];
+	const colours = rows.map((row) => row.style.background);
+	const goneAt = rows.map((_, n) => {
+		const beat = BEATS.deletes[Math.floor((n / ROWS) * BEATS.deletes.length)]!;
+		return beat + dice(n + 40) * 0.05;
+	});
+	const gone = (t: number) => part(t, BEATS.deletes[0]!, BEATS.deletes.at(-1)! + 0.06);
+	each((t) => {
+		place(wall, { o: part(t, 57.5, 58.5) });
+		for (const [n, row] of rows.entries()) {
+			const k = part(t, goneAt[n]!, goneAt[n]! + 0.22);
+			row.style.transform = k > 0 ? `scaleX(${1 - k ** 3})` : "";
+			row.style.background = k > 0 ? "#ff3a1d" : colours[n]!;
+		}
+		const count = $("h4 span", wall.el);
+		show(
+			count,
+			gone(t) >= 1
+				? "deleted"
+				: gone(t) > 0
+					? `<s style="color:#ff8a72;text-decoration:none">−${thousands(18_402 * gone(t))}</s>`
+					: "214 files, 18,402 lines",
+		);
+	});
+	return { lines: () => {}, shine: () => {} };
+}
+
+/** A new version passes its tests and two gates, and the shop at the end of the road is open. Then thanks for it. */
+function goesLive(): Ending {
+	const { live, last_test: last } = BEATS;
+	// The same tests as in the opening, a dot each.
+	const [columns, lines_] = [64, 36];
+	const count = columns * lines_;
+	const wall = put("<h4>tests<span></span></h4><canvas></canvas>", 20_560, -1_000, 1_330, 930, "wall tests");
+	const canvas = $<HTMLCanvasElement>("canvas", wall.el);
+	[canvas.width, canvas.height] = [1_240 * 1.5, 698 * 1.5];
+	const pen = canvas.getContext("2d")!;
+	const stubborn = 7 * columns + 53;
+	const [first, until] = [BEATS.tests[0]!, BEATS.tests.at(-1)!];
+	const passes = Array.from({ length: count }, (_, n) => {
+		const wave = ((n % columns) / columns) * 0.74 + (Math.floor(n / columns) / lines_) * 0.26;
+		return mix(first, until, wave * 0.86 + 0.14 * dice(n));
+	});
+	each((t) => {
+		place(wall, { o: part(t, 57.5, 58.5) });
+		if (t < 57.5) return;
+		pen.setTransform(1.5, 0, 0, 1.5, 0, 0);
+		pen.clearRect(0, 0, 1_240, 698);
+		const cell = 1_240 / columns;
+		let passed = 0;
+		for (const [n, at] of passes.entries()) {
+			const wrong = n === stubborn && t >= at && t < last;
+			const since = t - (n === stubborn && t >= last ? last : at);
+			if (since >= 0 && !wrong) passed++;
+			pen.globalAlpha = since < 0 ? 0.8 : wrong ? 1 : mix(1, 0.5 + 0.4 * dice(n + 20_000), part(since, 0, 0.3));
+			pen.fillStyle = wrong ? "#ff3a1d" : since < 0 ? "#263a4e" : "#37f5a0";
+			pen.beginPath();
+			const size = wrong ? 9 : since < 0 ? 3.4 : mix(7.6, 4.6, out(part(since, 0, 0.3)));
+			pen.arc(((n % columns) + 0.5) * cell, (Math.floor(n / columns) + 0.5) * cell, size, 0, Math.PI * 2);
+			pen.fill();
+		}
+		show(
+			$("h4 span", wall.el),
+			passed === 0 ? thousands(count) : `<b>${thousands(passed)}</b> of ${thousands(count)} pass`,
+		);
+	});
+
+	// The road on from day 184.
+	const [start, end_] = [20_620, 31_000];
+	const road = line([
+		[start, 0],
+		[end_, 0],
+	]);
+	const gates = (["Staging", "Production"] as const).map((name, n) => ({
+		name,
+		x: [21_300, 23_000][n]!,
+		at: BEATS.gates[n]!,
+	}));
+	const way = [[61, 0], ...gates.map(({ x, at }) => [at, (x - start) / (end_ - start)] as const), [live, 1]] as const;
+	const outAt = (t: number) => (t <= 61 ? 0 : along(way as readonly (readonly [number, number])[], t));
+	/** Upright on the ground, its foot on the road, facing back along it. */
+	const stand = (item: Item, x: number, scale: number) => {
+		upright.add(item.el);
+		item.el.style.transform = `translate3d(${x}px, ${(-item.w * scale) / 2}px, ${item.h * scale}px) rotateZ(90deg) rotateX(-90deg) scale(${scale})`;
+	};
+	const shown = (item: Item, o: number) => {
+		item.el.style.opacity = `${o}`;
+		if (o <= 0.002) hidden.add(item.el);
+		else hidden.delete(item.el);
+	};
+	const page = shop(26, 1);
+	const house = put("", 0, 0, 2_600, 1_638, "house");
+	house.el.append(page.el);
+	stand(house, end_ + 100, 2.7);
+	each((t) => {
+		shown(house, part(t, 60.75, 61.1));
+		if (t < 60.75) return;
+		house.el.style.setProperty("--dark", `${t < live ? 0.95 : 0}`);
+		const flash = 1 - out(part(t, live, live + 0.6));
+		house.el.style.filter = t >= live && flash > 0.01 ? `brightness(${1 + 1.8 * flash})` : "";
+		page.draw(part(t, live + 0.2, BEATS.end - 0.15) ** 0.9);
+	});
+	for (const { name, x, at } of gates) {
+		const gate = put(`<b>${name}</b>`, 0, 0, 1_800, 1_080, "gate");
+		stand(gate, x, 1);
+		each((t) => {
+			shown(gate, t >= live ? 0 : part(t, 60.98, 61.12));
+			gate.el.classList.toggle("open", t >= at);
+		});
+		flashes.push({ x, y: 0, at, colour: "#37f5a0", size: 1_500 });
+	}
+	lights.push({ of: road, a: 61, b: live, colour: "#7dffc8", size: 3.4, ease: (k) => outAt(61 + k * (live - 61)) });
+	flashes.push({ x: end_, y: 0, at: live, colour: "#ffc93d", size: 8_000 });
+
+	// Thanks go back along every branch, to whoever worked on it.
+	const gold = "#ffc93d";
+	lights.push({ of: road, a: BEATS.thanks[0]! - 0.75, b: BEATS.thanks[0]! - 0.42, colour: gold, size: 4, back: true });
+	const seen_ = (trunk.long - 13_600) / trunk.long;
+	lights.push({
+		of: trunk,
+		a: BEATS.thanks[0]! - 0.42,
+		b: BEATS.end,
+		colour: gold,
+		size: 4,
+		back: true,
+		ease: (k) => k * seen_,
+	});
+	for (const { of, order, from, y, who } of services) {
+		const at = BEATS.thanks[order]!;
+		const there = 1 - (Math.abs(y) + 640) / of.long;
+		lights.push({ of, a: at - 0.5, b: at, colour: gold, size: 3, back: true, ease: (k) => soft(k) * there });
+		flashes.push({ x: from + 805, y, at, colour: gold, size: 760 });
+		each((t) => who.el.classList.toggle("glad", t >= at));
+	}
+	return {
+		lines: (t) => {
+			if (t < 60.75) return;
+			stroke(road, "#24506a", 5, part(t, 60.75, 61.05));
+			const to = outAt(t);
+			if (to > 0) {
+				stroke(road, "#dcecf7", 24, 0.12, 0, to);
+				stroke(road, "#e8f2f9", 8, 1, 0, to);
+			}
+			for (const { x, at } of gates) ring(x, 0, t, at, "#37f5a0", 900);
+			ring(end_ - 100, 0, t, live, gold, 6_000);
+		},
+		shine: (t) => {
+			if (t < live) return;
+			// What the page throws on the ground before it.
+			const on = seen(end_ - 200, 0);
+			if (on.k > 0) glow(on.x, on.y, 4_600 * on.k, "#8d6cff", 0.42);
+		},
+	};
+}
+const ending = LAUNCH ? goesLive() : oldCode();
 
 // ---- All the lines
 
 function drawLines(t: number): void {
 	const lit = flicker(t, UPLINK);
 	drawTrunk(t);
+	ending.lines(t);
 	for (const [n, one] of CREW.entries()) {
 		const [at, given] = [LANDS[n]!, TASKED[n]!];
 		const drawn = out(part(t, at - 0.35, at + 0.05));
@@ -1297,37 +1426,8 @@ function drawHud(real: number, t: number): void {
 
 // ---- Words
 
-type Title = {
-	readonly words: string;
-	readonly a: number;
-	readonly b: number;
-	/** `side`: left of the app's own picture. */
-	readonly where?: "side" | "shell";
-	/** It goes with a cut. */
-	readonly quick?: true;
-};
-const TITLES: readonly Title[] = [
-	{ words: "It started with<br>one sentence.", a: 4.25, b: 7.6 },
-	{ words: "An operator<br>builds the crew.", a: 8.6, b: 11.75 },
-	{ words: "It splits the work<br>and hands it out.", a: 12, b: 14.4 },
-	{ words: "Every answer goes back<br>to whoever asked.", a: 15.5, b: 18 },
-	{ words: "Each feature gets<br>its own git worktree.", a: 18.4, b: 22.4 },
-	{ words: "Merge when<br>the tests pass.", a: 22.9, b: 25.8 },
-	{ words: "A cell works on<br>one problem as a team.", a: 26.6, b: 30.4 },
-	{ words: "Notes keep what<br>the crew decided.", a: 31.9, b: 34.8 },
-	{ words: "A project like this<br>takes months.", a: 35.3, b: 37.8 },
-	{ words: "Daemons check it<br>every night.", a: 38.2, b: 42.4 },
-	{ words: "The server restarts.", a: 45.05, b: 46, where: "shell", quick: true },
-	{ words: "The work goes on.", a: 46.5, b: 48, quick: true },
-	{ words: "Step in<br>at any time.", a: 48.08, b: 50, where: "side", quick: true },
-	{ words: "Connect<br>agents by<br>hand, too.", a: 50.08, b: 52, where: "side", quick: true },
-	{ words: "Set how<br>far agents<br>may go.", a: 52.08, b: 54, where: "side", quick: true },
-	{ words: "Save the crew.<br>Use it again.", a: 54.08, b: 56, where: "side", quick: true },
-	{ words: "Day 184.<br>The old code is gone.", a: 60.1, b: 62 },
-	{ words: "Six months of work<br>on one grid.", a: 62.2, b: 64, quick: true },
-];
 const titles = $("#titles");
-for (const { words, a, b, where, quick } of TITLES) {
+for (const { words, a, b, where, quick } of STORY.titles) {
 	const element = document.createElement("h2");
 	element.className = `title ${where ?? ""}`;
 	element.innerHTML = words
@@ -1361,21 +1461,25 @@ for (const { words, a, b, where, quick } of TITLES) {
 const LINES_GONE = 18_402;
 /** A number stands still while the shutter is open: two over each other can't be read. */
 const held = (t: number) => Math.floor(t * 60 + 1e-6) / 60;
+const hook = $(LAUNCH ? "#opening" : "#hook");
+$(LAUNCH ? "#hook" : "#opening").remove();
+const starts: Run = LAUNCH
+	? opening(hook, BEATS.opening)
+	: (t) => {
+			const [a, b] = BEATS.hook.count as [number, number];
+			const number = $("b", hook);
+			show(number, `−${thousands(LINES_GONE * out(part(held(t), a - 0.05, b)))}`);
+			const shake = Math.exp(-t * 7) * Math.sin(t * 58);
+			number.style.transform = `translateY(${shake * 16}px) scale(${1 + 0.05 * (1 - out(part(t, 0, 0.5)))})`;
+			number.style.transformOrigin = "0 60%";
+			show(
+				$("p", hook),
+				`${t >= BEATS.hook.line ? "lines of old code," : ""}<br>${t >= BEATS.hook.day ? "deleted on day 184." : ""}`,
+			);
+		};
 overlays.push((t) => {
-	const hook = $("#hook");
 	hook.style.display = t < REWOUND[0] ? "block" : "none";
-	if (t < REWOUND[0]) {
-		const [a, b] = BEATS.hook.count as [number, number];
-		const number = $("b", hook);
-		show(number, `−${thousands(LINES_GONE * out(part(held(t), a - 0.05, b)))}`);
-		const shake = Math.exp(-t * 7) * Math.sin(t * 58);
-		number.style.transform = `translateY(${shake * 16}px) scale(${1 + 0.05 * (1 - out(part(t, 0, 0.5)))})`;
-		number.style.transformOrigin = "0 60%";
-		show(
-			$("p", hook),
-			`${t >= BEATS.hook.line ? "lines of old code," : ""}<br>${t >= BEATS.hook.day ? "deleted on day 184." : ""}`,
-		);
-	}
+	if (t < REWOUND[0]) starts(t);
 	const big = $("#big");
 	const winding = t >= REWOUND[0] && t < REWOUND[1];
 	big.style.display = winding ? "block" : "none";
@@ -1403,22 +1507,7 @@ overlays.push((t) => {
 
 // ---- The app itself: a cut each two seconds
 
-type Shot = {
-	readonly film: string;
-	/** Where the film starts, in its own seconds, and how fast it runs. */
-	readonly start: number;
-	readonly speed: number;
-	/** What one looks at, in parts of the picture; where on the screen that is, and how large it is there. */
-	readonly look: readonly [number, number];
-	readonly at: readonly [number, number];
-	readonly near: readonly [number, number];
-};
-const SHOTS: readonly Shot[] = [
-	{ film: "promo-steer", start: 0.95, speed: 1.85, look: [0.76, 0.5], at: [1_380, 548], near: [1.08, 1.15] },
-	{ film: "promo-wire", start: 0.6, speed: 2.15, look: [0.55, 0.5], at: [1_385, 540], near: [0.8, 0.83] },
-	{ film: "promo-limits", start: 0.6, speed: 2.15, look: [0.4725, 0.36], at: [1_390, 510], near: [1.22, 1.29] },
-	{ film: "promo-again", start: 0.55, speed: 1.4, look: [0.455, 0.45], at: [1_400, 530], near: [0.71, 0.74] },
-];
+const SHOTS = STORY.shots;
 const reel = $("#reel");
 const picture = $<HTMLImageElement>("img", reel) as unknown as HTMLImageElement;
 const waits: Promise<unknown>[] = [];
@@ -1526,7 +1615,7 @@ overlays.push((t) => {
 			path.style.strokeDashoffset = `${-(head - tail)}`;
 		};
 		run(goes[n]!, at, t > start && t < arrives + 0.05, 44);
-		const leaves = 66.75;
+		const leaves = BEATS.end + 2.75;
 		run(backs[n]!, mix(long + 44, 0, part(t, leaves, BEATS.home)), t > leaves && t < BEATS.home, 44);
 		const flash = t >= arrives && t < leaves ? (t < arrives + 0.06 || t >= arrives + 0.12 ? 1 : 0) : 0;
 		lit[n]!.style.opacity = `${flash}`;
@@ -1534,7 +1623,7 @@ overlays.push((t) => {
 	const home = t >= BEATS.home && t < BEATS.home + 0.9 ? (t < BEATS.home + 0.06 || t >= BEATS.home + 0.12 ? 1 : 0) : 0;
 	letters.at(-1)!.style.opacity = `${home}`;
 	for (const [n, rise] of rises.entries()) {
-		const k = out(part(t, [65, 65.5, 67.5, 67.75][n]!, [65, 65.5, 67.5, 67.75][n]! + 0.6));
+		const k = out(part(t, BEATS.end + [1, 1.5, 3.5, 3.75][n]!, BEATS.end + [1, 1.5, 3.5, 3.75][n]! + 0.6));
 		rise.style.opacity = `${k}`;
 		rise.style.transform = `translateY(${(1 - k) * 18}px)`;
 	}
@@ -1547,12 +1636,15 @@ const KNOCKS: readonly (readonly [number, number])[] = [
 	...BEATS.merges.map((at) => [at, 1] as const),
 	[BEATS.issue, 0.5],
 	...BEATS.late_merges.map((at) => [at, 0.55] as const),
-	...BEATS.deletes.map((at) => [at, 0.3] as const),
+	...(LAUNCH
+		? ([[60, 0.8], ...BEATS.gates.map((at) => [at, 0.7] as const), [BEATS.live, 1.6]] as const)
+		: BEATS.deletes.map((at) => [at, 0.3] as const)),
 ];
-const CUTS = [REWOUND[0], REWOUND[1], BEATS.cuts[0]!, 56] as const;
-function seek(real: number): Promise<unknown> {
+const CUTS = [...(LAUNCH ? [BEATS.opening.live] : []), REWOUND[0], REWOUND[1], BEATS.cuts[0]!, 56];
+function seek(clock: number): Promise<unknown> {
 	waits.length = 0;
-	const t = real < REWOUND[1] ? 61.95 : real;
+	const real = clock - BEATS.lead;
+	const t = real < REWOUND[1] ? (LAUNCH ? 60.95 : 61.95) : real;
 	const world_ = !(
 		real < REWOUND[0] ||
 		real >= BEATS.end ||
@@ -1562,6 +1654,9 @@ function seek(real: number): Promise<unknown> {
 	$("#stage").style.display = $("#under").style.display = $("#over").style.display = world_ ? "block" : "none";
 	if (world_) {
 		const view = cameraAt(real);
+		horizon = 540 + view.dy;
+		$("#stage").style.perspectiveOrigin = `50% ${horizon}px`;
+		world.style.top = `${horizon}px`;
 		const knock = KNOCKS.reduce(
 			(sum, [at, much]) =>
 				sum + (real > at && real < at + 1 ? much * Math.exp(-(real - at) * 9) * Math.sin((real - at) * 64) : 0),
@@ -1580,9 +1675,13 @@ function seek(real: number): Promise<unknown> {
 			const mid = seen(x + w / 2, y + h / 2);
 			const wide = (Math.hypot(w, h) / 2 + 60) * Math.max(mid.k, 0.05) * 1.7;
 			const outside =
-				mid.k <= 0 ? view.rz < 40 : mid.x < -wide || mid.x > 1_920 + wide || mid.y < -wide || mid.y > 1_080 + wide;
-			el.style.visibility = hidden.has(el) || outside || (mid.k > 0 && mid.k < 0.03) ? "hidden" : "visible";
-			if (view.rz > 40)
+				mid.k <= 0
+					? Math.abs(view.rz) < 40
+					: mid.x < -wide || mid.x > 1_920 + wide || mid.y < -wide || mid.y > 1_080 + wide;
+			const away = !upright.has(el) && (outside || (mid.k > 0 && mid.k < 0.03));
+			el.style.visibility = hidden.has(el) || away ? "hidden" : "visible";
+			if (upright.has(el)) continue;
+			if (Math.abs(view.rz) > 40)
 				el.style.filter = mid.k < 0.32 ? `brightness(${0.25 + 0.75 * clamp((mid.k - 0.03) / 0.29)})` : "";
 			else if (el.style.filter !== "") el.style.filter = "";
 		}
@@ -1591,6 +1690,7 @@ function seek(real: number): Promise<unknown> {
 		drawLines(t);
 		drawLights(t, real);
 		drawHops(t);
+		ending.shine(t);
 	}
 	for (const run of overlays) run(real);
 	drawHud(real, t);
@@ -1598,15 +1698,14 @@ function seek(real: number): Promise<unknown> {
 		"wide",
 		SHOTS.some(({ near }, n) => near[1] < 1 && real >= BEATS.cuts[n]! && real < (BEATS.cuts[n + 1] ?? 56)),
 	);
-	const scrim = TITLES.reduce(
-		(most, { a, b, where }) =>
-			Math.max(most, where === undefined ? part(real, a - 0.15, a + 0.25) * (1 - part(real, b - 0.1, b + 0.25)) : 0),
-		0,
-	);
+	const scrim = STORY.titles.reduce((most, { a, b, where, clear }) => {
+		if (where !== undefined) return most;
+		return Math.max(most, part(real, a - 0.15, a + 0.25) * (1 - part(real, b - 0.1, b + 0.25)) * (clear ? 0.55 : 1));
+	}, 0);
 	$("#scrim").style.opacity = `${real >= BEATS.end || real < REWOUND[1] ? 0 : Math.max(scrim, 0.35)}`;
 	const flash = Math.max(
 		...CUTS.map((at) =>
-			real >= at && real < at + 0.4 ? (at === 48 ? 0.85 : 0.4) * (1 - out(part(real, at, at + 0.4))) : 0,
+			real >= at && real < at + 0.4 ? (at === 48 || at === 0 ? 0.85 : 0.4) * (1 - out(part(real, at, at + 0.4))) : 0,
 		),
 	);
 	$("#flash").style.opacity = `${flash}`;

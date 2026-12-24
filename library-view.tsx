@@ -4,6 +4,7 @@ import { type ThingViewProps, useAction } from "@earendil-works/pi-roam/v1/web";
 import type { LibraryKind } from "./contract.ts";
 import { Sketch } from "./dialogs.tsx";
 import styles from "./kurowire.module.css";
+import { ownFirst } from "./library.ts";
 
 export const LIBRARY_READ = ["roles", "protocols"] as const;
 
@@ -15,11 +16,12 @@ export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeo
 	return (
 		<div className={styles.library} data-kurowire-library="">
 			<p className={styles.muted}>
-				Every Kurowire grid offers these. Save a role from an agent's dialog, and a protocol from a grid.
+				Places to start from, on every Kurowire grid. Change anything once it is there, and save your own: a role
+				from an agent's dialog, a protocol from a grid.
 			</p>
 			<h2>Protocols</h2>
 			<div className={styles.gallery}>
-				{protocols.map((plan) => (
+				{ownFirst(protocols).map((plan) => (
 					<article className={styles.plan} key={plan.id}>
 						<div className={styles.planPress}>
 							<Sketch plan={plan} />
@@ -40,12 +42,15 @@ export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeo
 			</div>
 			<h2>Roles</h2>
 			<ul className={styles.roles}>
-				{roles.map((role) => (
+				{ownFirst(roles).map((role) => (
 					<li key={role.id}>
 						<strong>
 							{role.name} {role.operator ? <span className={styles.operator}>Operator</span> : null}
 						</strong>
-						<p className={styles.muted}>{role.brief}</p>
+						<p className={styles.muted}>
+							{role.brief ||
+								"No brief. An operator can spawn agents and arrange the grid; what it does with that is yours to say."}
+						</p>
 						{mine(role.id) ? (
 							<button
 								className={styles.textButton}
