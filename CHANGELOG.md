@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.1]
+
+- Writing in a note goes on while agents arrive. Each new agent's card took the caret away, and what you typed was lost
+  or taken for the grid's keys.
+- Pi's command menu (⌘K) lists Kurowire's commands again. Its search field counted as writing on the grid, which turns
+  them off.
+- Pressing a card's head leaves the keys to the grid. While its conversation was still loading, the message box took them.
+- "Take out of its cell" in an agent's menu can be undone, as dragging it out could.
+- An agent opened in a cell at the edge of the window is shown whole: the view moves along.
+- `.agents/skills/verify-kurowire`: a skill for agents who work on Kurowire, that drives all of it and counts what ran.
+
 ## [0.10.0]
 
 - An empty grid asks for a goal. An operator takes it, builds the crew and stays in view with it while it grows. The

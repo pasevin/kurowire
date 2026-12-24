@@ -10,6 +10,7 @@ import { callsAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { CORE } from "../contract.ts";
 import { modelOf } from "../models.ts";
 import { assign, call, kurowireServer, run, script, type World, world } from "./kit.ts";
+import "./proof.ts";
 
 let server: Awaited<ReturnType<typeof kurowireServer>>;
 let w: World;

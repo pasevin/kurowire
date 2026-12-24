@@ -9,7 +9,8 @@ const NO_TEXT = new Set(["button", "checkbox", "color", "file", "image", "radio"
 function writes(): boolean {
 	let at: Element | null = document.activeElement;
 	while (at?.shadowRoot?.activeElement != null) at = at.shadowRoot.activeElement;
-	if (at === null) return false;
+	// Pi's command menu lists what can be done where one was: its own field is no writing on the grid.
+	if (at === null || at.closest("[data-command-menu]") !== null) return false;
 	if (at instanceof HTMLInputElement) return !NO_TEXT.has(at.type);
 	return at instanceof HTMLTextAreaElement || (at instanceof HTMLElement && at.isContentEditable);
 }

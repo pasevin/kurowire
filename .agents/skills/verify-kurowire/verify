@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs scripts/verify.ts on a Node new enough for Pi Roam: the one here, or the one Pi's app brought along.
+here=$(cd "$(dirname "$0")" && pwd)
+new() { "$1" -e 'const [a,b,c]=process.versions.node.split(".").map(Number);process.exit(a>26||(a===26&&(b>15||(b===15&&c>=1)))?0:1)' 2>/dev/null; }
+for node in "${NODE_BIN:-node}" "$HOME/Library/Application Support/Pi/runtime/"*/node/bin/node; do
+	if new "$node"; then
+		cd "$here/../../.." && exec "$node" --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register "$here/scripts/verify.ts" "$@"
+	fi
+done
+echo "Node 26.15.1 or newer is needed (NODE_BIN=<path>)" >&2
+exit 1

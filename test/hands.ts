@@ -14,7 +14,8 @@ import {
 	targetPath,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type GridRef, pluginCopy, type World, world } from "./kit.ts";
+import { closePage, type GridRef, pluginCopy, type World, world } from "./kit.ts";
+import { proven } from "./proof.ts";
 
 export type Point = { readonly x: number; readonly y: number };
 type Keys = { readonly shift?: boolean; readonly meta?: boolean; readonly alt?: boolean };
@@ -23,6 +24,7 @@ export type What = string;
 
 const expressionOf = (what: What) =>
 	what.startsWith("js:") ? what.slice(3) : `document.querySelector(${JSON.stringify(what)})`;
+const held = (keys: Keys) => Object.entries(keys).flatMap(([key, on]) => (on === true ? [key] : []));
 const bits = ({ shift, meta, alt }: Keys) =>
 	(alt === true ? 1 : 0) + (meta === true ? 4 : 0) + (shift === true ? 8 : 0);
 const CODES: Record<string, readonly [string, number]> = {
@@ -40,6 +42,9 @@ const CODES: Record<string, readonly [string, number]> = {
 	"]": ["BracketRight", 221],
 	"!": ["Digit1", 49],
 	"0": ["Digit0", 48],
+	"@": ["Digit2", 50],
+	"-": ["Minus", 189],
+	"=": ["Equal", 187],
 };
 
 export const card = (name: string) => `[data-kurowire-name="${name}"]`;
@@ -50,13 +55,22 @@ export const dialog = (name: string) => `[data-kurowire-dialog="${name}"]`;
 
 export class Hands {
 	readonly page: OpenedPage;
+	/** What was done and seen, step by step: a proof is that and the picture after it. */
+	readonly trace: string[] = [];
 	constructor(page: OpenedPage) {
 		this.page = page;
+		proven(page.browser, this.trace);
 	}
 	js = <T>(expression: string) => this.page.browser.evaluate<T>(expression);
 	see = (expression: string) => this.page.browser.wait(expression);
-	there = (what: What) => this.see(`Boolean(${expressionOf(what)})`);
-	gone = (what: What) => this.see(`!${expressionOf(what)}`);
+	there = async (what: What) => {
+		await this.see(`Boolean(${expressionOf(what)})`);
+		this.trace.push(`  there: ${what}`);
+	};
+	gone = async (what: What) => {
+		await this.see(`!${expressionOf(what)}`);
+		this.trace.push(`  gone: ${what}`);
+	};
 	nap = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 	shot = (name: string) => this.page.browser.screenshot(join(SHOTS, `hands-${name}.png`));
 	words = (what: What) => this.js<string>(`${expressionOf(what)}?.textContent ?? ""`);
@@ -65,6 +79,7 @@ export class Hands {
 	/** The middle of `what`, once it stands still and is on top there. */
 	async at(what: What): Promise<Point> {
 		await this.there(what);
+		this.trace.push(`goes to ${what}`);
 		const find = `(() => {
 			const element = ${expressionOf(what)};
 			if (!element) return null;
@@ -89,6 +104,10 @@ export class Hands {
 		return this.page.browser.call("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, ...more });
 	}
 	async point(at: Point, times = 1, keys: Keys = {}, button: "left" | "right" = "left"): Promise<void> {
+		const how = [
+			times === 0 ? "points" : times === 2 ? "double clicks" : button === "right" ? "right clicks" : "clicks",
+		];
+		this.trace.push(`${[...held(keys), ...how].join("+")} at ${Math.round(at.x)},${Math.round(at.y)}`);
 		const modifiers = bits(keys);
 		await this.#mouse("mouseMoved", at, { modifiers });
 		for (let clickCount = 1; clickCount <= times; clickCount++) {
@@ -99,6 +118,18 @@ export class Hands {
 	}
 	click = async (what: What, keys: Keys = {}) => this.point(await this.at(what), 1, keys);
 	twice = async (what: What) => this.point(await this.at(what), 2);
+	/** Brings `what` into view, as one scrolls to it. */
+	reach = (what: What) => this.js(`${expressionOf(what)}.scrollIntoView({ block: "center" })`);
+	/** Picks `value` in a native select or date field: its own popup is the system's, which no browser here draws. */
+	pick = (what: What, value: string) => {
+		this.trace.push(`picks ${value} in ${what}`);
+		return this.js(`(() => {
+			const field = ${expressionOf(what)};
+			const of = field instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+			Object.getOwnPropertyDescriptor(of.prototype, "value").set.call(field, ${JSON.stringify(value)});
+			field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+		})()`);
+	};
 	menuOn = async (what: What) => this.point(await this.at(what), 1, {}, "right");
 	/** Chooses `words` in the open menu. */
 	choose = async (words: string) => {
@@ -113,6 +144,9 @@ export class Hands {
 		{ hold = 30, ...keys }: Keys & { hold?: number } = {},
 	): Promise<void> {
 		const modifiers = bits(keys);
+		this.trace.push(
+			`drags ${[from, ...through].map(({ x, y }) => `${Math.round(x)},${Math.round(y)}`).join(" to ")}`,
+		);
 		await this.#mouse("mouseMoved", from, { modifiers });
 		await this.#mouse("mousePressed", from, { button: "left", buttons: 1, clickCount: 1, modifiers });
 		let at = from;
@@ -132,6 +166,7 @@ export class Hands {
 
 	/** Presses a key where the focus is. */
 	async key(name: string, keys: Keys = {}): Promise<void> {
+		this.trace.push(`presses ${[...held(keys), name].join("+")}`);
 		const letter = name.length === 1;
 		const [code, windowsVirtualKeyCode] = CODES[name] ?? [
 			`Key${name.toUpperCase()}`,
@@ -159,7 +194,10 @@ export class Hands {
 		await this.nap(80);
 		await this.key(name, keys);
 	}
-	write = (words: string) => this.page.browser.call("Input.insertText", { text: words });
+	write = (words: string) => {
+		this.trace.push(`types ${JSON.stringify(words)}`);
+		return this.page.browser.call("Input.insertText", { text: words });
+	};
 	/** Types over all the focused field holds. */
 	async over(words: string): Promise<void> {
 		await this.js(`document.activeElement.select()`);
@@ -205,7 +243,7 @@ export async function desk({
 		h,
 		w,
 		close: async () => {
-			await page.close(context);
+			await closePage(page);
 			await w.close();
 			await rm(plugin, { recursive: true, force: true });
 		},

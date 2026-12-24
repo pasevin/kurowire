@@ -1,6 +1,6 @@
 // A Pi of the test's own with Kurowire on it: a project in a git repository, a grid, agents on a scripted model.
 import { execFile } from "node:child_process";
-import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,7 @@ import {
 	callAnswer,
 	ids,
 	owner as machineOwner,
+	type OpenedPage,
 	type PagePerson,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
@@ -38,8 +39,20 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 /** Kurowire without its node_modules: Pi Roam's own plugins in there would be plugins inside this one. */
 export async function pluginCopy(): Promise<string> {
 	const to = await mkdtemp(join(tmpdir(), "kurowire-plugin-"));
-	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|test|site)$/.test(path) });
+	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|\.agents|test|site)$/.test(path) });
 	return to;
+}
+/** Where what ran is written down, while the verification skill measures (`verify coverage`). */
+const COUNT = process.env.KUROWIRE_COUNT;
+
+/** Closes `page`; while measuring, what ran on it is written down first. */
+export async function closePage(page: Pick<OpenedPage, "browser" | "close">): Promise<void> {
+	if (COUNT !== undefined)
+		await appendFile(
+			join(COUNT, `ran-page-${process.pid}.txt`),
+			await page.browser.evaluate<string>(`localStorage.getItem("kurowire-ran") ?? ""`).catch(() => ""),
+		);
+	await page.close(context);
 }
 
 export const run = (cwd: string, ...argv: string[]) =>
@@ -109,7 +122,7 @@ export async function world(
 			await until(read.tasks, (all) => Boolean(done(all)), within("the tasks", ctx));
 			return done(read.tasks.value) as T;
 		});
-	/** Gives agent `id` a model of its own that answers `script`. */
+	/** Gives agent `id` a model of its own that answers `script`; its provider. */
 	const scripted = async (id: SessionId, script: readonly string[]) => {
 		const provider = await testModelProvider(t, { workspace: home, by: owner, script, name: "Demo" }, context);
 		await link.root(async (ctx) => {
@@ -120,6 +133,7 @@ export async function world(
 			const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
 			await withTicks(thing, "configure")!.setModel({ conversation: main, model }, ctx);
 		}, context);
+		return provider;
 	};
 	const add = async (
 		name: string,

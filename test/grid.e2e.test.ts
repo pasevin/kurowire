@@ -17,7 +17,8 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { Agent, Link } from "../contract.ts";
-import { assign, call, pluginCopy, type World, world } from "./kit.ts";
+import { assign, call, closePage, pluginCopy, type World, world } from "./kit.ts";
+import { proven } from "./proof.ts";
 
 describe("the grid", { skip: BROWSER_SKIP }, () => {
 	let page: OpenedPage;
@@ -93,11 +94,12 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 			},
 			context,
 		);
+		proven(page.browser);
 		w = await world(page.server);
 		await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
 	});
 	after(async () => {
-		await page?.close(context);
+		if (page !== undefined) await closePage(page);
 		await w?.close();
 		await rm(plugin, { recursive: true, force: true });
 	});

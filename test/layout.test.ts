@@ -10,9 +10,11 @@ import {
 	snapped,
 	tidied,
 	toGrid,
+	toShow,
 	zoomedTo,
 } from "../geometry.ts";
 import { type Route, routed } from "../routing.ts";
+import "./proof.ts";
 
 const card = (id: string, x: number, y: number): Placed => ({ id, x, y, w: 420, h: 520 });
 const wire = (a: string, b: string) => ({ key: `${a}-${b}`, a, b });
@@ -101,6 +103,14 @@ describe("snapping", () => {
 	});
 });
 
+it("moves the view as far as it must to show a card whole, and no further", () => {
+	const insets = { top: 10, right: 20, bottom: 30, left: 40 };
+	const view = { x: 0, y: 0, w: 1_000, h: 600 };
+	assert.deepEqual(toShow({ x: 100, y: 100, w: 200, h: 200 }, view, 1, insets), { x: 0, y: 0 });
+	assert.deepEqual(toShow({ x: 900, y: 500, w: 200, h: 200 }, view, 1, insets), { x: 120, y: 130 });
+	assert.deepEqual(toShow({ x: -50, y: 0, w: 200, h: 200 }, view, 2, insets), { x: -70, y: -5 });
+	assert.deepEqual(toShow({ x: 500, y: 100, w: 2_000, h: 200 }, view, 1, insets), { x: 460, y: 0 }, "its start");
+});
 it("zooms about the pointer, and fits clear of the controls", () => {
 	const zoomed = zoomedTo({ x: 10, y: 20, zoom: 1 }, 0.5, { x: 100, y: 80 });
 	assert.deepEqual(toGrid(zoomed, { x: 100, y: 80 }), { x: 110, y: 100 });

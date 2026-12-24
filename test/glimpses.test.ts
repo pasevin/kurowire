@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
 import { costWords, glimpseOf, lasted, modelWords, plainWords, Turns, toolWords, usingOf } from "../glimpses.ts";
+import "./proof.ts";
 
 const usage = (totalTokens: number) => ({ totalTokens, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 const answer = (content: object[], { tokens = 0, at = 0 } = {}) => ({

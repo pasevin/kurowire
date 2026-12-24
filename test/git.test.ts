@@ -20,6 +20,7 @@ import {
 	type Shell,
 	stateOf,
 } from "../git.ts";
+import "./proof.ts";
 
 const shell: Shell = (argv, cwd) =>
 	new Promise((done) =>

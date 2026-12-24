@@ -163,6 +163,8 @@ rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `c
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.
 
-`npm test` runs everything but the browser; `PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test` runs that too,
-each on a Pi and a repository of its own. By hand: `test/upgrade.ts` checks that what an older version stored is read, `test/perf.ts`
-measures a large grid. Node 26.15.1.
+`.agents/skills/verify-kurowire/verify` drives all of it, each run on a Pi and a repository of its own: `verify prove
+cells` a feature, `verify prove all` everything, `verify coverage` which functions never ran, `verify upgrade` what older
+versions stored, `verify webkit` the engine of Pi's Mac app. `verify doctor` says what is missing, here or on the map of
+features. It is a skill: agents who work on Kurowire read `SKILL.md` beside it. `npm test` runs what needs no browser;
+`test/perf.ts` measures a large grid. Node 26.15.1.

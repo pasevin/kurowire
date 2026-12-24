@@ -84,6 +84,8 @@ export type Acts = {
 	readonly move: (ids: readonly SessionId[], sector: string) => void;
 	readonly cell: (ids: readonly SessionId[]) => void;
 	readonly ungroup: (cell: string) => void;
+	/** Lets agents out of their cell, beside it. */
+	readonly letOut: (ids: readonly SessionId[]) => void;
 	readonly stop: (ids: readonly SessionId[]) => void;
 	/** Runs a call on the grid, its refusal shown; whether it was done. */
 	readonly run: (
@@ -229,6 +231,3 @@ export function roleOf({ name, role, operator }: Pick<Agent, "name" | "role" | "
 	const own = said !== "" && said.toLowerCase() !== name.toLowerCase() && !/\boperator\b/i.test(said);
 	return own ? `Operator · ${said}` : said !== "" && /\boperator\b/i.test(said) ? said : "Operator";
 }
-
-/** A command's title without the plugin's name in front, for its own menus. */
-export const plain = (title: string) => title.replace(/^Kurowire: /, "");

@@ -45,6 +45,7 @@ import { type Agent, CORE, type Pin } from "../contract.ts";
 import { planOf } from "../crew.ts";
 import { overlapping } from "../geometry.ts";
 import { modelNamed } from "../models.ts";
+import "./proof.ts";
 
 const id = (name: string) => sessionOf(name as WorkspaceId);
 const agent = (name: string, more: Partial<Agent> = {}): Agent => ({

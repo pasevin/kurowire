@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Agent, Cell, Sector } from "../contract.ts";
 import { arranged, mostUrgent } from "../folders.ts";
+import "./proof.ts";
 
 // Only what the arrangement reads.
 const agent = (id: string, more: Partial<Agent> = {}) =>

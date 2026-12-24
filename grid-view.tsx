@@ -60,6 +60,7 @@ import {
 	snapped,
 	tidied,
 	toGrid,
+	toShow,
 } from "./geometry.ts";
 import { Turns } from "./glimpses.ts";
 import { PROTOCOLS, ROLES } from "./library.ts";
@@ -292,6 +293,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 
 	const undoRef = useRef<() => Promise<void>>(async () => {});
 	const tidyRef = useRef<() => Promise<void>>(async () => {});
+	const leaveRef = useRef<(agents: readonly Data["agents"][number][]) => Promise<void>>(async () => {});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: every handler reads `latest`; what is listed never changes.
 	const acts = useMemo((): Acts => {
 		const run = async (call: (edit: Edit, context: typeof BACKGROUND_CONTEXT) => Promise<unknown>, done?: string) => {
@@ -398,6 +400,15 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 				readCell(cell, agent);
 				// Opened to be read: it doesn't take the caret as it comes.
 				intent.current = NO_INTENT;
+				if (agent === undefined) return;
+				// The conversation opens beside the rows: at the edge of the window the view goes along, as far as it must.
+				requestAnimationFrame(() => {
+					const box = boxes.of(cell);
+					if (box === undefined) return;
+					const { x, y, zoom } = camera.value;
+					const by = toShow(box, camera.view(), zoom, INSETS);
+					if (by.x !== 0 || by.y !== 0) camera.glide({ x: x + by.x, y: y + by.y, zoom });
+				});
 			},
 			run: (call, done) => run(call as Parameters<typeof run>[0], done),
 			say: (text, undo, act) => say(text, undo, false, act),
@@ -525,6 +536,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 						),
 				);
 			},
+			letOut: (ids) => void leaveRef.current(latest.current.data.agents.filter(({ id }) => ids.includes(id))),
 			stop: (ids) =>
 				void run(
 					(may, ctx) => may.stop({ ids: [...ids] }, ctx),
@@ -584,6 +596,8 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		event.preventDefault();
 		(document.activeElement as HTMLElement | null)?.blur?.();
 		stage.current?.focus({ preventScroll: true });
+		// The keys are the grid's now: a conversation that is there only after the press doesn't take them for its field.
+		if (grab.kind !== "pull") intent.current = NO_INTENT;
 		// Held by what was pressed, so a click or a double click is still that one's. A link may go on in another sector,
 		// where its own card isn't drawn: the grid holds that.
 		(grab.kind === "link" ? stage.current! : (event.target as Element)).setPointerCapture(event.pointerId);
@@ -871,6 +885,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 				() => void undoRef.current(),
 			);
 	};
+	leaveRef.current = leave;
 	/** Uplinks an operator or a note dropped on cell `into` to it. */
 	const give = (id: string, into: string) => {
 		const { data: all } = latest.current;
@@ -1737,16 +1752,24 @@ function useKeptFocus(
 		const element = root.current;
 		if (element === null) return;
 		let restoring = false;
+		// What has the focus, inside a tree of its own too: a note's editor is in one, and from outside only the element
+		// around it is seen, which takes no focus itself.
+		let inner: HTMLElement | undefined;
 		const onFocus = (event: FocusEvent) => {
 			const field = event.target as HTMLElement;
-			if (restoring || field.closest("[data-kurowire-card] [data-composer-field]") === null) return;
+			if (restoring) return;
+			if (field.closest("[data-kurowire-card] [data-composer-field]") === null) {
+				inner = event.composedPath()[0] as HTMLElement;
+				return;
+			}
 			const { at, card } = intent.current;
 			const mine = field.closest<HTMLElement>("[data-kurowire-card]")!.dataset.kurowireCard;
 			if (performance.now() - at < 600 && (card === undefined || card === mine)) return;
 			const before = event.relatedTarget as HTMLElement | null;
 			// Giving it back is no taking of its own: without this two composers would pass it on for good.
 			restoring = true;
-			if (before?.isConnected === true) before.focus({ preventScroll: true });
+			const deep = before?.shadowRoot != null && inner?.getRootNode() === before.shadowRoot ? inner : before;
+			if (deep?.isConnected === true) deep.focus({ preventScroll: true });
 			// What had it can't take it again.
 			if (field.contains(document.activeElement)) stage.current?.focus({ preventScroll: true });
 			restoring = false;

@@ -57,6 +57,18 @@ export const overlapping = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.
 export const inside = (box: Box, at: Point) =>
 	at.x >= box.x && at.x <= box.x + box.w && at.y >= box.y && at.y <= box.y + box.h;
 
+/** How far a view moves, in the grid's own units, to have all of `box` clear of its edges; its start where it is larger. */
+export function toShow(box: Box, view: Box, zoom: number, insets: Insets): Point {
+	const along = (from: number, long: number, start: number, room: number, before: number, after: number) => {
+		const [low, high] = [start + before / zoom, start + room - after / zoom];
+		if (from + long > high) return Math.min(from + long - high, from - low);
+		return from < low ? from - low : 0;
+	};
+	return {
+		x: along(box.x, box.w, view.x, view.w, insets.left, insets.right),
+		y: along(box.y, box.h, view.y, view.h, insets.top, insets.bottom),
+	};
+}
 export const centreOf = (box: Box): Point => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
 
 /** The box between two corners, whichever way they were dragged. */

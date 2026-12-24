@@ -157,6 +157,13 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.click(foldOf("Builders"));
 			await shows(OPEN);
 		});
+		it("folds the notes by a press on their name", async () => {
+			await shows(OPEN);
+			await h.click(line("Notes"));
+			await shows(OPEN.filter((each) => each !== "Plan"));
+			await h.click(line("Notes"));
+			await shows(OPEN);
+		});
 		it("never lists its agents loose while the page loads", async () => {
 			await h.click(fold("Kurowire"));
 			await shows(FOLDED);

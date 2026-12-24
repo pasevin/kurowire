@@ -129,14 +129,7 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 				</KeyItem>
 			) : null}
 			{!inCell ? null : (
-				<M.Item
-					icon={<CloseIcon />}
-					onClick={() =>
-						void acts.run(async (edit, ctx) => {
-							for (const id of ids) await edit.updateAgent({ id, cell: null }, ctx);
-						})
-					}
-				>
+				<M.Item icon={<CloseIcon />} onClick={() => acts.letOut(ids)}>
 					Take out of its cell
 				</M.Item>
 			)}
