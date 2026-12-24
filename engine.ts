@@ -21,8 +21,8 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
-import { ROOT_MAIN, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
-import { agentOf, answerTo, markOf, nextTime, waitsOn } from "./board.ts";
+import { ROOT_MAIN, SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { type Answer, agentOf, answerTo, type Board, markOf, nextTime, waitsOn } from "./board.ts";
 import type { Daemon, Task } from "./contract.ts";
 import { bringBack, ended, give, kurowireAuthor, say } from "./deliver.ts";
 import { FORMER_NAME } from "./former.ts";
@@ -34,6 +34,10 @@ import { runNow, runOf, saidIn } from "./transcript.ts";
 const LOOK_MS = 5_000;
 /** How long a run may have ended without an answer before a task counts as failed: its start may not show yet. */
 const GRACE_MS = 6_000;
+/** How long an agent that heard from a helper may say nothing to it before what it said earlier is its answer after all. */
+const SILENT_MS = 60_000;
+/** How far back, in entries, a session is asked for its newest answer: enough to see that it gave another. */
+const NEWEST = 20;
 /** The most open tasks looked after at once. */
 const LIVE_MAX = 2_000;
 /** A turn missed by longer than this (the Pi was off) is left out. */
@@ -145,25 +149,16 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 			continue;
 		}
 		if (board.settings.frozen || run.state === "working") continue;
-		const open = rows.filter(({ grid, task }) => grid === one.grid && task.state === "open");
-		// It gave work on: its answer is the one it gives once that is back.
-		if (
-			waitsOn(
-				open.map(({ task }) => task),
-				session,
-			).length > 0
-		)
-			continue;
-		// An answer to it on its way back, too.
-		if (rows.some(({ grid, task }) => grid === one.grid && task.from === session && task.state !== "open")) continue;
-		const helpers = new Set<string>([kurowirePlugin.name, FORMER_NAME]);
-		for (const agent of board.agents) if (agent.id !== one.task.from) helpers.add(agent.id);
-		const conversation = await mainOf(session, root);
-		const mark = markOf(one.task.id);
-		const said = await saidIn(session, conversation, (text) => text.includes(mark), root);
-		const answer = answerTo(said, one.task.id, helpers);
-		if (typeof answer === "string") {
-			await end(one, "done", answer);
+		if (waits(one, rows)) continue;
+		const answer = await said(one, board, root);
+		// It heard from a helper after its last words and has said nothing since: they are no answer when its run failed,
+		// which shows a moment later.
+		const heard = answer ? answer.heard : null;
+		const over = heard !== null && (run.state === "failed" || run.state === "stopped");
+		if (heard !== null && !over && epochNow() - heard < SILENT_MS) continue;
+		if (answer && !over) {
+			const sure = await surely(one, board, root);
+			if (sure && sure.heard === heard) await end(one, "done", sure.words);
 			continue;
 		}
 		// Nothing yet: a run that is only starting shows idle a moment.
@@ -179,11 +174,53 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 			}
 			continue;
 		}
+		if ((run.state !== "failed" && run.state !== "stopped") || (await newest(session, root)) === undefined) continue;
 		if (run.state === "failed")
 			await end(one, "failed", `The agent's run failed${run.reason === "" ? "" : ` (${run.reason})`}.`);
-		else if (run.state === "stopped")
-			await end(one, "cancelled", "A person stopped the agent while it worked on it.");
+		else await end(one, "cancelled", "A person stopped the agent while it worked on it.");
 	}
+}
+
+/** Whether the taker of `one` gave work on that isn't back: its answer is the one it gives once it is. */
+function waits({ grid, task }: Live, rows: readonly Live[]): boolean {
+	const here = rows.filter((row) => row.grid === grid);
+	const open = here.filter((row) => row.task.state === "open").map((row) => row.task);
+	// An answer to it on its way back, too.
+	return (
+		waitsOn(open, task.to).length > 0 || here.some((row) => row.task.from === task.to && row.task.state !== "open")
+	);
+}
+
+/** What the taker of `one` has answered to it so far. */
+async function said({ task }: Live, board: Board, root: Ctx<PiRoamPrincipal>): Promise<Answer | null | undefined> {
+	const helpers = new Set<string>([kurowirePlugin.name, FORMER_NAME]);
+	for (const agent of board.agents) if (agent.id !== task.from) helpers.add(agent.id);
+	const conversation = await mainOf(task.to, root);
+	const mark = markOf(task.id);
+	return answerTo(await saidIn(task.to, conversation, (text) => text.includes(mark), root), task.id, helpers);
+}
+
+/**
+ * The answer to `one`, if its taker is through with it. What is known of a session from outside is a moment behind: it
+ * may have given work on, or been told what came of it, and "Waiting for the review" would go back as its answer. So it
+ * is asked itself, before its tasks and its words are read and after. It works from the moment it is given something to
+ * read (Pi writes both at once). When it did nothing in between, all that was read belongs together.
+ */
+async function surely(one: Live, board: Board, root: Ctx<PiRoamPrincipal>): Promise<Answer | null | undefined> {
+	const before = await newest(one.task.to, root);
+	if (before === undefined) return undefined;
+	const { items } = await (await root.get(KurowireStore, {})).tasks.live.page({}, LIVE_MAX, root);
+	if (waits(one, items)) return undefined;
+	const answer = await said(one, board, root);
+	return (await newest(one.task.to, root)) === before ? answer : undefined;
+}
+
+/** What session `session` said last and when, told apart from anything it says later; `undefined` while it works. */
+async function newest(session: SessionId, root: Ctx<PiRoamPrincipal>): Promise<string | undefined> {
+	const control = await root.get(SessionControl, { session });
+	// One that can't be asked, such as an archived one, says nothing more.
+	const now = await control.answer({ entries: NEWEST }, root).catch(() => ({ state: "idle", answers: [] }) as const);
+	return now.state === "working" ? undefined : JSON.stringify(now.answers.at(-1) ?? null);
 }
 
 async function mainOf(session: SessionId, root: Ctx<PiRoamPrincipal>): Promise<SessionSummary["main"]> {

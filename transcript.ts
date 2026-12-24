@@ -44,6 +44,7 @@ type Entry = {
 	readonly model?: readonly {
 		readonly role: string;
 		readonly content: string | readonly { readonly type: string; readonly text?: string }[];
+		readonly timestamp: number;
 	}[];
 };
 
@@ -82,7 +83,7 @@ function saidBy(entry: Entry): Said | undefined {
 	if (message.role === "user") {
 		const author = inputAuthor(entry as never);
 		const from = author?.kind === "agent" ? author.session : author?.kind === "plugin" ? author.plugin : null;
-		return { kind: "input", from, text };
+		return { kind: "input", from, text, at: message.timestamp };
 	}
 	// A final answer: words, and no tool still to run.
 	const steps = parts.some((part) => part.type === "toolCall");

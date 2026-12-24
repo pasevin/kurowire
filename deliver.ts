@@ -1,14 +1,7 @@
 // Putting words in front of an agent, and on the grid: messages, tasks and their answers. Each goes under a
 // request id of its own, so one sent again after a restart is placed once.
 
-import {
-	type Ctx,
-	type EpochMs,
-	epochNow,
-	type PiRoamPrincipal,
-	type SessionId,
-	type ThingId,
-} from "@earendil-works/pi-roam/v1";
+import { type Ctx, epochNow, type PiRoamPrincipal, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
 import type { InputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { agentOf, type Board, markOf } from "./board.ts";
@@ -121,7 +114,13 @@ const headOf = (task: Task, by: string) => {
 	return `[${what} task ${task.id}: ${task.title}]${by === "" ? "" : ` from ${by}`}`;
 };
 
-export const newId = (at: EpochMs = epochNow()) =>
-	`${(at % 2_176_782_336).toString(36)}${Math.floor(Math.random() * 1_296)
-		.toString(36)
-		.padStart(2, "0")}`;
+let latest = 0;
+/**
+ * A short id nothing else has. Asked twice in one millisecond, it goes on by one: of two tasks given out together with
+ * one id, the first would be lost under the second.
+ */
+export function newId(): string {
+	latest = Math.max(latest + 1, epochNow());
+	const chance = Math.floor(Math.random() * 1_296);
+	return `${(latest % 2_176_782_336).toString(36)}${chance.toString(36).padStart(2, "0")}`;
+}

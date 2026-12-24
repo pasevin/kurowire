@@ -85,6 +85,59 @@ describe("a task", () => {
 		assert.doesNotMatch(await spoken(operator), /Waiting for the review/);
 	});
 
+	it("is never answered with what its taker said while it waited, however many go round at once", async () => {
+		const rounds = Array.from({ length: 10 }, (_, n) => n);
+		const chains = await Promise.all(
+			rounds.map(async (n) => {
+				const asks = assign([{ to: `Builder ${n}`, title: `Build ${n}`, details: "Build it." }]);
+				const operator = await w.add(`Operator ${n}`, [asks, "Handed out.", "Built and reviewed."]);
+				const builder = await w.add(`Builder ${n}`, [
+					assign([{ to: `Reviewer ${n}`, title: `Review ${n}`, details: "Review it." }]),
+					"Waiting for the review.",
+					`Built ${n}; the review found nothing.`,
+				]);
+				const reviewer = await w.add(`Reviewer ${n}`, ["No findings."]);
+				return { operator, builder, reviewer };
+			}),
+		);
+		await linkAll(
+			...chains.flatMap(({ operator, builder, reviewer }) => [
+				[operator, builder] as [string, string],
+				[builder, reviewer] as [string, string],
+			]),
+		);
+		await Promise.all(chains.map(({ operator }) => prompt(operator, "Build it")));
+		const done = await w.tasks((all) => all.length === 20 && all.every(({ state }) => state !== "open") && all);
+		assert.deepEqual(
+			done
+				.filter(({ title }) => title.startsWith("Build "))
+				.map(({ title, result }) => [title, result])
+				.sort(),
+			rounds.map((n) => [`Build ${n}`, `Built ${n}; the review found nothing.`]),
+		);
+	});
+
+	it("comes back as failed when its taker fails on what it was waiting for", async () => {
+		const operator = await w.add("Operator", [
+			assign([{ to: "Builder", title: "Build", details: "Build it." }]),
+			"Handed out.",
+			"Noted.",
+		]);
+		const builder = await w.add("Builder", [
+			assign([{ to: "Reviewer", title: "Review", details: "Review it." }]),
+			"Waiting for the review.",
+			// No model says this: its run ends there.
+			call("assign_task", {}).slice(0, -1),
+		]);
+		const reviewer = await w.add("Reviewer", ["No findings."]);
+		await linkAll([operator, builder], [builder, reviewer]);
+		await prompt(operator, "Build it");
+		const built = await w.tasks((all) => all.find(({ title, state }) => title === "Build" && state !== "open"));
+		assert.equal(built.state, "failed");
+		assert.match(built.result, /^The agent's run failed/);
+		await heard(operator, /No answer to task \w+: Build/);
+	});
+
 	it("gathers several answers into one", async () => {
 		const operator = await w.add(
 			"Operator",
@@ -105,7 +158,7 @@ describe("a task", () => {
 		await w.add("Two", ["Answer two."]);
 		await prompt(operator, "Go");
 		const all = await heard(operator, /Put together/);
-		assert.equal(all.match(/All 2 tasks of this batch are back/g)?.length, 1);
+		assert.equal(all.match(/All 2 tasks of this batch are back/g)?.length, 1, all);
 		assert.match(all, /First half\] from One\n\nAnswer one\.[\s\S]*Second half\] from Two\n\nAnswer two\./);
 	});
 

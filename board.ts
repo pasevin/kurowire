@@ -693,26 +693,31 @@ export function waitsOn(open: readonly Pick<Task, "id" | "from" | "to">[], sessi
 
 /** What a transcript says, as a task's end is read from it: inputs and final answers, oldest first. */
 export type Said =
-	| { readonly kind: "input"; readonly from: string | null; readonly text: string }
+	| { readonly kind: "input"; readonly from: string | null; readonly text: string; readonly at: number }
 	| { readonly kind: "answer"; readonly text: string };
 
 /** What marks a task's input in a transcript. */
 export const markOf = (id: string) => `[Task ${id}]`;
 
+/** What a taker said to a task; `heard`: when it heard from a helper after that, if it has said nothing since. */
+export type Answer = { readonly words: string; readonly heard: number | null };
+
 /**
  * The answer to task `id` in `said`: the first final answer after its input, or, while the taker had others work
  * for it (`helpers`), the answer it gave once it heard from them. `undefined`: no input, `null`: no answer yet.
  */
-export function answerTo(said: readonly Said[], id: string, helpers: ReadonlySet<string>): string | null | undefined {
+export function answerTo(said: readonly Said[], id: string, helpers: ReadonlySet<string>): Answer | null | undefined {
 	const start = said.findIndex((one) => one.kind === "input" && one.text.includes(markOf(id)));
 	if (start < 0) return undefined;
-	let answer: string | null = null;
+	let words: string | null = null;
+	let heard: number | null = null;
 	for (const one of said.slice(start + 1)) {
-		if (one.kind === "answer") answer = one.text;
+		if (one.kind === "answer") [words, heard] = [one.text, null];
 		// Something else to do once it had answered: what follows isn't about this task.
-		else if (answer !== null && !(one.from !== null && helpers.has(one.from))) break;
+		else if (words !== null && !(one.from !== null && helpers.has(one.from))) break;
+		else heard = one.at;
 	}
-	return answer;
+	return words === null ? null : { words, heard };
 }
 
 /** When a daemon goes next after `from`; `null`: never. */

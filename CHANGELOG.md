@@ -5,6 +5,11 @@
 - The plugin is `pasevin.kurowire` now. It was `ghost.kurowire`. Your grids come over by themselves at the first start,
   with their agents, tasks, messages, notes and sectors, and so do saved roles and protocols. A grid's address is new.
 - In scripts, the grid's tools are under `pasevin__kurowire__grid`.
+- An agent that waits for others isn't taken for done. With many at work at once, its "Waiting for the review." could go
+  back as the answer to its task.
+- When an agent fails on what it was waiting for, whoever asked is told so. They got its earlier words instead.
+- Tasks given out together never share an id. When ten went out at once, one was lost in about 1 of 30 cases: nobody got
+  its answer.
 - MIT license.
 
 ## [0.10.1]

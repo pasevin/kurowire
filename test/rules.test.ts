@@ -43,6 +43,7 @@ import {
 import { briefing } from "../briefing.ts";
 import { type Agent, CORE, type Pin } from "../contract.ts";
 import { planOf } from "../crew.ts";
+import { newId } from "../deliver.ts";
 import { overlapping } from "../geometry.ts";
 import { modelNamed } from "../models.ts";
 import "./proof.ts";
@@ -137,22 +138,29 @@ describe("reach", () => {
 });
 
 describe("a task's answer", () => {
-	const ask = (of: string): Said => ({ kind: "input", from: "operator", text: `${markOf(of)} do it` });
-	const input = (from: string | null, text = "x"): Said => ({ kind: "input", from, text });
+	const ask = (of: string): Said => ({ kind: "input", from: "operator", text: `${markOf(of)} do it`, at: 1 });
+	const input = (from: string | null, text = "x"): Said => ({ kind: "input", from, text, at: 2 });
 	const answer = (text: string): Said => ({ kind: "answer", text });
 	const none = new Set<string>();
 	it("is the first final answer after its input", () => {
-		assert.equal(
-			answerTo([answer("old"), ask("h1"), answer("done"), input(null), answer("else")], "h1", none),
-			"done",
-		);
+		assert.deepEqual(answerTo([answer("old"), ask("h1"), answer("done"), input(null), answer("else")], "h1", none), {
+			words: "done",
+			heard: null,
+		});
 	});
 	it("isn't the answer to a message from the same agent before it", () => {
-		assert.equal(answerTo([input("operator", "fyi"), answer("ok"), ask("h1"), answer("done")], "h1", none), "done");
+		const said = [input("operator", "fyi"), answer("ok"), ask("h1"), answer("done")];
+		assert.equal(answerTo(said, "h1", none)?.words, "done");
 	});
 	it("is the one given once its helpers reported, when it had some", () => {
 		const said = [ask("h1"), answer("asked Bob"), input("bob"), answer("all done"), input(null), answer("other")];
-		assert.equal(answerTo(said, "h1", new Set(["bob"])), "all done");
+		assert.deepEqual(answerTo(said, "h1", new Set(["bob"])), { words: "all done", heard: null });
+	});
+	it("is of before while it has yet to say something to what a helper brought it", () => {
+		const said = [ask("h1"), answer("asked Bob"), input("bob")];
+		assert.deepEqual(answerTo(said, "h1", new Set(["bob"])), { words: "asked Bob", heard: 2 });
+		// Somebody else's words aren't about this task: its answer stands.
+		assert.deepEqual(answerTo(said, "h1", none), { words: "asked Bob", heard: null });
 	});
 	it("finds a free spot for a card that has a place of its own already, and never looks for good", () => {
 		const there = { ...emptyBoard(0 as EpochMs), agents: [agent("Ann"), agent("Bob", { x: 520 })] };
@@ -164,6 +172,18 @@ describe("a task's answer", () => {
 	it("isn't there yet, or was never asked", () => {
 		assert.equal(answerTo([ask("h1")], "h1", none), null);
 		assert.equal(answerTo([answer("x")], "h1", none), undefined);
+	});
+});
+
+describe("an id", () => {
+	it("is one of its own, however many are asked for in a moment", () => {
+		const chance = Math.random;
+		Math.random = () => 0.5;
+		try {
+			assert.equal(new Set(Array.from({ length: 5_000 }, () => newId())).size, 5_000);
+		} finally {
+			Math.random = chance;
+		}
 	});
 });
 
