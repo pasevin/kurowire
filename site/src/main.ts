@@ -35,6 +35,7 @@ const promo = cinema?.querySelector("video");
 for (const button of document.querySelectorAll("[data-watch]"))
 	button.addEventListener("click", () => {
 		cinema!.showModal();
+		promo!.poster = promo!.dataset.poster!;
 		promo!.currentTime = 0;
 		void promo!.play();
 	});

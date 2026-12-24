@@ -36,8 +36,8 @@ const OUT = fileURLToPath(new URL("../footage/", import.meta.url));
 const VIEW = { width: 1344, height: 760, phone: false } as const;
 /** Pi's top bar is above the picture, its list beside it folded. */
 const FRAME = { width: 1280, height: 720, top: 40, left: 64 } as const;
-/** Chromium runs with `--force-device-scale-factor=1.5`: a picture 1920 wide. */
-const SCALE = 1.5;
+/** How many of the screen's points a page's point is (chromium.sh): 1.5 makes a picture 1920 wide. */
+const SCALE = Number(process.env.STUDIO_SCALE ?? 1.5);
 
 const card = (name: string) => `[data-kurowire-name="${name}"]`;
 const composer = (name: string) => `${card(name)} [data-composer-field] [contenteditable]`;
@@ -683,6 +683,140 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await film.move({ x: 1_000, y: 560 }, 700);
 			await film.hideCursor();
 			await later(2_300);
+		});
+	},
+
+	// ---- The promo's own: a second or two of each, large, on its project ("184 days")
+
+	/** Somebody steps in and tells an agent at work what to do otherwise. */
+	async "promo-steer"(stage) {
+		const { film, w, page } = stage;
+		const suki = await put(
+			stage,
+			"Suki",
+			[
+				report("Copying the ledger", "working", 0.4),
+				sh("sh query ledger 3.4"),
+				"Reading from the replica now. Production is left alone.",
+			],
+			{ role: "Data", x: 0, y: 0, w: 420, h: 440 },
+		);
+		await look(stage, -432, -30, 1.4);
+		await prompt(w, suki, "Copy the ledger while it is in use.");
+		await running(stage, "Suki");
+		await film.record("promo-steer", async () => {
+			await later(200);
+			await film.click(composer("Suki"), 800);
+			await film.type("Read from the replica.", 55);
+			await later(300);
+			await page.browser.enter();
+			await film.hideCursor();
+			await says(suki, /left alone/, w);
+			await later(1_200);
+		});
+	},
+
+	/** How far operators go by themselves. */
+	async "promo-limits"(stage) {
+		const { film, page } = stage;
+		await put(stage, "Nova", ["Ready."], { role: "Operator", operator: true, x: 0, y: 0, w: 420, h: 440 });
+		await look(stage, -430, -80, 1);
+		await page.browser.evaluate(`document.querySelector("[data-kurowire-more]").click()`);
+		await later(300);
+		await page.browser.evaluate(`${item("Grid settings")}.click()`);
+		await see(stage, `${many('[data-kurowire-dialog="settings"]')} === 1`);
+		await later(700);
+		await film.record("promo-limits", async () => {
+			await later(200);
+			await film.click('[data-kurowire-limit="agents"] input', 800);
+			await film.type("12", 180);
+			await later(240);
+			await film.click('[data-kurowire-toggle="operators-merge"] [role="switch"]', 900);
+			await later(600);
+			await film.click('[data-kurowire-toggle="agents-push"] [role="switch"]', 800);
+			await later(1_400);
+		});
+	},
+
+	/** A crew that was saved, on an empty grid. */
+	async "promo-again"(stage) {
+		const { film } = stage;
+		await runsOn(stage, ["Ready."]);
+		const ids: SessionId[] = [];
+		for (const [name, role, x, y] of [
+			["Nova", "Operator", 0, 190],
+			["Kaito", "Builder", 500, 0],
+			["Iris", "Reviewer", 960, 0],
+			["Suki", "Data", 500, 400],
+			["Dex", "Tester", 960, 400],
+		] as const)
+			ids.push(await put(stage, name, ["Ready."], { role, operator: role === "Operator", x, y, ...CARD }));
+		const [nova, kaito, iris, suki, dex] = ids as [SessionId, SessionId, SessionId, SessionId, SessionId];
+		await uplink(stage, [nova, kaito], [kaito, iris], [nova, suki], [suki, dex]);
+		await edits(stage, (edit, ctx) =>
+			edit.saveProtocol(
+				{ name: "Billing crew", description: "Build, review, data and tests. For work on money.", ids },
+				ctx,
+			),
+		);
+		await edits(stage, (edit, ctx) => edit.remove({ ids, archive: true }, ctx));
+		await see(stage, `${many("[data-kurowire-welcome]")} === 1`);
+		await key(stage, "b", "KeyB", 0, 66);
+		await see(stage, `${many("[data-kurowire-protocol]")} === 5`);
+		await later(900);
+		await film.record("promo-again", async () => {
+			await later(250);
+			await film.click('[data-kurowire-protocol="Billing crew"]', 900);
+			await film.skipping(async () => {
+				await see(stage, `${many("[data-kurowire-card]")} === 5`);
+				await film.hideCursor();
+				await opened(stage, 5);
+				await later(500);
+			});
+			await later(2_000);
+		});
+	},
+
+	/** Two agents connected by hand. */
+	async "promo-wire"(stage) {
+		const { film, w } = stage;
+		const kaito = await put(stage, "Kaito", ["Invoices run on their own. 118 tests pass."], {
+			role: "Builder",
+			x: 0,
+			y: 170,
+			...CARD,
+		});
+		const iris = await put(stage, "Iris", ["I read every diff before it is merged."], {
+			role: "Reviewer",
+			x: 560,
+			y: 0,
+			...CARD,
+		});
+		const dex = await put(stage, "Dex", ["I replay last year's events."], {
+			role: "Tester",
+			x: 560,
+			y: 380,
+			...CARD,
+		});
+		await prompt(w, kaito, "Move invoices out.");
+		await prompt(w, iris, "What do you do?");
+		await prompt(w, dex, "And you?");
+		await says(kaito, /118 tests/, w);
+		await says(iris, /every diff/, w);
+		await says(dex, /last year/, w);
+		await look(stage, -240, -40, 0.92);
+		await later(600);
+		await film.move(await film.middle(`${card("Kaito")} header strong`), 300);
+		await later(300);
+		await film.record("promo-wire", async () => {
+			for (const name of ["Iris", "Dex"]) {
+				const port = await film.middle(`${card("Kaito")} [data-kurowire-port="right"]`);
+				const to = await film.middle(`${card(name)} header`);
+				await film.drag(port, [{ x: to.x - 90, y: to.y + (name === "Iris" ? 70 : 60) }], 1_100, 120);
+				await later(260);
+			}
+			await film.hideCursor();
+			await later(1_200);
 		});
 	},
 

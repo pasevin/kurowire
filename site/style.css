@@ -205,6 +205,12 @@ nav li a:hover {
 .button:hover {
 	background: #26262b;
 }
+.button small {
+	margin-inline-start: 0.5em;
+	color: #b9bcc4;
+	font-size: 0.86em;
+	font-weight: 500;
+}
 .link {
 	font-weight: 700;
 	text-decoration-thickness: 3px;
@@ -225,7 +231,15 @@ nav li a:hover {
 	box-shadow: 0 0 0 1px #24364a;
 }
 .film video {
+	position: relative;
 	aspect-ratio: 16 / 9;
+}
+/* What a film shows before it plays: a picture, so that it loads only when it is near. */
+.film img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
 }
 .film button {
 	position: absolute;
@@ -557,6 +571,13 @@ code {
 	-webkit-user-select: all;
 	user-select: all;
 }
+.block .aside {
+	margin-block-start: 22px;
+	font-weight: 500;
+}
+footer a {
+	margin-inline-end: 1.4em;
+}
 footer {
 	padding: 30px var(--end) 44px var(--side);
 	border-block-start: 1px solid var(--rule);
@@ -594,8 +615,6 @@ footer {
 	.wirekuro {
 		inline-size: 62%;
 	}
-
-
 
 	.words dl {
 		grid-template-columns: minmax(0, 1fr);

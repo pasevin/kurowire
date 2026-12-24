@@ -14,6 +14,8 @@ What is done when Pi itself refuses or fails in the middle of something. Each on
 - `server.ts ops.stop(id, root).catch()`: a session that can't be stopped by the kill switch, the others still are.
 - `stores.ts this.#done.filter()`: a step the server refuses between the press and its answer is no step to undo.
 - `glance.tsx setEnded()`: a conversation Pi stops showing while its card is collapsed keeps what it said last.
+- `former.ts me.value.host.root(bringOver, ctx).catch()`: grids of before 0.11 that can't be brought over yet; it is reported and tried again.
+- `former.ts stopped`: the server stops while they are brought over; the next start goes on where it was, by the same keys.
 - `server.ts notHere`: Pi takes the tools away from an agent off the grid before this could refuse them (proven: "are told so when a person takes them off the grid while they work").
 
 ## Never run by how they are made
@@ -21,6 +23,8 @@ What is done when Pi itself refuses or fails in the middle of something. Each on
 - `grid-view.tsx useRef()`: what three handlers are before the first drawing puts the real ones there.
 - `store.ts migrate`: a stored grid is brought to the newest version in one step, which does the work of the versions between (proven by `verify upgrade`).
 - `store.ts board.cells.map()`: the same, inside the step to version 2.
+- `server.ts migrate`: a library under the name of today was never older than version 3; one of before 0.11 is read by `former.ts` (proven by `verify upgrade`).
+- `former.ts implement`: a grid of before 0.11 answers nobody. It is only there to be read.
 - `sidebar.tsx ReturnStatement`: takes the sidebar's stylesheet away when Pi's sidebar itself goes, which it does with the page.
 - `sidebar.tsx document.adoptedStyleSheets.filter()`: the same.
 

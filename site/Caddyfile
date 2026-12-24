@@ -11,12 +11,32 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		Strict-Transport-Security "max-age=31536000"
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
-	@kept path /assets/* /fonts/* /press/*
+	@kept path /assets/* /press/* /favicon.ico
 	header @kept Cache-Control "public, max-age=86400"
-	@page path / /index.html /style.css /app.js
+	header /fonts/* Cache-Control "public, max-age=2592000"
+	# build.mjs puts a file's content in its address: that address never means another one.
+	@versioned {
+		path /assets/* /press/*
+		query v=*
+	}
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
+	@page path / /index.html /index.md /style.css /app.js /llms.txt /robots.txt /sitemap.xml
 	header @page Cache-Control "no-cache"
+	@words path /index.md /llms.txt
+	header @words Content-Type "text/markdown; charset=utf-8"
+
+	# Who asks for Markdown gets it: agents do.
+	header / Vary Accept
+	header / Link `</index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"`
+	@markdown {
+		path /
+		header Accept *text/markdown*
+	}
+	header @markdown Content-Type "text/markdown; charset=utf-8"
+	rewrite @markdown /index.md
+
 	file_server
 	handle_errors {
 		respond "Nothing here. The site is at /" {err.status_code}

@@ -1,6 +1,11 @@
 *
 !Caddyfile
 !index.html
+!index.md
+!llms.txt
+!robots.txt
+!sitemap.xml
+!favicon.ico
 !style.css
 !app.js
 !assets
@@ -8,3 +13,5 @@
 !fonts/*.txt
 !press/kurowire-icon.svg
 !press/social-card.png
+!press/apple-touch-icon.png
+fonts/dela-latin.woff2

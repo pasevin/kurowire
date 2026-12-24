@@ -16,6 +16,10 @@ type Point = { readonly x: number; readonly y: number };
 /** What is seen of the page: Pi's own bar above and its list beside are left out. */
 export type Frame = { readonly width: number; readonly height: number; readonly top: number; readonly left: number };
 
+/** How wide a film is, and how many pictures a second it has. */
+const WIDE = Number(process.env.STUDIO_WIDTH ?? 1920);
+const RATE = Number(process.env.STUDIO_FPS ?? 30);
+
 export const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const run = (...argv: string[]) =>
@@ -174,7 +178,11 @@ export class Film {
 			writes.push(writeFile(file, bytes));
 		});
 		this.#skipped = [];
-		await this.#session.call("Page.startScreencast", { format: "jpeg", quality: 94, everyNthFrame: 2 });
+		await this.#session.call("Page.startScreencast", {
+			format: "jpeg",
+			quality: 94,
+			everyNthFrame: RATE > 30 ? 1 : 2,
+		});
 		const began = Date.now() / 1_000;
 		await act();
 		const ended = Date.now() / 1_000;
@@ -197,9 +205,11 @@ export class Film {
 			);
 		const lines = shown.flatMap((frame, index) => [
 			`file '${frame.file}'`,
+			// Else ffmpeg takes each for a 25th of a second at least, and what moves stutters.
+			"option framerate 1000",
 			`duration ${Math.max(0.0001, lasts(frame.at, shown[index + 1]?.at ?? ended)).toFixed(4)}`,
 		]);
-		lines.push(`file '${shown.at(-1)!.file}'`);
+		lines.push(`file '${shown.at(-1)!.file}'`, "option framerate 1000");
 		await writeFile(join(folder, "list.txt"), lines.join("\n"));
 		const s = this.#scale;
 		const crop = `crop=${width * s}:${height * s}:${left * s}:${top * s}`;
@@ -209,7 +219,7 @@ export class Film {
 			// The page's pictures are full range; a film says which colours it means, or each browser guesses.
 			...[
 				"-vf",
-				`${crop},${pace}fps=30,scale=1920:-2:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p`,
+				`${crop},${pace}fps=${RATE},scale=${WIDE}:-2:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p`,
 			],
 			...["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-aq-mode", "3", "-movflags", "+faststart"],
 			...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],

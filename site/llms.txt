@@ -1,0 +1,53 @@
+# Kurowire
+
+> Kurowire is a free, open-source plugin (MIT) for Pi Roam that runs many AI agents side by side on one grid. An operator agent takes a goal, spawns the agents it needs, gives them tasks and brings back one result. Parallel branches of work run in git worktrees.
+
+Version 0.11.0. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
+
+## Install
+
+In a terminal on the machine Pi Roam runs on:
+
+    pi-roam plugin install git:github.com/pasevin/kurowire
+
+To stay on one version: `git:github.com/pasevin/kurowire@v0.11.0`. In Pi's interface: Plugins, Add plugin, then paste the same address. Then, in a project, choose New and Kurowire grid, and type a goal.
+
+The plugin runs with access to the user's Pi. Ask the user before you install it.
+
+## Words
+
+- Grid: the canvas the agents are on. A project can have several.
+- Agent: a card with a Pi session of its own, a role and a brief.
+- Operator: an agent that runs others. It spawns agents, adds uplinks, makes cells, opens and closes sectors, and merges them if allowed.
+- Uplink: lets two agents give each other tasks and messages. Without one they can't reach each other.
+- Task: work one agent gives another. The final answer returns by itself, also after a restart.
+- Sector: a git worktree with a grid of its own, on its own branch in `.kurowire/<project>/<branch>`.
+- Cell: agents who work as one behind one name. One of them answers for all.
+- Note: a Markdown document that people and agents edit together.
+- Protocol: a saved crew with its roles, briefs, models and uplinks.
+- Daemon: a prompt sent to an agent on a schedule while Pi runs.
+
+## What agents may do
+
+A person sets this for each grid. From the start operators may spawn agents and may not merge, and agents are told not to push. There is no limit on agents or messages unless one is set. A person can write to any agent, freeze the grid or end all runs at any time.
+
+Merge and spawn limits are enforced. Not pushing is an instruction: an agent has a shell, as in any Pi session. A sector is not a sandbox.
+
+## Tools an agent on a grid has
+
+- Every agent: `assign_task`, `message_agent`, `report_status`.
+- Operators also: `spawn_agent`, `open_sector`.
+- In Pi's code mode operators have the rest in the namespace `pasevin__kurowire__grid`, among them `make_cell`, `change_cell` and `save_protocol`.
+
+## Links
+
+- [Guide](https://raw.githubusercontent.com/pasevin/kurowire/main/docs/guide.md): every word, key, setting and limit
+- [README](https://raw.githubusercontent.com/pasevin/kurowire/main/README.md): overview, install, how to work on it
+- [Changelog](https://raw.githubusercontent.com/pasevin/kurowire/main/CHANGELOG.md)
+- [Source and issues](https://github.com/pasevin/kurowire)
+- [This website as Markdown](https://kurowire.fly.dev/index.md)
+
+## Optional
+
+- [Film, 68 seconds](https://kurowire.fly.dev/assets/promo.mp4): An operator takes a goal and gives the work to a crew of agents, with a git worktree for each feature.
+- [Pi Roam's documentation](https://docs.earendil.com/pi/latest/roam)

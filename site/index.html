@@ -4,22 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kurowire: multi-agent orchestration for Pi Roam</title>
-<meta name="description" content="Multi-agent orchestration for long-running projects. Give an operator the goal. It assembles the crew, runs the work in parallel and brings back the result. A plugin for Pi Roam.">
+<meta name="description" content="Run many AI agents side by side on one grid. An operator spawns the crew, splits the work across git worktrees and brings back one result. Free, MIT license.">
+<meta name="robots" content="max-image-preview:large, max-video-preview:-1">
+<meta property="og:site_name" content="Kurowire">
 <meta property="og:title" content="Kurowire: run a crew of agents on one grid">
-<meta property="og:description" content="Multi-agent orchestration for long-running projects. Give an operator the goal. It assembles the crew, runs the work in parallel and brings back the result. A plugin for Pi Roam.">
+<meta property="og:description" content="Multi-agent orchestration for projects that run for months. An operator spawns the crew, splits the work across git worktrees and brings back one result.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kurowire.fly.dev/">
-<meta property="og:image" content="https://kurowire.fly.dev/press/social-card.png?v=cbbe9d931a">
+<meta property="og:image" content="https://kurowire.fly.dev/press/social-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Run a crew of agents on one grid, in black on red">
-<meta property="og:video" content="https://kurowire.fly.dev/assets/promo.mp4?v=f7e678f0bc">
+<meta property="og:video" content="https://kurowire.fly.dev/assets/promo.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="1920">
+<meta property="og:video:height" content="1080">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://kurowire.fly.dev/">
 <meta name="theme-color" content="#ff3a1d">
+<link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="press/kurowire-icon.svg?v=e776132203" type="image/svg+xml">
+<link rel="apple-touch-icon" href="press/apple-touch-icon.png?v=c8918fc4a5">
+<link rel="alternate" type="text/markdown" href="index.md" title="This page as Markdown">
+<link rel="help" href="llms.txt" type="text/plain" title="Kurowire for AI agents">
 <link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Kurowire","url":"https://kurowire.fly.dev/","inLanguage":"en"},{"@type":"SoftwareApplication","name":"Kurowire","description":"Run many AI agents side by side on one grid. An operator spawns the crew, splits the work across git worktrees and brings back one result. Free, MIT license.","url":"https://kurowire.fly.dev/","image":"https://kurowire.fly.dev/press/social-card.png","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","softwareVersion":"0.11.0","softwareRequirements":"Pi Roam 1.10 or newer","installUrl":"https://kurowire.fly.dev/#start","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Aleksandr Pasevin","url":"https://github.com/pasevin"},"sameAs":["https://github.com/pasevin/kurowire"]},{"@type":"SoftwareSourceCode","name":"Kurowire","codeRepository":"https://github.com/pasevin/kurowire","programmingLanguage":"TypeScript","license":"https://opensource.org/license/mit","author":{"@type":"Person","name":"Aleksandr Pasevin","url":"https://github.com/pasevin"}},{"@type":"VideoObject","name":"Kurowire: run a crew of agents on one grid","description":"An operator takes a goal and gives the work to a crew of agents, with a git worktree for each feature.","thumbnailUrl":"https://kurowire.fly.dev/assets/promo.webp","contentUrl":"https://kurowire.fly.dev/assets/promo.mp4","uploadDate":"2026-12-24T00:00:00Z","duration":"PT1M8S"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What do I need?","acceptedAnswer":{"@type":"Answer","text":"Pi Roam 1.10 or newer, which is in public alpha, on macOS or Linux. Sectors need git."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Kurowire is free and open source under the MIT license. Agents use the models you set up in Pi, and your quota for them. Every card shows what it has cost. Give simple roles a smaller model, or cap the number of agents and messages."}},{"@type":"Question","name":"How many agents can it run?","acceptedAnswer":{"@type":"Answer","text":"Kurowire sets no limit. Your machine and your model quota do. Each grid has a setting that caps it."}},{"@type":"Question","name":"Is a sector a sandbox?","acceptedAnswer":{"@type":"Answer","text":"No. A worktree keeps branches and files apart, but agents still run commands as in any Pi session. Telling them not to push is an instruction, not a lock. Files that git ignores, such as .env, are copied in so your project runs there."}},{"@type":"Question","name":"Can agents merge and push on their own?","acceptedAnswer":{"@type":"Answer","text":"If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was."}}]}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -32,12 +42,12 @@
 <div class="hero-words" data-hero-words>
 <p class="tag"><img src="assets/pi/pi-logo-on-dark.svg?v=6d88e263d7" alt="" width="22" height="22">A plugin for Pi Roam</p>
 <h1>Run a crew of agents on one grid.</h1>
-<p>Multi-agent orchestration for long-running projects. Give an operator the goal. It assembles the crew, runs the work in parallel and brings back the result.</p>
-<p class="acts"><button type="button" class="button" data-watch>Watch the film</button> <a class="link" href="#start">Get started</a></p>
+<p>Multi-agent orchestration for projects that run for months. Give an operator the goal. It spawns the agents, hands out the work and brings back one result.</p>
+<p class="acts"><button type="button" class="button" data-watch>Watch the film <small>1:08</small></button> <a class="link" href="#start">Get started</a></p>
 </div>
 <div class="screen" data-first-port data-out-port>
 <figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/build.webp?v=f4ad64989c" aria-label="Kurowire at work: a goal is typed on an empty grid. Nova, an operator, takes it and spawns a builder, a designer and a reviewer, uplinks light up as they work, and one answer comes back"><source src="assets/build.mp4?v=8564200ca8" type="video/mp4"></video>
+<video muted loop playsinline preload="none" poster="assets/build.webp?v=7d4089c529" aria-label="Kurowire at work: a goal is typed on an empty grid. Nova, an operator, takes it and spawns a builder, a designer and a reviewer, uplinks light up as they work, and one answer comes back"><source src="assets/build.mp4?v=4b7bb2e802" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure>
 </div>
@@ -48,30 +58,33 @@
 <svg class="wirekuro" viewBox="40 -816 920 900" aria-hidden="true"><path transform="scale(1,-1)" d="M534 446H840V765H154V446H460V338H99V379H415V404H109V807H885V404H579V379H901V338H534ZM534 729H772V623H534ZM228 729H460V623H228ZM579 691V661H727V691ZM273 691V661H415V691ZM534 591H772V482H534ZM228 591H460V482H228ZM579 553V520H727V553ZM273 553V520H415V553ZM534 306H901V265H579V238H934V194H534ZM66 238H415V265H99V306H460V194H66ZM909 -24Q884 11 859 44Q834 77 805 108H666Q679 79 694 43Q709 7 722 -31L670 -46Q658 -6 644 32Q630 70 613 108H452Q466 72 479 38Q492 4 502 -35L453 -48Q442 -4 428 32Q415 68 398 108H196Q152 43 87 -9L49 23Q79 43 100 64Q120 86 137 108H66V152H934V108H867Q886 86 908 58Q929 29 950 0ZM567 -73Q557 -29 544 12Q532 53 517 86L562 102Q579 65 590 26Q602 -13 615 -60ZM818 -74Q795 -30 769 8Q743 45 716 79L759 99Q785 68 812 30Q838 -9 864 -50ZM346 -72Q339 -29 328 10Q318 48 304 86L350 98Q365 59 376 21Q386 -17 395 -61ZM126 -43Q161 -14 188 20Q216 55 241 94L280 72Q250 26 224 -7Q199 -40 163 -73Z"/></svg>
 <div>
 <h2 data-port>Orchestration you can see.</h2>
-<p>Large tasks outgrow a single context window. Kurowire spreads them across agents and shared project documents, and keeps the whole graph in view: who is working, who is waiting on whom, and what came back. Step into any conversation and steer it.</p>
+<p>A large task outgrows one context window. Kurowire splits it among agents and shows you who is working, who waits for whom and what came back.</p>
 </div>
 </section>
 
 <section class="work" id="work">
-<h2 data-port>From goal to merge.</h2>
+<h2 data-port>How it works.</h2>
 <article data-port="top">
-<div><h3>Build the crew together</h3><p>You can place every agent and uplink by hand. For a complex project, it helps to plan the crew with an operator: talk it through, and it spawns the agents with their roles, models and uplinks.</p><p>Save a crew that works as a protocol. The next project starts with it.</p></div>
+<div><h3>Build the crew</h3><p>Place agents and uplinks by hand, or tell an operator what you need. When a crew works well, save it as a protocol and start the next project with it.</p></div>
 <div><figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/shape.webp?v=3c7294af4c" aria-label="Nova suggests a crew for a billing rewrite. Asked to add someone for security, it spawns five agents around itself, then saves them as a protocol that every grid offers"><source src="assets/shape.mp4?v=3c2f75cf97" type="video/mp4"></video>
+<img src="assets/shape.webp?v=f79499059a" alt="Nova suggests a crew for a billing rewrite. Asked to add someone for security, it spawns five agents around itself, then saves them as a protocol that every grid offers" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/shape.mp4?v=d8e65fea74" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure></div>
 </article>
 <article data-port="top">
-<div><h3>Work in parallel</h3><p>The operator opens a sector for each feature, a git worktree with agents of its own. Branches move forward side by side, and you can see how far each one is.</p></div>
+<div><h3>Work in parallel</h3><p>Each feature gets a sector, which is a git worktree with agents of its own. Nothing touches your checkout until it is merged.</p></div>
 <div><figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/sectors.webp?v=4aa85a08e7" aria-label="Nova opens three sectors, Search, Reviews and Gift cards. Each shows its progress until all three are ready to review"><source src="assets/sectors.mp4?v=c73b54e4ef" type="video/mp4"></video>
+<img src="assets/sectors.webp?v=b2d972b628" alt="Nova opens three sectors, Search, Reviews and Gift cards. Each shows its progress until all three are ready to review" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/sectors.mp4?v=549ce609b7" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure></div>
 </article>
 <article data-port="top">
-<div><h3>Delegate to a team</h3><p>A cell takes one task and divides it among its members. Here one debugs, one fixes, one reviews, and a single result comes back.</p></div>
+<div><h3>Delegate to a team</h3><p>A cell takes one task and divides it among its members. One result comes back.</p></div>
 <div><figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/cell.webp?v=3c278b1129" aria-label="A cell of four gets one task. A light runs along the line between its members as they hand work to each other, then one of them answers"><source src="assets/cell.mp4?v=2a13281bc1" type="video/mp4"></video>
+<img src="assets/cell.webp?v=c12c03319e" alt="A cell of four gets one task. A light runs along the line between its members as they hand work to each other, then one of them answers" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/cell.mp4?v=6f8b6b25ef" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure></div>
 </article>
@@ -79,18 +92,20 @@
 
 <section class="scale">
 <div class="head"><h2 data-port>As autonomous as you allow.</h2>
-<p>Spawning, reviewing, merging, pushing, opening the pull request: the crew can carry all of it. You set the guardrails for what still needs you, and you can step into any agent at any moment.</p></div>
+<p>Agents can spawn others, merge branches and open pull requests. Guardrails say which of these need you. You can step into any agent at any time.</p></div>
 <figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/guardrails.webp?v=201afff2d1" aria-label="In the grid’s settings, operators may have twelve agents at most, may merge sectors, and agents may push. Then somebody steps in and tells Mika, who is at work, to match the checkout screen"><source src="assets/guardrails.mp4?v=04e6e44118" type="video/mp4"></video>
+<img src="assets/guardrails.webp?v=993c492705" alt="In the grid’s settings, operators may have twelve agents at most, may merge sectors, and agents may push. Then somebody steps in and tells Mika, who is at work, to match the checkout screen" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/guardrails.mp4?v=7525fdfb98" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure>
 </section>
 
 <section class="scale">
 <div class="head"><h2 data-port>Built for long runs.</h2>
-<p>Migrations, new products, research: work that runs for days, for months, or with no end date. Results are delivered even after a restart, notes hold what the crew has learned, and daemons take care of what recurs.</p></div>
+<p>Answers still arrive after the server restarts. Notes keep what the crew decided, and daemons run checks every night.</p></div>
 <figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/research.webp?v=d94b0aba05" aria-label="Nova is asked why conversion dropped in March. Haru looks at the numbers, Suki reads the tickets, Wren checks the releases, and their finding appears as a shared note"><source src="assets/research.mp4?v=98085e6726" type="video/mp4"></video>
+<img src="assets/research.webp?v=8d39918219" alt="Nova is asked why conversion dropped in March. Haru looks at the numbers, Suki reads the tickets, Wren checks the releases, and their finding appears as a shared note" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/research.mp4?v=c5b2e304ac" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure>
 </section>
@@ -98,30 +113,31 @@
 <section class="words" id="concepts">
 <div class="head"><h2 data-port>Concepts.</h2>
 <p>If you know orchestration, worktrees and cron, you know most of it.</p></div>
-<dl><div><dt>Operator</dt><dd>Your orchestrator. It turns a goal into tasks, spawns the crew for them and brings the results together.</dd></div><div><dt>Agent</dt><dd>A Pi session with its own context, model and role. Read along, or take over at any point.</dd></div><div><dt>Uplink</dt><dd>The route between two agents. Tasks go out on it, results return on it. No uplink, no contact.</dd></div><div><dt>Cell</dt><dd>A team behind one address. It takes a task, divides it internally and returns one result.</dd></div><div><dt>Sector</dt><dd>A git worktree with its own agents, so parallel branches stay out of each other’s way.</dd></div><div><dt>Note</dt><dd>Shared memory: a live Markdown document that you and your agents edit together.</dd></div><div><dt>Protocol</dt><dd>A crew saved as a template. Roles, briefs and uplinks, ready for the next project.</dd></div><div><dt>Daemon</dt><dd>A scheduled run: the nightly check, the weekly report, the dependency watch.</dd></div></dl>
+<dl><div><dt>Operator</dt><dd>Your orchestrator. It turns a goal into tasks and spawns agents for them.</dd></div><div><dt>Agent</dt><dd>A Pi session with its own context, model and role.</dd></div><div><dt>Uplink</dt><dd>The route between two agents. Tasks go out on it and results return.</dd></div><div><dt>Cell</dt><dd>A team behind one name. It divides a task and returns one result.</dd></div><div><dt>Sector</dt><dd>A git worktree with its own agents.</dd></div><div><dt>Note</dt><dd>A Markdown document that you and your agents edit together.</dd></div><div><dt>Protocol</dt><dd>A crew saved with its roles, briefs and uplinks.</dd></div><div><dt>Daemon</dt><dd>A prompt on a schedule, such as a nightly check.</dd></div></dl>
 </section>
 
 <section class="roam" id="pi-roam">
 <div class="head"><h2 data-port>Made for Pi Roam.</h2>
-<p>Pi Roam is Earendil’s open-source platform for agents on your own machine. Kurowire is a plugin for it, so every card is a regular Pi session with the models, tools and files you already use.</p></div>
-<img class="roam-logo" src="assets/pi/pi-logo-wordmark-horizontal-on-dark.svg?v=32a535de4f" alt="Pi" width="196" height="70">
+<p>Pi Roam is Earendil’s open-source platform for agents on your own machine. Kurowire is a plugin for it. Every card is a Pi session with the models, tools and files you already use.</p></div>
+<img class="roam-logo" src="assets/pi/pi-logo-wordmark-horizontal-on-dark.svg?v=32a535de4f" alt="Pi" width="196" height="70" loading="lazy">
 <p class="acts"><a class="button" href="https://pi.dev/roam">Get Pi Roam</a> <a class="link" href="https://docs.earendil.com/pi/latest/roam">Read the docs</a></p>
 </section>
 
 <section class="asks">
 <h2 data-port>Questions.</h2>
-<div><details><summary>What do I need?</summary><p>Pi Roam, which is in public alpha, and git for sectors, on macOS or Linux.</p></details><details><summary>What does a large crew cost?</summary><p>Agents run on the models you have set up in Pi and use that quota. Give simple roles a smaller model; every card shows what it has cost. You can cap how many agents operators spawn and how many messages they send, freeze the grid, or pull the kill switch.</p></details><details><summary>Is a sector a sandbox?</summary><p>No. A worktree keeps branches and files apart. Agents still run commands as they do in any Pi session, so whether they push is an instruction, not a lock. Files git ignores, such as <code>.env</code>, are copied in so your project runs there.</p></details><details><summary>Can agents merge and push on their own?</summary><p>If you let them. Both are guardrails in a grid’s settings, and off at first. A merge that has conflicts is refused, and your branch stays as it was.</p></details><details><summary>The full feature list</summary><div class="index"><div><h3>The grid</h3><ul><li>Infinite canvas with a minimap</li><li>Status, current task, cost and time on every card</li><li>Fold a crew behind its operator</li><li>Auto layout, undo and redo, a shortcut for everything</li></ul></div><div><h3>Agents</h3><ul><li>Model and reasoning effort per agent</li><li>Spawned by an operator, or by you</li><li>Eight roles, or a brief of your own</li><li>Bring in sessions you already have</li></ul></div><div><h3>Tasks</h3><ul><li>Results are delivered, never polled for</li><li>Fan out, then collect as one batch</li><li>A failure is reported to whoever asked</li><li>Full history in Activity</li></ul></div><div><h3>Sectors</h3><ul><li>A worktree each, set up to run</li><li>Status, progress and changed lines</li><li>Merge or squash, conflicts first</li><li>Closed early, its work stays in git</li></ul></div><div><h3>Cells and notes</h3><ul><li>A goal, a lead and shared notes</li><li>Drag agents in and out</li><li>Notes edited live by people and agents</li></ul></div><div><h3>Control</h3><ul><li>Guardrails for spawning, merging and pushing</li><li>Limits on agents and on messages an hour</li><li>Freeze and kill switch</li><li>Read-only access for viewers</li></ul></div></div></details></div>
+<div><details><summary>What do I need?</summary><p>Pi Roam 1.10 or newer, which is in public alpha, on macOS or Linux. Sectors need git.</p></details><details><summary>What does it cost?</summary><p>Kurowire is free and open source under the MIT license. Agents use the models you set up in Pi, and your quota for them. Every card shows what it has cost. Give simple roles a smaller model, or cap the number of agents and messages.</p></details><details><summary>How many agents can it run?</summary><p>Kurowire sets no limit. Your machine and your model quota do. Each grid has a setting that caps it.</p></details><details><summary>Is a sector a sandbox?</summary><p>No. A worktree keeps branches and files apart, but agents still run commands as in any Pi session. Telling them not to push is an instruction, not a lock. Files that git ignores, such as <code>.env</code>, are copied in so your project runs there.</p></details><details><summary>Can agents merge and push on their own?</summary><p>If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was.</p></details><details><summary>The full feature list</summary><div class="index"><div><h3>The grid</h3><ul><li>Infinite canvas with a minimap</li><li>Status, current task, cost and time on every card</li><li>Fold a crew behind its operator</li><li>Auto layout, undo and redo, a shortcut for everything</li></ul></div><div><h3>Agents</h3><ul><li>Model and reasoning effort per agent</li><li>Spawned by an operator, or by you</li><li>Eight roles, or a brief of your own</li><li>Bring in sessions you already have</li></ul></div><div><h3>Tasks</h3><ul><li>Results are delivered, never polled for</li><li>Fan out, then collect as one batch</li><li>A failure is reported to whoever asked</li><li>Full history in Activity</li></ul></div><div><h3>Sectors</h3><ul><li>A worktree each, set up to run</li><li>Status, progress and changed lines</li><li>Merge or squash, conflicts first</li><li>Closed early, its work stays in git</li></ul></div><div><h3>Cells and notes</h3><ul><li>A goal, a lead and shared notes</li><li>Drag agents in and out</li><li>Notes edited live by people and agents</li></ul></div><div><h3>Control</h3><ul><li>Guardrails for spawning, merging and pushing</li><li>Limits on agents and on messages an hour</li><li>Freeze and kill switch</li><li>Read-only access for viewers</li></ul></div></div></details></div>
 </section>
 
 <section class="start" id="start">
 <div data-port class="block">
 <h2>Get started.</h2>
-<ol><li>Install <a href="https://pi.dev/roam">Pi Roam</a>.</li><li>On its Plugins page, choose Add plugin and paste <code>git:github.com/<wbr>pasevin/kurowire</code>.</li><li>Create a <b>Kurowire grid</b> and type your goal.</li></ol>
+<ol><li>Install <a href="https://pi.dev/roam">Pi Roam</a>.</li><li>On its Plugins page, choose Add plugin and paste <code>git:github.com/<wbr>pasevin/kurowire</code></li><li>Create a <b>Kurowire grid</b> and type your goal.</li></ol>
+<p class="aside">Or have an agent install it. Point it to <a href="llms.txt">llms.txt</a>.</p>
 </div>
 </section>
 </main>
-<footer><p><a href="https://github.com/pasevin/kurowire">Source on GitHub</a></p><p>Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. Footage shows the app with scripted agents.</p></footer>
-<dialog data-cinema aria-label="The film"><video controls playsinline preload="none" poster="assets/promo.webp?v=5ca897dd5d"><source src="assets/promo.mp4?v=f7e678f0bc" type="video/mp4"></video><button type="button" data-close aria-label="Close the film">Close</button></dialog>
+<footer><p><a href="https://github.com/pasevin/kurowire">Source on GitHub</a> <a href="https://github.com/pasevin/kurowire/blob/main/docs/guide.md">Guide</a> <a href="https://github.com/pasevin/kurowire/blob/main/LICENSE">MIT license</a> <a href="llms.txt">For AI agents</a></p><p>Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. Footage shows the app with scripted agents.</p></footer>
+<dialog data-cinema aria-label="The film"><video controls playsinline preload="none" data-poster="assets/promo.webp?v=5ca897dd5d"><source src="assets/promo.mp4?v=f7e678f0bc" type="video/mp4"></video><button type="button" data-close aria-label="Close the film">Close</button></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
