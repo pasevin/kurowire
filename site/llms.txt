@@ -49,5 +49,5 @@ Merge and spawn limits are enforced. Not pushing is an instruction: an agent has
 
 ## Optional
 
-- [Film, 68 seconds](https://kurowire.fly.dev/assets/promo.mp4): An operator takes a goal and gives the work to a crew of agents, with a git worktree for each feature.
+- [Film, 72 seconds](https://kurowire.fly.dev/assets/promo.mp4): One project on one grid, from the sentence that starts it to the old code's last line on day 184.
 - [Pi Roam's documentation](https://docs.earendil.com/pi/latest/roam)

@@ -136,4 +136,4 @@ Or have an agent install it. Point it to [llms.txt](https://kurowire.fly.dev/llm
 
 [Source on GitHub](https://github.com/pasevin/kurowire) [Guide](https://github.com/pasevin/kurowire/blob/main/docs/guide.md) [MIT license](https://github.com/pasevin/kurowire/blob/main/LICENSE) [For AI agents](https://kurowire.fly.dev/llms.txt)
 
-Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. Footage shows the app with scripted agents.
+Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. The project in the film is made up. Footage shows the app with scripted agents.

@@ -1,19 +1,17 @@
-/* The promo (film.ts): the product's own look, on a grid seen from anywhere. */
+/* The film (film.ts): the app's own cards on a grid that time runs along, and the site's red and black around them. */
 @font-face {
-	font-family: "Mona Sans";
-	src: url("../fonts/mona.woff2") format("woff2");
-	font-weight: 200 900;
-	font-stretch: 75% 125%;
+	font-family: "Niphra Sans";
+	src: url("/pi-fonts/NiphraSans-latin.woff2") format("woff2");
+	font-weight: 200 800;
 }
 @font-face {
-	font-family: "Geist Mono";
-	src: url("../fonts/geist-mono.woff2") format("woff2");
-	font-weight: 400 600;
+	font-family: "Niphra Mono";
+	src: url("/pi-fonts/NiphraMono-latin.woff2") format("woff2");
+	font-weight: 200 700;
 }
-/* What speaks is in the site's own letters; the cards keep the app's. */
 @font-face {
 	font-family: "Dela Gothic One";
-	src: url("../fonts/dela.woff2") format("woff2");
+	src: url("../fonts/dela-latin.woff2") format("woff2");
 }
 @font-face {
 	font-family: "Saira";
@@ -23,16 +21,14 @@
 :root {
 	--red: #ff3a1d;
 	--ink: #0a0a0c;
-	--void: #04060a;
-	--panel: #0a0f17;
+	--void: #05070b;
 	--cyan: #35dcff;
 	--magenta: #ff4fd2;
 	--violet: #b18cff;
 	--green: #37f5a0;
 	--amber: #ffbf47;
-	--teal: #2ae8dc;
-	--text: #eaf3fb;
-	--dim: #8fa3b8;
+	--text: #dcecf7;
+	--dim: #8298ad;
 }
 * {
 	box-sizing: border-box;
@@ -45,21 +41,20 @@ body {
 	background: var(--void);
 	color: var(--text);
 	font:
-		500 17px / 1.45 "Mona Sans",
+		400 16px / 24px "Niphra Sans",
 		sans-serif;
+	-webkit-font-smoothing: antialiased;
 }
-#stage,
-#fx,
-#reel,
-#red,
-#scrim,
-#titles,
-#end,
-#flash {
+body > div,
+canvas {
 	position: absolute;
 	inset: 0;
 	inline-size: 1920px;
 	block-size: 1080px;
+}
+i,
+em {
+	font-style: normal;
 }
 #stage {
 	overflow: hidden;
@@ -75,115 +70,130 @@ body {
 	inset: 0 auto auto 0;
 	transform-origin: 0 0;
 }
-#fx {
-	pointer-events: none;
-}
-#flash {
-	background: #d9f8ff;
-	opacity: 0;
-}
 svg {
-	overflow: visible;
-}
-.floor {
-	background:
-		linear-gradient(rgb(80 170 215 / 13%) 1.5px, transparent 1.5px) 0 0 / 80px 80px,
-		linear-gradient(90deg, rgb(80 170 215 / 13%) 1.5px, transparent 1.5px) 0 0 / 80px 80px;
-	mask-image: radial-gradient(closest-side, #000 55%, transparent);
+	display: block;
 }
 
-/* ---- Cards ---- */
+/* ---- An agent's card, as the app draws it ---- */
 .card {
-	--hue: #56789c;
-	--paper: #0d1420;
+	--hue: #35dcff;
 	display: flex;
 	flex-direction: column;
-	overflow: hidden;
-	border: 1.5px solid color-mix(in srgb, var(--hue) 65%, #131d2a);
-	border-radius: 7px;
-	background: var(--paper);
-	box-shadow:
-		0 0 0 1px rgb(0 0 0 / 60%),
-		0 24px 60px rgb(0 0 0 / 55%);
+	border: 1px solid #1b2838;
+	border-radius: 3px;
+	background: #0a0f17;
+	box-shadow: 0 20px 50px rgb(0 0 0 / 70%);
 }
 .card.lead {
 	--hue: var(--magenta);
-	--paper: #29112a;
+	border-color: #6a2a5e;
+	background: #281027;
+	box-shadow:
+		0 0 60px rgb(255 79 210 / 15%),
+		0 20px 50px rgb(0 0 0 / 70%);
 }
-.card.live {
+.card.on {
 	border-color: var(--cyan);
 	box-shadow:
-		0 0 50px rgb(53 220 255 / 26%),
-		0 24px 60px rgb(0 0 0 / 55%);
+		0 0 0 1px var(--cyan),
+		0 0 44px rgb(53 220 255 / 26%),
+		0 20px 50px rgb(0 0 0 / 70%);
 }
-.card.lead.live {
-	border-color: var(--magenta);
-	box-shadow:
-		0 0 70px rgb(255 79 210 / 36%),
-		0 24px 60px rgb(0 0 0 / 55%);
+.card::before,
+.card::after {
+	position: absolute;
+	inset: -1px auto auto -1px;
+	inline-size: 26px;
+	block-size: 26px;
+	border: solid var(--hue);
+	border-width: 2px 0 0 2px;
+	content: "";
 }
-.card.plain {
-	--hue: #56606c;
-	--paper: #15181d;
-	border-radius: 16px;
+.card::after {
+	inset: auto -1px -1px auto;
+	border-width: 0 2px 2px 0;
 }
 .card header {
-	display: grid;
+	display: flex;
 	flex: none;
-	grid-template-columns: 38px 1fr auto;
 	align-items: center;
 	gap: 11px;
-	padding: 11px 13px;
-	border-block-end: 1.5px solid color-mix(in srgb, var(--hue) 45%, #111a26);
+	block-size: 60px;
+	padding: 0 14px 0 16px;
+	border-block-end: 1px solid #1b2838;
+}
+.card.lead header {
+	border-color: #4d2045;
 }
 .tile {
 	display: grid;
-	inline-size: 38px;
-	block-size: 38px;
-	border: 1px solid #223044;
+	flex: none;
+	inline-size: 34px;
+	block-size: 34px;
+	border: 1px solid #1b2838;
 	border-radius: 9px;
-	background: #05080d;
-	color: #9fb4c9;
+	background: #05070b;
+	color: var(--dim);
 	place-items: center;
 }
 .tile svg {
-	inline-size: 22px;
+	inline-size: 20px;
 }
-.card b {
+.who {
+	flex: 1;
+	min-inline-size: 0;
+}
+.who b {
 	display: block;
-	font-size: 18px;
-	font-weight: 700;
-	line-height: 1.2;
-}
-.tag {
-	display: inline-block;
-	padding: 0 8px;
-	border-radius: 4px;
-	background: #1a2635;
-	color: #a9bccf;
-	font-size: 12.5px;
+	font-size: 15.5px;
 	font-weight: 600;
-	line-height: 1.55;
+	line-height: 19px;
 }
-.lead .tag {
+.who span {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--dim);
+	font-size: 13px;
+	line-height: 18px;
+	white-space: nowrap;
+}
+.role {
+	padding: 0 6px;
+	border-radius: 4px;
+	background: rgb(130 152 173 / 16%);
+	color: var(--dim);
+	font-size: 11.5px;
+	font-weight: 500;
+	line-height: 17px;
+}
+.lead .role {
 	background: rgb(255 79 210 / 24%);
-	color: #ff9ae5;
+	color: #ff9fe6;
 }
 .pill {
-	--c: #8fa3b8;
+	--c: var(--dim);
 	display: inline-flex;
+	flex: none;
 	align-items: center;
-	gap: 7px;
-	padding: 4px 11px 4px 9px;
+	gap: 6px;
+	padding: 2.6px 8px 2.6px 6px;
 	border-radius: 6px;
-	background: color-mix(in srgb, var(--c) 17%, transparent);
+	background: color-mix(in srgb, var(--c) 14%, transparent);
 	color: var(--c);
-	font-size: 14.5px;
-	font-weight: 650;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 18px;
 	white-space: nowrap;
+}
+.pill svg {
+	inline-size: 15px;
 }
 .pill[data-is="run"] {
 	--c: var(--cyan);
+}
+.pill[data-is="wait"] {
+	--c: #58b7ff;
 }
 .pill[data-is="done"] {
 	--c: var(--green);
@@ -191,476 +201,757 @@ svg {
 .pill i {
 	inline-size: 13px;
 	block-size: 13px;
-	border: 2px solid color-mix(in srgb, var(--c) 30%, transparent);
+	border: 1.6px solid color-mix(in srgb, var(--c) 28%, transparent);
 	border-radius: 50%;
 }
 .pill[data-is="run"] i {
 	border-block-start-color: var(--c);
-	border-inline-end-color: var(--c);
 }
-.pill[data-is="done"] i {
-	inline-size: 14px;
-	block-size: 8px;
-	border: 0;
-	border-block-end: 2.5px solid var(--c);
-	border-inline-start: 2.5px solid var(--c);
-	border-radius: 0;
-	rotate: -45deg;
-	translate: 0 -3px;
+.ctl {
+	display: flex;
+	gap: 7px;
+	margin-inline-start: 5px;
+	color: var(--text);
 }
-.body {
+.ctl svg {
+	inline-size: 17px;
+}
+.talk {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 13px;
+	gap: 12px;
 	overflow: hidden;
-	padding: 16px 15px;
+	padding: 14px 12px 10px;
 }
-.me {
+.me,
+.from {
 	align-self: flex-end;
 	max-inline-size: 86%;
-	padding: 10px 14px;
-	border-radius: 6px;
-	background: color-mix(in srgb, var(--hue) 20%, #131c28);
+	padding: 8px 16px;
+	border-radius: 1px;
+	background: #111a26;
 }
-.plain .me {
-	border-radius: 14px 14px 3px;
-	background: #2b313a;
+.lead .me,
+.lead .from {
+	background: #3a1a39;
 }
-.says {
-	margin: 0;
+.from {
+	align-self: flex-start;
 }
-.cmd {
+.from u,
+.tool u,
+.says u {
 	color: var(--dim);
-	font:
-		500 14px / 1.4 "Geist Mono",
-		monospace;
+	font-size: 13px;
+	text-decoration: none;
+}
+.from u {
+	display: block;
+	line-height: 18px;
+}
+.tool {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 0 4px;
+	color: var(--dim);
+	font-size: 14px;
+	line-height: 20px;
 	white-space: nowrap;
 }
-.cmd em {
-	color: var(--cyan);
-	font-style: normal;
+.tool code,
+.diff {
+	color: #a9bccd;
+	font:
+		400 13.5px / 20px "Niphra Mono",
+		monospace;
+}
+.tool u {
+	margin-inline-start: auto;
+}
+.tool i {
+	inline-size: 11px;
+	block-size: 11px;
+	background: radial-gradient(circle, var(--dot, #ff8a5c) 1.7px, transparent 2px) 0 0 / 5.5px 5.5px;
+}
+.diff {
+	margin: -4px 4px 0;
+	padding: 6px 0;
+	white-space: pre;
+}
+.diff span {
+	display: block;
+	padding: 0 10px;
+}
+.diff .no {
+	background: rgb(255 58 29 / 15%);
+	color: #ff9c87;
+}
+.diff .yes {
+	background: rgb(55 245 160 / 13%);
+	color: #7df0be;
+}
+.says {
+	padding: 0 4px;
 }
 .field {
 	position: relative;
 	flex: none;
-	min-block-size: 82px;
-	margin: 0 14px 14px;
-	padding: 13px 15px;
-	border: 1.5px solid color-mix(in srgb, var(--hue) 45%, #1a2635);
-	border-radius: 5px;
-	background: color-mix(in srgb, var(--hue) 13%, #0e1520);
+	block-size: 84px;
+	margin: 0 12px 12px;
+	padding: 9px 13px;
+	border: 1px solid rgb(150 200 235 / 14%);
+	border-radius: 1px;
+	background: #162231;
+}
+.lead .field {
+	border-color: rgb(255 150 225 / 16%);
+	background: #3a1b3b;
+}
+.ghost {
+	color: var(--dim);
+}
+.lead .ghost {
+	color: #a78aa6;
+}
+.field .row {
+	position: absolute;
+	inset: auto 12px 8px 11px;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	color: var(--dim);
+	font-size: 13px;
+	line-height: 20px;
+}
+.field .row svg {
+	inline-size: 18px;
+}
+.field .row svg:first-child {
 	color: var(--text);
 }
-.plain .field {
-	border-radius: 13px;
+.field .row b {
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 400;
 }
-.field .ghost {
-	color: #71849a;
+.field .row span {
+	margin-inline-start: auto;
+}
+.send {
+	color: #4d6b83;
+}
+.ready .send {
+	color: var(--cyan);
 }
 .caret {
 	display: inline-block;
-	inline-size: 2.5px;
+	inline-size: 1.6px;
 	block-size: 1.15em;
 	margin-inline-start: 1px;
-	background: var(--cyan);
+	background: var(--text);
 	vertical-align: -0.2em;
 }
-.plain .caret {
-	background: #fff;
-}
-.send {
+.port {
 	position: absolute;
-	inset: auto 12px 11px auto;
-	inline-size: 30px;
-	block-size: 30px;
-	border-radius: 7px;
-	background: var(--cyan);
-	box-shadow: 0 0 24px rgb(53 220 255 / 60%);
-}
-.send::after {
-	position: absolute;
-	inset: 8px 9px auto;
-	block-size: 11px;
-	border-block-start: 3px solid #03131a;
-	border-inline-start: 3px solid #03131a;
-	content: "";
 	inline-size: 11px;
-	rotate: 45deg;
-}
-.dots {
-	display: flex;
-	gap: 7px;
-	padding: 6px 2px;
-}
-.dots i {
-	inline-size: 10px;
-	block-size: 10px;
+	block-size: 11px;
+	border: 2px solid var(--void);
 	border-radius: 50%;
-	background: #8b95a1;
+	background: var(--cyan);
 }
 
+/* Collapsed. */
+.mini {
+	padding: 0;
+}
+.mini header {
+	block-size: 56px;
+	border: 0;
+}
+.mini p {
+	margin: 0 16px;
+	color: #a9bccd;
+	font-size: 14.5px;
+	line-height: 20px;
+}
+.mini footer {
+	display: flex;
+	justify-content: space-between;
+	margin: auto 16px 11px;
+	color: var(--dim);
+	font-size: 13px;
+	line-height: 18px;
+}
+
+/* A task on its way. */
 .label {
-	padding: 5px 13px;
-	border: 1.5px solid var(--cyan);
-	border-radius: 5px;
-	background: #06141d;
-	box-shadow: 0 0 26px rgb(53 220 255 / 40%);
-	font-size: 17px;
-	font-weight: 650;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 3px 11px;
+	border: 1px solid var(--c, var(--cyan));
+	border-radius: 2px;
+	background: #05070b;
+	color: var(--text);
+	font:
+		400 18px / 28px "Niphra Mono",
+		monospace;
 	white-space: nowrap;
+}
+.label::before {
+	inline-size: 9px;
+	block-size: 9px;
+	border-radius: 50%;
+	background: var(--c, var(--cyan));
+	content: "";
+}
+
+/* ---- A sector's name, where its branch begins ---- */
+.branch {
+	--c: var(--green);
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	white-space: nowrap;
+}
+.branch svg {
+	inline-size: 40px;
+	color: var(--c);
+}
+.branch b {
+	display: block;
+	font-size: 34px;
+	font-weight: 650;
+	line-height: 38px;
+}
+.branch.late {
+	gap: 18px;
+}
+.branch.late svg {
+	inline-size: 62px;
+}
+.branch.late b {
+	font-size: 66px;
+	line-height: 66px;
+}
+.branch code {
+	color: var(--dim);
+	font:
+		400 20px / 26px "Niphra Mono",
+		monospace;
+}
+.passed {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	color: var(--dim);
+	font:
+		400 26px / 34px "Niphra Mono",
+		monospace;
+	white-space: nowrap;
+}
+.passed b {
+	color: var(--green);
+	font-weight: 500;
+}
+.passed s {
+	color: #ff8a72;
+	text-decoration: none;
+}
+.passed svg {
+	inline-size: 34px;
+	color: var(--green);
 }
 
 /* ---- A cell ---- */
 .cell {
-	--hue: var(--violet);
-	border: 2px solid var(--hue);
-	border-radius: 14px;
-	background: color-mix(in srgb, var(--hue) 13%, #0a0f17);
+	border: 2px solid var(--violet);
+	border-radius: 8px;
+	background: #1a1a2b;
 	box-shadow:
-		0 0 70px color-mix(in srgb, var(--hue) 34%, transparent),
+		0 0 60px rgb(177 140 255 / 30%),
 		0 24px 60px rgb(0 0 0 / 60%);
 }
 .cell header {
-	display: grid;
-	grid-template-columns: 44px 1fr auto;
+	display: flex;
 	align-items: center;
 	gap: 13px;
-	padding: 17px 18px 9px;
+	padding: 18px 18px 8px;
 }
 .cell header .tile {
-	inline-size: 44px;
-	block-size: 44px;
+	inline-size: 42px;
+	block-size: 42px;
 	border: 0;
-	background: color-mix(in srgb, var(--hue) 24%, transparent);
-	color: var(--hue);
+	border-radius: 6px;
+	background: rgb(177 140 255 / 22%);
+	color: var(--violet);
 }
-.cell b {
-	font-size: 22px;
-	font-weight: 750;
-	line-height: 1.15;
+.cell header .tile svg {
+	inline-size: 25px;
 }
-.cell header span:not(.pill, .tile) {
-	display: block;
-	color: var(--dim);
-	font-size: 15px;
+.cell .who b {
+	font-size: 18px;
+	line-height: 22px;
+}
+.cell .who span {
+	font-size: 14.5px;
 }
 .goal {
-	margin: 0;
-	padding: 3px 20px 10px;
-	color: #c3d0dd;
+	margin: 2px 22px 14px;
 }
 .member {
 	position: relative;
-	display: grid;
-	grid-template-columns: 40px 1fr auto;
+	display: flex;
 	align-items: center;
 	gap: 14px;
-	block-size: 66px;
-	padding: 0 18px;
+	block-size: 64px;
+	padding: 0 20px;
 }
 .member .tile {
-	position: relative;
 	z-index: 1;
-	inline-size: 40px;
-	block-size: 40px;
-}
-.member b {
-	display: inline;
-	font-size: 18px;
-}
-.member .tag {
-	margin-inline-start: 8px;
-	background: rgb(177 140 255 / 18%);
-	color: #cdb8ff;
+	inline-size: 38px;
+	block-size: 38px;
 }
 .member small {
 	display: block;
 	color: var(--dim);
-	font-size: 15px;
-	line-height: 1.3;
+	font-size: 14.5px;
+	line-height: 20px;
+	white-space: nowrap;
+}
+.member .who b {
+	display: inline;
+	font-size: 16px;
+}
+.member .role {
+	display: inline-block;
+	margin-inline-start: 7px;
+	background: rgb(177 140 255 / 16%);
+	color: #bda9e6;
 }
 .thread {
 	position: absolute;
-	inset-inline-start: 37px;
-	inline-size: 3px;
-	background: color-mix(in srgb, var(--hue) 55%, transparent);
+	inset-inline-start: 38px;
+	inline-size: 2px;
+	background: rgb(177 140 255 / 50%);
 }
 
-/* ---- Sectors ---- */
-.plane {
-	--hue: #4a6482;
-	padding: 24px 28px;
-	border: 2.5px solid var(--hue);
-	border-radius: 14px;
-	background: color-mix(in srgb, var(--hue) 9%, rgb(7 11 18 / 88%));
-	box-shadow: 0 0 60px color-mix(in srgb, var(--hue) 26%, transparent);
+/* What is wrong, on a card of its own. */
+.issue {
+	padding: 26px 30px;
+	border: 1px solid #5d4620;
+	border-radius: 3px;
+	background: #17140d;
+	box-shadow: 0 24px 60px rgb(0 0 0 / 60%);
 }
-.plane h4 {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin: 26px 0 0;
-	font-size: 42px;
-	font-stretch: 110%;
-	font-weight: 800;
-	letter-spacing: -0.02em;
-}
-.plane h4 em {
-	margin-inline-start: 18px;
-	color: #a9bccf;
-	font-size: 25px;
-	font-stretch: 100%;
-	font-style: normal;
-	font-weight: 550;
-	letter-spacing: 0;
-}
-.plane h4 code {
-	color: var(--hue);
+.issue u {
+	color: var(--amber);
 	font:
-		500 27px "Geist Mono",
+		500 17px / 24px "Niphra Mono",
 		monospace;
+	text-decoration: none;
 }
-.rows {
-	display: grid;
-	gap: 13px;
-}
-.rows i {
+.issue b {
 	display: block;
-	block-size: 13px;
-	border-radius: 7px;
-	background: #31456a;
-	transform-origin: 0 50%;
+	margin-block: 8px 14px;
+	font-size: 33px;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+	line-height: 40px;
 }
-.rows i.new {
-	background: var(--hue);
-	box-shadow: 0 0 16px color-mix(in srgb, var(--hue) 60%, transparent);
-}
-.bar {
-	position: absolute;
-	inset: auto 28px 22px;
-	block-size: 9px;
-	border-radius: 9px;
-	background: rgb(255 255 255 / 9%);
-}
-.bar i {
+.issue code {
 	display: block;
-	block-size: 100%;
-	border-radius: inherit;
-	background: var(--hue);
-	box-shadow: 0 0 20px var(--hue);
+	color: #b9a987;
+	font:
+		400 18px / 28px "Niphra Mono",
+		monospace;
+	white-space: pre;
 }
 
 /* ---- A note ---- */
 .note {
-	--hue: var(--amber);
-	padding: 34px 40px;
-	border: 2px solid color-mix(in srgb, var(--amber) 60%, #1a1a14);
-	border-radius: 9px;
-	background: #1a1710;
-	box-shadow:
-		0 0 80px rgb(255 191 71 / 15%),
-		0 30px 70px rgb(0 0 0 / 60%);
+	border: 1px solid #4a3f25;
+	border-radius: 3px;
+	background: #14150f;
+	box-shadow: 0 24px 60px rgb(0 0 0 / 60%);
 }
-.note h3 {
-	margin: 0 0 16px;
-	font-size: 50px;
-	font-stretch: 112%;
-	font-weight: 800;
-	letter-spacing: -0.03em;
-}
-.note p {
-	display: flex;
-	margin: 0 0 14px;
-	font-size: 30px;
-	gap: 14px;
-}
-.note p::before {
-	flex: none;
-	inline-size: 9px;
-	block-size: 9px;
-	margin-block-start: 18px;
-	border-radius: 50%;
-	background: var(--amber);
+.note::before,
+.note::after {
+	position: absolute;
+	inset: -1px auto auto -1px;
+	inline-size: 32px;
+	block-size: 32px;
+	border: solid var(--amber);
+	border-width: 2px 0 0 2px;
 	content: "";
 }
-.hand {
-	padding: 3px 11px;
-	border-radius: 3px 9px 9px;
-	background: var(--c);
-	color: #05070b;
-	font-size: 17px;
+.note::after {
+	inset: auto -1px -1px auto;
+	border-width: 0 2px 2px 0;
+}
+.note header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	block-size: 58px;
+	padding: 0 20px;
+	border-block-end: 1px solid #3a3526;
+	font-weight: 600;
+}
+.note header svg {
+	inline-size: 22px;
+	color: var(--amber);
+}
+.note h3 {
+	margin: 24px 24px 16px;
+	font-size: 42px;
 	font-weight: 750;
+	letter-spacing: -0.02em;
+	line-height: 48px;
+}
+.note p {
+	display: grid;
+	grid-template-columns: 104px 1fr;
+	margin: 0 24px 15px;
+	font-size: 24px;
+	line-height: 32px;
 	white-space: nowrap;
 }
-.ask {
-	padding: 17px 26px;
-	border: 1.5px solid #35506a;
-	border-radius: 4px 20px 20px;
-	background: #0d1522;
-	font-size: 29px;
-	font-weight: 600;
+.note p u {
+	color: var(--amber);
+	font:
+		500 21px / 32px "Niphra Mono",
+		monospace;
+	text-decoration: none;
+}
+
+/* ---- A night each ---- */
+.nights {
+	display: grid;
+	grid-auto-flow: column;
+	grid-template-rows: repeat(7, 58px);
+	grid-auto-columns: 58px;
+	gap: 11px;
+}
+.nights i {
+	border: 1px solid #16222f;
+	border-radius: 6px;
+	background: #0a1018;
+}
+.check {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	font-size: 36px;
+	font-weight: 650;
+	line-height: 44px;
+	white-space: nowrap;
+}
+.check svg {
+	inline-size: 46px;
+	color: var(--green);
+}
+.check small {
+	display: block;
+	color: var(--dim);
+	font-size: 25px;
+	font-weight: 400;
+	line-height: 34px;
+}
+.months {
+	color: var(--dim);
+	font-size: 25px;
+	line-height: 34px;
+	white-space: nowrap;
+}
+
+/* ---- The old code ---- */
+.wall {
+	padding: 38px 44px;
+	border: 1px solid #2a2f38;
+	border-radius: 4px;
+	background: #0b0d12;
+	box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
+}
+.wall h4 {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	margin: 0 0 26px;
+	font:
+		500 44px / 52px "Niphra Mono",
+		monospace;
+}
+.wall h4 span {
+	color: var(--dim);
+	font-size: 30px;
+}
+.code {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	grid-template-rows: repeat(42, 11px);
+	gap: 7px 40px;
+}
+.code i {
+	border-radius: 3px;
+	transform-origin: 0 50%;
+}
+
+/* What is painted on the ground. */
+.ground {
+	color: #122031;
+	font:
+		400 560px / 1 "Dela Gothic One",
+		sans-serif;
+	letter-spacing: -0.03em;
 	white-space: nowrap;
 }
 
 /* ---- Words ---- */
 #scrim {
-	background: linear-gradient(0deg, rgb(3 5 9 / 88%) 4%, rgb(3 5 9 / 45%) 22%, transparent 42%);
+	background: linear-gradient(0deg, rgb(3 5 9 / 94%) 6%, rgb(3 5 9 / 66%) 24%, transparent 46%);
 }
 .title {
 	position: absolute;
-	inset: auto auto 84px 110px;
+	inset: auto auto 176px 106px;
 	margin: 0;
+	color: #f4f8fb;
 	font:
-		400 108px / 1.02 "Dela Gothic One",
+		400 92px / 1.05 "Dela Gothic One",
 		sans-serif;
-	letter-spacing: -0.025em;
+	letter-spacing: -0.028em;
 	white-space: nowrap;
 }
-/* Four words in a row, on the site's red. */
-#red {
-	display: none;
-	background: var(--red);
+.title.side {
+	inset: 356px auto auto 106px;
+	font-size: 88px;
 }
-.title.loud {
-	inset: auto auto 366px 130px;
-	color: var(--ink);
-	font-size: 290px;
+.title.shell {
+	inset: 640px auto auto 106px;
+	font-size: 116px;
 }
-.title.mid {
-	inset: 0;
-	display: grid;
-	font-size: 150px;
-	place-content: center;
-	text-align: center;
-}
-.title small {
+.title .l {
 	display: block;
-	margin-block-start: 20px;
-	color: #b7c7d6;
-	font:
-		500 38px / 1.3 Saira,
-		sans-serif;
-	letter-spacing: 0;
-}
-.title small code {
-	color: var(--green);
-	font:
-		500 32px "Geist Mono",
-		monospace;
+	overflow: hidden;
+	margin: -0.12em -0.1em;
+	padding: 0.12em 0.1em;
 }
 .title .w {
 	display: inline-block;
 }
-.title em {
-	color: var(--cyan);
-	font-style: normal;
-	text-shadow: 0 0 70px rgb(53 220 255 / 65%);
+
+/* ---- The days, along the foot of the picture ---- */
+#hud .track,
+#hud .done {
+	position: absolute;
+	inset: 1008px auto auto 110px;
+	inline-size: 1700px;
+	block-size: 4px;
+	background: rgb(200 225 245 / 17%);
+}
+#hud .done {
+	background: var(--red);
+	transform-origin: 0 50%;
+}
+#hud .month {
+	position: absolute;
+	inset-block-start: 1024px;
+	color: #6d8196;
+	font:
+		600 21px / 28px Saira,
+		sans-serif;
+}
+#hud .month::before {
+	position: absolute;
+	inset: -16px auto auto 0;
+	inline-size: 2px;
+	block-size: 10px;
+	background: rgb(200 225 245 / 34%);
+	content: "";
+}
+#hud .merge {
+	position: absolute;
+	inset-block-start: 1003px;
+	inline-size: 14px;
+	block-size: 14px;
+	margin-inline-start: -7px;
+	border: 3px solid var(--void);
+	border-radius: 50%;
+	background: var(--green);
+}
+#hud .flag {
+	position: absolute;
+	inset: 950px auto auto 0;
+	padding: 5px 16px 7px 14px;
+	background: var(--red);
+	color: var(--ink);
+	font:
+		400 32px / 36px "Dela Gothic One",
+		sans-serif;
+	letter-spacing: -0.02em;
+	white-space: nowrap;
+}
+#hud .flag::after {
+	position: absolute;
+	inset: 100% auto auto 0;
+	inline-size: 4px;
+	block-size: 22px;
+	background: var(--red);
+	content: "";
 }
 
-/* ---- The end: the site's red, its character and its cord ---- */
+/* ---- Red ---- */
+#hook,
 #end {
-	display: none;
 	overflow: hidden;
 	background: var(--red);
 	color: var(--ink);
+	font-family: "Dela Gothic One", sans-serif;
 }
-#end .kuro {
+#hook b {
 	position: absolute;
-	inset: 86px -58px auto auto;
-	inline-size: 860px;
-	fill: var(--ink);
-	transform-origin: 46% 46%;
-}
-#end .cord {
-	position: absolute;
-	inset: 0;
-	fill: none;
-	stroke: var(--ink);
-	stroke-dasharray: 1;
-	stroke-width: 19;
-}
-#end .mark {
-	position: absolute;
-	inset: 48px auto auto 52px;
-	inline-size: 92px;
-	fill: none;
-	stroke: var(--ink);
-	stroke-dasharray: 1;
-	stroke-width: 10;
-}
-#end h1,
-#end p,
-#end .pi {
-	position: absolute;
-	inset-inline-start: 180px;
-	margin: 0;
+	inset: 270px auto auto 98px;
+	font-size: 364px;
+	font-weight: 400;
+	letter-spacing: -0.045em;
+	line-height: 1;
 	white-space: nowrap;
 }
-#end h1 {
-	inset-block-start: 330px;
-	font:
-		400 158px / 1 "Dela Gothic One",
-		sans-serif;
-	letter-spacing: -0.03em;
-}
-#end p {
-	inset-block-start: 520px;
-	font:
-		600 49px / 1.25 Saira,
-		sans-serif;
-}
-#end .pi {
-	inset-block-start: 660px;
-	display: flex;
-	align-items: center;
-	gap: 18px;
-	padding: 14px 28px 14px 20px;
-	background: var(--ink);
-	color: #fff;
-	font:
-		600 37px / 1.2 Saira,
-		sans-serif;
-}
-#end .pi img {
-	block-size: 44px;
-}
-#end .pi code {
+#hook p {
 	position: absolute;
-	inset: 0 auto auto calc(100% + 34px);
-	color: var(--ink);
-	font: inherit;
-	line-height: 74px;
+	inset: 690px auto auto 116px;
+	margin: 0;
+	font-size: 92px;
+	letter-spacing: -0.028em;
+	line-height: 1.05;
+	white-space: nowrap;
 }
-/* The app itself, filmed. */
+#big {
+	color: #f4f8fb;
+	font-family: "Dela Gothic One", sans-serif;
+	letter-spacing: -0.045em;
+}
+#big b {
+	position: absolute;
+	inset: 270px auto auto 98px;
+	font-size: 364px;
+	font-weight: 400;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+/* ---- The server goes, and is back ---- */
+#black {
+	background: #020305;
+}
+#shell {
+	font:
+		400 46px / 68px "Niphra Mono",
+		monospace;
+}
+#shell div {
+	position: absolute;
+	inset: 300px auto auto 110px;
+	white-space: pre;
+}
+#shell u {
+	color: var(--green);
+	text-decoration: none;
+}
+#shell s {
+	color: var(--dim);
+	text-decoration: none;
+}
+
+/* ---- The app itself ---- */
 #reel {
-	display: none;
-	background: radial-gradient(1300px 760px at 50% 42%, #0b1d2b, var(--void) 78%);
-	perspective: 1900px;
+	overflow: hidden;
+	background: var(--void);
+}
+#reel img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	/* As light as the rest of the film. */
+	filter: brightness(1.22);
+}
+#reel::after {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, #05070b 25%, rgb(5 7 11 / 88%) 35%, transparent 52%);
+	content: "";
+}
+/* Smaller than the picture: its edges fade into the ground. */
+#reel.wide img {
+	mask: linear-gradient(transparent 1%, #000 14%, #000 84%, transparent 97%);
+}
+#reel.wide::after {
+	background: linear-gradient(90deg, #05070b 42%, transparent 45%, transparent 92%, #05070b);
 }
 #reel b {
 	position: absolute;
-	inset: 44px 60px auto auto;
-	z-index: 1;
-	color: var(--dim);
+	inset: auto auto 84px 110px;
+	z-index: 2;
+	color: #8ea4b9;
 	font:
-		500 20px "Geist Mono",
+		400 26px / 36px "Niphra Mono",
 		monospace;
 }
-.shot {
+
+/* ---- The end ---- */
+#end svg {
 	position: absolute;
-	inset: 96px auto auto 190px;
-	inline-size: 1540px;
-	block-size: 866px;
-	overflow: hidden;
-	border: 3px solid var(--cyan);
-	background: #03060a;
-	box-shadow:
-		0 0 110px rgb(53 220 255 / 26%),
-		0 60px 140px rgb(0 0 0 / 70%);
+	inset: 0;
 }
-.shot > .picture {
-	display: block;
-	inline-size: 100%;
-	block-size: 100%;
+#end h1 {
+	position: absolute;
+	inset: 226px auto auto 176px;
+	margin: 0;
+	font-size: 232px;
+	font-weight: 400;
+	letter-spacing: -0.035em;
+	line-height: 1;
+	white-space: nowrap;
+}
+#end p {
+	position: absolute;
+	inset: 486px auto auto 188px;
+	margin: 0;
+	font:
+		600 60px / 72px Saira,
+		sans-serif;
+	white-space: nowrap;
+}
+#end .pi {
+	position: absolute;
+	inset: 606px auto auto 188px;
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	padding: 14px 28px 14px 22px;
+	background: var(--ink);
+	color: #fff;
+	font:
+		600 41px / 52px Saira,
+		sans-serif;
+	white-space: nowrap;
+}
+#end .pi img {
+	block-size: 46px;
+}
+#end .at {
+	position: absolute;
+	inset: 712px auto auto 188px;
+	font:
+		600 41px / 52px Saira,
+		sans-serif;
+	white-space: nowrap;
+}
+#flash {
+	background: #fff4ef;
+	opacity: 0;
 }
