@@ -6,9 +6,15 @@ import { useEffect, useState } from "react";
 
 const NO_TEXT = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]);
 
-function writes(): boolean {
-	let at: Element | null = document.activeElement;
+/** What has the focus, inside a tree of its own too. */
+export function focused(): Element | null {
+	let at = document.activeElement;
 	while (at?.shadowRoot?.activeElement != null) at = at.shadowRoot.activeElement;
+	return at;
+}
+
+function writes(): boolean {
+	const at = focused();
 	// Pi's command menu lists what can be done where one was: its own field is no writing on the grid.
 	if (at === null || at.closest("[data-command-menu]") !== null) return false;
 	if (at instanceof HTMLInputElement) return !NO_TEXT.has(at.type);

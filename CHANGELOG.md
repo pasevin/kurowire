@@ -10,6 +10,8 @@
 - When an agent fails on what it was waiting for, whoever asked is told so. They got its earlier words instead.
 - Tasks given out together never share an id. When ten went out at once, one was lost in about 1 of 30 cases: nobody got
   its answer.
+- What you write in a note stays where you write it when an agent arrives. What you typed in that moment could land at the
+  note's start, with the caret left there. In Pi's Mac app nearly every agent did it.
 - MIT license.
 
 ## [0.10.1]

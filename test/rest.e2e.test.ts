@@ -383,10 +383,11 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			let said = "";
 			for (let n = 0; n < 6; n++) {
 				await w.as(({ edit }, ctx) => edit.addAgent({ name: `New ${n}`, x: 520 + n * 60, y: n * 40 }, ctx));
-				for (const word of ["one ", "two ", "ten "]) {
-					await h.write(word);
-					said += word;
-					await h.nap(120);
+				// Without a pause: a card takes the caret for some milliseconds only, and what is typed then is what gets lost.
+				for (let word = 0; word < 40; word++) {
+					await h.write(`${n}.${word} `);
+					said += `${n}.${word} `;
+					await h.nap(8);
 				}
 			}
 			await h.nap(400);

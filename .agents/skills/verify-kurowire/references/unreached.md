@@ -14,6 +14,7 @@ What is done when Pi itself refuses or fails in the middle of something. Each on
 - `server.ts ops.stop(id, root).catch()`: a session that can't be stopped by the kill switch, the others still are.
 - `stores.ts this.#done.filter()`: a step the server refuses between the press and its answer is no step to undo.
 - `glance.tsx setEnded()`: a conversation Pi stops showing while its card is collapsed keeps what it said last.
+- `engine.ts .answer({ entries: NEWEST }, root).catch()`: a session archived in the moment it is asked whether it is through; what it said counts.
 - `former.ts me.value.host.root(bringOver, ctx).catch()`: grids of before 0.11 that can't be brought over yet; it is reported and tried again.
 - `former.ts stopped`: the server stops while they are brought over; the next start goes on where it was, by the same keys.
 - `server.ts notHere`: Pi takes the tools away from an agent off the grid before this could refuse them (proven: "are told so when a person takes them off the grid while they work").

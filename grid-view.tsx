@@ -103,7 +103,7 @@ import {
 	useCamera,
 } from "./stores.ts";
 import { Welcome } from "./welcome.tsx";
-import { useWriting } from "./writing.ts";
+import { focused, useWriting } from "./writing.ts";
 
 export const GRID_READ = [
 	"agents",
@@ -1760,6 +1760,14 @@ function useKeptFocus(
 		// What has the focus, inside a tree of its own too: a note's editor is in one, and from outside only the element
 		// around it is seen, which takes no focus itself.
 		let inner: HTMLElement | undefined;
+		// Where the caret is in it. A field that gets the focus back has it at its start until its editor notices, some
+		// milliseconds later: what is typed meanwhile would stand there. It is gone once another has the focus.
+		let caret: Caret | undefined;
+		const keep = (field: Element | null) => {
+			if (!restoring && field !== null) caret = caretOf(field) ?? caret;
+		};
+		const onBlur = (event: FocusEvent) => keep(event.composedPath()[0] as Element);
+		const onSelection = () => keep(focused());
 		const onFocus = (event: FocusEvent) => {
 			const field = event.target as HTMLElement;
 			if (restoring) return;
@@ -1774,14 +1782,48 @@ function useKeptFocus(
 			// Giving it back is no taking of its own: without this two composers would pass it on for good.
 			restoring = true;
 			const deep = before?.shadowRoot != null && inner?.getRootNode() === before.shadowRoot ? inner : before;
-			if (deep?.isConnected === true) deep.focus({ preventScroll: true });
+			if (deep?.isConnected === true) {
+				deep.focus({ preventScroll: true });
+				if (caret?.field === deep) caret.putBack();
+			}
 			// What had it can't take it again.
 			if (field.contains(document.activeElement)) stage.current?.focus({ preventScroll: true });
 			restoring = false;
 		};
 		element.addEventListener("focusin", onFocus);
-		return () => element.removeEventListener("focusin", onFocus);
+		element.addEventListener("focusout", onBlur);
+		document.addEventListener("selectionchange", onSelection);
+		return () => {
+			element.removeEventListener("focusin", onFocus);
+			element.removeEventListener("focusout", onBlur);
+			document.removeEventListener("selectionchange", onSelection);
+		};
 	}, [root, stage, intent]);
+}
+
+type Caret = { readonly field: Element; readonly putBack: () => void };
+
+/** Where the caret is in `field`, or the selection, to put it back there; `undefined`: not in it, or none to write in. */
+function caretOf(field: Element): Caret | undefined {
+	// The grid holds every card's field: a selection in one of those is no caret of its own.
+	if (!(field instanceof HTMLElement) || !field.isContentEditable) return undefined;
+	const tree = field.getRootNode() as Document | ShadowRoot;
+	// Chromium asks the tree it is in, the others the document, WebKit naming the tree.
+	const own = "getSelection" in tree;
+	const selection = own ? (tree as Document).getSelection() : document.getSelection();
+	if (selection === null) return undefined;
+	const range = own ? undefined : selection.getComposedRanges?.({ shadowRoots: [tree as ShadowRoot] })[0];
+	const [from, start, to, end] =
+		range === undefined
+			? [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]
+			: [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+	if (from === null || to === null || !field.contains(from) || !field.contains(to)) return undefined;
+	const holds = (node: Node, at: number) =>
+		field.contains(node) && at <= (node instanceof CharacterData ? node.length : node.childNodes.length);
+	const putBack = () => {
+		if (holds(from, start) && holds(to, end)) selection.setBaseAndExtent(from, start, to, end);
+	};
+	return { field, putBack };
 }
 
 /** The wheel over the stage: a listener of its own, as React's is passive and the page must neither zoom nor go back. */

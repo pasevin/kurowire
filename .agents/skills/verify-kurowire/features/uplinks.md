@@ -31,6 +31,8 @@ Preconditions:
 - **Give a task.** Run `verify prove "goes round by itself: through a chain, each answer back to who asked"`. Run `verify prove "shows a job going round, and who waits on whom"`. Run `verify prove "gathers several answers into one"`. Each answer arrives with who asked.
 - **No way.** Run `verify prove "is refused without a link, and a cut link stops it"`. Run `verify prove "comes back as failed when its taker leaves the grid"`. The asker is told why.
 - **Which answer.** Run `verify prove "is the first final answer after its input"`. Run `verify prove "isn't the answer to a message from the same agent before it"`. Run `verify prove "is the one given once its helpers reported, when it had some"`. Run `verify prove "lets two agents that wait on each other both finish"`. Never another's.
+- **Many at once.** Run `verify prove "is never answered with what its taker said while it waited, however many go round at once"`. Run `verify prove "is of before while it has yet to say something to what a helper brought it"`. Run `verify prove "is one of its own, however many are asked for in a moment"`. Every task has its own answer, none "Waiting for the review.".
+- **A taker that fails.** Run `verify prove "comes back as failed when its taker fails on what it was waiting for"`. Who asked is told so.
 - **Activity.** Run `verify prove "shows what goes round in the activity, and takes a task back"`. Run `verify prove "goes from the activity to who it names"`. The task is over for both.
 - **A long conversation.** Run `verify prove "a task given long ago in a long conversation still finds its answer"`. Sixty steps later, the right answer.
 - **Over a restart.** Run `verify prove "goes on with an open task after a restart"`. The answer still comes.

@@ -140,7 +140,7 @@ await step("spawns an agent by its form", async () => {
 	await page.locator('[data-kurowire-dialog="agent"] [data-kurowire-submit]').click();
 	await card("Dee").waitFor();
 });
-await step("writes in a note, and goes on while an agent arrives", async () => {
+await step("writes in a note, and goes on while agents arrive", async () => {
 	const note = page.locator('[data-kurowire-card][data-kind="pin"]');
 	await press("Shift+!");
 	await page.waitForTimeout(600);
@@ -148,12 +148,19 @@ await step("writes in a note, and goes on while an agent arrives", async () => {
 	const field = note.locator("[contenteditable]").first();
 	await field.click();
 	await page.keyboard.press("Meta+ArrowDown");
-	await page.keyboard.type(" And test it.");
-	await w.as(({ edit }, ctx) => edit.addAgent({ name: "Eve", x: 0, y: 640 }, ctx));
-	await page.keyboard.type(" Then write it down, all of it.", { delay: 60 });
+	let said = "Build it.";
+	for (let n = 0; n < 4; n++) {
+		await w.as(({ edit }, ctx) => edit.addAgent({ name: `Eve ${n}`, x: 0, y: 640 + n * 380 }, ctx));
+		// Without a pause: a card takes the caret for some milliseconds only.
+		for (let word = 0; word < 40; word++) {
+			await page.keyboard.insertText(` ${n}.${word}`);
+			said += ` ${n}.${word}`;
+			await page.waitForTimeout(8);
+		}
+	}
 	await until(
 		() => field.innerText(),
-		(text) => text.includes("Build it. And test it. Then write it down, all of it."),
+		(text) => text.includes(said),
 	);
 	assert.equal(await page.locator("[data-kurowire-dialog]").count(), 0);
 });
