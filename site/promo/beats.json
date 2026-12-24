@@ -1,7 +1,17 @@
 {
-	"about": "When everything happens, in seconds. 120 beats a minute: a beat is 0.5, a bar 2. film.ts draws to it, score.py plays to it. What a film has otherwise stands under its name; `lead`: how long before second 0 it starts.",
+	"about": "When everything happens, in seconds. 120 beats a minute: a beat is 0.5, a bar 2. film.ts draws to it, score.py plays to it. What a film has otherwise stands under its name; `lead`: how long before second 0 it starts. `aside`: at second `at` the story waits `long` seconds for what has a clock of its own, from 0.",
 	"lead": 0,
-	"length": 72,
+	"length": 80,
+	"aside": {
+		"at": 8,
+		"long": 8,
+		"rows": [0, 0.25, 0.5, 0.75, 1, 1.125, 1.25, 1.375, 1.5],
+		"asks": [2, 2.5, 3, 3.5],
+		"notice": 4,
+		"away": 4.5,
+		"string": 5.5,
+		"snap": 6
+	},
 	"hook": {
 		"hit": 0.0,
 		"count": [0.0, 0.75],
@@ -82,7 +92,7 @@
 	"184-days": {},
 	"opening-day": {
 		"lead": 2,
-		"length": 75,
+		"length": 83,
 		"opening": {
 			"tests": -2,
 			"last": -1.2,

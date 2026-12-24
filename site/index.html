@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kurowire: multi-agent orchestration for Pi Roam</title>
-<meta name="description" content="Run many AI agents side by side on one grid. Uplinks, shared notes, git worktrees, agents that spawn agents: arrange them your way. Free, MIT license.">
+<title>Kurowire: an infinite grid for AI agents, for Pi Roam</title>
+<meta name="description" content="Nobody thinks in threads. Kurowire is an infinite grid for AI agents: place them, connect them and see the whole project at once. Free, MIT license.">
 <meta name="robots" content="max-image-preview:large, max-video-preview:-1">
 <meta property="og:site_name" content="Kurowire">
-<meta property="og:title" content="Kurowire: run a crew of agents on one grid">
-<meta property="og:description" content="Multi-agent orchestration for projects that run for months. Uplinks, shared notes, git worktrees, schedules: use the parts you need, arranged your way.">
+<meta property="og:title" content="Kurowire: nobody thinks in threads">
+<meta property="og:description" content="An infinite grid for AI agents. Put them where they make sense, draw who talks to whom, and see a project of months at once.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kurowire.fly.dev/">
 <meta property="og:image" content="https://kurowire.fly.dev/press/social-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Run a crew of agents on one grid, in black on red">
+<meta property="og:image:alt" content="Nobody thinks in threads, in black on red">
 <meta property="og:video" content="https://kurowire.fly.dev/assets/promo.mp4">
 <meta property="og:video:type" content="video/mp4">
 <meta property="og:video:width" content="1920">
@@ -29,46 +29,73 @@
 <link rel="help" href="llms.txt" type="text/plain" title="Kurowire for AI agents">
 <link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Kurowire","url":"https://kurowire.fly.dev/","inLanguage":"en"},{"@type":"SoftwareApplication","name":"Kurowire","description":"Run many AI agents side by side on one grid. Uplinks, shared notes, git worktrees, agents that spawn agents: arrange them your way. Free, MIT license.","url":"https://kurowire.fly.dev/","image":"https://kurowire.fly.dev/press/social-card.png","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","softwareVersion":"0.12.0","softwareRequirements":"Pi Roam 1.10 or newer","installUrl":"https://kurowire.fly.dev/#start","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Aleksandr Pasevin","url":"https://github.com/pasevin"},"sameAs":["https://github.com/pasevin/kurowire"]},{"@type":"SoftwareSourceCode","name":"Kurowire","codeRepository":"https://github.com/pasevin/kurowire","programmingLanguage":"TypeScript","license":"https://opensource.org/license/mit","author":{"@type":"Person","name":"Aleksandr Pasevin","url":"https://github.com/pasevin"}},{"@type":"VideoObject","name":"Kurowire: Opening day","description":"A concert hall's ticket shop, built on one grid: from the sentence that starts it to the day it opens.","thumbnailUrl":"https://kurowire.fly.dev/assets/promo.webp","contentUrl":"https://kurowire.fly.dev/assets/promo.mp4","uploadDate":"2026-12-24T00:00:00Z","duration":"PT1M15S"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I have to work in a certain way?","acceptedAnswer":{"@type":"Answer","text":"No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say."}},{"@type":"Question","name":"What do I need?","acceptedAnswer":{"@type":"Answer","text":"Pi Roam 1.10 or newer, which is in public alpha, on macOS or Linux. Sectors need git."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Kurowire is free and open source under the MIT license. Agents use the models you set up in Pi, and your quota for them. Every card shows what it has cost. Give simple roles a smaller model, or cap the number of agents and messages."}},{"@type":"Question","name":"How many agents can it run?","acceptedAnswer":{"@type":"Answer","text":"Kurowire sets no limit. Your machine and your model quota do. Each grid has a setting that caps it."}},{"@type":"Question","name":"Is a sector a sandbox?","acceptedAnswer":{"@type":"Answer","text":"No. A worktree keeps branches and files apart, but agents still run commands as in any Pi session. Telling them not to push is an instruction, not a lock. Files that git ignores, such as .env, are copied in so your project runs there."}},{"@type":"Question","name":"Can agents merge and push on their own?","acceptedAnswer":{"@type":"Answer","text":"If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was."}}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Kurowire","url":"https://kurowire.fly.dev/","inLanguage":"en"},{"@type":"SoftwareApplication","name":"Kurowire","description":"Nobody thinks in threads. Kurowire is an infinite grid for AI agents: place them, connect them and see the whole project at once. Free, MIT license.","url":"https://kurowire.fly.dev/","image":"https://kurowire.fly.dev/press/social-card.png","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","softwareVersion":"0.12.0","softwareRequirements":"Pi Roam 1.10 or newer","installUrl":"https://kurowire.fly.dev/#start","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Aleksandr Pasevin","url":"https://github.com/pasevin"},"sameAs":["https://github.com/pasevin/kurowire"]},{"@type":"SoftwareSourceCode","name":"Kurowire","codeRepository":"https://github.com/pasevin/kurowire","programmingLanguage":"TypeScript","license":"https://opensource.org/license/mit","author":{"@type":"Person","name":"Aleksandr Pasevin","url":"https://github.com/pasevin"}},{"@type":"VideoObject","name":"Kurowire: Opening day","description":"A concert hall's ticket shop, from the sentence that starts it to the day it opens. In a chat it would have been one long thread. Here it is one grid.","thumbnailUrl":"https://kurowire.fly.dev/assets/promo.webp","contentUrl":"https://kurowire.fly.dev/assets/promo.mp4","uploadDate":"2026-12-24T00:00:00Z","duration":"PT1M23S"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I have to work in a certain way?","acceptedAnswer":{"@type":"Answer","text":"No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say."}},{"@type":"Question","name":"Isn’t every card a thread, too?","acceptedAnswer":{"@type":"Answer","text":"A card holds one conversation, so yes, a short one. The project is what stands around it: other agents, notes, branches and the lines between them. You never have to scroll through one to find another."}},{"@type":"Question","name":"What do I need?","acceptedAnswer":{"@type":"Answer","text":"Pi Roam 1.10 or newer, which is in public alpha, on macOS or Linux. Sectors need git."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Kurowire is free and open source under the MIT license. Agents use the models you set up in Pi, and your quota for them. Every card shows what it has cost. Give simple roles a smaller model, or cap the number of agents and messages."}},{"@type":"Question","name":"How many agents can it run?","acceptedAnswer":{"@type":"Answer","text":"Kurowire sets no limit. Your machine and your model quota do. Each grid has a setting that caps it."}},{"@type":"Question","name":"Is a sector a sandbox?","acceptedAnswer":{"@type":"Answer","text":"No. A worktree keeps branches and files apart, but agents still run commands as in any Pi session. Telling them not to push is an instruction, not a lock. Files that git ignores, such as .env, are copied in so your project runs there."}},{"@type":"Question","name":"Can agents merge and push on their own?","acceptedAnswer":{"@type":"Answer","text":"If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was."}}]}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
 <header class="hero" data-hero>
 <nav aria-label="Page">
 <a class="brand" href="#" aria-label="Kurowire, top of the page"><span data-mark><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 5V59M12 32H22L44 10H58M22 32L44 54H58" fill="none" stroke="currentColor" stroke-width="10"/></svg></span>Kurowire</a>
-<ul><li><a href="#work">What you can do</a></li><li><a href="#concepts">Concepts</a></li><li><a href="#pi-roam">Pi Roam</a></li><li><a href="#start">Get started</a></li><li><a href="https://github.com/pasevin/kurowire">GitHub</a></li></ul>
+<ul><li><a href="#why">Why a grid</a></li><li><a href="#work">What you can do</a></li><li><a href="#concepts">Concepts</a></li><li><a href="#pi-roam">Pi Roam</a></li><li><a href="#start">Get started</a></li><li><a href="https://github.com/pasevin/kurowire">GitHub</a></li></ul>
 </nav>
 <svg class="kuro" viewBox="14 -743 968 750" aria-hidden="true"><path transform="scale(1,-1)" d="M856 196 896 146Q946 85 982 35Q886 22 777 -4Q757 38 734 82Q712 127 686 170Q786 184 844 196H38V304H397V321H80V403H397V420H68V743H934V420H605V403H922V321H605V304H964V196ZM397 641H274V622H397ZM605 622H728V641H605ZM274 545V526H397V545ZM605 526H728V545H605ZM656 185Q676 152 698 104Q719 55 733 6Q644 7 535 -5Q526 41 513 94Q500 147 491 172Q600 178 656 185ZM108 182Q167 177 255 177Q266 176 287 176Q283 118 275 78Q267 39 251 -7Q129 11 14 21Q54 63 73 98Q92 133 108 182ZM467 180 478 128Q495 56 503 6Q404 6 302 -5Q308 121 307 173Q359 172 467 180Z"/></svg>
 <div class="hero-words" data-hero-words>
 <p class="tag"><img src="assets/pi/pi-logo-on-dark.svg?v=6d88e263d7" alt="" width="22" height="22">A plugin for Pi Roam</p>
-<h1>Run a crew of agents on one grid.</h1>
-<p>Multi-agent orchestration for projects that run for months. Agents that spawn agents, tasks between them, shared notes, git worktrees, schedules: use the parts you need and arrange them your way.</p>
-<p class="acts"><button type="button" class="button" data-watch>Watch the film <small>1:15</small></button> <a class="link" href="#start">Get started</a></p>
+<h1>Nobody thinks in threads.</h1>
+<p>Kurowire is an infinite grid for AI agents. Put them where they make sense, draw who talks to whom, and see a project of months at once.</p>
+<p class="acts"><button type="button" class="button" data-watch>Watch the film <small>1:23</small></button> <a class="link" href="#start">Get started</a></p>
 </div>
 <div class="screen" data-first-port data-out-port>
 <figure class="film" data-film>
-<video muted loop playsinline preload="none" poster="assets/build.webp?v=96f6503134" aria-label="Kurowire at work: a goal is typed on an empty grid. Nova, an operator, takes it and spawns a builder, a designer and a reviewer, uplinks light up as they work, and one answer comes back"><source src="assets/build.mp4?v=221c41c97a" type="video/mp4"></video>
+<video muted loop playsinline preload="none" poster="assets/map.webp?v=5a52f48282" aria-label="Kurowire at work: Nova says that five agents are on it. The view moves out until the whole project is there: agents and notes placed by hand, with lines between them, and work running along five of these. Then the note about refunds is moved beside Juno, who is working on refunds, and its line comes along"><source src="assets/map.mp4?v=23e115de9d" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure>
 </div>
 </header>
 
 <main id="main" data-night>
+<section class="why" id="why" data-why>
+<div class="steps">
+<div data-step><h2 data-port>The thread was a wrong turn.</h2>
+<p>Since the first ChatGPT, most AI tools have been a chat: one message below the other, in the order they were typed. Each new one improves the chat. The thread stays.</p></div>
+<div data-step><h3 data-port>Work isn’t one line.</h3>
+<p>It branches, waits, comes back and leaves loose ends. In a thread all of that is one column, and what you decided on day 3 is thousands of messages up.</p></div>
+<div data-step><h3 data-port>So we took it apart.</h3>
+<p>On Kurowire a conversation is one card. Put it beside the work it belongs to, draw a line to whoever should know, and keep the rest where you can see it.</p></div>
+</div>
+<div class="stage"><canvas role="img" aria-label="A chat gets longer and longer until it is a narrow strip that nobody can read. Then it comes apart, and its messages become agents and notes on a grid, with lines between those that belong together"></canvas></div>
+</section>
+
 <section class="meaning">
 <svg class="wirekuro" viewBox="40 -816 920 900" aria-hidden="true"><path transform="scale(1,-1)" d="M534 446H840V765H154V446H460V338H99V379H415V404H109V807H885V404H579V379H901V338H534ZM534 729H772V623H534ZM228 729H460V623H228ZM579 691V661H727V691ZM273 691V661H415V691ZM534 591H772V482H534ZM228 591H460V482H228ZM579 553V520H727V553ZM273 553V520H415V553ZM534 306H901V265H579V238H934V194H534ZM66 238H415V265H99V306H460V194H66ZM909 -24Q884 11 859 44Q834 77 805 108H666Q679 79 694 43Q709 7 722 -31L670 -46Q658 -6 644 32Q630 70 613 108H452Q466 72 479 38Q492 4 502 -35L453 -48Q442 -4 428 32Q415 68 398 108H196Q152 43 87 -9L49 23Q79 43 100 64Q120 86 137 108H66V152H934V108H867Q886 86 908 58Q929 29 950 0ZM567 -73Q557 -29 544 12Q532 53 517 86L562 102Q579 65 590 26Q602 -13 615 -60ZM818 -74Q795 -30 769 8Q743 45 716 79L759 99Q785 68 812 30Q838 -9 864 -50ZM346 -72Q339 -29 328 10Q318 48 304 86L350 98Q365 59 376 21Q386 -17 395 -61ZM126 -43Q161 -14 188 20Q216 55 241 94L280 72Q250 26 224 -7Q199 -40 163 -73Z"/></svg>
 <div>
-<h2 data-port>Orchestration you can see.</h2>
-<p>A large task outgrows one context window. Spread it over as many agents as you like, and see who is working, who waits for whom and what came back.</p>
+<h2 data-port>One grid, no edges.</h2>
+<p>You put things side by side, group them, draw arrows and step back. That is how people work at a whiteboard, and how you work here. Zoom from one message to a project of months.</p>
 </div>
+</section>
+<section class="scale after">
+<figure class="film" data-film>
+<img src="assets/scale.webp?v=8c491c98ad" alt="Nova has given out 24 tasks. The view moves out until four groups of six agents are there, all at work, then into one of them" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/scale.mp4?v=bd8efe1041" type="video/mp4"></video>
+<button type="button">Play</button>
+</figure>
 </section>
 
 <section class="work" id="work">
 <h2 data-port>What you can do.</h2>
 <article data-port="top">
+<div><h3>Draw your workflow</h3><p>Drag a line from one agent to another, and they can give each other tasks. Add a note, move things, group them. The picture you draw is how the work runs.</p></div>
+<div><figure class="film" data-film>
+<img src="assets/draw.webp?v=b5cfe63c01" alt="Three lines are drawn by hand: from a note to Kaito, from Kaito to Iris, from Iris to Dex. Kaito is told to build what the note says. It hands the review to Iris, Iris hands the test to Dex, and the answers come back along the same lines" width="1600" height="900" loading="lazy" decoding="async">
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/draw.mp4?v=adf0117734" type="video/mp4"></video>
+<button type="button">Play</button>
+</figure></div>
+</article>
+<article data-port="top">
 <div><h3>Build a crew</h3><p>Place agents and uplinks by hand, or talk to an operator, an agent that can spawn others. Save a crew as a protocol to use it again.</p></div>
 <div><figure class="film" data-film>
 <img src="assets/shape.webp?v=cbe5cea37f" alt="Nova suggests a crew for a billing rewrite. Asked to add someone for security, it spawns five agents around itself, then saves them as a protocol that every grid offers" width="1600" height="900" loading="lazy" decoding="async">
-<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/shape.mp4?v=1c8ce72baa" type="video/mp4"></video>
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/shape.mp4?v=0bef98866d" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure></div>
 </article>
@@ -76,7 +103,7 @@
 <div><h3>Keep branches apart</h3><p>A sector can have its own git worktree. Use one for a feature, a second attempt at a bug or a risky refactor. Nothing touches your checkout until it is merged.</p></div>
 <div><figure class="film" data-film>
 <img src="assets/sectors.webp?v=b2d972b628" alt="Nova opens three sectors, Search, Reviews and Gift cards. Each shows its progress until all three are ready to review" width="1600" height="900" loading="lazy" decoding="async">
-<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/sectors.mp4?v=549ce609b7" type="video/mp4"></video>
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/sectors.mp4?v=f7dcdc0ec4" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure></div>
 </article>
@@ -84,7 +111,7 @@
 <div><h3>Give a group one task</h3><p>Agents in a cell can all talk to each other. Give the cell a task, and one of them answers for all.</p></div>
 <div><figure class="film" data-film>
 <img src="assets/cell.webp?v=c12c03319e" alt="A cell of four gets one task. A light runs along the line between its members as they hand work to each other, then one of them answers" width="1600" height="900" loading="lazy" decoding="async">
-<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/cell.mp4?v=6f8b6b25ef" type="video/mp4"></video>
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/cell.mp4?v=0506930774" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure></div>
 </article>
@@ -95,7 +122,7 @@
 <p>Agents can spawn others, merge branches and open pull requests. Guardrails say which of these need you. You can step into any agent at any time.</p></div>
 <figure class="film" data-film>
 <img src="assets/guardrails.webp?v=007c11194c" alt="In the grid’s settings, operators may have twelve agents at most, may merge sectors, and agents may push. Then somebody steps in and tells Mika, who is at work, to match the checkout screen" width="1600" height="900" loading="lazy" decoding="async">
-<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/guardrails.mp4?v=4ffdb1f119" type="video/mp4"></video>
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/guardrails.mp4?v=a3178455a2" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure>
 </section>
@@ -105,7 +132,7 @@
 <p>Answers still arrive after the server restarts. A note can hold what was decided. A daemon can run a check every night.</p></div>
 <figure class="film" data-film>
 <img src="assets/research.webp?v=8d39918219" alt="Nova is asked why conversion dropped in March. Haru looks at the numbers, Suki reads the tickets, Wren checks the releases, and their finding appears as a shared note" width="1600" height="900" loading="lazy" decoding="async">
-<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/research.mp4?v=c5b2e304ac" type="video/mp4"></video>
+<video muted loop playsinline preload="none" aria-hidden="true"><source src="assets/research.mp4?v=7f56f0ccd8" type="video/mp4"></video>
 <button type="button">Play</button>
 </figure>
 </section>
@@ -124,14 +151,14 @@
 
 <section class="roam" id="pi-roam">
 <div class="head"><h2 data-port>Made for Pi Roam.</h2>
-<p>Pi Roam is Earendil’s open-source platform for agents on your own machine. Kurowire is a plugin for it. Every card is a Pi session with the models, tools and files you already use.</p></div>
+<p>Pi Roam is Earendil’s open-source platform for agents on your own machine. Its plugins can bring interfaces of their own, and Kurowire is one. Every card is a Pi session with the models, tools and files you already use.</p></div>
 <img class="roam-logo" src="assets/pi/pi-logo-wordmark-horizontal-on-dark.svg?v=32a535de4f" alt="Pi" width="196" height="70" loading="lazy">
 <p class="acts"><a class="button" href="https://pi.dev/roam">Get Pi Roam</a> <a class="link" href="https://docs.earendil.com/pi/latest/roam">Read the docs</a></p>
 </section>
 
 <section class="asks">
 <h2 data-port>Questions.</h2>
-<div><details><summary>Do I have to work in a certain way?</summary><p>No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say.</p></details><details><summary>What do I need?</summary><p>Pi Roam 1.10 or newer, which is in public alpha, on macOS or Linux. Sectors need git.</p></details><details><summary>What does it cost?</summary><p>Kurowire is free and open source under the MIT license. Agents use the models you set up in Pi, and your quota for them. Every card shows what it has cost. Give simple roles a smaller model, or cap the number of agents and messages.</p></details><details><summary>How many agents can it run?</summary><p>Kurowire sets no limit. Your machine and your model quota do. Each grid has a setting that caps it.</p></details><details><summary>Is a sector a sandbox?</summary><p>No. A worktree keeps branches and files apart, but agents still run commands as in any Pi session. Telling them not to push is an instruction, not a lock. Files that git ignores, such as <code>.env</code>, are copied in so your project runs there.</p></details><details><summary>Can agents merge and push on their own?</summary><p>If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was.</p></details><details><summary>The full feature list</summary><div class="index"><div><h3>The grid</h3><ul><li>Infinite canvas with a minimap</li><li>Status, current task, cost and time on every card</li><li>Fold a crew behind its operator</li><li>Auto layout, undo and redo, a shortcut for everything</li></ul></div><div><h3>Agents</h3><ul><li>Model and reasoning effort per agent</li><li>Spawned by an operator, or by you</li><li>Roles you write, or eight to start from</li><li>Bring in sessions you already have</li></ul></div><div><h3>Tasks</h3><ul><li>Results are delivered, never polled for</li><li>Fan out, then collect as one batch</li><li>A failure is reported to whoever asked</li><li>Full history in Activity</li></ul></div><div><h3>Sectors</h3><ul><li>A git worktree each, or the project’s folder</li><li>Set up to run, with your local settings</li><li>Status, progress and changed lines</li><li>Merge or squash, conflicts first</li><li>Closed early, its work stays in git</li></ul></div><div><h3>Cells and notes</h3><ul><li>A goal, a lead and shared notes</li><li>Drag agents in and out</li><li>Notes edited live by people and agents</li></ul></div><div><h3>Control</h3><ul><li>Guardrails for spawning, merging and pushing</li><li>Limits on agents and on messages an hour</li><li>Freeze and kill switch</li><li>Read-only access for viewers</li></ul></div></div></details></div>
+<div><details><summary>Do I have to work in a certain way?</summary><p>No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say.</p></details><details><summary>Isn’t every card a thread, too?</summary><p>A card holds one conversation, so yes, a short one. The project is what stands around it: other agents, notes, branches and the lines between them. You never have to scroll through one to find another.</p></details><details><summary>What do I need?</summary><p>Pi Roam 1.10 or newer, which is in public alpha, on macOS or Linux. Sectors need git.</p></details><details><summary>What does it cost?</summary><p>Kurowire is free and open source under the MIT license. Agents use the models you set up in Pi, and your quota for them. Every card shows what it has cost. Give simple roles a smaller model, or cap the number of agents and messages.</p></details><details><summary>How many agents can it run?</summary><p>Kurowire sets no limit. Your machine and your model quota do. Each grid has a setting that caps it.</p></details><details><summary>Is a sector a sandbox?</summary><p>No. A worktree keeps branches and files apart, but agents still run commands as in any Pi session. Telling them not to push is an instruction, not a lock. Files that git ignores, such as <code>.env</code>, are copied in so your project runs there.</p></details><details><summary>Can agents merge and push on their own?</summary><p>If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was.</p></details><details><summary>The full feature list</summary><div class="index"><div><h3>The grid</h3><ul><li>Infinite, with a minimap and zoom</li><li>Place, group and connect anything by hand</li><li>Status, current task, cost and time on every card</li><li>Fold a crew behind its operator</li><li>Auto layout, undo and redo, a shortcut for everything</li></ul></div><div><h3>Agents</h3><ul><li>Model and reasoning effort per agent</li><li>Spawned by an operator, or by you</li><li>Roles you write, or eight to start from</li><li>Bring in sessions you already have</li></ul></div><div><h3>Tasks</h3><ul><li>Results are delivered, never polled for</li><li>Fan out, then collect as one batch</li><li>A failure is reported to whoever asked</li><li>Full history in Activity</li></ul></div><div><h3>Sectors</h3><ul><li>A git worktree each, or the project’s folder</li><li>Set up to run, with your local settings</li><li>Status, progress and changed lines</li><li>Merge or squash, conflicts first</li><li>Closed early, its work stays in git</li></ul></div><div><h3>Cells and notes</h3><ul><li>A goal, a lead and shared notes</li><li>Drag agents in and out</li><li>Notes edited live by people and agents</li></ul></div><div><h3>Control</h3><ul><li>Guardrails for spawning, merging and pushing</li><li>Limits on agents and on messages an hour</li><li>Freeze and kill switch</li><li>Read-only access for viewers</li></ul></div></div></details></div>
 </section>
 
 <section class="start" id="start">
@@ -143,7 +170,7 @@
 </section>
 </main>
 <footer><p><a href="https://github.com/pasevin/kurowire">Source on GitHub</a> <a href="https://github.com/pasevin/kurowire/blob/main/docs/guide.md">Guide</a> <a href="https://github.com/pasevin/kurowire/blob/main/LICENSE">MIT license</a> <a href="llms.txt">For AI agents</a></p><p>Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. The project in the film is made up. Footage shows the app with scripted agents.</p></footer>
-<dialog data-cinema aria-label="The film"><video controls playsinline preload="none" data-poster="assets/promo.webp?v=6a720da7e1"><source src="assets/promo.mp4?v=dd03513d7c" type="video/mp4"></video><button type="button" data-close aria-label="Close the film">Close</button></dialog>
+<dialog data-cinema aria-label="The film"><video controls playsinline preload="none" data-poster="assets/promo.webp?v=aad82c365b"><source src="assets/promo.mp4?v=efcf4000de" type="video/mp4"></video><button type="button" data-close aria-label="Close the film">Close</button></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

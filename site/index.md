@@ -1,16 +1,36 @@
 > Kurowire, a plugin for Pi Roam. This is https://kurowire.fly.dev/ as Markdown. For facts and install commands, see https://kurowire.fly.dev/llms.txt.
 
-# Run a crew of agents on one grid.
+# Nobody thinks in threads.
 
-Multi-agent orchestration for projects that run for months. Agents that spawn agents, tasks between them, shared notes, git worktrees, schedules: use the parts you need and arrange them your way.
+Kurowire is an infinite grid for AI agents. Put them where they make sense, draw who talks to whom, and see a project of months at once.
 
 [Get started](https://kurowire.fly.dev/#start)
 
-## Orchestration you can see.
+## The thread was a wrong turn.
 
-A large task outgrows one context window. Spread it over as many agents as you like, and see who is working, who waits for whom and what came back.
+Since the first ChatGPT, most AI tools have been a chat: one message below the other, in the order they were typed. Each new one improves the chat. The thread stays.
+
+### Work isn’t one line.
+
+It branches, waits, comes back and leaves loose ends. In a thread all of that is one column, and what you decided on day 3 is thousands of messages up.
+
+### So we took it apart.
+
+On Kurowire a conversation is one card. Put it beside the work it belongs to, draw a line to whoever should know, and keep the rest where you can see it.
+
+## One grid, no edges.
+
+You put things side by side, group them, draw arrows and step back. That is how people work at a whiteboard, and how you work here. Zoom from one message to a project of months.
+
+(Film) Nova has given out 24 tasks. The view moves out until four groups of six agents are there, all at work, then into one of them.
 
 ## What you can do.
+
+### Draw your workflow
+
+Drag a line from one agent to another, and they can give each other tasks. Add a note, move things, group them. The picture you draw is how the work runs.
+
+(Film) Three lines are drawn by hand: from a note to Kaito, from Kaito to Iris, from Iris to Dex. Kaito is told to build what the note says. It hands the review to Iris, Iris hands the test to Dex, and the answers come back along the same lines.
 
 ### Build a crew
 
@@ -70,7 +90,7 @@ All of these are tools, and none is required. How an agent behaves comes from it
 
 ## Made for Pi Roam.
 
-Pi Roam is Earendil’s open-source platform for agents on your own machine. Kurowire is a plugin for it. Every card is a Pi session with the models, tools and files you already use.
+Pi Roam is Earendil’s open-source platform for agents on your own machine. Its plugins can bring interfaces of their own, and Kurowire is one. Every card is a Pi session with the models, tools and files you already use.
 
 [Get Pi Roam](https://pi.dev/roam) [Read the docs](https://docs.earendil.com/pi/latest/roam)
 
@@ -79,6 +99,10 @@ Pi Roam is Earendil’s open-source platform for agents on your own machine. Kur
 ### Do I have to work in a certain way?
 
 No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say.
+
+### Isn’t every card a thread, too?
+
+A card holds one conversation, so yes, a short one. The project is what stands around it: other agents, notes, branches and the lines between them. You never have to scroll through one to find another.
 
 ### What do I need?
 
@@ -104,7 +128,8 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 
 #### The grid
 
-- Infinite canvas with a minimap
+- Infinite, with a minimap and zoom
+- Place, group and connect anything by hand
 - Status, current task, cost and time on every card
 - Fold a crew behind its operator
 - Auto layout, undo and redo, a shortcut for everything

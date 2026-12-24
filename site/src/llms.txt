@@ -1,6 +1,6 @@
 # {{name}}
 
-> {{name}} is a free, open-source plugin (MIT) for Pi Roam that runs many AI agents side by side on one grid. It gives them uplinks for tasks and messages, groups, shared notes, git worktrees and schedules. Some agents can spawn others. None of these parts is required, and none prescribes a way to work: that comes from each agent's role and from the user.
+> {{name}} is a free, open-source plugin (MIT) for Pi Roam: an infinite, freeform grid for AI agents, instead of one chat thread. A person places agents where they make sense, draws lines between them and zooms from one message to the whole project. The grid gives agents uplinks for tasks and messages, groups, shared notes, git worktrees and schedules. Some agents can spawn others. None of these parts is required, and none prescribes a way to work: that comes from each agent's role and from the user.
 
 Version {{version}}. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
 
@@ -16,7 +16,7 @@ The plugin runs with access to the user's Pi. Ask the user before you install it
 
 ## Words
 
-- Grid: the canvas the agents are on. A project can have several.
+- Grid: the canvas the agents are on. It has no edges, and a project can have several. Where things stand is up to the person.
 - Agent: a card with a Pi session of its own. Its role, its brief and what it is asked say how it behaves.
 - Operator: an agent with one more ability. It can spawn agents and arrange the grid (uplinks, cells, sectors, notes, daemons), and merge sectors if allowed. It has no built-in job: its role says what it does with that.
 - Uplink: lets two agents give each other tasks and messages. Without one they can't reach each other, unless one is an operator or both are in one cell.

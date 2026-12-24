@@ -67,6 +67,7 @@ for (const film of [
 	"promo-again",
 	"launch-steer",
 	"launch-wire",
+	"launch-zoom",
 	"launch-again",
 ]) {
 	const pictures = join(HERE, "out/reel", film);
@@ -193,6 +194,10 @@ if (stills !== undefined) {
 	const whole = from === 0 && existsSync(music);
 	const sound = whole ? ["-i", music] : [];
 	const film = join(out, whole ? `${story}.mp4` : "part.mp4");
+	// On the chat's paper no light spreads: its words would drown in it.
+	const paper = sheet[story].lead ?? sheet.lead;
+	const [on, off] = [paper + sheet.aside.at - from, paper + sheet.aside.at + sheet.aside.snap - from];
+	const dark = `not(between(t,${on.toFixed(3)},${(off + 0.12).toFixed(3)}))`;
 	// The moments of one picture together, light that spreads as in a lens, and a grain that keeps dark areas from banding.
 	const look = [
 		blur > 1
@@ -201,7 +206,7 @@ if (stills !== undefined) {
 		"format=gbrp,split=3[a][b][c]",
 		`[b]colorlevels=rimin=0.34:gimin=0.34:bimin=0.34,gblur=sigma=${9 * scale}[near]`,
 		`[c]colorlevels=rimin=0.42:gimin=0.42:bimin=0.42,scale=iw/4:-1,gblur=sigma=${13 * scale},scale=iw*4:-1[far]`,
-		"[a][near]blend=all_mode=screen:all_opacity=0.34[d];[d][far]blend=all_mode=screen:all_opacity=0.3,noise=alls=3:allf=t,format=yuv420p",
+		`[a][near]blend=all_mode=screen:all_opacity=0.34:enable='${dark}'[d];[d][far]blend=all_mode=screen:all_opacity=0.3:enable='${dark}',noise=alls=3:allf=t,format=yuv420p`,
 	];
 	execFileSync(
 		"ffmpeg",

@@ -12,6 +12,8 @@ The music does what the film shows. Four agents join, each with one note: D, A, 
 a piano while one sentence is typed, then a crew, one by one. A task brings an instrument in. A commit is a note, a merge
 a chord. The server's stop is a full stop, and the four come back in the order they came. At the end the F is sharp.
 "Opening day" has three chords for going live, B flat, C and D major: cut short by the way back at the start, whole at 62.
+The chat is one note from one place, again and again, until it is so fast that it is a string; that snaps, and the grid is
+wide.
 
 120 beats a minute: a beat is half a second, a bar two.
 """
@@ -34,6 +36,18 @@ LONG = BEATS["length"]
 LEAD_IN = BEATS["lead"]
 #: The red card.
 E = BEATS["end"]
+#: Here the story waits for something with a clock of its own (film.ts); `aside(s)`: its second `s`, as a time to play at.
+ASIDE = BEATS["aside"]
+FROM, HELD = ASIDE["at"], ASIDE["long"]
+aside = lambda s: 1_000 + s
+
+
+def clock(at):
+    """The second of the film at which `at`, one of the story's or the aside's, is."""
+    if at >= 1_000:
+        return LEAD_IN + FROM + at - 1_000
+    # What is played by hand is a little early now and then.
+    return LEAD_IN + at + (HELD if at >= FROM - 0.03 else 0)
 N = int((LONG + 4) * SR)
 S = 0.125
 OUT = args[0] if args and not args[0].startswith("--") else f"{HERE}/out/{STORY}.wav"
@@ -46,11 +60,11 @@ began = time.time()
 tracks = {}
 
 
-def add(name, at, x, gain=1.0, where=None):
-    """Puts `x` on a track at second `at`; `where`: left -1, right 1."""
+def add(name, at, x, gain=1.0, where=None, before=0, film=None):
+    """Puts `x` on a track at second `at`, or so many samples `before`; `film`: at that second of the film. `where`: left -1, right 1."""
     track = tracks.setdefault(name, np.zeros((N, 2)))
     x = stereo(x) if where is None else pan(x, where)
-    a = int(round((at + LEAD_IN) * SR))
+    a = int(round((clock(at) if film is None else film) * SR)) - before
     if a < 0:
         x, a = x[-a:], 0
     b = min(N, a + len(x))
@@ -60,12 +74,21 @@ def add(name, at, x, gain=1.0, where=None):
 
 def until(name, at, x, gain=1.0, where=None):
     """The same, ending at `at`."""
-    add(name, at - len(x) / SR, x, gain, where)
+    add(name, at, x, gain, where, len(x))
 
 
-def shape(points):
-    """A line through (second, value) points, for the whole film."""
-    return np.interp(np.arange(N) / SR - LEAD_IN, [p[0] for p in points], [p[1] for p in points])
+#: The story's second at each sample, which stands still in the aside; and the aside's.
+OWN = np.arange(N) / SR - LEAD_IN - FROM
+STORY_AT = np.where(OWN < 0, OWN + FROM, np.maximum(FROM, OWN + FROM - HELD))
+INSIDE = (OWN >= 0) & (OWN < HELD)
+
+
+def shape(points, inside=()):
+    """A line through (second, value) points, for the whole film; `inside`: another one for the aside, by its clock."""
+    line_ = np.interp(STORY_AT, [p[0] for p in points], [p[1] for p in points])
+    if inside:
+        line_[INSIDE] = np.interp(OWN[INSIDE], [p[0] for p in inside], [p[1] for p in inside])
+    return line_
 
 
 def told(points, start, finale):
@@ -265,6 +288,26 @@ for at, note in ((4.0, 38), (4.0, 50), (6.0, 34), (6.0, 46)):
     add("piano", at, piano.play(note, 2.0, 0.34, 0.002, 0.8), 0.8, -0.1)
 add("sub", BEATS["send"], boom(26, 2.6, 0.8, 1.1), 0.55)
 add("piano", BEATS["send"], piano.play(38, 2.2, 0.6, 0.002, 0.9), 0.8)
+
+# ---- The thread has snapped: a chord as wide as it goes, in the aside
+
+SNAP = aside(ASIDE["snap"])
+#: B flat with everything on it: from the middle outwards, each further to the side.
+OPEN_CHORD = (58, 62, 53, 65, 69, 46, 74, 60, 77, 81, 84, 89)
+add("sub", SNAP, boom(34, 3.4, 1.4, 1.2), 1.0)
+add("drums low", SNAP, hit(big_drum[2], seconds=3.4, semitones=-3), 0.8)
+add("metal", SNAP, hit(crashes[0], seconds=5), 0.5)
+for n, note in enumerate(OPEN_CHORD):
+    side = (-1) ** n * n / 11
+    add("piano", SNAP + 0.034 * n, piano.play(note, 3.6, 0.78 - 0.02 * n, 0.001, 1.8), 0.95, side * 0.9)
+for n, (note, wide_) in enumerate(((34, 0.0), (46, -0.5), (53, 0.5), (60, -0.8), (62, 0.75), (65, -0.55), (69, 0.6), (74, -0.9), (77, 0.9), (84, 0.0))):
+    play = celli if note < 56 else violas if note < 65 else violins
+    add("strings", SNAP, play.play(note, 2.1, 0.8, 0.16, 1.5), 0.95, wide_)
+# Where the light runs over the grid it rings, further and further out.
+for n in range(26):
+    k = n / 26
+    note = (86, 89, 81, 93, 84, 98, 88, 96)[n % 8]
+    add("voices", SNAP + 0.1 + 1.5 * k**0.8 + human(0.012), glock.play(note, 1.6, 0.75 - 0.4 * k), 0.42 * (1 - 0.6 * k), (-1) ** n * (0.15 + 0.85 * k))
 
 # ---- 3. The crew, 8 to 12: four agents, four notes
 
@@ -510,7 +553,7 @@ LEVEL = shape(
         ((61.25, 0.85), (62, 1.0), (63.95, 1.0), (64, 0.45), (65, 0.65), (65.9, 0.85)),
     )
 )
-level = lambda t: LEVEL[int((t + LEAD_IN) * SR)]
+level = lambda t: LEVEL[int(clock(t) * SR)]
 for a, b, (_, notes) in CHORDED:
     much = level(a)
     if a >= 12 or a < 2:
@@ -521,6 +564,7 @@ for a, b, (_, notes) in CHORDED:
             add("strings", a - 0.05, x, (0.25 + 0.6 * much) * 0.8, (note - 60) / 34)
 pads = [(a, b - a - 0.02, note, 0.55 + 0.35 * level(a)) for a, b, (_, notes) in CHORDED for note in notes]
 pads += [(26.2, 3.7, note, 0.5) for note in (50, 57, 62)]
+pads += [(SNAP, 2.2, note, 0.95) for note in (46, 53, 58, 60, 62, 65, 69, 74, 77)]
 # A line that climbs from the first branch to the last merge.
 for a, b, note in ((18, 20, 81), (20, 22, 82), (22, 23, 84), (23, 23.5, 86), (23.5, 24, 88), (24, 25.6, 89)):
     add("strings high", a - 0.04, violins.play(note, b - a, 0.8, 0.06, 0.3), 0.5 + 0.04 * (a - 18), 0.05)
@@ -675,12 +719,15 @@ PRESETS = json.load(open(f"{HERE}/presets.json"))
 
 def synth(name, preset, notes):
     """What a preset plays, as a track of its own; three seconds more for its tail."""
-    if not notes:
-        return
-    first = min(each[0] for each in notes) - 0.05
-    last = max(each[0] + each[1] for each in notes) + 3
-    x = surge(preset, [(at - first, long, note, much) for at, long, note, much in notes], last - first)
-    add(name, first, x)
+    # What lies before the aside, in it and after it, each by itself: its time runs on, the story's doesn't.
+    for part_ in (lambda at: at < FROM - 0.03, lambda at: FROM - 0.03 <= at < 1_000, lambda at: at >= 1_000):
+        some = [(clock(at), long, note, much) for at, long, note, much in notes if part_(at)]
+        if not some:
+            continue
+        first = min(each[0] for each in some) - 0.05
+        last = max(each[0] + each[1] for each in some) + 3
+        x = surge(preset, [(at - first, long, note, much) for at, long, note, much in some], last - first)
+        add(name, 0, x, film=first)
 
 
 arp = crew_notes + ostinato(12, 18, 0.7) + ostinato(18, 23, 0.42) + ostinato(24, 25.75, 0.6) + build + ostinato(48, 56, 0.95) + ostinato(56, 60, 0.6)
@@ -900,6 +947,10 @@ for at in BEATS["cuts"][1:]:
     until("air sounds", at + 0.03, wind(0.3, 900, 6_000, 0.9), 0.32)
     add("thuds", at, thud(43), 0.7)
 PRESSES = json.load(open(f"{HERE}/presses.json"))[STORY]
+for at in PRESSES.get("zooms", ()):
+    # Out, until all of it is there.
+    add("air sounds", at, wind(1.5, 5_600, 190, 0.3, 0.45, 1.3), 1.0)
+    add("thuds", at, thud(33, 1.2), 1.0)
 for at in PRESSES["keys"]:
     add("keys", at, key(), 0.55, 0.35)
 for at in PRESSES["clicks"]:
@@ -969,6 +1020,104 @@ for n, at in enumerate(BEATS["strokes"]):
 add("thuds", BEATS["home"], relay(), 0.6, -0.8)
 add("thuds", BEATS["home"], thud(38, 0.8), 0.8, -0.3)
 
+# ---- The chat: everything from one place, dry, as from a small loudspeaker
+
+paper = np.zeros(N)
+
+
+def dot(s, x, gain=1.0):
+    """Puts `x` into the aside at its second `s`: one voice, in the middle."""
+    x = x if x.ndim == 1 else x.mean(1)
+    a = int(round((LEAD_IN + FROM + s) * SR))
+    b = min(N, a + len(x))
+    paper[a:b] += x[: b - a] * gain
+
+
+#: One note for everything that is said, whoever says it.
+SAYS = band(piano.play(62, 0.42, 0.55, 0.001, 0.12).mean(1), 240, 3_200)
+SAYS = SAYS / np.abs(SAYS).max()
+
+
+def pop(low_=False):
+    t = times(0.09)
+    x = np.sin(2 * np.pi * np.cumsum((410 if low_ else 620) * (1 + 0.5 * np.exp(-t * 120))) / SR) * np.exp(-t * 62)
+    return fade(x, 0.0006, 0.02)
+
+
+for n, s_ in enumerate(ASIDE["rows"]):
+    dot(s_ + 0.02, SAYS, 0.62)
+    dot(s_ + 0.02, pop(n % 2 == 1), 0.5)
+# Faster and faster, until it is a rattle; then it stands still.
+at, halt = ASIDE["rows"][-1], ASIDE["asks"][0]
+while at < halt - 0.03:
+    k = (at - ASIDE["rows"][-1]) / (halt - ASIDE["rows"][-1])
+    at += 1 / (9 + 60 * k**1.3)
+    dot(at, SAYS[: int(0.12 * SR)] * np.exp(-times(0.12) * 26), 0.5 - 0.18 * k)
+    dot(at, pop(), 0.22)
+for n, s_ in enumerate(ASIDE["asks"]):
+    dot(s_ + 0.02, SAYS if n % 2 == 0 else band(piano.play(50, 0.5, 0.5, 0.001, 0.15).mean(1), 160, 2_400) * 9, 0.85 if n % 2 == 0 else 0.6)
+    dot(s_ + 0.02, pop(n % 2 == 1), 0.75)
+for after, f in ((0, 466), (0.11, 349)):
+    t = times(0.3)
+    dot(ASIDE["notice"] + 0.03 + after, fade((np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t)) * np.exp(-t * 17), 0.001, 0.05), 0.55)
+# One steps back: all that was said, so fast that it is a tone. It ends on the D the string is tuned to.
+a, b = ASIDE["away"], ASIDE["string"]
+at = a
+while at < b:
+    k = (at - a) / (b - a)
+    rate = 9 * (146.83 / 9) ** (k**0.8)
+    grain = min(0.09, 2.6 / rate)
+    dot(at, SAYS[: int(grain * SR)] * np.exp(-times(grain) * (18 + 60 * k)), 0.55 + 0.35 * k)
+    dot(at, pop()[: int(0.02 * SR)], 0.3 * (1 - k))
+    at += 1 / rate
+
+
+@numba.njit(cache=True)
+def _string(length, tune, bright, seed):
+    """A plucked string (Karplus and Strong) whose pitch `tune` (Hz, by sample) goes along as it is wound up."""
+    np.random.seed(seed)
+    size = 1_200
+    ring = np.zeros(size)
+    for n in range(size):
+        ring[n] = np.random.random() * 2 - 1
+    out_, write, last = np.zeros(length), 0, 0.0
+    for n in range(length):
+        delay = 48_000 / tune[n]
+        at_ = write - delay
+        while at_ < 0:
+            at_ += size
+        i = int(at_)
+        frac = at_ - i
+        value = ring[i % size] * (1 - frac) + ring[(i + 1) % size] * frac
+        last = bright * value + (1 - bright) * last
+        ring[write] = last * 0.9985
+        out_[n] = last
+        write = (write + 1) % size
+    return out_
+
+
+long_ = ASIDE["snap"] - ASIDE["string"]
+t = times(long_)
+k = t / long_
+# Tighter and tighter: up a fourth, and it trembles.
+tune = 146.83 * 2 ** ((5 * k**2.6 + 0.35 * k**3 * np.sin(2 * np.pi * 27 * t)) / 12)
+strung = _string(len(t), tune, 0.62, 7)
+strung = strung / np.abs(strung).max() * (0.55 + 0.75 * k**1.6)
+creak = band(noise(long_), 500, 2_600) * (np.abs(np.sin(np.cumsum(2 * np.pi * (24 + 60 * k**2)) / SR)) ** 14) * k**2.2
+dot(ASIDE["string"], fade(strung, 0.0006, 0.004), 2.3)
+dot(ASIDE["string"], fade(creak, 0.05, 0.004), 3.0)
+# A room with a computer in it.
+dot(0, fade(low(noise(ASIDE["snap"] - 0.02), 420, 1) * 0.02, 0.02, 0.01), 1.0)
+paper = high(low(paper, 4_200, 2), 150, 2)
+# It snaps: a crack, and an end that flies to each side.
+t = times(0.5)
+crack = high(noise(0.5), 1_800) * np.exp(-t * 95) + band(noise(0.5), 300, 1_600) * np.exp(-t * 40) * 0.7
+add("stop", SNAP, stereo(fade(crack, 0.0002, 0.05)), 1.1)
+for side in (-1, 1):
+    flies = np.sin(2 * np.pi * np.cumsum(420 + 2_900 * np.exp(-t * (13 + side))) / SR) * np.exp(-t * 13) * 0.35 + band(noise(0.5), 1_200, 7_000) * np.exp(-t * 11) * 0.3
+    add("air sounds", SNAP + 0.012, fade(flies, 0.001, 0.05), 0.85, side * 0.95)
+add("air sounds", SNAP, wind(2.4, 240, 8_500, 0.16, 0.3, 1.5), 1.0)
+
 KEPT = args[args.index("--kept") + 1] if "--kept" in args else None
 if KEPT:
     np.savez(KEPT, kicks=np.array(kicks), **{name: x.astype(np.float32) for name, x in tracks.items()})
@@ -976,19 +1125,18 @@ if "--music" in args:
     tracks = {name: x for name, x in tracks.items() if name not in SOUNDS}
 if TAKE:
     # The hook is what was played here, whole; so is the blow of each great hit, and the four notes when they matter.
-    t = np.arange(N) / SR - LEAD_IN
-    first = (t < 1.98) * 1.0
-    window = first
+    t = STORY_AT
+    # What is played here is what one hears at the start, and as the grid opens.
+    first = np.maximum((t < 1.98) * 1.0, np.where(OWN >= ASIDE["snap"] - 0.02, np.clip((HELD + 0.9 - OWN) / 1.2, 0, 1), 0))
+    window = first.copy()
     LAST_HITS = ((60, 0.7), (61.25, 0.6), (61.625, 0.6), (62, 0.9)) if LAUNCH else ((60, 0.8), (62, 0.6))
     for at, much in ((23, 0.35), (23.5, 0.35), (24, 0.45), (48, 0.7), (56, 0.6), *LAST_HITS, (E, 0.8)):
         window = np.maximum(window, np.where((t >= at - 0.01) & (t < at + 2), np.exp(-(t - at) / 0.5), 0) * much)
     four = ((t > 9.9) & (t < 12.5)) | ((t > 45.9) & (t < 48)) | ((t > E + 1.4) & (t < E + 7))
     if LAUNCH:
-        four |= (t < 1.98) | ((t > 60) & (t < 60.98)) | ((t > 64.2) & (t < 66))
-    keep = {**{name: 1.0 for name in SOUNDS}, "voices": four * 1.0, **{name: window for name in ("drums low", "metal", "brass", "sub", "piano")}}
-    if LAUNCH:
-        # Its start is an orchestra's.
-        keep = {**{name: first for name in tracks}, **keep}
+        four |= ((t > 60) & (t < 60.98)) | ((t > 64.2) & (t < 66))
+    keep = {**{name: 1.0 for name in SOUNDS}, "voices": np.maximum(four * 1.0, first), **{name: window for name in ("drums low", "metal", "brass", "sub", "piano")}}
+    keep = {**{name: first for name in tracks}, **keep}
     tracks = {name: x * (keep[name] if np.isscalar(keep[name]) else keep[name][:, None]) for name, x in tracks.items() if name in keep}
 
 # ---- The desk
@@ -1037,7 +1185,7 @@ OPEN = {
 }
 duck = np.zeros(N)
 for at, much in kicks:
-    a = int((at + LEAD_IN) * SR)
+    a = int(clock(at) * SR)
     b = min(N, a + int(0.42 * SR))
     t = np.arange(b - a) / SR
     duck[a:b] = np.maximum(duck[a:b], min(1, much) * np.minimum(1, t / 0.006) * np.exp(-np.maximum(0, t - 0.05) / 0.11))
@@ -1095,7 +1243,7 @@ music = music + air
 
 def tape_of(film):
     a, b = BEATS["rewind"]
-    piece = film[int((50 + LEAD_IN) * SR) : int((64 + LEAD_IN) * SR)][::-1]
+    piece = film[int(clock(50) * SR) : int(clock(64) * SR)][::-1]
     fast = soxr.resample(piece, SR * 7, SR)
     t = np.arange(len(fast)) / SR
     wow = np.interp(np.clip(t + 0.004 * np.sin(2 * np.pi * 7 * t), 0, t[-1]), t, np.arange(len(fast)))
@@ -1103,13 +1251,20 @@ def tape_of(film):
     fast = high(low(fast, 6_500, 2), 320, 2) * np.interp(t, [0, 0.1, 1.55, 2.0], [0.2, 1, 0.8, 0.0])[:, None]
     tape = np.zeros((N, 2))
     fast = fast[: int((b - a) * SR)]
-    a = int((a + LEAD_IN) * SR)
+    a = int(clock(a) * SR)
     tape[a : a + len(fast)] = fast
     return tape
 
 
 if not TAKE and "--music" not in args:
     music = music + tape_of(music) * db(-9)
+
+# ---- The aside goes in: nothing rings on into it, and what is in it has no room
+
+SNAPS = ASIDE["snap"]
+PAPER_GATE = np.where((OWN >= 0) & (OWN < SNAPS - 0.004), np.clip(1 - OWN / 0.03, 0, 1), 1.0)
+paper = paper * db(-25.5 - loudness(stereo(paper[int((LEAD_IN + FROM) * SR) : int((LEAD_IN + FROM + SNAPS) * SR)])))
+music = music * PAPER_GATE[:, None]
 
 # ---- The master
 
@@ -1143,9 +1298,9 @@ if TAKE:
     take *= shape(((0, 1), (43.985, 1), (44.01, 0), (45.97, 0), (45.985, 1), (99, 1)))[:, None]
     take *= db(-14.0 - loudness(take[: int(LONG * SR)]))
     a, b = BEATS["rewind"]
-    take *= db(shape(RISE))[:, None]
-    x = take + music * db(shape(HEARD))[:, None]
-    b = int((b + LEAD_IN) * SR)
+    take *= db(shape(RISE, ((0, -90), (ASIDE["snap"] - 0.03, -90), (ASIDE["snap"], 0), (HELD - 0.6, 1), (HELD, 5))))[:, None]
+    x = take + music * db(shape(HEARD, ((0, 4), (HELD - 1, 3), (HELD, -3))))[:, None] * PAPER_GATE[:, None]
+    b = int(clock(b) * SR)
     x[:b] += tape_of(take)[:b] * db(-8)
     x = high(x, 24, 2)
     x = shelf(x, 8_500, 2.0, "high")
@@ -1155,7 +1310,8 @@ else:
     x = bell(x, 800, -2.0, 0.6)
     x = shelf(x, 9_000, 2.5, "high")
     x = compress(x, -17, 1.6, 0.03, 0.22, 0)
-    x = x * db(shape(ARC))[:, None]
+    x = x * db(shape(ARC, ((0, -4), (HELD - 1.2, -4), (HELD, -8))))[:, None]
+x = x + stereo(paper) * (1 if TAKE or "--music" not in args else 0)
 x = np.tanh(x * 1.15) / 1.15
 x = x[: int(LONG * SR)]
 TARGET = -13.0

@@ -6,9 +6,9 @@
 		<video:video>
 			<video:thumbnail_loc>https://kurowire.fly.dev/assets/promo.webp</video:thumbnail_loc>
 			<video:title>Kurowire: Opening day</video:title>
-			<video:description>A concert hall's ticket shop, built on one grid: from the sentence that starts it to the day it opens.</video:description>
+			<video:description>A concert hall's ticket shop, from the sentence that starts it to the day it opens. In a chat it would have been one long thread. Here it is one grid.</video:description>
 			<video:content_loc>https://kurowire.fly.dev/assets/promo.mp4</video:content_loc>
-			<video:duration>75</video:duration>
+			<video:duration>83</video:duration>
 			<video:publication_date>2026-12-24</video:publication_date>
 		</video:video>
 	</url>

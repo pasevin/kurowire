@@ -1,10 +1,10 @@
 # Kurowire
 
-Multi-agent orchestration for long-running projects, on one live grid. A plugin for [Pi Roam](https://pi.dev/roam),
-Earendil's platform for agents on your own machine.
+An infinite grid for AI agents. A plugin for [Pi Roam](https://pi.dev/roam), Earendil's platform for agents on your own
+machine.
 
 <p align="center">
-  <a href="https://kurowire.fly.dev"><img src=".github/header.svg" width="100%" alt="Kurowire. Run a crew of agents on one grid. A plugin for Pi Roam."></a>
+  <a href="https://kurowire.fly.dev"><img src=".github/header.svg" width="100%" alt="Kurowire. Nobody thinks in threads. An infinite grid for your agents, a plugin for Pi Roam."></a>
 </p>
 
 <p align="center">
@@ -21,12 +21,28 @@ Earendil's platform for agents on your own machine.
   <b><a href="CHANGELOG.md">Changelog</a></b>
 </p>
 
-Put agents side by side and connect them the way you like. Some can spawn others, some can have their own git worktree,
-one can wake up every night and look after something. Every card is a regular Pi session, so you can read along and step in
-at any time.
+Put agents where they make sense, draw who talks to whom, and see a project of months at once. Some can spawn others, some
+can have their own git worktree, one can wake up every night and look after something. Every card is a regular Pi session,
+so you can read along and step in at any time.
 
 <p align="center">
   <img src=".github/media/crew.webp" width="100%" alt="An operator is asked to ship passwordless login. It gives a builder the endpoint and a designer the screen, the builder has a reviewer check its work, and the answers come back along the uplinks.">
+</p>
+
+## Why a grid
+
+Since the first ChatGPT, most AI tools have been a chat: one message below the other, in the order they were typed. Each new
+one improves the chat, and the thread stays. We think that was a wrong turn.
+
+Work isn't one line. It branches, waits, comes back and leaves loose ends. In a thread all of that is one column, and what
+you decided on day 3 is thousands of messages up. When people plan something hard, they go to a whiteboard: they put things
+side by side, group them, draw arrows and step back.
+
+So Kurowire has no thread to live in. A conversation is one card on a grid without edges. Put it beside the work it belongs
+to, draw a line to whoever should know, and zoom out until you see all of it.
+
+<p align="center">
+  <img src=".github/media/map.webp" width="100%" alt="A ticket shop as one project on the grid: 27 agents and notes placed by hand, with lines between those that belong together. Work is running along five of them.">
 </p>
 
 ## What you get

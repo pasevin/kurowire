@@ -10,6 +10,7 @@ import { CHECK, CLOCK, DOTS, FOLD, FORK, HIVE, NOTE, PLUS, ROBOT, UP } from "./i
 import { opening } from "./opening.ts";
 import { shop } from "./shop.ts";
 import { STORIES, type Story, type StoryName } from "./stories.ts";
+import { MIDDLE, thread } from "./thread.ts";
 
 const NAME = (new URLSearchParams(location.search).get("story") ?? "opening-day") as StoryName;
 const STORY: Story = STORIES[NAME];
@@ -17,6 +18,10 @@ const STORY: Story = STORIES[NAME];
 const LAUNCH = NAME === "opening-day";
 /** The sheet with what this film has otherwise. What only the other has is there, too, and isn't drawn. */
 const BEATS = { ...SHEET["opening-day"], ...SHEET, ...SHEET[NAME] };
+/** Here the story waits while something else is told: what the same project would have been in a chat. */
+const ASIDE = BEATS.aside;
+/** A second of the story as the film runs: later by the aside where that lies before it. */
+const later = (t: number) => (t < ASIDE.at ? t : t + ASIDE.long);
 
 await document.fonts.ready;
 await Promise.all(
@@ -90,6 +95,8 @@ type View = {
 	readonly dy?: number;
 	/** A cut: nothing leads here from the one before. */
 	readonly cut?: true;
+	/** `t` counts from the start of the aside. */
+	readonly aside?: true;
 };
 const DEPTH = 1_700;
 /** Standing on the road at `eye`, `up` above it, looking along it to where it ends: the horizon at `high` in the picture. */
@@ -105,61 +112,66 @@ function onRoad(t: number, eye: number, up: number, high: number, tilt: number):
 		dy: high - 540 + DEPTH / Math.tan(turn),
 	};
 }
-const VIEWS: readonly View[] = [
-	// One sentence: the field somebody writes in.
-	{ t: 4, x: 28, y: -290, s: 2.2, rx: 6, ry: -8, cut: true },
-	{ t: 7.5, x: 40, y: -296, s: 2.42, rx: 3, ry: -3 },
-	// The crew.
-	{ t: 9.6, x: 330, y: -420, s: 1.2, rx: 10, ry: 6 },
-	{ t: 11.4, x: 800, y: -218, s: 0.82, rx: 20, rz: -3 },
-	{ t: 13.4, x: 850, y: -218, s: 0.84, rx: 18, rz: 2 },
-	{ t: 14.7, x: 960, y: -590, s: 1.62, rx: 7, ry: 7 },
-	{ t: 15.8, x: 1_560, y: -580, s: 1.6, rx: 7, ry: -5 },
-	{ t: 16.8, x: 1_460, y: -108, s: 1.46, rx: 7, ry: 3 },
-	{ t: 17.7, x: 1_640, y: -128, s: 1.06, rx: 18, rz: -3 },
-	// Three branches.
-	{ t: 19.1, x: 3_480, y: -186, s: 0.95, rx: 34, rz: -6 },
-	{ t: 21, x: 4_300, y: -190, s: 0.9, rx: 35, rz: -4 },
-	{ t: 22.5, x: 5_200, y: -180, s: 0.94, rx: 32, rz: 1 },
-	{ t: 23.7, x: 5_980, y: -140, s: 1.08, rx: 25, rz: 3 },
-	{ t: 25.3, x: 6_300, y: -130, s: 1.12, rx: 21, rz: 2 },
-	// One problem.
-	{ t: 26.4, x: 7_740, y: -130, s: 1.18, rx: 8, ry: 6 },
-	{ t: 29.6, x: 7_850, y: -126, s: 1.24, rx: 4, ry: -3 },
-	{ t: 30.7, x: 7_960, y: -128, s: 1.2, rx: 6, ry: -4 },
-	// Months.
-	{ t: 32.1, x: 9_600, y: -112, s: 1.36, rx: 6, ry: 6 },
-	{ t: 34.6, x: 9_650, y: -106, s: 1.42, rx: 3, ry: -3 },
-	{ t: 36.2, x: 10_980, y: -158, s: 0.99, rx: 8, ry: 8 },
-	{ t: 41.6, x: 11_540, y: -158, s: 0.98, rx: 6, ry: 2 },
-	{ t: 44, x: 11_940, y: -154, s: 1.02, rx: 4, ry: -5 },
-	// The server is back.
-	{ t: 45.5, x: 13_300, y: -124, s: 1.2, rx: 8, ry: 6, cut: true },
-	{ t: 48, x: 13_340, y: -124, s: 1.28, rx: 5, ry: -4 },
-	// Service after service.
-	{ t: 56, x: 14_350, y: -60, s: 0.64, rx: 47, rz: -14, cut: true },
-	{ t: 57.6, x: 15_800, y: -40, s: 0.52, rx: 51, rz: -8 },
-	{ t: 59.1, x: 18_500, y: -30, s: 0.56, rx: 47, rz: 3 },
-	...(NAME === "opening-day"
-		? ([
-				// The tests; then down onto the road, through both gates, and back until all of it is in the picture.
-				{ t: 60.1, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
-				{ t: 60.8, x: 20_800, y: -360, s: 0.83, rx: 7, ry: -3 },
-				onRoad(61.34, 19_750, 560, 700, 78),
-				onRoad(61.64, 21_500, 560, 720, 78),
-				onRoad(61.98, 22_750, 600, 900, 78),
-				onRoad(62.25, 22_650, 620, 915, 78),
-				onRoad(63.8, 13_900, 980, 480, 72),
-				onRoad(66.2, 12_500, 1_060, 446, 71),
-			] satisfies View[])
-		: ([
-				{ t: 60.2, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
-				{ t: 61.7, x: 20_800, y: -366, s: 0.83, rx: 5, ry: 2 },
-				// And all of it, looking back.
-				{ t: 62.7, x: 19_900, y: -40, s: 0.74, rx: 67, rz: 87 },
-				{ t: 64.4, x: 19_350, y: -20, s: 0.66, rx: 72, rz: 91.5 },
-			] satisfies View[])),
-];
+const VIEWS: readonly View[] = (
+	[
+		// One sentence: the field somebody writes in.
+		{ t: 4, x: 28, y: -290, s: 2.2, rx: 6, ry: -8, cut: true },
+		{ t: 7.5, x: 40, y: -296, s: 2.42, rx: 3, ry: -3 },
+		// The thread has snapped: a grid without an end, and one card on it.
+		{ t: ASIDE.snap - 0.2, x: 420, y: -900, s: 0.13, rx: 79, rz: 10, aside: true, cut: true },
+		{ t: ASIDE.snap + 0.9, x: 330, y: -700, s: 0.19, rx: 74, rz: 6, aside: true },
+		// The crew.
+		{ t: 9.6, x: 330, y: -420, s: 1.2, rx: 10, ry: 6 },
+		{ t: 11.4, x: 800, y: -218, s: 0.82, rx: 20, rz: -3 },
+		{ t: 13.4, x: 850, y: -218, s: 0.84, rx: 18, rz: 2 },
+		{ t: 14.7, x: 960, y: -590, s: 1.62, rx: 7, ry: 7 },
+		{ t: 15.8, x: 1_560, y: -580, s: 1.6, rx: 7, ry: -5 },
+		{ t: 16.8, x: 1_460, y: -108, s: 1.46, rx: 7, ry: 3 },
+		{ t: 17.7, x: 1_640, y: -128, s: 1.06, rx: 18, rz: -3 },
+		// Three branches.
+		{ t: 19.1, x: 3_480, y: -186, s: 0.95, rx: 34, rz: -6 },
+		{ t: 21, x: 4_300, y: -190, s: 0.9, rx: 35, rz: -4 },
+		{ t: 22.5, x: 5_200, y: -180, s: 0.94, rx: 32, rz: 1 },
+		{ t: 23.7, x: 5_980, y: -140, s: 1.08, rx: 25, rz: 3 },
+		{ t: 25.3, x: 6_300, y: -130, s: 1.12, rx: 21, rz: 2 },
+		// One problem.
+		{ t: 26.4, x: 7_740, y: -130, s: 1.18, rx: 8, ry: 6 },
+		{ t: 29.6, x: 7_850, y: -126, s: 1.24, rx: 4, ry: -3 },
+		{ t: 30.7, x: 7_960, y: -128, s: 1.2, rx: 6, ry: -4 },
+		// Months.
+		{ t: 32.1, x: 9_600, y: -112, s: 1.36, rx: 6, ry: 6 },
+		{ t: 34.6, x: 9_650, y: -106, s: 1.42, rx: 3, ry: -3 },
+		{ t: 36.2, x: 10_980, y: -158, s: 0.99, rx: 8, ry: 8 },
+		{ t: 41.6, x: 11_540, y: -158, s: 0.98, rx: 6, ry: 2 },
+		{ t: 44, x: 11_940, y: -154, s: 1.02, rx: 4, ry: -5 },
+		// The server is back.
+		{ t: 45.5, x: 13_300, y: -124, s: 1.2, rx: 8, ry: 6, cut: true },
+		{ t: 48, x: 13_340, y: -124, s: 1.28, rx: 5, ry: -4 },
+		// Service after service.
+		{ t: 56, x: 14_350, y: -60, s: 0.64, rx: 47, rz: -14, cut: true },
+		{ t: 57.6, x: 15_800, y: -40, s: 0.52, rx: 51, rz: -8 },
+		{ t: 59.1, x: 18_500, y: -30, s: 0.56, rx: 47, rz: 3 },
+		...(NAME === "opening-day"
+			? ([
+					// The tests; then down onto the road, through both gates, and back until all of it is in the picture.
+					{ t: 60.1, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
+					{ t: 60.8, x: 20_800, y: -360, s: 0.83, rx: 7, ry: -3 },
+					onRoad(61.34, 19_750, 560, 700, 78),
+					onRoad(61.64, 21_500, 560, 720, 78),
+					onRoad(61.98, 22_750, 600, 900, 78),
+					onRoad(62.25, 22_650, 620, 915, 78),
+					onRoad(63.8, 13_900, 980, 480, 72),
+					onRoad(66.2, 12_500, 1_060, 446, 71),
+				] satisfies View[])
+			: ([
+					{ t: 60.2, x: 20_760, y: -356, s: 0.81, rx: 9, ry: -8 },
+					{ t: 61.7, x: 20_800, y: -366, s: 0.83, rx: 5, ry: 2 },
+					// And all of it, looking back.
+					{ t: 62.7, x: 19_900, y: -40, s: 0.74, rx: 67, rz: 87 },
+					{ t: 64.4, x: 19_350, y: -20, s: 0.66, rx: 72, rz: 91.5 },
+				] satisfies View[])),
+	] satisfies readonly View[] as readonly View[]
+).map((view) => ({ ...view, t: view.aside === true ? ASIDE.at + view.t : later(view.t) }));
 type Camera = { x: number; y: number; s: number; rx: number; ry: number; rz: number; dy: number };
 const CHANNELS = ["x", "y", "s", "rx", "ry", "rz", "dy"] as const;
 /** One value through all the views' values, without a stop at any and never past one (Fritsch and Carlson). */
@@ -184,6 +196,7 @@ function through(times: readonly number[], values: readonly number[], t: number)
 		(k ** 3 - k ** 2) * mb
 	);
 }
+/** Where one looks from at second `t` of the film, the aside with it. */
 function cameraAt(t: number): Camera {
 	if (t < REWOUND[1]) {
 		// Back over all of it.
@@ -217,6 +230,8 @@ function cameraAt(t: number): Camera {
 	return { ...at, s: Math.exp(at.s) };
 }
 let matrix = new DOMMatrix();
+/** How long the thread has been gone, in seconds: a grid that lights up from where it was. Below 0 it is there. */
+let opened = -1;
 /** How far down the picture lies what the camera looks at. */
 let horizon = 540;
 /** Where a point of the grid is on the screen, and how large something there is; `k` below 0: behind the camera. */
@@ -626,9 +641,10 @@ const tipOf = (t: number) => {
 	// On the first day it comes out of Nova as the sentence is sent.
 	return there * inOut(part(t < REWOUND[1] ? 99 : t, BEATS.send, BEATS.send + 1.6));
 };
-function drawGround(t: number): void {
+/** Where the light that opens the grid starts: where its first card stands. */
+const FIRST = { x: 210, y: -490 } as const;
+function drawGround({ x, y, s, rx, rz }: Camera): void {
 	const { pen } = under;
-	const { x, s, rz } = cameraAt(t);
 	const light = pen.createRadialGradient(1_060, 380, 0, 1_060, 380, 1_250);
 	light.addColorStop(0, "#0d1b2a");
 	light.addColorStop(0.55, "#080f19");
@@ -638,6 +654,8 @@ function drawGround(t: number): void {
 	pen.fillRect(0, 0, 1_920, 1_080);
 	// The grid: only lines near enough to be told apart.
 	const gap = s > 0.75 ? 40 : 200;
+	// After the thread it has no end: lines as far as one can see, and a light that runs out over them.
+	const endless = opened >= 0 ? part(rx, 12, 40) : 0;
 	// Looking along the road, back or ahead, it goes far.
 	const reach = (Math.abs(rz) > 40 ? 9_000 : 2_600) / Math.max(0.35, s);
 	const [left, right] = [
@@ -662,14 +680,80 @@ function drawGround(t: number): void {
 			was = is;
 		}
 	};
-	for (let at = left; at < right; at += gap) run(at, top, at, bottom, at % 200 === 0 ? 0.15 : 0.062);
-	for (let at = top; at < bottom; at += gap) run(left, at, right, at, at % 200 === 0 ? 0.15 : 0.062);
+	if (endless > 0) {
+		drawEndless(x, y, endless);
+		// Up close it is the grid as it always is.
+		if (endless === 1) return;
+	}
+	const near = 1 - endless;
+	for (let at = left; at < right; at += gap) run(at, top, at, bottom, (at % 200 === 0 ? 0.15 : 0.062) * near);
+	for (let at = top; at < bottom; at += gap) run(left, at, right, at, (at % 200 === 0 ? 0.15 : 0.062) * near);
 	// A day each, a longer one for a Monday.
 	for (let day = 1; day <= LAST; day++) {
 		const on = xOf(day);
 		if (Math.abs(on - x) > reach) continue;
 		const long = day % 7 === 1 ? 30 : 13;
 		run(on, 12, on, 12 + long, 0.55);
+	}
+}
+/** The grid to the horizon, `much` of it: what the light from `FIRST` has reached. */
+function drawEndless(x: number, y: number, much: number): void {
+	const { pen } = under;
+	const front = 60_000 * part(opened, 0, 1.8) ** 1.95;
+	const SPAN = 200;
+	const line_ = (ax: number, ay: number, bx: number, by: number, strong: number) => {
+		// Shorter pieces near, longer ones far: a line is straight, but its light isn't even.
+		const parts = 46;
+		let was = seen(ax, ay, -9);
+		for (let n = 1; n <= parts; n++) {
+			const k = n / parts;
+			const [px, py] = [mix(ax, bx, k), mix(ay, by, k)];
+			const is = seen(px, py, -9);
+			if (was.k > 0 && is.k > 0 && !(was.x < -60 && is.x < -60) && !(was.x > 1_980 && is.x > 1_980)) {
+				const away = Math.hypot(px - FIRST.x, py - FIRST.y);
+				const reached = clamp((front - away) / (400 + away * 0.12));
+				const crest = Math.exp(-(((front - away) / (420 + away * 0.17)) ** 2)) * (1 - part(opened, 1.25, 1.8));
+				const alpha = (strong * reached + 1.5 * crest) * clamp((is.k - 0.018) / 0.12) * much;
+				if (alpha > 0.004) {
+					pen.globalAlpha = Math.min(1, alpha);
+					pen.strokeStyle = crest > 0.12 ? "#8fe9ff" : "#7fb4dc";
+					pen.lineWidth = Math.max(0.7, 1.6 * is.k * (1 + crest));
+					pen.beginPath();
+					pen.moveTo(was.x, was.y);
+					pen.lineTo(is.x, is.y);
+					pen.stroke();
+				}
+			}
+			was = is;
+		}
+	};
+	const [west, east] = [Math.floor((x - 26_000) / SPAN) * SPAN, x + 26_000];
+	const [north, south] = [Math.floor((y - 60_000) / SPAN) * SPAN, y + 4_600];
+	for (let at = west; at < east; at += SPAN) {
+		const far = Math.abs(at - x) > 9_000;
+		if (far && at % 1_000 !== 0) continue;
+		line_(at, south, at, north, at % 1_000 === 0 ? 0.46 : 0.22);
+	}
+	for (let at = north; at < south; at += SPAN) {
+		const far = y - at > 12_000;
+		if (far && at % 1_000 !== 0) continue;
+		line_(west, at, east, at, at % 1_000 === 0 ? 0.46 : 0.22);
+	}
+	// Where it reaches the horizon, that lights up.
+	const edge = seen(x, y - 60_000, -9);
+	const dawn = 0.5 * part(opened, 0.8, 1.35) * (1 - part(opened, 1.7, 3.2)) * much;
+	if (edge.k > 0 && dawn > 0) {
+		const light = pen.createRadialGradient(edge.x, 0, 0, edge.x, 0, 1_250);
+		light.addColorStop(0, "rgb(53 220 255 / 60%)");
+		light.addColorStop(0.45, "rgb(53 220 255 / 16%)");
+		light.addColorStop(1, "transparent");
+		pen.globalAlpha = dawn;
+		pen.fillStyle = light;
+		pen.save();
+		pen.translate(0, edge.y);
+		pen.scale(1, 0.13);
+		pen.fillRect(-200, -1_250, 2_320, 2_500);
+		pen.restore();
 	}
 }
 /** Merges into main, and the dots they leave on it. */
@@ -1398,9 +1482,10 @@ hud.innerHTML = `<div class="track"></div><div class="done"></div>${MONTHS.slice
 	})
 	.join("")}<div class="flag"></div>`;
 const dots = [...hud.querySelectorAll<HTMLElement>(".merge")];
-function drawHud(real: number, t: number): void {
+function drawHud(real: number, t: number, chatting: boolean): void {
 	const inRewind = real >= REWOUND[0] && real < REWOUND[1];
 	const there =
+		chatting ||
 		real < REWOUND[0] ||
 		real >= BEATS.end ||
 		(real >= BEATS.cuts[0]! && real < 56) ||
@@ -1427,7 +1512,9 @@ function drawHud(real: number, t: number): void {
 // ---- Words
 
 const titles = $("#titles");
-for (const { words, a, b, where, quick } of STORY.titles) {
+/** What lies over the picture in the aside, by its own clock; that goes on when the story does. */
+const asides: Run[] = [];
+for (const { words, a, b, where, quick, aside } of STORY.titles) {
 	const element = document.createElement("h2");
 	element.className = `title ${where ?? ""}`;
 	element.innerHTML = words
@@ -1443,7 +1530,7 @@ for (const { words, a, b, where, quick } of STORY.titles) {
 	titles.append(element);
 	const each_ = [...element.querySelectorAll<HTMLElement>(".w")];
 	const pace = quick === true ? 0.03 : 0.055;
-	overlays.push((t) => {
+	(aside === true ? asides : overlays).push((t) => {
 		const on = t >= a && t < b;
 		element.style.display = on ? "block" : "none";
 		if (!on) return;
@@ -1455,6 +1542,17 @@ for (const { words, a, b, where, quick } of STORY.titles) {
 		}
 	});
 }
+
+// ---- What it would have been in a chat
+
+const chat = thread($<HTMLCanvasElement>("#thread") as unknown as HTMLCanvasElement, STORY.chat, ASIDE);
+/** Its words lie on the left half, and go with it. */
+const onPaper = $(".title.chat", titles);
+asides.push((s) => {
+	chat(s);
+	const away = 1 - (1 - part(s, ASIDE.snap, ASIDE.snap + 0.5)) ** 3.4;
+	onPaper.style.transform = `translateX(${-away * (MIDDLE + 90)}px) rotate(${-away * 2.9}deg)`;
+});
 
 // ---- The start, and all the way back
 
@@ -1560,8 +1658,8 @@ ${routes.map((d) => `<path class="wire" d="${d}" fill="none" stroke="#0a0a0c" st
 ${routes.map((d) => `<path class="go" d="${d}" fill="none" stroke="#ff3a1d" stroke-width="5"/><path class="back" d="${d}" fill="none" stroke="#fff4ef" stroke-width="5"/>`).join("")}
 <g font-family="Dela Gothic One" font-size="130" fill="#0a0a0c">${[...brand.name].map((letter) => `<text class="letter">${letter}</text>`).join("")}</g>
 <text class="letter k" font-family="Dela Gothic One" font-size="130" fill="#fff4ef">${brand.name[0]}</text>
-<g font-family="Saira" font-weight="600" fill="#0a0a0c"><text class="rise" x="104" y="218" font-size="38">Run a crew of agents on one grid.</text>
-<g class="rise"><path id="tag" d="M104 255H392V305H104Z"/><image href="../assets/pi/pi-logo-on-dark.svg" x="115" y="266" width="28" height="28"/><text x="153" y="288" font-size="25" fill="#fff" id="tagged">A plugin for Pi Roam</text></g>
+<g font-family="Saira" font-weight="600" fill="#0a0a0c"><g class="rise"><text x="104" y="216" font-size="44" font-weight="700">Nobody thinks in threads.</text><text x="104" y="258" font-size="30">An infinite grid for your agents.</text></g>
+<g class="rise" id="plug"><path id="tag" d="M104 284H392V334H104Z"/><image href="../assets/pi/pi-logo-on-dark.svg" x="115" y="295" width="28" height="28"/><text x="153" y="317" font-size="25" fill="#fff" id="tagged">A plugin for Pi Roam</text></g>
 <text class="rise" x="104" y="452" font-size="30">${brand.url.replace(/^https:\/\/|\/$/g, "")}</text><text class="rise" x="1180" y="452" font-size="30" text-anchor="end">Open source, MIT license</text></g>
 </g></svg>`;
 const letters = [...end.querySelectorAll<SVGTextElement>("g .letter")];
@@ -1573,7 +1671,7 @@ const letters = [...end.querySelectorAll<SVGTextElement>("g .letter")];
 		x += letter.getComputedTextLength() - 3.9;
 	}
 	const tagged = $<SVGTextElement>("#tagged", end);
-	$("#tag", end).setAttribute("d", `M104 255H${153 + tagged.getComputedTextLength() + 17}V305H104Z`);
+	$("#tag", end).setAttribute("d", `M104 284H${153 + tagged.getComputedTextLength() + 17}V334H104Z`);
 	const k = $<SVGTextElement>(".k", end);
 	k.setAttribute("x", "98");
 	k.setAttribute("y", "152");
@@ -1643,9 +1741,15 @@ const KNOCKS: readonly (readonly [number, number])[] = [
 const CUTS = [...(LAUNCH ? [BEATS.opening.live] : []), REWOUND[0], REWOUND[1], BEATS.cuts[0]!, 56];
 function seek(clock: number): Promise<unknown> {
 	waits.length = 0;
-	const real = clock - BEATS.lead;
+	/** The film's second, and the aside's; the story's stands still while that is told. */
+	const film = clock - BEATS.lead;
+	const s = film - ASIDE.at;
+	const real = film < ASIDE.at ? film : Math.max(ASIDE.at, film - ASIDE.long);
+	const chatting = s >= 0 && s < ASIDE.snap;
+	opened = s >= ASIDE.snap && s < ASIDE.long + 3 ? s - ASIDE.snap : -1;
 	const t = real < REWOUND[1] ? (LAUNCH ? 60.95 : 61.95) : real;
 	const world_ = !(
+		chatting ||
 		real < REWOUND[0] ||
 		real >= BEATS.end ||
 		(real >= BEATS.cuts[0]! && real < 56) ||
@@ -1653,14 +1757,14 @@ function seek(clock: number): Promise<unknown> {
 	);
 	$("#stage").style.display = $("#under").style.display = $("#over").style.display = world_ ? "block" : "none";
 	if (world_) {
-		const view = cameraAt(real);
+		const view = cameraAt(film);
 		horizon = 540 + view.dy;
 		$("#stage").style.perspectiveOrigin = `50% ${horizon}px`;
 		world.style.top = `${horizon}px`;
 		const knock = KNOCKS.reduce(
 			(sum, [at, much]) =>
 				sum + (real > at && real < at + 1 ? much * Math.exp(-(real - at) * 9) * Math.sin((real - at) * 64) : 0),
-			0,
+			opened >= 0 ? 1.4 * Math.exp(-opened * 8) * Math.sin(opened * 60) : 0,
 		);
 		matrix = new DOMMatrix()
 			.translate(knock * 4, knock * 9, DEPTH * (1 - 1 / view.s))
@@ -1686,23 +1790,25 @@ function seek(clock: number): Promise<unknown> {
 			else if (el.style.filter !== "") el.style.filter = "";
 		}
 		under.clear();
-		drawGround(t);
+		// Winding back it lies where the film ended.
+		drawGround(real < REWOUND[1] ? cameraAt(later(t)) : view);
 		drawLines(t);
 		drawLights(t, real);
 		drawHops(t);
 		ending.shine(t);
 	}
 	for (const run of overlays) run(real);
-	drawHud(real, t);
-	reel.classList.toggle(
-		"wide",
-		SHOTS.some(({ near }, n) => near[1] < 1 && real >= BEATS.cuts[n]! && real < (BEATS.cuts[n + 1] ?? 56)),
-	);
-	const scrim = STORY.titles.reduce((most, { a, b, where, clear }) => {
+	for (const run of asides) run(s);
+	drawHud(real, t, chatting);
+	const shot = SHOTS.find((_, n) => real >= BEATS.cuts[n]! && real < (BEATS.cuts[n + 1] ?? 56));
+	reel.classList.toggle("wide", shot !== undefined && shot.full !== true && shot.near[1] < 1);
+	reel.classList.toggle("full", shot?.full === true);
+	const scrim = STORY.titles.reduce((most, { a, b, where, clear, aside }) => {
 		if (where !== undefined) return most;
-		return Math.max(most, part(real, a - 0.15, a + 0.25) * (1 - part(real, b - 0.1, b + 0.25)) * (clear ? 0.55 : 1));
+		const at = aside === true ? s : real;
+		return Math.max(most, part(at, a - 0.15, a + 0.25) * (1 - part(at, b - 0.1, b + 0.25)) * (clear ? 0.55 : 1));
 	}, 0);
-	$("#scrim").style.opacity = `${real >= BEATS.end || real < REWOUND[1] ? 0 : Math.max(scrim, 0.35)}`;
+	$("#scrim").style.opacity = `${chatting || real >= BEATS.end || real < REWOUND[1] ? 0 : Math.max(scrim, 0.35)}`;
 	const flash = Math.max(
 		...CUTS.map((at) =>
 			real >= at && real < at + 0.4 ? (at === 48 || at === 0 ? 0.85 : 0.4) * (1 - out(part(real, at, at + 0.4))) : 0,

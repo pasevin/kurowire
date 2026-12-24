@@ -733,6 +733,12 @@ svg {
 	inset: 640px auto auto 106px;
 	font-size: 116px;
 }
+.title.chat {
+	inset: 392px auto auto 106px;
+	color: #0c0d10;
+	font-size: 88px;
+	transform-origin: 100% 50%;
+}
 .title .l {
 	display: block;
 	overflow: hidden;
@@ -884,6 +890,9 @@ svg {
 	inset: 0;
 	background: linear-gradient(90deg, #05070b 25%, rgb(5 7 11 / 88%) 35%, transparent 52%);
 	content: "";
+}
+#reel.full::after {
+	display: none;
 }
 /* Smaller than the picture: its edges fade into the ground. */
 #reel.wide img {

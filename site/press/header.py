@@ -18,7 +18,7 @@ RED, INK, LIGHT = "#ff3a1d", "#0a0a0c", "#fff4ef"
 W, H = 1280, 428
 
 dela = TTFont(SITE / "fonts/dela.woff2")
-saira = {w: instantiateVariableFont(TTFont(SITE / "fonts/saira.woff2"), {"wght": w}) for w in (500, 600)}
+saira = {w: instantiateVariableFont(TTFont(SITE / "fonts/saira.woff2"), {"wght": w}) for w in (500, 600, 700)}
 
 
 def words(font, text, x, y, size, tracking=0.0):
@@ -88,20 +88,21 @@ css += [
 
 first, after = words(dela, "K", 98, 152, 130)
 name, _ = words(dela, "urowire", after - 0.03 * 130, 152, 130, -0.03)
-line, _ = words(saira[600], "Run a crew of agents on one grid.", 104, 218, 38, -0.005)
-tag, end = words(saira[600], "A plugin for Pi Roam", 153, 288, 25)
+line, _ = words(saira[700], "Nobody thinks in threads.", 104, 216, 44, -0.005)
+more, _ = words(saira[600], "An infinite grid for your agents.", 104, 258, 30)
+tag, end = words(saira[600], "A plugin for Pi Roam", 153, 317, 25)
 pi = re.search(r"<path.*</svg>", (SITE / "assets/pi/pi-logo-on-dark.svg").read_text())[0].replace("</svg>", "")
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t d">
-<title id="t">Kurowire</title><desc id="d">Run a crew of agents on one grid. A plugin for Pi Roam. One wire runs from its K and splits into the four strokes of 黒.</desc>
+<title id="t">Kurowire</title><desc id="d">Nobody thinks in threads. An infinite grid for your agents, a plugin for Pi Roam. One wire runs from its K and splits into the four strokes of 黒.</desc>
 <style>{"".join(css)}</style>
 <rect width="{W}" height="{H}" fill="{RED}"/>
 <path fill="{INK}" {kuro} d="{KURO}"/>
 {"".join(f'<path class="lit r{n}" {kuro} d="{stroke}"/>' for n, stroke in enumerate(STROKES))}
 {"".join(f'<path class="wire" d="{route}"/>' for route in routes)}
 {"".join(f'<path class="go r{n}" d="{route}"/><path class="back r{n}" d="{route}"/>' for n, route in enumerate(routes))}
-<path fill="{INK}" d="{first}"/><path class="lit home" d="{first}"/><path fill="{INK}" d="{name}"/><path fill="{INK}" d="{line}"/>
-<path fill="{INK}" d="M104 255H{end + 17:.0f}V305H104Z"/><g transform="translate(115 266) scale(.05)">{pi}</g><path fill="#fff" d="{tag}"/>
+<path fill="{INK}" d="{first}"/><path class="lit home" d="{first}"/><path fill="{INK}" d="{name}"/><path fill="{INK}" d="{line}"/><path fill="{INK}" d="{more}"/>
+<path fill="{INK}" d="M104 284H{end + 17:.0f}V334H104Z"/><g transform="translate(115 295) scale(.05)">{pi}</g><path fill="#fff" d="{tag}"/>
 </svg>
 """
 out = SITE.parent / ".github/header.svg"

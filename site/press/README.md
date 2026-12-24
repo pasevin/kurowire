@@ -9,8 +9,8 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | --- | --- |
 | `kurowire-mark.svg`, `-light.svg`, `kurowire-icon.svg`, `.png` | The mark on light, on dark, and as an app icon |
 | `kuro.svg` | The character 黒 as drawn on the site |
-| `films/opening-day.mp4` | The film "Opening day": 75 seconds, 1920 by 1080 at 60 pictures a second, with sound |
-| `films/184-days.mp4` | An alternative in the same style, "184 days": 72 seconds |
+| `films/opening-day.mp4` | The film "Opening day": 83 seconds, 1920 by 1080 at 60 pictures a second, with sound |
+| `films/184-days.mp4` | An alternative in the same style, "184 days": 80 seconds |
 | `social-card.png` | Link previews, 1200 by 630 |
 | `../../.github/header.svg` | The moving header of the README, drawn by `header.py` |
 | `gif/` | Films for posts, 800 to 960 wide |
@@ -25,22 +25,30 @@ the rest (both SIL Open Font License, in `../fonts`).
 
 ## Words to use
 
-**One line:** Run a crew of agents on one grid.
+**One line:** Nobody thinks in threads.
 
-**In a paragraph:** Kurowire is a plugin for Pi Roam that puts many agents side by side on one live grid. They can give each
-other tasks, share notes, work in git worktrees of their own, wake up on a schedule and spawn other agents. Which of these
-you use, and how, is up to you. Guardrails say whether agents merge and push by themselves. You can step in at any time.
+**What it is:** An infinite grid for AI agents, as a plugin for Pi Roam.
 
-**Short, for a post:** All my agents on one grid. I connect the ones that should talk, give some of them their own git
-worktree, and let one of them spawn others. I can read along or step in at any time. Kurowire is a plugin for Pi Roam, MIT
-license.
+**Why:** Since the first ChatGPT, most AI tools have been a chat: one message below the other. We think that was a wrong
+turn. Work branches, waits and comes back, and people think in places: they put things side by side, draw arrows and step
+back. So on Kurowire a conversation is one card on a grid without edges.
+
+**In a paragraph:** Kurowire is an infinite grid for AI agents, as a plugin for Pi Roam. You put agents where they make sense,
+draw who talks to whom, and see a project of months at once. They can give each other tasks, share notes, work in git
+worktrees of their own, wake up on a schedule and spawn other agents. Which of these you use, and how, is up to you.
+
+**Short, for a post:** I got tired of scrolling through one long chat to find what we decided on day 3. On Kurowire every
+conversation is a card on an infinite grid. I put agents where they make sense, draw lines between those that should talk,
+and zoom out to see all of it. A plugin for Pi Roam, MIT license.
 
 **What not to say:** that Kurowire works in one certain way ("each feature gets a worktree", "the operator runs the crew").
-Its parts are tools, and roles say what agents do with them. Say "can", or give an example.
+Its parts are tools, and roles say what agents do with them. Say "can", or tell what
+happened in one project, as the films do. And don't say that Pi Roam is a thread: its plugins can bring interfaces of their
+own, which is why this one is possible.
 
-**About the films:** Each shows one project on one grid, as an example. "Opening day" builds a concert hall's ticket shop,
-from one sentence to the day it opens. "184 days" moves billing out of a monolith, until the old code is deleted. Both
-projects are made up. The shots marked "The real app" are the app with scripted agents.
+**About the films:** Each tells the story of one project, from one sentence to its last day, and shows what it would have been
+in a chat: one long thread, which snaps. "Opening day" builds a concert hall's ticket shop. "184 days" moves billing out of
+a monolith, until the old code is deleted. Both projects are made up. The shots marked "The real app" are the app with scripted agents.
 
 **About their music:** Written for the films and played on Surge XT and on recorded instruments in the public domain
 (VCSL, VSCO 2), then recorded again with ACE-Step 1.5 (MIT). `../promo/score.py` and `../promo/takes.py` make it.

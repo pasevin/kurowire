@@ -1,12 +1,16 @@
 // What each film tells, on the same grid and the same beats. film.ts draws it; beats.json says when. Everybody and
-// everything in them is made up.
+// everything in them is made up. The words over the pictures tell what happened in this one project, one day after the
+// other: a story, so nobody takes it for the way it has to be done.
+import type { Chat } from "./thread.ts";
 
 export type Title = {
 	readonly words: string;
 	readonly a: number;
 	readonly b: number;
-	/** `side`: left of the app's own picture. */
-	readonly where?: "side" | "shell";
+	/** `side`: left of the app's own picture. `chat`: on the paper beside the thread. */
+	readonly where?: "side" | "shell" | "chat";
+	/** Its seconds are the aside's. */
+	readonly aside?: true;
 	/** It goes with a cut. */
 	readonly quick?: true;
 	/** What is behind it is to be seen as well. */
@@ -30,9 +34,13 @@ export type Shot = {
 	readonly look: readonly [number, number];
 	readonly at: readonly [number, number];
 	readonly near: readonly [number, number];
+	/** It fills the picture, with its words over its foot. */
+	readonly full?: true;
 };
 export type Story = {
 	readonly goal: string;
+	/** The same project as one thread. */
+	readonly chat: Chat;
 	/** What the operator is at once the first answers are back, and what it says then. */
 	readonly about: string;
 	readonly next: string;
@@ -74,33 +82,77 @@ export type Story = {
 const steer = { start: 0.95, speed: 1.85, look: [0.76, 0.5], at: [1_380, 548], near: [1.08, 1.15] } as const;
 const wire = { start: 0.6, speed: 2.15, look: [0.55, 0.5], at: [1_385, 540], near: [0.8, 0.83] } as const;
 const limits = { start: 0.6, speed: 2.15, look: [0.4725, 0.36], at: [1_390, 510], near: [1.22, 1.29] } as const;
+/** Out from one card until all of it is there. */
+const zoom = { start: 0.55, speed: 2.6, look: [0.5, 0.5], at: [960, 540], near: [1.03, 1], full: true } as const;
 const again = { start: 0.55, speed: 1.4, look: [0.455, 0.45], at: [1_400, 530], near: [0.71, 0.74] } as const;
 
-const SHARED = {
-	begin: [
-		{ words: "It started with<br>one sentence.", a: 4.25, b: 7.6 },
-		{ words: "An operator can<br>spawn agents.", a: 8.6, b: 11.75 },
-		{ words: "Agents can give<br>each other tasks.", a: 12, b: 14.4 },
-		{ words: "Every answer goes back<br>to whoever asked.", a: 15.5, b: 18 },
-		{ words: "A feature can have<br>its own git worktree.", a: 18.4, b: 22.4 },
-		{ words: "You decide<br>what gets merged.", a: 22.9, b: 25.8 },
-		{ words: "In a cell, everyone<br>can talk to everyone.", a: 26.6, b: 30.4 },
-		{ words: "A note can keep<br>what was decided.", a: 31.9, b: 34.8 },
-	],
-	app: [
-		{ words: "The server restarts.", a: 45.05, b: 46, where: "shell", quick: true },
-		{ words: "The work goes on.", a: 46.5, b: 48, quick: true },
-		{ words: "Step in<br>at any time.", a: 48.08, b: 50, where: "side", quick: true },
-		{ words: "Connect<br>agents by<br>hand, too.", a: 50.08, b: 52, where: "side", quick: true },
-		{ words: "Set how<br>far agents<br>may go.", a: 52.08, b: 54, where: "side", quick: true },
-		{ words: "Save a crew.<br>Use it again.", a: 54.08, b: 56, where: "side", quick: true },
-		{ words: "These are just tools.<br>Use them your way.", a: 56.5, b: 59.9 },
-	],
-} as const satisfies Record<string, readonly Title[]>;
+const titles = (own: {
+	/** Day 47, and who was on it. */
+	readonly problem: string;
+	readonly nightly: string;
+	/** What one sees in the third of the app's own pictures. */
+	readonly third: Pick<Title, "words" | "where">;
+	readonly end: readonly Title[];
+}): readonly Title[] => [
+	{ words: "It started with<br>one sentence.", a: 4.25, b: 7.6 },
+	{
+		words: "In a chat,<br>it would have been<br>one long thread.",
+		a: 0.2,
+		b: 6.6,
+		where: "chat",
+		aside: true,
+		quick: true,
+	},
+	{ words: "We had<br>an infinite grid.", a: 6.45, b: 8.4, aside: true },
+	{ words: "An operator spawned<br>four agents.", a: 8.6, b: 11.75 },
+	{ words: "They gave<br>each other tasks.", a: 12, b: 14.4 },
+	{ words: "Every answer came back<br>to whoever asked.", a: 15.5, b: 18 },
+	{ words: "Three features grew<br>in three git worktrees.", a: 18.4, b: 22.4 },
+	{ words: "The tests passed.<br>We merged all three.", a: 22.9, b: 25.8 },
+	{ words: own.problem, a: 26.6, b: 30.4 },
+	{ words: "We pinned the decision<br>right beside it.", a: 31.9, b: 34.8 },
+	{ words: "Weeks went by.", a: 35.3, b: 37.8 },
+	{ words: own.nightly, a: 38.2, b: 42.4 },
+	{ words: "The server restarted.", a: 45.05, b: 46, where: "shell", quick: true },
+	{ words: "The work went on.", a: 46.5, b: 48, quick: true },
+	{ words: "We stepped in<br>when it<br>mattered.", a: 48.08, b: 50, where: "side", quick: true },
+	{ words: "We drew lines<br>where we<br>needed them.", a: 50.08, b: 52, where: "side", quick: true },
+	{ ...own.third, a: 52.08, b: 54, quick: true },
+	{ words: "We saved<br>the crew for<br>next time.", a: 54.08, b: 56, where: "side", quick: true },
+	{ words: "In August, twelve more<br>grew side by side.", a: 56.5, b: 59.9 },
+	...own.end,
+];
 
 /** Billing leaves a monolith; the film starts on the day its old code is deleted. */
 const DAYS_184: Story = {
 	goal: "Move billing out of the monolith. No downtime.",
+	chat: {
+		name: "Billing",
+		rows: [
+			["me", "Move billing out of the monolith. No downtime."],
+			["ai", "Here is a plan in 14 steps."],
+			["me", "Start with the invoices."],
+			["ai", "Here they are. 340 lines."],
+			["me", "Tax is rounded twice."],
+			["ai", "You’re right. Fixed."],
+			["day", "Day 2"],
+			["me", "Now the ledger."],
+			["ai", "Done. 212 lines."],
+			["me", "The invoices are broken again."],
+			["ai", "You’re right. Fixed."],
+			["day", "Day 9"],
+			["me", "Can you do both at the same time?"],
+			["ai", "One after the other."],
+			["me", "A webhook came in twice."],
+			["ai", "You’re right. It is handled now."],
+			["me", "What were we doing before that?"],
+			["ai", "Several things."],
+			["day", "Day 17"],
+			["me", "Run last year against both."],
+			["ai", "That will take a while. I can’t do anything else until then."],
+		],
+		ask: ["Where did we decide how to round?", "Further up.", "How far up?", "4,112 messages."],
+	},
 	about: "Billing",
 	next: "Invoices run on their own. The ledger is next.",
 	crew: [
@@ -172,14 +224,15 @@ const DAYS_184: Story = {
 		["payments", "tax", "refunds", "dunning", "payouts", "receipts"],
 		["credits", "coupons", "exports", "currency", "disputes", "audit"],
 	],
-	titles: [
-		...SHARED.begin,
-		{ words: "A project like this<br>takes months.", a: 35.3, b: 37.8 },
-		{ words: "A daemon can check it<br>every night.", a: 38.2, b: 42.4 },
-		...SHARED.app,
-		{ words: "Day 184.<br>The old code is gone.", a: 60.1, b: 62 },
-		{ words: "Six months of work<br>on one grid.", a: 62.2, b: 64, quick: true },
-	],
+	titles: titles({
+		problem: "On day 47, four agents<br>chased one cent.",
+		nightly: "Every night, a daemon<br>checked the totals.",
+		third: { words: "We set<br>how far they<br>could go.", where: "side" },
+		end: [
+			{ words: "On day 184,<br>the old code was gone.", a: 60.1, b: 62 },
+			{ words: "Six months of work,<br>all in one view.", a: 62.2, b: 64, quick: true },
+		],
+	}),
 	shots: [
 		{ film: "promo-steer", ...steer },
 		{ film: "promo-wire", ...wire },
@@ -191,6 +244,33 @@ const DAYS_184: Story = {
 /** A ticket shop is built; the film starts on the day it goes live. */
 const OPENING_DAY: Story = {
 	goal: "Build a ticket shop that survives opening day.",
+	chat: {
+		name: "Ticket shop",
+		rows: [
+			["me", "Build a ticket shop that survives opening day."],
+			["ai", "Here is a plan in 14 steps."],
+			["me", "Start with the seat map."],
+			["ai", "Here it is. 340 lines."],
+			["me", "A hold never expires."],
+			["ai", "You’re right. Fixed."],
+			["day", "Day 2"],
+			["me", "Now the orders."],
+			["ai", "Done. 212 lines."],
+			["me", "The seat map is broken again."],
+			["ai", "You’re right. Fixed."],
+			["day", "Day 9"],
+			["me", "Can you do both at the same time?"],
+			["ai", "One after the other."],
+			["me", "A payment came in twice."],
+			["ai", "You’re right. It is handled now."],
+			["me", "What were we doing before that?"],
+			["ai", "Several things."],
+			["day", "Day 17"],
+			["me", "Try it with 10,000 buyers."],
+			["ai", "That will take a while. I can’t do anything else until then."],
+		],
+		ask: ["Where did we decide how long a seat is held?", "Further up.", "How far up?", "4,112 messages."],
+	},
 	about: "Ticket shop",
 	next: "The seat map works. Checkout is next.",
 	crew: [
@@ -262,19 +342,20 @@ const OPENING_DAY: Story = {
 		["refunds", "waitlist", "search", "emails", "accounts", "reports"],
 		["discounts", "transfers", "scanner", "reminders", "languages", "invoices"],
 	],
-	titles: [
-		...SHARED.begin,
-		{ words: "A product like this<br>takes months.", a: 35.3, b: 37.8 },
-		{ words: "A daemon can test it<br>every night.", a: 38.2, b: 42.4 },
-		...SHARED.app,
-		{ words: "Day 184.<br>Every test passes.", a: 60.1, b: 61.3 },
-		{ words: "Six months of work<br>on one grid.", a: 62.85, b: 64.2, quick: true, clear: true },
-		{ words: "Thank you,<br>everyone.", a: 64.25, b: 66, quick: true, clear: true },
-	],
+	titles: titles({
+		problem: "On day 47, four agents<br>chased one bug.",
+		nightly: "Every night, a daemon<br>rehearsed opening day.",
+		third: { words: "We zoomed out<br>and saw all of it." },
+		end: [
+			{ words: "On day 184,<br>every test passed.", a: 60.1, b: 61.3 },
+			{ words: "Six months of work,<br>all in one view.", a: 62.85, b: 64.2, quick: true, clear: true },
+			{ words: "Thank you,<br>everyone.", a: 64.25, b: 66, quick: true, clear: true },
+		],
+	}),
 	shots: [
 		{ film: "launch-steer", ...steer, start: 0.85, speed: 1.75 },
 		{ film: "launch-wire", ...wire },
-		{ film: "promo-limits", ...limits },
+		{ film: "launch-zoom", ...zoom },
 		{ film: "launch-again", ...again },
 	],
 };

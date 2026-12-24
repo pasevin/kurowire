@@ -3,6 +3,6 @@
 	"name": "pasevin.kurowire",
 	"version": "0.12.0",
 	"title": "Kurowire",
-	"description": "Many agents side by side on one live grid, arranged the way you like. Agents that spawn others, uplinks, cells, shared notes, sectors on git worktrees, tasks whose answers come back by themselves, protocols and daemons: use the parts you need.",
+	"description": "An infinite grid for your agents. Put them where they make sense, draw who talks to whom, and see the whole project at once. With agents that spawn others, cells, shared notes, sectors on git worktrees, protocols and daemons: use the parts you need.",
 	"icon": "lan"
 }

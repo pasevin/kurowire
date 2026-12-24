@@ -1,4 +1,5 @@
-// The page's few moving parts: the wire, films that play while they are seen, and the promo.
+// The page's few moving parts: the wire, the chat that comes apart, films that play while they are seen, and the promo.
+import { untie } from "./untie.ts";
 import { wire } from "./wire.ts";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,6 +30,7 @@ for (const film of document.querySelectorAll<HTMLElement>("[data-film]")) {
 }
 
 wire();
+untie();
 
 const cinema = document.querySelector<HTMLDialogElement>("[data-cinema]");
 const promo = cinema?.querySelector("video");

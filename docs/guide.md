@@ -2,6 +2,9 @@
 
 Everything on the grid and what it does. New here? Start with the [README](../README.md).
 
+The grid has no edges and no order of its own. Where something stands is up to you, and it stays there. Zoom out and every
+card says in large letters how it does. Zoom in and it is a conversation again.
+
 ## Start
 
 In a project: **New → Kurowire grid**. There are three ways in, and you can mix them:
@@ -32,7 +35,7 @@ Any Pi session with Editor in the project can start one too: "Start a Kurowire g
 
 | Word | What it is |
 | --- | --- |
-| **Grid** | The endless surface your agents are on. |
+| **Grid** | The surface your agents are on. It has no edges, and a project can have several. |
 | **Agent** | A card with a session of its own. Its role and brief say how it behaves. |
 | **Operator** | An agent that can spawn others and arrange the grid: add uplinks, make cells, open and close sectors, and merge them if you let it. It reaches every agent. What it does with that is up to its role. Its card is teal, in neon magenta. |
 | **Uplink** | Lets two agents, in any sectors, give each other tasks and messages. Without one they have no contact, unless they are in one cell or one is an operator. |
