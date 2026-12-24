@@ -26,7 +26,7 @@ const input = (words: string, author: object, at = 0) => ({
 });
 const GHOST = { kind: "person", person: "p", name: "Ghost" };
 const BOSS = { kind: "agent", session: "s", name: "Boss" };
-const KUROWIRE = { kind: "plugin", plugin: "ghost.kurowire", name: "Kurowire" };
+const KUROWIRE = { kind: "plugin", plugin: "pasevin.kurowire", name: "Kurowire" };
 // Only what a glimpse reads.
 const view = (entries: object[], docs: object = {}) =>
 	({ entries: entries.map((entry, id) => ({ id, ...entry })), docs }) as unknown as ConversationView;

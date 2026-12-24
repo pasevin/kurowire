@@ -47,7 +47,7 @@ const heard = async (id: string, words: RegExp) => {
  */
 const STEPS = Array.from({ length: 12 }, (_, n) => [
 	script(`
-		const grid = new Proxy({}, { get: (_, verb) => (args = {}) => tools["ghost__kurowire__grid__" + verb](args) });
+		const grid = new Proxy({}, { get: (_, verb) => (args = {}) => tools["pasevin__kurowire__grid__" + verb](args) });
 		const why = (error) => ({ refused: String(error?.message ?? error) });
 		const { output } = await tools.bash({ command: "cat step.js" });
 		const step = new (async () => {}).constructor("tools", "grid", "why", output);
@@ -355,7 +355,7 @@ describe("the guardrails hold", () => {
 	it("an agent that is no operator has none of its tools, and one taken off the grid none at all", async () => {
 		const tell = call("message_agent", { to: "Other", message: "Still here?" });
 		const plain = await w.add("Plain", [STEPS[0]!, STEPS[1]!, tell, "No way."]);
-		const has = `return Object.keys(tools).filter((name) => name.startsWith("ghost__kurowire__grid__")).sort();`;
+		const has = `return Object.keys(tools).filter((name) => name.startsWith("pasevin__kurowire__grid__")).sort();`;
 		assert.deepEqual(
 			(await runs<string[]>(plain, has)).map((name) => name.split("__").at(-1)),
 			["begin", "make", "rename"],

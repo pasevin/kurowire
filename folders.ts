@@ -6,6 +6,7 @@ import type { ThingId } from "@earendil-works/pi-roam/v1";
 import type { RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { Agent, Cell, Sector } from "./contract.ts";
+import { keyOf } from "./kept.ts";
 
 export type GridRow = Extract<RailRow, { readonly kind: "thing" }>;
 
@@ -45,7 +46,7 @@ export const mostUrgent = (statuses: readonly SessionStatus[]): SessionStatus =>
 /** What a folder listed when it was last drawn, at the place `at`. */
 type Kept = { readonly at: string; readonly ids: readonly string[] };
 
-const KEPT = "ghost.kurowire.folders";
+const KEPT = keyOf("folders");
 
 class Folders {
 	readonly #listeners = new Set<() => void>();

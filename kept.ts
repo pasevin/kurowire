@@ -1,0 +1,20 @@
+// What this browser remembers of Kurowire (where the view was, what is collapsed, the theme), each under the plugin's
+// name. Before 0.11 that name was `ghost.kurowire`: what was kept under it moves over the first time this is read. Where
+// the view was goes with the grid it was of, which has another id now.
+const NAME = "pasevin.kurowire.";
+const FORMER = "ghost.kurowire.";
+
+/** The key `what` is kept under. */
+export const keyOf = (what: string): string => NAME + what;
+
+try {
+	for (const key of Object.keys(localStorage)) {
+		if (!key.startsWith(FORMER)) continue;
+		const what = key.slice(FORMER.length);
+		if (!/^(camera|sector|folders)(\.|$)/.test(what) && localStorage.getItem(keyOf(what)) === null)
+			localStorage.setItem(keyOf(what), localStorage.getItem(key)!);
+		localStorage.removeItem(key);
+	}
+} catch {
+	// A closed or full storage: it starts as on a new device.
+}

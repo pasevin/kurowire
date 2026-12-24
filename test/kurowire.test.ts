@@ -189,9 +189,9 @@ describe("an operator", () => {
 					call("spawn_agent", { name: "Fixer", role: "Builder", sector: "Fix login" }),
 					"The sector is open.",
 					script(`
-				await tools.ghost__kurowire__grid__commit({ sector: "Fix login", message: "Fix it" });
-				const [state] = await tools.ghost__kurowire__grid__inspect({ sector: "Fix login" });
-				const merged = await tools.ghost__kurowire__grid__merge_sector({ sector: "Fix login", close: true });
+				await tools.pasevin__kurowire__grid__commit({ sector: "Fix login", message: "Fix it" });
+				const [state] = await tools.pasevin__kurowire__grid__inspect({ sector: "Fix login" });
+				const merged = await tools.pasevin__kurowire__grid__merge_sector({ sector: "Fix login", close: true });
 				return { ahead: state.ahead, merged };`),
 					"Merged.",
 				],
@@ -285,8 +285,8 @@ describe("an operator", () => {
 			[
 				noted(`
 				const crew = { name: "Login crew", description: "For sign-in work." };
-				const saved = await tools.ghost__kurowire__grid__save_protocol(crew);
-				const again = await tools.ghost__kurowire__grid__save_protocol(crew).then(() => "twice", (error) => String(error));
+				const saved = await tools.pasevin__kurowire__grid__save_protocol(crew);
+				const again = await tools.pasevin__kurowire__grid__save_protocol(crew).then(() => "twice", (error) => String(error));
 				return { saved, again };`),
 				"Saved.",
 			],
@@ -312,7 +312,7 @@ describe("an operator", () => {
 				call("spawn_agent", { name: "Small", role: "Writer", model: "faux thinking", effort: "low" }),
 				"Small is here.",
 				script(`
-				const grid = "ghost__kurowire__grid__";
+				const grid = "pasevin__kurowire__grid__";
 				const before = await tools[grid + "check"]({ agent: "Small" });
 				await tools[grid + "change_agent"]({ agent: "Small", effort: "high" });
 				const after = await tools[grid + "check"]({ agent: "Small" });
@@ -390,10 +390,10 @@ it("is started by an agent only where it may make sessions itself", async () => 
 	);
 	const asker = outside.workspace as string as Parameters<World["scripted"]>[0];
 	const begin = script(
-		`return await tools.ghost__kurowire__grid__begin({ grid: "${w.grid}", protocol: "kurowire:build-review", task: "Build it" });`,
+		`return await tools.pasevin__kurowire__grid__begin({ grid: "${w.grid}", protocol: "kurowire:build-review", task: "Build it" });`,
 	);
 	const rename = script(
-		`await tools.ghost__kurowire__grid__rename({ grid: "${w.grid}", agents: [{ agent: "iris", name: "Sol", role: "Critic" }] });`,
+		`await tools.pasevin__kurowire__grid__rename({ grid: "${w.grid}", agents: [{ agent: "iris", name: "Sol", role: "Critic" }] });`,
 	);
 	await w.scripted(asker, [begin, "Refused.", begin, "Started.", rename, "Renamed."]);
 	await prompt(asker, "Start a cell");
@@ -449,7 +449,9 @@ it("is started by an agent with a crew it describes, each on the model it says",
 		],
 	};
 	await w.scripted(asker, [
-		script(`return await tools.ghost__kurowire__grid__begin({ grid: "${w.grid}", crew: ${JSON.stringify(crew)} });`),
+		script(
+			`return await tools.pasevin__kurowire__grid__begin({ grid: "${w.grid}", crew: ${JSON.stringify(crew)} });`,
+		),
 		"Started.",
 	]);
 	await w.link.root(async (ctx) => {
@@ -658,8 +660,8 @@ describe("a cell", () => {
 
 	it("is made by an operator with a goal and a note, takes a task as one, and answers for all", async () => {
 		const make = script(
-			`await tools.ghost__kurowire__grid__add_note({ name: "Style guide", text: "Short words." });
-			await tools.ghost__kurowire__grid__make_cell({ name: "Desk", goal: "Tonight's paper", notes: ["Style guide"] });`,
+			`await tools.pasevin__kurowire__grid__add_note({ name: "Style guide", text: "Short words." });
+			await tools.pasevin__kurowire__grid__make_cell({ name: "Desk", goal: "Tonight's paper", notes: ["Style guide"] });`,
 		);
 		const spawn = (name: string) => call("spawn_agent", { name, role: "Writer", cell: "Desk" });
 		const boss = await w.add(

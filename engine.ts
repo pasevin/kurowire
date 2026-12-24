@@ -25,6 +25,7 @@ import { ROOT_MAIN, type SessionSummary } from "@earendil-works/pi-roam/v1/sessi
 import { agentOf, answerTo, markOf, nextTime, waitsOn } from "./board.ts";
 import type { Daemon, Task } from "./contract.ts";
 import { bringBack, ended, give, kurowireAuthor, say } from "./deliver.ts";
+import { FORMER_NAME } from "./former.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { boardOf, edit, KurowireStore } from "./store.ts";
 import { runNow, runOf, saidIn } from "./transcript.ts";
@@ -155,7 +156,7 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 			continue;
 		// An answer to it on its way back, too.
 		if (rows.some(({ grid, task }) => grid === one.grid && task.from === session && task.state !== "open")) continue;
-		const helpers = new Set<string>([kurowirePlugin.name]);
+		const helpers = new Set<string>([kurowirePlugin.name, FORMER_NAME]);
 		for (const agent of board.agents) if (agent.id !== one.task.from) helpers.add(agent.id);
 		const conversation = await mainOf(session, root);
 		const mark = markOf(one.task.id);

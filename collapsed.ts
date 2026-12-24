@@ -4,6 +4,7 @@
 // its agents as rows, and beside them the conversation of the one opened: `reads`.
 
 import { useSyncExternalStore } from "react";
+import { keyOf } from "./kept.ts";
 
 type Kept = {
 	readonly all: boolean;
@@ -15,7 +16,7 @@ type Kept = {
 export type Kind = "agent" | "pin";
 export type Which = { readonly id: string; readonly kind: Kind };
 
-const KEY = "ghost.kurowire.collapsed";
+const KEY = keyOf("collapsed");
 /** Those kept at most: the agents of grids long gone fall out. */
 const MOST = 2_000;
 

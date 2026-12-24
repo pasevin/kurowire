@@ -49,7 +49,7 @@ import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import styles from "./sidebar.module.css";
 
-const web = plugin("ghost.kurowire");
+const web = plugin("pasevin.kurowire");
 
 /** How the person left each grid's folder; `null`: they never touched it. */
 const Chosen = web.pageSlot<boolean | null>("sidebar-folder", {

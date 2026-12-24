@@ -150,7 +150,7 @@ its own and no worktree. A cell is something else: it says who works together, a
 
 An agent on a grid is told at each request who it is, where it works and whom it reaches. It has `assign_task`,
 `message_agent` and `report_status`, the first two to a cell's name too; an operator also `spawn_agent` and `open_sector`,
-and in scripts the rest under `ghost__kurowire__grid`, `make_cell` and `change_cell` among them. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
+and in scripts the rest under `pasevin__kurowire__grid`, `make_cell` and `change_cell` among them. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
 "low"`) and may change both later. Agents that aren't operators spawn nobody. Its session's own agent-to-agent messaging is switched off while it is on the grid.
 
 ## How it is built

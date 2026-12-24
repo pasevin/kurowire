@@ -1,6 +1,6 @@
-// Kurowire's two kinds. A grid (`ghost.kurowire.grid`) holds agents, each a live session, in sectors (each its own git
+// Kurowire's two kinds. A grid (`pasevin.kurowire.grid`) holds agents, each a live session, in sectors (each its own git
 // worktree), joined by uplinks (`link` in the code) and cells, with pinned things, tasks and daemons. The library
-// (`ghost.kurowire.library`, one per Pi) keeps the roles and protocols every grid offers. Data only: every facet
+// (`pasevin.kurowire.library`, one per Pi) keeps the roles and protocols every grid offers. Data only: every facet
 // imports it.
 import {
 	arr,

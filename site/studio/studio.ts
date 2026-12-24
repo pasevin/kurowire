@@ -124,7 +124,7 @@ const running = (stage: Stage, ...names: string[]) =>
 /** Shows the grid from `x`, `y` at `zoom`, as if it had been left there. */
 async function look(stage: Stage, x: number, y: number, zoom: number, sector = "core"): Promise<void> {
 	const { page, w, film } = stage;
-	const [camera, last] = [`ghost.kurowire.camera.${w.grid}.${sector}`, `ghost.kurowire.sector.${w.grid}`];
+	const [camera, last] = [`pasevin.kurowire.camera.${w.grid}.${sector}`, `pasevin.kurowire.sector.${w.grid}`];
 	await later(500);
 	await page.browser.evaluate(
 		`localStorage.setItem(${JSON.stringify(camera)}, ${JSON.stringify(JSON.stringify({ x, y, zoom }))}); localStorage.setItem(${JSON.stringify(last)}, ${JSON.stringify(sector)})`,
@@ -135,7 +135,7 @@ async function look(stage: Stage, x: number, y: number, zoom: number, sector = "
 	await later(1_400);
 }
 const rail = ({ page }: Stage, folded: boolean) =>
-	page.browser.evaluate(`localStorage.setItem("ghost.kurowire.rail", ${folded ? '"folded"' : '""'})`);
+	page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.rail", ${folded ? '"folded"' : '""'})`);
 const many = (selector: string) => `document.querySelectorAll(${JSON.stringify(selector)}).length`;
 /** Until so many conversations are there: a card that still opens is no picture to end on. */
 const opened = ({ film, ...stage }: Stage, cards: number) =>
@@ -312,7 +312,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				{ name: "Iris", role: "Reviewer" },
 			),
 			script(
-				`await tools.ghost__kurowire__grid__add_uplink({ a: "Kaito", b: "Iris" }); await tools.bash({ command: "sleep 2.4" });`,
+				`await tools.pasevin__kurowire__grid__add_uplink({ a: "Kaito", b: "Iris" }); await tools.bash({ command: "sleep 2.4" });`,
 			),
 			LOGIN.operator[0]!,
 			"I spawned a builder, a designer and a reviewer. Kaito has the endpoint, Mika the screen.",
@@ -369,7 +369,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				),
 				"All five are here. Vera reads whatever touches card data before Iris does.",
 				script(
-					`await tools.ghost__kurowire__grid__save_protocol({ name: "Billing crew", description: "Ledger, invoices, review, tests and security. For work on payments." });`,
+					`await tools.pasevin__kurowire__grid__save_protocol({ name: "Billing crew", description: "Ledger, invoices, review, tests and security. For work on payments." });`,
 				),
 				"Saved as Billing crew. Every grid offers it now.",
 			],
@@ -893,7 +893,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				),
 				"Haru has the numbers, Suki the tickets, Wren the release history. I'll write up what they agree on.",
 				script(
-					`await tools.ghost__kurowire__grid__add_note({ name: "Why conversion fell", text: ${JSON.stringify("# Why conversion fell\n\n- Starts 4 March, on mobile only\n- New address form shipped the day before\n- 38 of 52 tickets name the postcode field\n\nNext: bring the old form back for half of mobile and compare for a week.\n")} });`,
+					`await tools.pasevin__kurowire__grid__add_note({ name: "Why conversion fell", text: ${JSON.stringify("# Why conversion fell\n\n- Starts 4 March, on mobile only\n- New address form shipped the day before\n- 38 of 52 tickets name the postcode field\n\nNext: bring the old form back for half of mobile and compare for a week.\n")} });`,
 				),
 				"It's the new address form: the drop starts the day after it shipped, on mobile only. Evidence and next step are in the note.",
 			],
@@ -965,7 +965,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 	async neon(stage) {
 		const { film, w, page } = stage;
 		await loginCrew(stage);
-		await page.browser.evaluate(`localStorage.setItem("ghost.kurowire.neon", "off")`);
+		await page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.neon", "off")`);
 		await look(stage, -20, -80, 0.78);
 		const operator = await idOf(w, "Nova");
 		await w.scripted(await idOf(w, "Iris"), [sh("npm test -- replay:22"), "Done."]);
@@ -1098,8 +1098,8 @@ async function scene(name: string, plugin: string, model: string): Promise<void>
 		await page.browser.call("Emulation.setDeviceMetricsOverride", {
 			...{ width: VIEW.width, height: VIEW.height, deviceScaleFactor: 0, mobile: false },
 		});
-		await page.browser.evaluate(`localStorage.setItem("ghost.kurowire.neon", "on")`);
-		await page.browser.evaluate(`localStorage.setItem("ghost.kurowire.rail", "folded")`);
+		await page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.neon", "on")`);
+		await page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.rail", "folded")`);
 		await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
 		await page.browser.wait(`document.querySelector("[data-kurowire-stage]") !== null`);
 		const film = new Film(page, await pageSession(page.browser), OUT, FRAME, SCALE);

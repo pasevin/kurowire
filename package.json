@@ -1,6 +1,6 @@
 {
 	"name": "kurowire",
-	"version": "0.10.1",
+	"version": "0.11.0",
 	"description": "Multi-agent orchestration on one live grid. A plugin for Pi Roam.",
 	"keywords": [
 		"pi-roam",
@@ -16,6 +16,7 @@
 		"type": "git",
 		"url": "git+https://github.com/pasevin/kurowire.git"
 	},
+	"license": "MIT",
 	"author": "Aleksandr Pasevin (https://github.com/pasevin)",
 	"type": "module",
 	"exports": {

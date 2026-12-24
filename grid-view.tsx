@@ -63,6 +63,7 @@ import {
 	toShow,
 } from "./geometry.ts";
 import { Turns } from "./glimpses.ts";
+import { keyOf } from "./kept.ts";
 import { PROTOCOLS, ROLES } from "./library.ts";
 import { Links } from "./links.tsx";
 import { setNeon, useNeon } from "./look.ts";
@@ -174,7 +175,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	const [focused, setFocused] = useState<string>();
 	const [picked, setPicked] = useState<string>();
 	const [activity, setActivity] = useState(false);
-	const [folded, setFolded] = useState(() => localStorage.getItem("ghost.kurowire.rail") === "folded");
+	const [folded, setFolded] = useState(() => localStorage.getItem(keyOf("rail")) === "folded");
 	const [toasts, setToasts] = useState<readonly Toast[]>([]);
 	const stage = useRef<HTMLDivElement>(null);
 	const world = useRef<HTMLDivElement>(null);
@@ -1360,7 +1361,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 					<Rail
 						folded={folded}
 						onFold={() => {
-							localStorage.setItem("ghost.kurowire.rail", folded ? "" : "folded");
+							localStorage.setItem(keyOf("rail"), folded ? "" : "folded");
 							setFolded(!folded);
 						}}
 						over={overSector}
@@ -1838,5 +1839,5 @@ function useSpace(stage: { readonly current: HTMLDivElement | null }, onHeld: (h
 	return held;
 }
 
-const lastSector = (grid: string) => localStorage.getItem(`ghost.kurowire.sector.${grid}`) ?? undefined;
-const rememberSector = (grid: string, sector: string) => localStorage.setItem(`ghost.kurowire.sector.${grid}`, sector);
+const lastSector = (grid: string) => localStorage.getItem(keyOf(`sector.${grid}`)) ?? undefined;
+const rememberSector = (grid: string, sector: string) => localStorage.setItem(keyOf(`sector.${grid}`), sector);

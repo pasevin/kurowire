@@ -62,6 +62,7 @@ import {
 } from "./contract.ts";
 import { ended, give, newId, say, show } from "./deliver.ts";
 import { fire, serveEngine } from "./engine.ts";
+import { serveFormer } from "./former.ts";
 import { PROTOCOLS, ROLES, roleNamed } from "./library.ts";
 import { changeModel, modelForNew, modelOf } from "./models.ts";
 import * as ops from "./ops.ts";
@@ -82,6 +83,7 @@ type Root = Ctx<PiRoamPrincipal>;
 export default defineFacet((host) => {
 	serveStore(host);
 	serveEngine(host);
+	serveFormer(host);
 	thingServer(host, LibraryKind, {
 		values: [Saved],
 		implement: ({ thing, self }) => {

@@ -455,12 +455,12 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.there(row("Ann"));
 			// What a page left behind that knew a grid with them, deleted since.
 			const kept = JSON.stringify([["gone", { at: w.home, ids: on }]]);
-			await h.js(`localStorage.setItem("ghost.kurowire.folders", ${JSON.stringify(kept)})`);
+			await h.js(`localStorage.setItem("pasevin.kurowire.folders", ${JSON.stringify(kept)})`);
 			await reload();
 			assert.equal((await lines()).includes("Ann"), false, "what was remembered wasn't used");
 			await h.there(row("Ann"));
 			await h.there(row("Bob"));
-			assert.equal((await h.js<string>(`localStorage.getItem("ghost.kurowire.folders")`)).includes("gone"), false);
+			assert.equal((await h.js<string>(`localStorage.getItem("pasevin.kurowire.folders")`)).includes("gone"), false);
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

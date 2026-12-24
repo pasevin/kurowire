@@ -2,8 +2,9 @@
 // which are drawn outside the grid, wear it too.
 
 import { useSyncExternalStore } from "react";
+import { keyOf } from "./kept.ts";
 
-const KEY = "ghost.kurowire.neon";
+const KEY = keyOf("neon");
 const listeners = new Set<() => void>();
 
 const read = (): boolean => {

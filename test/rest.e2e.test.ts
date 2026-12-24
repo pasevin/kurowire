@@ -7,7 +7,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, ThingsList, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import { BROWSER_SKIP, within } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP, targetPath, within } from "@earendil-works/pi-roam/v1/testing";
 import { LibraryKind } from "../contract.ts";
 import { card, type Desk, desk, dialog, type Hands, item, noErrors, type Point, settled, text } from "./hands.ts";
 import { assign, call, run, type World } from "./kit.ts";
@@ -571,6 +571,25 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.see(`document.querySelectorAll("[data-kurowire-card][data-collapsed]").length === 3`);
 			await h.click('[aria-label="Collapse every agent"]');
 			await h.see(`document.querySelectorAll("[data-kurowire-card][data-collapsed]").length === 0`);
+		});
+		it("keeps what this browser remembered under the plugin's former name", async () => {
+			await h.js(`(() => {
+				localStorage.removeItem("pasevin.kurowire.neon");
+				localStorage.setItem("ghost.kurowire.neon", "on");
+				localStorage.setItem("ghost.kurowire.seen.someone", "7");
+				localStorage.setItem("ghost.kurowire.camera.gone.core", "{}");
+			})()`);
+			await h.page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
+			await h.see(`document.documentElement.hasAttribute("data-kurowire-neon")`);
+			assert.deepEqual(
+				await h.js(`Object.keys(localStorage).filter((key) => key.startsWith("ghost.kurowire"))`),
+				[],
+			);
+			assert.equal(await h.js(`localStorage.getItem("pasevin.kurowire.seen.someone")`), "7");
+			assert.equal(await h.js(`localStorage.getItem("pasevin.kurowire.camera.gone.core")`), null);
+			await h.there(card("Cy"));
+			await h.gridKey("N", { shift: true });
+			await h.see(`!document.documentElement.hasAttribute("data-kurowire-neon")`);
 		});
 		it("offers every command in Pi's command menu, and freezes from there", async () => {
 			const row = `js:[...document.querySelectorAll('[data-command-menu] [role="option"]')].find((each) => each.textContent.includes("Freeze or unfreeze"))`;

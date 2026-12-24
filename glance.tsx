@@ -40,7 +40,7 @@ import { type Status, useNow, useStatus } from "./stores.ts";
 const USING = oneOf("run", "read", "edit", "script", "crew", "web", "note", "plug", "tool");
 
 /** What an agent's conversation came to when it last ended, `of` that end: one record a session on this device. */
-const Ended = plugin("ghost.kurowire").pageSlot<{
+const Ended = plugin("pasevin.kurowire").pageSlot<{
 	readonly of: string;
 	readonly job: string;
 	readonly startedAt: number;

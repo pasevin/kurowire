@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0]
+
+- The plugin is `pasevin.kurowire` now. It was `ghost.kurowire`. Your grids come over by themselves at the first start,
+  with their agents, tasks, messages, notes and sectors, and so do saved roles and protocols. A grid's address is new.
+- In scripts, the grid's tools are under `pasevin__kurowire__grid`.
+- MIT license.
+
 ## [0.10.1]
 
 - Writing in a note goes on while agents arrive. Each new agent's card took the caret away, and what you typed was lost

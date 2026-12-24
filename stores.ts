@@ -5,6 +5,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { type Box, type Camera, clampZoom, type Insets, type Placed, type Point, zoomedTo } from "./geometry.ts";
 import type { Glimpse } from "./glimpses.ts";
+import { keyOf } from "./kept.ts";
 
 /** Listeners to a value that changes as a whole. */
 class Signal {
@@ -133,7 +134,7 @@ export class CameraStore extends Signal {
 		const key = this.#key;
 		this.#saving = setTimeout(() => {
 			try {
-				localStorage.setItem(`ghost.kurowire.camera.${key}`, JSON.stringify(next));
+				localStorage.setItem(keyOf(`camera.${key}`), JSON.stringify(next));
 			} catch {
 				// A full or closed storage only forgets where the view was.
 			}
@@ -143,7 +144,7 @@ export class CameraStore extends Signal {
 
 function stored(key: string): Camera | undefined {
 	try {
-		const value = JSON.parse(localStorage.getItem(`ghost.kurowire.camera.${key}`) ?? "null") as Camera | null;
+		const value = JSON.parse(localStorage.getItem(keyOf(`camera.${key}`)) ?? "null") as Camera | null;
 		return value !== null && [value.x, value.y, value.zoom].every(Number.isFinite) ? value : undefined;
 	} catch {
 		return undefined;
@@ -270,7 +271,7 @@ export class StatusStore extends Signal {
 	}
 }
 
-const SEEN = "ghost.kurowire.seen.";
+const SEEN = keyOf("seen.");
 
 /** The newest answer of agent `id` this person saw; one never met before starts seen, so old ones raise nothing. */
 function seenAt(id: string, now: number): number {
