@@ -5,7 +5,7 @@ This directory is the maintained source for verifying what people and agents do 
 ## Baseline preconditions
 
 - `verify doctor` is good: a browser, Pi Roam installed, and nothing missing on this map.
-- Every run makes its own Pi, project, git repository, browser and copy of the plugin in the temporary folder. Ghost's Pi, his grids and his repositories are never touched.
+- Every run makes its own Pi, project, git repository, browser and copy of the plugin in the temporary folder. The Pi you work in, its grids and your repositories are never touched.
 - Models are scripted: no key, no cost, the same answers each time.
 
 ## Driving conventions

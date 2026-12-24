@@ -1,170 +1,129 @@
 # Kurowire
 
-**Run a crew of agents on one grid.** Each card is a live Pi session. Uplinks let agents give each other tasks, sectors
-give each line of work its own git branch and folder, and every answer finds its way back to whoever asked.
+**Run a crew of agents on one grid.** Multi-agent orchestration for long-running projects, products and research: a plugin
+for [Pi Roam](https://pi.dev/roam), Earendil's platform for agents on your own machine.
 
-## Start
+<p align="center">
+  <a href="https://kurowire.fly.dev"><img src=".github/header.svg" width="100%" alt="Kurowire. Run a crew of agents on one grid. A plugin for Pi Roam."></a>
+</p>
 
-In a project: **New → Kurowire grid**, and say what you want done. An operator takes the goal, spawns the agents it needs
-and brings the results together. You don't spawn anyone yourself, though you can: shape the crew with the operator ("add
-someone for security, on a small model"), step into any agent, or start from one of four protocols. When a crew has done
-well, ask the operator to save it, and every grid offers it from then on.
+<p align="center">
+  <a href="https://github.com/pasevin/kurowire/actions/workflows/check.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/pasevin/kurowire/check.yml?branch=main&style=flat-square&label=checks&labelColor=0a0a0c&color=ff3a1d"></a>
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/github/v/tag/pasevin/kurowire?style=flat-square&label=version&labelColor=0a0a0c&color=ff3a1d"></a>
+  <a href="https://pi.dev/roam"><img alt="Pi Roam 1.10 or newer" src="https://img.shields.io/badge/Pi%20Roam-1.10%2B-ff3a1d?style=flat-square&labelColor=0a0a0c"></a>
+</p>
 
-Any Pi session with Editor in the project can start one too: "Start a Kurowire grid from build-review and have it do …".
+<p align="center">
+  <b><a href="https://kurowire.fly.dev">Website</a></b> &nbsp;·&nbsp;
+  <b><a href="#install">Install</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/guide.md">Guide</a></b> &nbsp;·&nbsp;
+  <b><a href="CHANGELOG.md">Changelog</a></b>
+</p>
 
-## The words
+Give an operator the goal. It spawns the agents it needs, hands out the work, and brings back one result. Every card is a
+regular Pi session, so you can read along, step in, or build the crew by hand.
 
-| Word | What it is |
-| --- | --- |
-| **Grid** | The endless surface your agents are on. |
-| **Agent** | A card with a session of its own, a role and a brief. |
-| **Operator** | An agent that runs the others: it spawns them, adds uplinks, makes cells, opens and closes sectors, and merges them if you let it. It reaches every agent. Its card is teal, in neon magenta. |
-| **Uplink** | Lets two agents, in any sectors, give each other tasks and messages. No uplink, no contact. |
-| **Task** | Work one agent gives another. The final answer goes back by itself; several can come back together. |
-| **Sector** | A **git worktree** with a grid of its own: a branch in a folder beside the project, so its agents change nothing of yours until you merge. |
-| **Core** | The sector that is the project itself. |
-| **Merge** | A sector's branch goes into the project's current branch, on this machine: by you, or by an operator you let. |
-| **Cell** | Agents who work as one on a common goal, in one card. They reach each other and whoever leads them; nobody in one spawns agents. |
-| **Note** | A Markdown document of the project that you and the uplinked agents write in. |
-| **Protocol** | A crew saved with its roles, briefs, models, cells, notes and uplinks, offered on every grid. You save one, or an operator does when you ask. |
-| **Daemon** | A prompt sent to an agent by the clock, while Pi runs. |
-| **Freeze** | Holds everything the agents send each other. The **kill switch** ends their runs. |
+<p align="center">
+  <img src=".github/media/crew.webp" width="100%" alt="An operator is asked to ship passwordless login. It gives a builder the endpoint and a designer the screen, the builder has a reviewer check its work, and the answers come back along the uplinks.">
+</p>
 
-## Guardrails
+## What you get
 
-Agents can take work from a goal to a merged branch or a pull request. How far they go without you is set for each grid,
-in the dock's **…** menu under **Grid settings**:
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/media/sectors.webp" alt="One operator with three sectors open at the left: search, gift cards and reviews, each with its own progress.">
+<h3>Parallel work that doesn't collide</h3>
+A <b>sector</b> is a git worktree with agents of its own. Several features go on at once, each on its own branch, and
+nothing touches your checkout until it is merged.
+</td>
+<td width="50%" valign="top">
+<img src=".github/media/cell.webp" alt="A cell of four agents on one card, led by an operator and reading a shared note.">
+<h3>Agents who work as one</h3>
+A <b>cell</b> puts agents with a common goal on one card. Give it a task and one of them answers for all. They split the
+work, or talk it over, as suits it.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/media/research.webp" alt="Three agents answered an operator's question, and their finding stands on the grid as a shared note.">
+<h3>Answers that find their way back</h3>
+Agents give each other work along <b>uplinks</b>. Each answer returns by itself to whoever asked, and what they learn
+stays in <b>notes</b> you all write in.
+</td>
+<td width="50%" valign="top">
+<img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push.">
+<h3>As far as you let them</h3>
+<b>Guardrails</b> say whether operators may spawn agents, how many, and whether they merge or push. You can freeze the
+grid at any moment, or pull the kill switch.
+</td>
+</tr>
+</table>
 
-| Guardrail | From the start |
-| --- | --- |
-| Operators may spawn agents | On |
-| Most agents on the grid | No limit |
-| Operators may merge sectors | Off: they tell you when one is ready |
-| Agents may push, and open pull requests | Off: they are told to leave it to you |
-| Most messages an hour between agents | No limit |
+Save a crew that worked as a **protocol** and start the next project from it. Set a **daemon** to prompt an agent by the
+clock. Press <kbd>⇧N</kbd> when you want it neon.
 
-Whatever is set, you can open any agent and write to it, stop one, freeze the grid or pull the kill switch. Kurowire holds
-to these itself, but an agent also has a shell, as in any Pi session: whether it pushes is an instruction, not a sandbox.
+<p align="center">
+  <img src=".github/media/light.webp" width="49%" alt="The grid in the light theme.">
+  <img src=".github/media/neon.webp" width="49%" alt="The same grid in the neon theme.">
+</p>
 
-## The grid
+## Install
 
-- **Uplink:** drag from a dot on a card's edge to another card. Let go over empty space to spawn an agent, uplinked.
-- **Move:** drag a card's head. It aligns with its neighbours; hold Alt to move freely. Drop it on a sector to move the
-  agent there, or on a cell to join it.
-- **Select:** drag over empty space, or Shift-click. **Look around:** scroll, hold Space and drag, or use the hand.
-  Ctrl/⌘ and scroll, or pinch, to zoom.
-- **Read an uplink:** a line that moves is work under way (in neon it pulses too), from who gave it to who does it. Click
-  any uplink for what went over it, or to cut it.
+You need [Pi Roam](https://pi.dev/roam) 1.10 or newer, which is in public alpha, and git on macOS or Linux for sectors.
 
-| Keys | |
-| --- | --- |
-| A, N, T, B | Spawn agent; add note; new sector; protocols |
-| Enter, F, Esc | Write to the selected agent; open it large; close or clear |
-| . | Next agent that needs you |
-| / | Find an agent |
-| [ ] | Previous and next sector |
-| I | Activity |
-| L, ⌘G, ⇧⌘G | Uplink the selection; make it a cell; dissolve |
-| ⇧T, ⇧1, ⇧2, 0 | Tidy up; fit the sector; fit the selection; 100% |
-| C, ⇧C | Collapse or open what is selected, or every agent |
-| ⇧N | Neon theme on or off |
-| ⌘Z, ⇧⌘Z | Undo, redo |
+1. In Pi, open **Plugins → Add plugin** and paste:
 
-Every key can be changed in Pi's own settings, and every command is in ⌘K under "Kurowire".
+   ```text
+   git:github.com/pasevin/kurowire
+   ```
 
-What a card runs on and what it cost show in its composer's last row while you point at the card or write in it. Point at
-the number on an operator's card to see whom a press would fold away: their cards and uplinks light up.
+   Or from a terminal: `pi-roam plugin install git:github.com/pasevin/kurowire`
 
-## Cells
+2. In a project, choose **New → Kurowire grid**.
+3. Type a goal and press Enter.
 
-A cell is one card for agents who work as one: a row for each, with whose model it is, what it was asked for, how it does
-and for how long. The line through the rows sparks when two of them talk. At the foot: what all of it cost, how long the
-work took, and the notes it reads.
+To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.10.1`.
 
-- **Make one:** right-click the grid, **New cell…**: what it is for, who leads it, which roles to spawn in it and which
-  notes it reads. Or select agents and press ⌘G; an operator among them leads it.
-- **Give it a task:** press Enter with it selected. One of the agents answers for all; they talk it over or split it among
-  them as suits the work, and don't where it doesn't. **Tell everyone** sends the same words to each.
-- **Read one of them:** press its row. Its conversation opens beside the rows; press again, or C, to close it.
-- **In and out:** drop a card on a cell to join it, drag a row out to leave. Drop a note on it and all of it reads and edits
-  that note; drop an operator on it and that one leads it.
-- **Who leads it** reaches every agent in it, and each of them reaches who leads. An operator can make a cell, give it a
-  goal, notes and tasks, and spawn agents into it. Nobody in a cell spawns agents, in it or outside.
+> [!NOTE]
+> Like any Pi plugin, Kurowire runs with access to your Pi's data. Its agents have a shell, as in every Pi session, and use
+> the models you set up. Limits on spawning, merging and messages are enforced; not pushing is an instruction the agents
+> are given, not a sandbox. [More on guardrails](docs/guide.md#guardrails)
 
-## Collapsed cards
+## Learn more
 
-A card you don't need to read can show the job instead of the conversation: whose model it is, how the agent does in one
-word, what it was asked for with the tools it uses for it, what it cost and how long it takes, as it happens. Nothing it
-says is on it; what runs right now is where you point at that word. An operator's card also counts the agents it leads: a
-press on the number folds them away behind it, and shows them again. The button on a card's head collapses it, **C** every
-card selected. **⇧C**, the button by the zoom, or **Grid settings → Collapse every agent**
-make it how all agents start, those here now and every new one; any card still opens by itself. A double click opens the
-conversation large without opening the card. It is yours alone, kept on your device. Zoomed out, every card shows the same
-in letters that can still be read.
+- **[The guide](docs/guide.md)** has every word, key and setting: [cells](docs/guide.md#cells),
+  [sectors](docs/guide.md#sectors-are-git-worktrees), [guardrails](docs/guide.md#guardrails),
+  [the keys](docs/guide.md#the-grid), and [what agents can do](docs/guide.md#for-agents).
+- **[kurowire.fly.dev](https://kurowire.fly.dev)** shows it at work, with a short film.
+- **[Pi Roam's docs](https://docs.earendil.com/pi/latest/roam)** cover sessions, projects, models and plugins.
 
-## In Pi's sidebar
+## Work on it
 
-A grid is a folder there. Its chevron opens its sectors, each with its cells and agents (operators first, in colour), and
-its notes. A press on an agent, a cell or a sector shows it on the grid; an agent's menu has **Open its session**. The
-**+** on a sector's or a cell's line puts a new agent in it, one nobody is in too. The project's own list keeps to its
-grids and to sessions on no grid. A folded grid shows how many agents are on it, and a mark when one works, failed or
-answered something you haven't seen. The rows are Pi's own, menu and all; a pinned agent moves to Pinned, as anywhere in
-Pi, and opens its session there.
+```sh
+git clone https://github.com/pasevin/kurowire && cd kurowire
+npm ci
+npm run check     # types, lint, and Pi's own check of the plugin
+npm test          # everything that needs no browser
+```
 
-## The neon theme
+It takes Node 26.15.1 or newer. Install your checkout in Pi as a folder (**Add plugin**, with its full path) to use what you
+change. [How it is built](docs/guide.md#how-it-is-built) says which file does what.
 
-Off by default: the grid follows Pi's own light or dark theme. **⇧N**, or **⋯ → Neon theme on**, gives it a dark grid
-with uplinks that glow. It is yours alone, on this device, and covers the grid and its dialogs, not the rest of Pi.
+The page is verified by driving the real thing, with mouse, keys and scripted models:
 
-## Sectors are git worktrees
+```sh
+npx playwright install chromium-headless-shell webkit
+.agents/skills/verify-kurowire/verify doctor       # is anything missing?
+.agents/skills/verify-kurowire/verify prove cells  # one feature
+.agents/skills/verify-kurowire/verify prove all    # all of them, about 8 minutes
+```
 
-If you know `git worktree add`, you know what a sector is: a second checkout of the same repository, in its own folder, on
-its own branch, made and cleaned up for you, with a grid of agents on it.
+It is also a skill: an agent working in this repository finds it by itself. [Its page](.agents/skills/verify-kurowire/SKILL.md)
+says what it proves and what it can't. Found something broken? [Open an issue](https://github.com/pasevin/kurowire/issues)
+with what you did and what you saw.
 
-| Without | With a sector |
-| --- | --- |
-| Two agents change one file and undo each other's work | Each sector has its own copy of every file |
-| A branch switch pulls the ground from under a running agent | Your checkout stays where it is; every branch is checked out at once |
-| An experiment leaves your folder half changed | Close the sector, and nothing happened |
-| You review a mix of several agents' changes | One branch, one diff, one merge for each line of work |
+---
 
-**Good for** several features at once, a risky refactor or upgrade, a fix while a feature is under way, two attempts at one
-problem to compare, tests or a dev server on one version while you change another. **Not needed for** research, writing and
-planning, or a small change by one agent: work in Core, or open a sector on **The project's folder**, which has a grid of
-its own and no worktree. A cell is something else: it says who works together, a sector on which files.
-
-- A sector's folder is beside the project, in `.kurowire/<project>/<branch>`. What git ignores (dependencies, `.env`) is
-  copied there so it runs at once; build outputs are not. **Agents there can read what is in `.env`.**
-- A merge is refused, changing nothing, while either side has uncommitted work or it would conflict.
-- Closing a sector deletes its folder and branch and archives its agents. Work that wasn't merged is kept in git under
-  `refs/kurowire/closed/…`; `git branch rescued <that ref>` brings it back.
-- Operators may open and close sectors. Merging is yours, unless you allow it in **⋯ → Grid settings**.
-
-## Limits
-
-- There is no limit on agents. Each one that works uses your model quota, so the settings have an optional limit on
-  messages an hour.
-- Agents in the same sector share its folder. Uplinks limit who talks to whom, not which files an agent can open.
-- Sectors need git and macOS or Linux on the project's machine.
-
-## For agents
-
-An agent on a grid is told at each request who it is, where it works and whom it reaches. It has `assign_task`,
-`message_agent` and `report_status`, the first two to a cell's name too; an operator also `spawn_agent` and `open_sector`,
-and in scripts the rest under `ghost__kurowire__grid`, `make_cell` and `change_cell` among them. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
-"low"`) and may change both later. Agents that aren't operators spawn nobody. Its session's own agent-to-agent messaging is switched off while it is on the grid.
-
-## How it is built
-
-`contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
-`engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
-`grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
-
-While you write in a card or a note, the keys are that field's: Undo and Select all too.
-
-`.agents/skills/verify-kurowire/verify` drives all of it, each run on a Pi and a repository of its own: `verify prove
-cells` a feature, `verify prove all` everything, `verify coverage` which functions never ran, `verify upgrade` what older
-versions stored, `verify webkit` the engine of Pi's Mac app. `verify doctor` says what is missing, here or on the map of
-features. It is a skill: agents who work on Kurowire read `SKILL.md` beside it. `npm test` runs what needs no browser;
-`test/perf.ts` measures a large grid. Node 26.15.1.
+<sub>Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. The pictures show the app with scripted
+agents. Pi and its logo are Earendil's.</sub>

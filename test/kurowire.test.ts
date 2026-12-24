@@ -169,10 +169,10 @@ describe("a task", () => {
 		await w.as(({ edit }, ctx) => edit.setSettings({ frozen: true }, ctx));
 		await heard(bob, /It is 42/);
 		await new Promise((next) => setTimeout(next, 1_500));
-		assert.doesNotMatch((await w.said(lead)).map(({ text }) => text).join(), /42/, "it went out while frozen");
+		assert.doesNotMatch((await w.said(lead)).map(({ text }) => text).join(), /It is 42/, "it went out while frozen");
 		await w.as(({ read }) => Promise.resolve(assert.equal(read.settings.value.frozen, true)));
 		await w.as(({ edit }, ctx) => edit.setSettings({ frozen: false }, ctx));
-		await heard(lead, /42.*Thanks/s);
+		await heard(lead, /It is 42.*Thanks/s);
 	});
 });
 

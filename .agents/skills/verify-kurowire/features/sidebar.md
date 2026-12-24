@@ -37,4 +37,4 @@ Preconditions:
 
 ## Gotchas
 
-- Pi draws the sidebar; its markup changes between versions. Run this one with `--installed` before an update of Ghost's Pi.
+- Pi draws the sidebar; its markup changes between versions. Run this one with `--installed` before Pi Roam itself is updated.

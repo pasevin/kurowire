@@ -1,6 +1,22 @@
 {
-	"name": "ghost-kurowire",
+	"name": "kurowire",
 	"version": "0.10.1",
+	"description": "Multi-agent orchestration on one live grid. A plugin for Pi Roam.",
+	"keywords": [
+		"pi-roam",
+		"pi-roam-plugin",
+		"ai-agents",
+		"multi-agent",
+		"orchestration",
+		"git-worktree"
+	],
+	"homepage": "https://kurowire.fly.dev",
+	"bugs": "https://github.com/pasevin/kurowire/issues",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/pasevin/kurowire.git"
+	},
+	"author": "Aleksandr Pasevin (https://github.com/pasevin)",
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"

@@ -11,9 +11,13 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | `kuro.svg` | The character 黒 as drawn on the site |
 | `../assets/promo.mp4` | The film: 68 seconds, 1920 by 1080, with sound. The larger master is `../promo/out/promo.mp4` |
 | `social-card.png` | Link previews, 1200 by 630 |
-| `gif/` | Films for posts and READMEs, 800 to 960 wide |
+| `../../.github/header.svg` | The moving header of the README, drawn by `header.py` |
+| `gif/` | Films for posts, 800 to 960 wide |
 | `films/` | The short films, 1920 wide (made by `../build.sh`) |
 | `screenshots/` | Screenshots, 2560 by 1440 |
+
+The last three aren't in git: they are large, and everyone who installs the plugin would download them. They are in
+`kurowire-press.zip` on the [releases page](https://github.com/pasevin/kurowire/releases).
 
 Colours: seal red `#ff3a1d`, ink `#0a0a0c`, void `#05070b`, arc `#35dcff`. Type: Dela Gothic One for headlines, Saira for
 the rest (both SIL Open Font License, in `../fonts`).
@@ -37,5 +41,4 @@ or suggest that Earendil makes or endorses this. For anything joint, ask brand@e
 
 ## Before you publish
 
-- The page says a public address comes with the first public release. Once there is one, put it in `../src/page.tmpl`.
 - The name and address stand in `../brand.json`; `../build.mjs` puts them in the page. The social card has its own.

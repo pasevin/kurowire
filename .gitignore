@@ -5,3 +5,6 @@ site/promo/out/
 site/promo/film.js
 site/assets/promo.mp4
 site/press/films/
+site/press/gif/
+site/press/screenshots/
+__pycache__/
