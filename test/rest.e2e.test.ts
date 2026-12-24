@@ -1185,18 +1185,20 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 				await h.key("Enter");
 				await h.gone(dialog("find"));
 				await h.see(`document.querySelector(${JSON.stringify(`${card(`A${n}`)} [data-composer-field]`)}) !== null`);
-			}
-			await h.gridKey("0");
-			const seen = () =>
-				h.js<number>(
-					`[...document.querySelectorAll("[data-kurowire-card]")].filter((each) => { const box = each.getBoundingClientRect(); return box.right > 0 && box.left < innerWidth && box.bottom > 0 && box.top < innerHeight; }).length`,
+				// Those beside it come too: the next key is the grid's, not some other agent's.
+				await h.nap(250);
+				assert.equal(
+					await h.js(
+						`document.activeElement.closest("[data-composer-field]")?.closest("[data-kurowire-card]")?.dataset.kurowireName ?? "none"`,
+					),
+					"none",
+					`the keys went to another card on the way to A${n}`,
 				);
-			await h.nap(1_500);
-			assert.ok(
-				(await loaded()) <= 10 + (await seen()),
-				`${await loaded()} are loaded, ${await seen()} are in view`,
-			);
-			assert.ok((await loaded()) < 18, "none was let go");
+			}
+			// Close to the last one only it and those beside it are near; of the others ten stay, for the way back.
+			for (let n = 0; n < 6; n++) await h.gridKey("=");
+			await h.see(`document.querySelectorAll("[data-kurowire-card] [data-composer-field]").length <= 16`);
+			assert.ok((await loaded()) >= 10, `only ${await loaded()} are kept`);
 			// One gone back to is there again.
 			await h.gridKey("/");
 			await h.write("A0");

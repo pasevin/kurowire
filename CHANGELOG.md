@@ -7,6 +7,8 @@
 - Pi's command menu (⌘K) lists Kurowire's commands again. Its search field counted as writing on the grid, which turns
   them off.
 - Pressing a card's head leaves the keys to the grid. While its conversation was still loading, the message box took them.
+- After finding an agent by name, the next key goes to nobody else. A card beside it that was still loading took the caret:
+  what you typed then was in another agent's message box.
 - "Take out of its cell" in an agent's menu can be undone, as dragging it out could.
 - An agent opened in a cell at the edge of the window is shown whole: the view moves along.
 - `.agents/skills/verify-kurowire`: a skill for agents who work on Kurowire, that drives all of it and counts what ran.

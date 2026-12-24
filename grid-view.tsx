@@ -1330,6 +1330,10 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 		);
 	};
 
+	const touched = (event: { readonly currentTarget: Element; readonly target: EventTarget }) => {
+		// In a menu or a dialog it is still meant for the card that opened it, and for no other that happens to come.
+		intent.current = { at: performance.now(), card: pressedIn(event) ?? intent.current.card };
+	};
 	const focusedAgent = data.agents.find((agent) => agent.id === focused);
 	const focusedPin = data.pins.find((pin) => pin.id === focused);
 	return (
@@ -1343,10 +1347,10 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 						// A key of the grid's own is meant for no card, one that comes by it too.
 						if (event.target === stage.current) intent.current = NO_INTENT;
 						// Any other: a menu's Enter may give the focus back to its composer.
-						else if (event.key !== "Escape") intent.current = { at: performance.now(), card: pressedIn(event) };
+						else if (event.key !== "Escape") touched(event);
 					}}
 					onPointerDownCapture={(event) => {
-						intent.current = { at: performance.now(), card: pressedIn(event) };
+						touched(event);
 					}}
 					ref={root}
 				>
@@ -1501,7 +1505,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 const lands = (event: { readonly currentTarget: Element; readonly target: EventTarget }) =>
 	event.currentTarget.contains(event.target as Node);
 
-/** When the person pressed or typed last, and in which card; `card` left out: in something a card opened, as a menu. */
+/** When the person pressed or typed last, and in which card, or in a menu it opened; `card` left out or empty: in none. */
 type Intent = { readonly at: number; readonly card?: string | undefined };
 const NO_INTENT: Intent = { at: Number.NEGATIVE_INFINITY };
 const pressedIn = (event: { readonly currentTarget: Element; readonly target: EventTarget }): string | undefined =>
@@ -1764,7 +1768,7 @@ function useKeptFocus(
 			}
 			const { at, card } = intent.current;
 			const mine = field.closest<HTMLElement>("[data-kurowire-card]")!.dataset.kurowireCard;
-			if (performance.now() - at < 600 && (card === undefined || card === mine)) return;
+			if (performance.now() - at < 600 && card === mine) return;
 			const before = event.relatedTarget as HTMLElement | null;
 			// Giving it back is no taking of its own: without this two composers would pass it on for good.
 			restoring = true;
