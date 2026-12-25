@@ -23,7 +23,7 @@ The plugin runs with access to the user's Pi. Ask the user before you install it
 - Task: work one agent gives another. The final answer returns by itself, also after a restart.
 - Sector: a grid of its own in the same project. It can have a git worktree, on its own branch in `.kurowire/<project>/<branch>`, or share the project's folder. For example for a feature, a second attempt at a problem or a risky refactor.
 - Cell: a group of agents who all reach each other and can be given a task as one. One of them answers for all.
-- Note: a Markdown document that people and agents edit together.
+- Note: the project's shared memory, as a Markdown document that people and agents edit together: context that accumulates over months, a roadmap, tasks, ideas, decisions.
 - Protocol: a saved arrangement of agents with their roles, briefs, models and uplinks. Eight come with it as examples: Build and review, Research desk, Two attempts, Writers' room, Parallel sectors, Second opinions, Bug hunt, Night watch.
 - Daemon: a prompt sent to an agent on a schedule while Pi runs.
 
@@ -45,9 +45,9 @@ Merge and spawn limits are enforced. Not pushing is an instruction: an agent has
 - [README](https://raw.githubusercontent.com/pasevin/kurowire/main/README.md): overview, install, how to work on it
 - [Changelog](https://raw.githubusercontent.com/pasevin/kurowire/main/CHANGELOG.md)
 - [Source and issues](https://github.com/pasevin/kurowire)
-- [This website as Markdown](https://kurowire.fly.dev/index.md)
+- [This website as Markdown](https://www.kurowire.com/index.md)
 
 ## Optional
 
-- [Film, 83 seconds](https://kurowire.fly.dev/assets/promo.mp4): A concert hall's ticket shop, from the sentence that starts it to the day it opens. In a chat it would have been one long thread. Here it is one grid.
+- [Film, 83 seconds](https://www.kurowire.com/assets/promo.mp4): A concert hall's ticket shop, from the sentence that starts it to the day it opens. In a chat it would have been one long thread. Here it is one grid.
 - [Pi Roam's documentation](https://docs.earendil.com/pi/latest/roam)

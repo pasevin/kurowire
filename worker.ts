@@ -606,7 +606,7 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 		defineTool({
 			...scripted("add_note"),
 			description:
-				"Makes a shared note, a Markdown document of the project shown on the grid with an uplink to you: a spec, findings, a plan. " +
+				"Makes a note, a Markdown document on the grid with an uplink to you: shared memory for what the project should remember, such as context, a roadmap, tasks or ideas. " +
 				"Answers its `document` id, for the document tools.",
 			parameters: obj({ name: Name, text: opt(str({ max: 200_000 })), sector: opt(SectorName) }),
 			structuredOutputSchema: obj({ document: str() }),

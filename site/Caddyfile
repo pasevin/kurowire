@@ -5,6 +5,9 @@
 
 :8080 {
 	root * /srv
+	# One address for it all.
+	@elsewhere host kurowire.com kurowire.fly.dev
+	redir @elsewhere https://www.kurowire.com{uri} permanent
 	encode zstd gzip
 	header {
 		-Server

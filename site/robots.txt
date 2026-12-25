@@ -1,5 +1,5 @@
-# For AI agents: https://kurowire.fly.dev/llms.txt
+# For AI agents: https://www.kurowire.com/llms.txt
 User-agent: *
 Allow: /
 
-Sitemap: https://kurowire.fly.dev/sitemap.xml
+Sitemap: https://www.kurowire.com/sitemap.xml

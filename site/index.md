@@ -1,10 +1,10 @@
-> Kurowire, a plugin for Pi Roam. This is https://kurowire.fly.dev/ as Markdown. For facts and install commands, see https://kurowire.fly.dev/llms.txt.
+> Kurowire, a plugin for Pi Roam. This is https://www.kurowire.com/ as Markdown. For facts and install commands, see https://www.kurowire.com/llms.txt.
 
-# Nobody thinks in threads.
+# Break out of threads.
 
-Kurowire is an infinite grid for AI agents. Put them where they make sense, draw who talks to whom, and see a project of months at once.
+Create your own workflow on an infinite grid for AI agents. Put them where they make sense, draw who talks to whom, and see a project of months at once.
 
-[Get started](https://kurowire.fly.dev/#start)
+[Get started](https://www.kurowire.com/#start)
 
 ## The thread was a wrong turn.
 
@@ -18,9 +18,9 @@ It branches, waits, comes back and leaves loose ends. In a thread all of that is
 
 On Kurowire a conversation is one card. Put it beside the work it belongs to, draw a line to whoever should know, and keep the rest where you can see it.
 
-## One grid, no edges.
+## Manage your project at any resolution.
 
-You put things side by side, group them, draw arrows and step back. That is how people work at a whiteboard, and how you work here. Zoom from one message to a project of months.
+A thread keeps ideas in the order you typed them. Here you put them side by side, group them, draw arrows and step back, as you would at a whiteboard. Zoom from one message to a project of months.
 
 (Film) Nova has given out 24 tasks. The view moves out until four groups of six agents are there, all at work, then into one of them.
 
@@ -28,7 +28,7 @@ You put things side by side, group them, draw arrows and step back. That is how 
 
 ### Draw your workflow
 
-Drag a line from one agent to another, and they can give each other tasks. Add a note, move things, group them. The picture you draw is how the work runs.
+Drag a line from one agent to another, and they can give each other tasks. Add a note, move things, group them. The lines you draw are the ways work can go.
 
 (Film) Three lines are drawn by hand: from a note to Kaito, from Kaito to Iris, from Iris to Dex. Kaito is told to build what the note says. It hands the review to Iris, Iris hands the test to Dex, and the answers come back along the same lines.
 
@@ -58,7 +58,7 @@ Agents can spawn others, merge branches and open pull requests. Guardrails say w
 
 ## Built for long runs.
 
-Answers still arrive after the server restarts. A note can hold what was decided. A daemon can run a check every night.
+Notes are the project’s memory: roadmap, tasks, ideas and context, kept by you and your agents. Answers still arrive after the server restarts. A daemon can run a check every night.
 
 (Film) Nova is asked why conversion dropped in March. Haru looks at the numbers, Suki reads the tickets, Wren checks the releases, and their finding appears as a shared note.
 
@@ -84,7 +84,7 @@ All of these are tools, and none is required. How an agent behaves comes from it
 - **Uplink**: A route between two agents. Tasks go out on it and results return.
 - **Cell**: A group whose agents all reach each other. You can give it a task as one.
 - **Sector**: Another grid in the same project, with its own git worktree if you want one.
-- **Note**: A Markdown document that you and your agents edit together.
+- **Note**: Shared memory: a roadmap, tasks, ideas or context, in Markdown that you and your agents edit.
 - **Protocol**: A saved arrangement of agents, roles and uplinks.
 - **Daemon**: A prompt on a schedule, such as a nightly check.
 
@@ -175,8 +175,8 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 2. On its Plugins page, choose Add plugin and paste `git:github.com/pasevin/kurowire`
 3. Create a **Kurowire grid**. Say what you want, start from an idea, or place your first agent.
 
-Or have an agent install it. Point it to [llms.txt](https://kurowire.fly.dev/llms.txt).
+Or have an agent install it. Point it to [llms.txt](https://www.kurowire.com/llms.txt).
 
-[Source on GitHub](https://github.com/pasevin/kurowire) [Guide](https://github.com/pasevin/kurowire/blob/main/docs/guide.md) [MIT license](https://github.com/pasevin/kurowire/blob/main/LICENSE) [For AI agents](https://kurowire.fly.dev/llms.txt)
+[Source on GitHub](https://github.com/pasevin/kurowire) [Guide](https://github.com/pasevin/kurowire/blob/main/docs/guide.md) [MIT license](https://github.com/pasevin/kurowire/blob/main/LICENSE) [For AI agents](https://www.kurowire.com/llms.txt)
 
 Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. The project in the film is made up. Footage shows the app with scripted agents.

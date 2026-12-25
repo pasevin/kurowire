@@ -44,7 +44,7 @@ Any Pi session with Editor in the project can start one too: "Start a Kurowire g
 | **Core** | The sector that is the project itself. |
 | **Merge** | A sector's branch goes into the project's current branch, on this machine: by you, or by an operator you let. |
 | **Cell** | A group of agents in one card. They all reach each other and whoever leads them, and can be given a task as one. Nobody in one spawns agents. |
-| **Note** | A Markdown document of the project that you and the uplinked agents write in. |
+| **Note** | The project's memory: context, a roadmap, tasks, ideas, decisions. A Markdown document that you and the uplinked agents write in, for as long as the project runs. |
 | **Protocol** | A saved arrangement: agents with their roles, briefs and models, cells, notes and uplinks. Every grid offers it. Eight come with Kurowire as examples. |
 | **Daemon** | A prompt sent to an agent by the clock, while Pi runs. |
 | **Freeze** | Holds everything the agents send each other. The **kill switch** ends their runs. |
@@ -180,7 +180,7 @@ and in scripts the rest under `pasevin__kurowire__grid`, `make_cell` and `change
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
 `engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (kurowire.fly.dev: `fly deploy` in that folder).
+rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.
 

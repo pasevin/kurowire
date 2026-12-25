@@ -72,7 +72,7 @@ export function briefing(desk: Desk, space: string): string {
 	);
 	if (notes.length > 0)
 		parts.push(
-			`Notes ${me.operator ? "on the grid" : "with an uplink to you: they are there for you to know"}. You and the person can both read and edit them:\n${notes
+			`Notes ${me.operator ? "on the grid" : "with an uplink to you"}: the project's shared memory, such as context, a roadmap, tasks or ideas. The agents joined to one and the person all read and edit it:\n${notes
 				.map(
 					(note) =>
 						`- ${note.name} (${note.kind === "pi.markdown-documents.document" ? "document" : note.kind} ${note.thing})`,

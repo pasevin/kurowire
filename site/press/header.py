@@ -88,13 +88,13 @@ css += [
 
 first, after = words(dela, "K", 98, 152, 130)
 name, _ = words(dela, "urowire", after - 0.03 * 130, 152, 130, -0.03)
-line, _ = words(saira[700], "Nobody thinks in threads.", 104, 216, 44, -0.005)
-more, _ = words(saira[600], "An infinite grid for your agents.", 104, 258, 30)
+line, _ = words(saira[700], "Break out of threads.", 104, 212, 42, -0.005)
+more, _ = words(saira[700], "Create your own workflow.", 104, 258, 42, -0.005)
 tag, end = words(saira[600], "A plugin for Pi Roam", 153, 317, 25)
 pi = re.search(r"<path.*</svg>", (SITE / "assets/pi/pi-logo-on-dark.svg").read_text())[0].replace("</svg>", "")
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t d">
-<title id="t">Kurowire</title><desc id="d">Nobody thinks in threads. An infinite grid for your agents, a plugin for Pi Roam. One wire runs from its K and splits into the four strokes of 黒.</desc>
+<title id="t">Kurowire</title><desc id="d">Break out of threads. Create your own workflow. A plugin for Pi Roam. One wire runs from its K and splits into the four strokes of 黒.</desc>
 <style>{"".join(css)}</style>
 <rect width="{W}" height="{H}" fill="{RED}"/>
 <path fill="{INK}" {kuro} d="{KURO}"/>

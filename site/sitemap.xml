@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
 	<url>
-		<loc>https://kurowire.fly.dev/</loc>
-		<lastmod>2026-12-24</lastmod>
+		<loc>https://www.kurowire.com/</loc>
+		<lastmod>2026-12-25</lastmod>
 		<video:video>
-			<video:thumbnail_loc>https://kurowire.fly.dev/assets/promo.webp</video:thumbnail_loc>
+			<video:thumbnail_loc>https://www.kurowire.com/assets/promo.webp</video:thumbnail_loc>
 			<video:title>Kurowire: Opening day</video:title>
 			<video:description>A concert hall's ticket shop, from the sentence that starts it to the day it opens. In a chat it would have been one long thread. Here it is one grid.</video:description>
-			<video:content_loc>https://kurowire.fly.dev/assets/promo.mp4</video:content_loc>
+			<video:content_loc>https://www.kurowire.com/assets/promo.mp4</video:content_loc>
 			<video:duration>83</video:duration>
-			<video:publication_date>2026-12-24</video:publication_date>
+			<video:publication_date>2026-12-25</video:publication_date>
 		</video:video>
 	</url>
 </urlset>

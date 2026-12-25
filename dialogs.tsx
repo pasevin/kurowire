@@ -454,7 +454,8 @@ function NoteDialog({
 					/>
 				</Field.Root>
 				<p className={styles.muted}>
-					A document of this project. You and the agents linked to it write in it together, live.
+					Something the project should remember: context, a roadmap, tasks, ideas. You and the agents linked to it
+					write in it together, live.
 				</p>
 				<Actions error={error} onClose={onClose}>
 					<Button

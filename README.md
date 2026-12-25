@@ -4,7 +4,7 @@ An infinite grid for AI agents. A plugin for [Pi Roam](https://pi.dev/roam), Ear
 machine.
 
 <p align="center">
-  <a href="https://kurowire.fly.dev"><img src=".github/header.svg" width="100%" alt="Kurowire. Nobody thinks in threads. An infinite grid for your agents, a plugin for Pi Roam."></a>
+  <a href="https://www.kurowire.com"><img src=".github/header.svg" width="100%" alt="Kurowire. Break out of threads. Create your own workflow. A plugin for Pi Roam."></a>
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@ machine.
 </p>
 
 <p align="center">
-  <b><a href="https://kurowire.fly.dev">Website</a></b> &nbsp;·&nbsp;
+  <b><a href="https://www.kurowire.com">Website</a></b> &nbsp;·&nbsp;
   <b><a href="#install">Install</a></b> &nbsp;·&nbsp;
   <b><a href="docs/guide.md">Guide</a></b> &nbsp;·&nbsp;
   <b><a href="CHANGELOG.md">Changelog</a></b>
@@ -39,7 +39,7 @@ you decided on day 3 is thousands of messages up. When people plan something har
 side by side, group them, draw arrows and step back.
 
 So Kurowire has no thread to live in. A conversation is one card on a grid without edges. Put it beside the work it belongs
-to, draw a line to whoever should know, and zoom out until you see all of it.
+to, draw a line to whoever should know, and manage your project at any resolution: one message, one branch, or all of it.
 
 <p align="center">
   <img src=".github/media/map.webp" width="100%" alt="A ticket shop as one project on the grid: 27 agents and notes placed by hand, with lines between those that belong together. Work is running along five of them.">
@@ -67,7 +67,7 @@ split the work or talk it over is up to them and to the goal you give the cell.
 <img src=".github/media/research.webp" alt="Three agents answered an operator's question, and their finding stands on the grid as a shared note.">
 <h3>Answers return by themselves</h3>
 Agents with an <b>uplink</b> can give each other tasks. Each answer goes back to whoever asked, also after a restart.
-<b>Notes</b> are Markdown documents that you can all write in.
+<b>Notes</b> are the project's memory: roadmap, tasks, ideas and context, in Markdown that you and your agents keep together.
 </td>
 <td width="50%" valign="top">
 <img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push.">
@@ -130,8 +130,8 @@ To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.12.0`.
 - **[The guide](docs/guide.md)** has every word, key and setting: [cells](docs/guide.md#cells),
   [sectors](docs/guide.md#sectors-and-git-worktrees), [guardrails](docs/guide.md#guardrails),
   [the keys](docs/guide.md#the-grid), and [what agents can do](docs/guide.md#for-agents).
-- **[kurowire.fly.dev](https://kurowire.fly.dev)** shows it at work, with a short film. AI agents can read
-  [llms.txt](https://kurowire.fly.dev/llms.txt).
+- **[www.kurowire.com](https://www.kurowire.com)** shows it at work, with a short film. AI agents can read
+  [llms.txt](https://www.kurowire.com/llms.txt).
 - **[Pi Roam's docs](https://docs.earendil.com/pi/latest/roam)** cover sessions, projects, models and plugins.
 
 ## Work on it

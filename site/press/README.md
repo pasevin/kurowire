@@ -25,7 +25,9 @@ the rest (both SIL Open Font License, in `../fonts`).
 
 ## Words to use
 
-**One line:** Nobody thinks in threads.
+**One line:** Break out of threads. Create your own workflow.
+
+**Also good:** Manage your project at any resolution.
 
 **What it is:** An infinite grid for AI agents, as a plugin for Pi Roam.
 
