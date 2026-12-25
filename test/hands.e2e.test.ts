@@ -1153,6 +1153,8 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		it("tints the field one writes in as its card, and its icon in the sidebar too", async () => {
 			const colour = (what: string, of: string) =>
 				h.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(what)})).${of}`);
+			// The conversations come in one after the other.
+			await h.there(`${card("Ann")} [data-composer-field]`);
 			assert.notEqual(
 				await colour(`${boss} [data-composer-field]`, "backgroundColor"),
 				await colour(`${card("Ann")} [data-composer-field]`, "backgroundColor"),
