@@ -13,7 +13,7 @@ film map 6.4; film scale 6.5; film draw 17.5; film shape 11.5; film sectors 17; 
 # promo/render.mjs, promo/score.py and promo/takes.py make the film. The page has a lighter one than the press folder.
 if [ -f promo/out/opening-day.mp4 ]; then
 	ffmpeg -y -loglevel error -i promo/out/opening-day.mp4 -c:v libx264 -preset slow -crf 25 -aq-mode 3 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -c:a aac -b:a 192k assets/promo.mp4
-	ffmpeg -y -loglevel error -ss 85.4 -i promo/out/opening-day.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
+	ffmpeg -y -loglevel error -ss 86.4 -i promo/out/opening-day.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
 fi
 mkdir -p press/screenshots press/films
 rm -f press/films/*.mp4
