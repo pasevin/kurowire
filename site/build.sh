@@ -19,7 +19,7 @@ if [ -f promo/out/opening-day.mp4 ]; then
 fi
 mkdir -p press/screenshots press/films
 rm -f press/films/*.mp4
-for each in footage/*.mp4; do case "$each" in */launch-*) ;; *) cp "$each" press/films/ ;; esac; done
+for each in footage/*.mp4; do case "$each" in */launch-* | */promo-*) ;; *) cp "$each" press/films/ ;; esac; done
 for film in opening-day opening-day-4k; do if [ -f "promo/out/$film.mp4" ]; then cp "promo/out/$film.mp4" press/films/; fi; done
 cp footage/still-*.png press/screenshots/
 ../node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2022 --outfile=app.js --log-level=warning
