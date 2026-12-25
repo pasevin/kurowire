@@ -1,11 +1,12 @@
-// The start of "Opening day", four seconds of one a beat: the tests pass, it goes to production, it is live, and thanks.
+// The start of "Opening day", a bar for each: the tests pass, it goes to production, it is live, and thanks.
 // The same dots all along: each is a test, then a part of what goes out, then a seat of the hall.
-import { clamp, dice, inOut, mix, out, part, soft, thousands } from "./easing.ts";
+import { clamp, dice, held, inOut, mix, out, part, soft, thousands } from "./easing.ts";
 import { COLUMNS, DOT_OF, HALL, LINES, PAGE, SEATS, shop } from "./shop.ts";
 
 type Beats = {
 	readonly tests: number;
-	/** When the one that failed passes, too. */
+	/** When one of them fails, and when it passes, too. */
+	readonly fails: number;
 	readonly last: number;
 	readonly deploy: number;
 	readonly stages: readonly number[];
@@ -59,7 +60,7 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		return {
 			x: (column + 0.5) * CELL,
 			y: (line + 0.5) * CELL,
-			passes: beats.tests - 0.07 + 0.64 * (wave * 0.86 + 0.14 * dice(n)),
+			passes: n === STUBBORN ? beats.fails : beats.tests - 0.07 + 1.27 * (wave * 0.86 + 0.14 * dice(n)),
 			// Where it rides in the swarm that goes out.
 			back: dice(n + 5_000) ** 1.7,
 			off: (dice(n + 9_000) + dice(n + 12_000) + dice(n + 15_000)) / 1.5 - 1,
@@ -80,6 +81,8 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 					: (2 + inOut(part(t, staging, production))) / 3;
 		return mix(ROAD.from, ROAD.to, k);
 	};
+	/** How fast it goes just then, 0 to 1: it is long on its way, and gathers at every stage. */
+	const rush = (t: number) => clamp((head(t + 0.02) - head(t - 0.02)) / 0.04 / 4_200);
 	/** Beneath the words they are faint. */
 	const shade = (x: number, y: number) => {
 		const inside = Math.min(part(x, 20, 130), 1 - part(x, 1_500, 1_760), part(y, 170, 290), 1 - part(y, 800, 900));
@@ -106,8 +109,7 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		pen.clearRect(0, 0, 1_920, 1_080);
 
 		if (testing) {
-			// The number stands still while the shutter is open: two over each other can't be read.
-			const now = Math.floor(t * 60 + 1e-6) / 60;
+			const now = held(t);
 			let [low, high] = [0, order.length];
 			while (low < high) {
 				const mid = (low + high) >> 1;
@@ -122,8 +124,8 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 			passed.style.opacity = t >= beats.tests + 0.12 ? "1" : "0";
 		}
 		if (going) {
-			const [k, at] = [out(part(t, beats.deploy, beats.deploy + 0.22)), head(t)];
-			deployed.style.transform = `scale(${1.07 - 0.07 * k})`;
+			const [k, at] = [out(part(t, beats.deploy, beats.deploy + 0.3)), head(t)];
+			deployed.style.transform = `scale(${1.07 - 0.07 * k + 0.012 * part(t, beats.deploy, beats.live)})`;
 			done.style.transform = `scaleX(${(at - ROAD.from) / (ROAD.to - ROAD.from)})`;
 			for (const [n, mark] of marks.entries()) {
 				const on = t >= beats.stages[n]!;
@@ -135,12 +137,12 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		if (open) {
 			const since = t - beats.live;
 			const shake = Math.exp(-since * 7) * Math.sin(since * 58);
-			live.style.transform = `translateY(${shake * 15}px) scale(${1 + 0.07 * (1 - out(part(since, 0, 0.3)))})`;
+			// Never quite still: it comes nearer as long as one looks.
+			const near = 0.02 * part(since, 0, 4);
+			live.style.transform = `translateY(${shake * 15}px) scale(${1 + 0.07 * (1 - out(part(since, 0, 0.3))) + near * 0.5})`;
 			const comes = out(part(since, 0, 0.55));
-			frame.style.transform = `translate(${70 * (1 - comes)}px, ${shake * 7}px) rotate(${1.6 * (1 - comes)}deg) scale(${1.05 - 0.05 * comes})`;
-			page.draw(0.9 * part(t, beats.live + 0.4, beats.live + 2.08) ** 1.2, (n) =>
-				part(t, lands[n]! - 0.02, lands[n]! + 0.04),
-			);
+			frame.style.transform = `translate(${70 * (1 - comes)}px, ${shake * 7}px) rotate(${1.6 * (1 - comes)}deg) scale(${1.05 - 0.05 * comes + near})`;
+			page.draw(0.97 * part(since, 0.7, 4) ** 1.1, (n) => part(t, lands[n]! - 0.02, lands[n]! + 0.04));
 			for (const [n, word] of words.entries()) {
 				const k = out(part(t, beats.thanks + n * 0.055, beats.thanks + n * 0.055 + 0.42));
 				word.style.transform = `translateY(${(1 - k) * 118}%)`;
@@ -148,6 +150,7 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		}
 
 		pen.globalCompositeOperation = open ? "source-over" : "lighter";
+		const fast = going ? rush(t) : 0;
 		for (const [n, dot] of dots.entries()) {
 			let [x, y, size, colour, alpha] = [dot.x, dot.y, 4.4, GREEN, 0];
 			if (testing) {
@@ -171,12 +174,11 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 				}
 			} else if (going) {
 				const at = head(t);
-				const falls = inOut(part(t, beats.deploy - 0.02 + 0.08 * dot.back, beats.deploy + 0.2 + 0.1 * dot.back));
-				const gone = part(t, beats.deploy, beats.live);
+				const falls = inOut(part(t, beats.deploy - 0.02 + 0.1 * dot.back, beats.deploy + 0.3 + 0.12 * dot.back));
 				// It falls onto the road, and what comes by takes it along.
 				const own = clamp(dot.x, ROAD.from, ROAD.to);
-				x = mix(dot.x, at > own ? at - dot.back * mix(90, 300, gone) : own, falls);
-				y = mix(dot.y, ROAD.y + dot.off * mix(12, 40, gone) * (1 - 0.5 * dot.back), falls);
+				x = mix(dot.x, at > own ? at - dot.back * mix(120, 330, fast) : own, falls);
+				y = mix(dot.y, ROAD.y + dot.off * mix(44, 24, fast) * (1 - 0.5 * dot.back), falls);
 				size = mix(4.4, 3.4, falls);
 				alpha = mix(dot.settled * shade(dot.x, dot.y), at > own ? 0.75 : 0.3, falls);
 			} else {
@@ -185,7 +187,7 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 				if (t >= lands_ + 0.05) continue;
 				const starts = beats.live + 0.12 * dot.back;
 				const k = soft(part(t, starts, lands_));
-				const from = { x: ROAD.to - dot.back * 300, y: ROAD.y + dot.off * 40 };
+				const from = { x: ROAD.to - dot.back * 120, y: ROAD.y + dot.off * 44 };
 				// Out in a curve, as a flock turns.
 				const over = Math.sin(k * Math.PI);
 				x = mix(from.x, to.x, k) + over * (60 + 170 * dot.off);
@@ -205,11 +207,26 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		if (going) {
 			// The light it goes out with.
 			const at = head(t);
-			const light = pen.createRadialGradient(at - 60, ROAD.y, 0, at - 60, ROAD.y, 420);
-			light.addColorStop(0, "rgb(55 245 160 / 55%)");
+			const arrived = part(t, beats.stages.at(-1)!, beats.live);
+			const wide = 420 + 260 * soft(arrived);
+			const light = pen.createRadialGradient(at - 40, ROAD.y, 0, at - 40, ROAD.y, wide);
+			light.addColorStop(0, `rgb(55 245 160 / ${55 + 30 * arrived}%)`);
+			light.addColorStop(0.5, "rgb(55 245 160 / 15%)");
 			light.addColorStop(1, "rgb(55 245 160 / 0%)");
 			pen.fillStyle = light;
-			pen.fillRect(at - 520, ROAD.y - 420, 940, 840);
+			pen.fillRect(at - 40 - wide, ROAD.y - wide, wide * 2, wide * 2);
+			// A ring at every stage, as it gets there.
+			for (const [n, when] of beats.stages.entries()) {
+				const k = part(t, when, when + 0.5);
+				if (t < when || k >= 1) continue;
+				pen.globalAlpha = (1 - k) ** 1.5;
+				pen.strokeStyle = GREEN;
+				pen.lineWidth = 7 * (1 - k) + 1;
+				pen.beginPath();
+				pen.arc(stageAt(n), ROAD.y, 21 + 110 * out(k), 0, Math.PI * 2);
+				pen.stroke();
+			}
+			pen.globalAlpha = 1;
 		}
 	};
 }

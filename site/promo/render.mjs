@@ -62,13 +62,12 @@ const TYPES = {
 };
 /** The app's own film (studio/), as pictures the page can show at any moment. */
 const REEL = join(tmpdir(), "kurowire-reel");
-{
-	const source = join(SITE, "footage/launch-zoom.mp4");
-	if (!existsSync(REEL) || statSync(REEL).mtimeMs < statSync(source).mtimeMs) {
-		rmSync(REEL, { recursive: true, force: true });
-		mkdirSync(REEL, { recursive: true });
-		execFileSync("ffmpeg", ["-v", "error", "-i", source, "-vf", "fps=60", "-q:v", "2", join(REEL, "%04d.jpg")]);
-	}
+for (const layer of ["near", "far"]) {
+	const [source, folder] = [join(SITE, `footage/launch-zoom-${layer}.mkv`), join(REEL, layer)];
+	if (existsSync(folder) && statSync(folder).mtimeMs >= statSync(source).mtimeMs) continue;
+	rmSync(folder, { recursive: true, force: true });
+	mkdirSync(folder, { recursive: true });
+	execFileSync("ffmpeg", ["-v", "error", "-i", source, "-pix_fmt", "yuvj444p", "-q:v", "1", join(folder, "%05d.jpg")]);
 }
 /** The app's fonts come with Pi: the film's cards wear them, nothing here hands them on. */
 const FONTS = join(SITE, "../node_modules/@earendil-works/elanor-fonts/files");
@@ -219,18 +218,12 @@ if (stills !== undefined) {
 	const music = join(out, "opening-day.wav");
 	const whole = from === 0 && to === LENGTH && existsSync(music);
 	const name = whole ? "opening-day" : "part";
-	// On the chats' paper no light spreads: their words would drown in it.
-	const dark = `not(between(t,${(sheet.chat - from).toFixed(3)},${(sheet.snap - from + 0.12).toFixed(3)}))`;
 	// The page's pictures are full range; a film says which colours it means, or each player guesses.
 	const film =
 		"scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
-	// Light that spreads as in a lens, and a grain that keeps dark areas from banding.
+	// A grain that keeps dark areas from banding. No light is spread over it all: each has its own, and letters stay sharp.
 	const look = [
-		"[0:v]format=gbrp10le,split=3[a][b][c]",
-		`[b]colorlevels=rimin=0.34:gimin=0.34:bimin=0.34,scale=iw/2:-1,gblur=sigma=${4.5 * scale},scale=iw*2:-1[near]`,
-		`[c]colorlevels=rimin=0.42:gimin=0.42:bimin=0.42,scale=iw/4:-1,gblur=sigma=${13 * scale},scale=iw*4:-1[far]`,
-		`[a][near]blend=all_mode=screen:all_opacity=0.34:enable='${dark}'[d]`,
-		`[d][far]blend=all_mode=screen:all_opacity=0.3:enable='${dark}',split[large][small]`,
+		"[0:v]format=gbrp10le,split[large][small]",
 		`[large]noise=alls=5:allf=t,${film}[full]`,
 		`[small]scale=1920:-1:flags=lanczos,noise=alls=3:allf=t,${film}[hd]`,
 	];

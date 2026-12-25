@@ -2,6 +2,7 @@
 // always at the same place, and are gone before the best of a scene.
 import SHEET from "./beats.json" with { type: "json" };
 import { out, part } from "./easing.ts";
+import { LEAD, type Printed } from "./snap.ts";
 import { $ } from "./stage.ts";
 
 /** When the small line comes, when the large one, and when they go. */
@@ -10,7 +11,7 @@ type Title = {
 	readonly when: When;
 	readonly small?: string;
 	readonly large: string;
-	/** On paper, and it goes with the paper. */
+	/** On paper: as that gives way, it is printed on it (snap.ts). */
 	readonly paper?: true;
 	/** In the colour of what it speaks of. */
 	readonly colour?: string;
@@ -27,8 +28,8 @@ const TITLES: readonly Title[] = [
 	{ when: WHEN.bug, small: "Target", large: "hard tasks." },
 	{ when: WHEN.memory, small: "Accumulate", large: "knowledge." },
 	{ when: WHEN.nights, large: "Day by day." },
-	{ when: WHEN.restart, small: "Get back", large: "on your feet." },
-	{ when: WHEN.app, small: "At any", large: "resolution.", dark: true },
+	{ when: WHEN.restart, small: "Pick up", large: "where you left off." },
+	{ when: WHEN.app, small: "See your project", large: "at any resolution.", dark: true },
 	{ when: WHEN.day, large: "Day 184." },
 ];
 const words = (line: string) =>
@@ -39,8 +40,17 @@ const words = (line: string) =>
 /** How long a word takes to come up, and how far apart they are. */
 const [COMES, APART] = [0.52, 0.06];
 
-/** Draws them; answers how dark it has to be behind them. `paper`: moves what lies on it. */
-export function titles(into: HTMLElement): { draw: (t: number, paper: (el: HTMLElement) => void) => number } {
+/** How far a title has slid to the right at `t`: it is never quite still. */
+const slides = ([first, , gone]: When, t: number) => part(t, first, gone) * 14;
+
+export type Titles = {
+	/** Draws them; answers how dark it has to be behind them. */
+	readonly draw: (t: number) => number;
+	/** The words that are printed on the paper, where they stand before they slide, and how far they have at `t`. */
+	readonly printed: () => readonly Printed[];
+	readonly slid: (t: number) => number;
+};
+export function titles(into: HTMLElement): Titles {
 	const all = TITLES.map((title) => {
 		const el = document.createElement("h2");
 		el.className = `title${title.paper ? " paper" : ""}`;
@@ -52,18 +62,33 @@ export function titles(into: HTMLElement): { draw: (t: number, paper: (el: HTMLE
 		return { ...title, el, small, large };
 	});
 	return {
-		draw(t, paper) {
+		printed() {
+			const { el, small, large } = all.find((title) => title.paper)!;
+			const pen = document.createElement("canvas").getContext("2d")!;
+			const was = el.style.cssText;
+			el.style.cssText = "display: block";
+			const words = [...small, ...large].map((word) => {
+				const moved = word.style.transform;
+				word.style.transform = "";
+				const { fontSize, fontFamily, lineHeight, letterSpacing } = getComputedStyle(word);
+				pen.font = `400 ${fontSize} ${fontFamily}`;
+				const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText("x");
+				const { left, top } = word.getBoundingClientRect();
+				word.style.transform = moved;
+				// The browser counts with a font's height in whole pixels.
+				const [high, deep] = [Math.round(up), Math.round(down)];
+				const y = top + (Number.parseFloat(lineHeight) - high - deep) / 2 + high;
+				return { words: word.textContent, x: left, y, font: pen.font, spaced: letterSpacing };
+			});
+			el.style.cssText = was;
+			return words;
+		},
+		slid: (t) => slides(WHEN.threads, t),
+		draw(t) {
 			let dark = 0;
-			for (const {
-				when: [first, second, gone],
-				el,
-				small,
-				large,
-				paper: onPaper,
-				dark: already,
-			} of all) {
-				// What lies on the paper goes with it.
-				const on = t >= first - 0.05 && t < gone + (onPaper ? 1.2 : 0);
+			for (const { when, el, small, large, paper: onPaper, dark: already } of all) {
+				const [first, second, gone] = when;
+				const on = t >= first - 0.05 && t < gone - (onPaper ? LEAD : 0);
 				el.style.display = on ? "block" : "none";
 				if (!on) continue;
 				const come = (list: readonly HTMLElement[], at: number, apart: number) => {
@@ -77,13 +102,9 @@ export function titles(into: HTMLElement): { draw: (t: number, paper: (el: HTMLE
 				come(small, first, 0.045);
 				// "Day by day.": a word on each half of a beat.
 				come(large, second - 0.1, large.length === 3 && small.length === 0 ? 0.25 : APART);
-				// Never quite still.
-				el.style.transform = `translate3d(${(part(t, first, gone) * 14).toFixed(3)}px, 0, 0)`;
-				if (onPaper) {
-					paper(el);
-					continue;
-				}
-				if (!already) dark = Math.max(dark, part(t, first - 0.2, second) * (1 - part(t, gone - 0.35, gone + 0.1)));
+				el.style.transform = `translate3d(${slides(when, t).toFixed(3)}px, 0, 0)`;
+				if (!already && !onPaper)
+					dark = Math.max(dark, part(t, first - 0.2, second) * (1 - part(t, gone - 0.35, gone + 0.1)));
 			}
 			return dark;
 		},

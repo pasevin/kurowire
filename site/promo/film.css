@@ -126,20 +126,16 @@ body > .title {
 	display: inline-block;
 }
 
-/* ---- The server is gone: only now is left ---- */
-#black {
-	background: #020305;
-}
-#black i {
-	position: absolute;
-	inset: -14px auto auto -14px;
-	inline-size: 28px;
-	block-size: 28px;
+/* ---- There is no light: only now is left ---- */
+body > #now {
+	inset: -17px auto auto -17px;
+	inline-size: 34px;
+	block-size: 34px;
 	border-radius: 50%;
 	background: var(--red);
 	box-shadow:
-		0 0 40px rgb(255 58 29 / 80%),
-		0 0 140px rgb(255 58 29 / 45%);
+		0 0 46px rgb(255 58 29 / 90%),
+		0 0 170px rgb(255 58 29 / 60%);
 }
 
 /* ---- The app itself ---- */
@@ -147,9 +143,10 @@ body > .title {
 	overflow: hidden;
 	background: var(--void);
 }
+/* Its first column is the line of what stands left of it: three points of the picture, which are left out. */
 #reel img {
 	position: absolute;
-	inset: 0;
+	inset: 0 auto auto -1.5px;
 	inline-size: 100%;
 	block-size: 100%;
 }
@@ -526,12 +523,59 @@ body > .title {
 .tile svg {
 	inline-size: 25px;
 }
-.name {
+.who {
+	display: grid;
 	flex: 1;
+	justify-items: start;
+}
+.name {
 	font-size: 26px;
 	font-weight: 640;
 	letter-spacing: -0.01em;
 	line-height: 32px;
+}
+/* What it is for: in a tag below its name, as in the app. Until it is told, it is any agent. */
+.card header.roled {
+	block-size: 116px;
+	gap: 18px;
+	padding-inline: 20px;
+}
+.roled .tile {
+	inline-size: 62px;
+	block-size: 62px;
+	border-radius: 13px;
+}
+.roled .tile svg {
+	inline-size: 37px;
+}
+.roled .who {
+	gap: 6px;
+}
+.roled .name {
+	font-size: 33px;
+	line-height: 35px;
+}
+.role {
+	--flash: 0;
+	padding: 1px 12px 2px;
+	border-radius: 8px;
+	background: rgb(130 152 173 / 16%);
+	color: #8298ad;
+	font-size: 27px;
+	font-weight: 580;
+	letter-spacing: -0.005em;
+	line-height: 34px;
+	transform-origin: 0 50%;
+	white-space: nowrap;
+}
+.cast .role {
+	background: color-mix(in srgb, var(--role) calc(20% + 60% * var(--flash)), transparent);
+	box-shadow: 0 0 calc(60px * var(--flash)) color-mix(in srgb, var(--role) 80%, transparent);
+	color: color-mix(in srgb, var(--role) calc(100% - 85% * var(--flash)), #fff);
+}
+.cast:not(.lead) .tile {
+	border-color: color-mix(in srgb, var(--role) 45%, #223549);
+	color: var(--role);
 }
 /* What it does: a ring that turns, three dots, a check mark. */
 .sign {
@@ -595,6 +639,18 @@ body > .title {
 .lead .talk .asks i {
 	background: #e79ad6;
 }
+/* Words one has read already. */
+.talk .said {
+	display: block;
+	inline-size: auto;
+	padding: 12px 20px 14px;
+	color: #ffe3f6;
+	font-size: 22px;
+	font-weight: 480;
+	line-height: 31px;
+	transform-origin: 100% 0;
+	white-space: pre-line;
+}
 .talk .adds i {
 	background: #2fbf83;
 }
@@ -619,12 +675,6 @@ body > .title {
 	border-color: rgb(255 150 225 / 20%);
 	background: #41203f;
 }
-.words {
-	font-size: 16px;
-	font-weight: 450;
-	line-height: 26px;
-	white-space: pre-line;
-}
 .send {
 	position: absolute;
 	inset: auto 14px 12px auto;
@@ -636,17 +686,6 @@ body > .title {
 .card:not(.lead) .send {
 	inset-block-end: 19px;
 	color: #3d566e;
-}
-.send.ready {
-	color: #ff9fe6;
-}
-.caret {
-	display: inline-block;
-	inline-size: 1.7px;
-	block-size: 1.2em;
-	margin-inline-start: 1px;
-	background: #fff;
-	vertical-align: -0.22em;
 }
 
 /* Collapsed. */

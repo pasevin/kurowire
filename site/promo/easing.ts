@@ -23,4 +23,6 @@ export const along = (line: readonly (readonly [number, number])[], at: number):
 	const [a, b] = [line[next - 1]!, line[next]!];
 	return mix(a[1], b[1], (at - a[0]) / (b[0] - a[0]));
 };
+/** The moment a picture begins: what is written stands still while its shutter is open. Two over each other can't be read. */
+export const held = (t: number) => Math.floor(t * 60 + 1e-6) / 60;
 export const thousands = (n: number) => Math.round(n).toLocaleString("en-US");

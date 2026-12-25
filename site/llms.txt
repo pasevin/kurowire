@@ -49,5 +49,5 @@ Merge and spawn limits are enforced. Not pushing is an instruction: an agent has
 
 ## Optional
 
-- [Film, 94 seconds](https://www.kurowire.com/assets/promo.mp4): A concert hall's ticket shop, from the prompt that starts it to day 184. Nine chats become nine strings, and they snap. Then an operator spawns a crew on an infinite grid.
+- [Film, 108 seconds](https://www.kurowire.com/assets/promo.mp4): A concert hall's ticket shop, from the prompt that starts it to day 184. Its threads pile up, become nine strings, and snap. Then an operator spawns a crew on an infinite grid.
 - [Pi Roam's documentation](https://docs.earendil.com/pi/latest/roam)

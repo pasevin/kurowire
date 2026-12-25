@@ -38,6 +38,14 @@ function widthOf(jpeg: Buffer): number {
 	return 0;
 }
 
+/** What the grid's page keeps in React: the first of it for which `is` says so. */
+const KEPT = `window.studioKept = (is) => {
+	const stage = document.querySelector("[data-kurowire-stage]");
+	for (let at = stage[Object.keys(stage).find((key) => key.startsWith("__reactFiber$"))]; at; at = at.return)
+		for (let hook = at.memoizedState; hook && typeof hook === "object" && "next" in hook; hook = hook.next)
+			if (hook.memoizedState && typeof hook.memoizedState === "object" && is(hook.memoizedState)) return hook.memoizedState;
+	throw new Error("studio: not found in the page");
+};`;
 const CURSOR = `(() => {
 	if (document.getElementById("studio-cursor") !== null) return;
 	const cursor = document.createElement("div");
@@ -61,6 +69,8 @@ export class Film {
 	readonly #frame: Frame;
 	readonly #scale: number;
 	#skipped: { readonly from: number; readonly to: number }[] = [];
+	/** What the page's clock says at second 0 of what is taken exactly: the same each time. */
+	#noon: number | undefined;
 
 	constructor(page: OpenedPage, session: Session, out: string, frame: Frame, scale: number) {
 		this.#page = page;
@@ -70,7 +80,7 @@ export class Film {
 		this.#scale = scale;
 	}
 
-	cursor = () => this.#page.browser.evaluate(CURSOR);
+	cursor = () => this.#page.browser.evaluate(`${KEPT} ${CURSOR}`);
 	hideCursor = () =>
 		this.#page.browser.evaluate(`void (document.getElementById("studio-cursor").style.opacity = "0")`);
 
@@ -143,20 +153,30 @@ export class Film {
 		}
 	}
 
-	/** Zooms by the wheel at the cursor, `by` in all (above 1: closer). */
+	/**
+	 * Zooms at the cursor, `by` in all (above 1: closer). The page does it by its own camera, as far with each picture it
+	 * paints as it should be by then: turns of a wheel sent from here came late and in heaps, and the zoom stuttered.
+	 */
 	async zoom(by: number, ms = 1_400): Promise<void> {
-		const began = performance.now();
-		let done = 0;
-		const whole = -Math.log(by) / 0.01;
-		for (;;) {
-			const part = Math.min(1, (performance.now() - began) / ms);
-			const eased = part < 0.5 ? 2 * part * part : 1 - (-2 * part + 2) ** 2 / 2;
-			const step = whole * eased - done;
-			done += step;
-			await this.#mouse("mouseWheel", this.at, { deltaX: 0, deltaY: step, modifiers: 2 });
-			if (part === 1) return;
-			await later(12);
-		}
+		await this.#page.browser.evaluate(`(async () => {
+			const camera = studioKept((one) => typeof one.zoomBy === "function");
+			const view = document.querySelector("[data-kurowire-stage]").getBoundingClientRect();
+			const at = { x: ${this.at.x} - view.left, y: ${this.at.y} - view.top };
+			const from = { ...camera.value };
+			await new Promise((done) => {
+				let began;
+				const step = (now) => {
+					began ??= now;
+					const part = Math.min(1, (now - began) / ${ms});
+					const eased = part < 0.5 ? 4 * part ** 3 : 1 - (-2 * part + 2) ** 3 / 2;
+					camera.value = from;
+					camera.zoomBy(Math.exp(${Math.log(by)} * eased), at);
+					if (part < 1) requestAnimationFrame(step);
+					else done(true);
+				};
+				requestAnimationFrame(step);
+			});
+		})()`);
 	}
 
 	/** Records while `act` runs, as `<name>.mp4` and its poster; `from`: seconds left out at the start. */
@@ -233,6 +253,53 @@ export class Film {
 		);
 		await rm(folder, { recursive: true, force: true });
 		console.log(`${name}: ${shown.length} frames in ${(ended - began).toFixed(1)} s`);
+	}
+
+	/**
+	 * Takes a picture for each of `shots` (seconds), however long that takes, as `<name>.mkv`: one after the other, in the
+	 * page's own colours. `place` puts the page as it is at the `n`th of them. What moves by itself on it, and its clock,
+	 * are where they would be then. So nothing is missing in it and nothing late, as it is when a page is filmed at work.
+	 */
+	async exactly(name: string, shots: readonly number[], place: (n: number) => string): Promise<void> {
+		const { width, height, top, left } = this.#frame;
+		const folder = join(tmpdir(), `kurowire-frames-${name}`);
+		await rm(folder, { recursive: true, force: true });
+		await mkdir(folder, { recursive: true });
+		const began = Date.now();
+		this.#noon ??= began;
+		await this.#page.browser.evaluate(`(() => {
+			window.studioAt = (seconds) => {
+				Date.now = () => ${this.#noon} + seconds * 1_000;
+				for (const one of document.getAnimations()) {
+					if (one.effect?.getComputedTiming().iterations !== Infinity) { one.finish(); continue; }
+					if (one.playState !== "paused") one.pause();
+					one.currentTime = 6_000 + seconds * 1_000;
+				}
+				return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
+			};
+		})()`);
+		// What it says about time is written once a second.
+		await this.#page.browser.evaluate(`studioAt(${shots[0]})`);
+		await later(2_200);
+		const writes: Promise<void>[] = [];
+		for (const [n, at] of shots.entries()) {
+			await this.#page.browser.evaluate(`${place(n)}; studioAt(${at})`);
+			const { data } = (await this.#page.browser.call("Page.captureScreenshot", {
+				format: "png",
+				optimizeForSpeed: true,
+				clip: { x: left, y: top, width, height, scale: 1 },
+			})) as { data: string };
+			writes.push(writeFile(join(folder, `${String(n).padStart(5, "0")}.png`), Buffer.from(data, "base64")));
+			if (n % 100 === 99)
+				console.log(`${name}: ${n + 1} of ${shots.length}, ${((Date.now() - began) / 1_000).toFixed(0)} s`);
+		}
+		await Promise.all(writes);
+		await run(
+			...["ffmpeg", "-y", "-loglevel", "error", "-framerate", "60", "-i", join(folder, "%05d.png")],
+			...["-c:v", "libx264rgb", "-preset", "medium", "-crf", "5", join(this.#out, `${name}.mkv`)],
+		);
+		await rm(folder, { recursive: true, force: true });
+		console.log(`${name}: ${shots.length} frames in ${((Date.now() - began) / 1_000).toFixed(0)} s`);
 	}
 
 	/** A still of what the camera sees, as `<name>.png`. */

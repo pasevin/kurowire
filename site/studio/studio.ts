@@ -30,6 +30,7 @@ import {
 // The camera's own line to the page, beside the driver's.
 import { pageSession } from "../../node_modules/@earendil-works/pi-roam/dist/src/api/v1/testing/browser.js";
 import { type GridRef, pluginCopy, run, script, type World, world } from "../../test/kit.ts";
+import { between, type Layer, outBy, shotsOf } from "../promo/reel.ts";
 import { Film, later } from "./film.ts";
 
 const OUT = fileURLToPath(new URL("../footage/", import.meta.url));
@@ -138,6 +139,34 @@ async function look(stage: Stage, x: number, y: number, zoom: number, sector = "
 	await film.cursor();
 	await later(1_400);
 }
+type Camera = { readonly x: number; readonly y: number; readonly zoom: number };
+/**
+ * Holds the grid's view, to put it exactly where a picture wants it: the page's own camera, found in what React keeps.
+ * What a card says from afar comes when it is told to, not when the view rests; and what was to be read stays there.
+ */
+const holdsView = ({ page }: Stage) =>
+	page.browser.evaluate(`(() => {
+		const stage = document.querySelector("[data-kurowire-stage]");
+		const camera = studioKept((one) => typeof one.zoomBy === "function");
+		const live = studioKept((one) => typeof one.want === "function" && typeof one.drop === "function");
+		const from = { ...camera.value };
+		let far = false;
+		Object.defineProperty(camera, "far", { get: () => far, set() {} });
+		const want = live.want.bind(live);
+		live.want = (id, wanted) => { if (wanted) want(id, true); };
+		// How finely the ground is lined changes with what is said on it, not at a zoom of its own.
+		const unit = 80;
+		window.studioView = {
+			now: () => from,
+			at(view, layer) {
+				far = layer === "far";
+				camera.set(view);
+				const size = (far ? unit : unit / 4) * view.zoom;
+				stage.style.backgroundSize = size + "px " + size + "px";
+			},
+			shown: () => [...document.querySelectorAll('[data-kurowire-card][data-kind="agent"] [data-shows]')].every((one) => one.dataset.shows === "shown"),
+		};
+	})()`);
 const rail = ({ page }: Stage, folded: boolean) =>
 	page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.rail", ${folded ? '"folded"' : '""'})`);
 const many = (selector: string) => `document.querySelectorAll(${JSON.stringify(selector)}).length`;
@@ -311,8 +340,12 @@ const ANSWERED = new Set(["Kaito", "Iris", "Mika", "Ash", "Juno", "Vera", "Quill
  * what it is about, and five things are being worked on. `act` is what one sees of it.
  */
 const mapped =
-	(scene: string, act: (stage: Stage, at: (name: string) => string) => Promise<void>) => async (stage: Stage) => {
-		const { film, w } = stage;
+	(
+		act: (stage: Stage, at: (name: string) => string) => Promise<void>,
+		{ lasts = 40, cast = {} }: { lasts?: number; cast?: Record<string, readonly [name: string, role: string]> } = {},
+	) =>
+	async (stage: Stage) => {
+		const { w } = stage;
 		const ids = new Map<string, string>();
 		const of = (name: string) => ids.get(name)!;
 		type Spot = readonly [x: number, y: number, w?: number, h?: number];
@@ -326,7 +359,8 @@ const mapped =
 			asked = "",
 			...script: string[]
 		) => {
-			const id = await put(stage, name, script, { role, operator: role === "Lead", x, y, w: wide, h: high });
+			const [called, as] = cast[name] ?? [name, role];
+			const id = await put(stage, called, script, { role: as, operator: role === "Lead", x, y, w: wide, h: high });
 			ids.set(name, id);
 			if (asked !== "") await prompt(w, id, asked);
 		};
@@ -341,7 +375,10 @@ const mapped =
 				edit.makeCell({ name, hue, goal, members: [], spawner: of("Nova") as SessionId, x, y }, ctx),
 			);
 			ids.set(name, id);
-			for (const [each, role] of who) await put(stage, each, [busy(name, 40), "Done."], { role, cell: id });
+			for (const [each, role] of who) {
+				const [called, as] = cast[each] ?? [each, role];
+				await put(stage, called, [busy(name, lasts), "Done."], { role: as, cell: id });
+			}
 		};
 		const note = async (name: string, lines: string, [x, y, wide = 380, high = 280]: Spot) => {
 			const { id } = await edits(stage, (edit, ctx) => edit.addNote({ name, text: `# ${name}\n\n${lines}\n` }, ctx));
@@ -368,7 +405,7 @@ const mapped =
 			[-1_020, -890, 420, 340],
 			"Build the seat map.",
 			"Done. A seat is held for ten minutes, then it is free again.",
-			busy("Seats", 40),
+			busy("Seats", lasts),
 			"Done.",
 		);
 		await one(
@@ -411,7 +448,7 @@ const mapped =
 			[720, -930, 420, 340],
 			"Take the payments.",
 			"A payment that arrives twice is counted once.",
-			busy("Refunds", 40),
+			busy("Refunds", lasts),
 			"Done.",
 		);
 		await one(
@@ -476,9 +513,9 @@ const mapped =
 		);
 		await awake(stage);
 		// What was answered before is no news any more: the grid keeps what one has seen by agent.
-		for (const { id, name } of await w.agents()) {
-			for (let tries = 0; tries < 100 && ANSWERED.has(name) && (await w.said(id)).length < 2; tries++)
-				await later(80);
+		const answered = new Set([...ANSWERED].map((name) => of(name)));
+		for (const { id } of await w.agents()) {
+			for (let tries = 0; tries < 100 && answered.has(id) && (await w.said(id)).length < 2; tries++) await later(80);
 			await stage.page.browser.evaluate(
 				`localStorage.setItem("pasevin.kurowire.seen.${id}", "${Date.now() + 5_000}")`,
 			);
@@ -487,10 +524,10 @@ const mapped =
 		await see(stage, `${many("svg g[data-flowing]")} >= 5`);
 		// Up close on Nova, in the middle of it all: the view goes out around it.
 		await look(stage, 60 - 648 / 1.62, 65 - 394 / 1.62, 1.62);
-		film.at = { x: 648, y: 394 };
+		stage.film.at = { x: 648, y: 394 };
 		await opened(stage, 1);
 		await later(700);
-		await film.record(scene, () => act(stage, of), { speed: scene === "launch-zoom" ? 3 : 1 });
+		await act(stage, of);
 	};
 
 const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
@@ -1051,35 +1088,65 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 	},
 
 	/** A project as somebody laid it out: from one message to all of it, and a note moved to where it belongs. For the site. */
-	map: mapped("map", async ({ film }) => {
-		await later(1_100);
-		await film.zoom(0.2, 3_000);
-		await film.hideCursor();
-		await later(2_700);
-		await film.still("still-map");
-		// The ideas go to who is working on one of them, and their line comes along.
-		const [from, juno] = [await film.middle(card("Ideas")), await film.middle(card("Juno"))];
-		await film.move({ x: from.x + 90, y: from.y + 130 }, 700);
-		await film.drag(
-			from,
-			[
-				{ x: from.x - 40, y: from.y - 30 },
-				{ x: juno.x - 164, y: juno.y - 8 },
-			],
-			900,
-			90,
-		);
-		await film.hideCursor();
-		await later(1_900);
-	}),
-	"launch-zoom": mapped("launch-zoom", async ({ film }) => {
-		// For a large picture: at a third of its pace, and played three times as fast. So no picture is missing.
-		await film.slowly(1 / 3);
-		await later(1_800);
-		await film.zoom(0.2, 11_400);
-		await film.hideCursor();
-		await later(9_600);
-	}),
+	map: mapped(({ film }) =>
+		film.record("map", async () => {
+			await later(1_100);
+			await film.zoom(0.2, 3_000);
+			await film.hideCursor();
+			await later(2_700);
+			await film.still("still-map");
+			// The ideas go to who is working on one of them, and their line comes along.
+			const [from, juno] = [await film.middle(card("Ideas")), await film.middle(card("Juno"))];
+			await film.move({ x: from.x + 90, y: from.y + 130 }, 700);
+			await film.drag(
+				from,
+				[
+					{ x: from.x - 40, y: from.y - 30 },
+					{ x: juno.x - 164, y: juno.y - 8 },
+				],
+				900,
+				90,
+			);
+			await film.hideCursor();
+			await later(1_900);
+		}),
+	),
+	/** The same for the film (promo/reel.ts): from close by and from afar, so that the one can become the other. */
+	"launch-zoom": mapped(
+		async (stage) => {
+			const { film, page } = stage;
+			const only = process.env.STUDIO_EVERY === undefined ? 1 : Number(process.env.STUDIO_EVERY);
+			await film.hideCursor();
+			await holdsView(stage);
+			// All of it, a little to the left: the map of it in the corner covers nothing.
+			const [zoom, across, down] = [0.3, 626, 350];
+			const from = (await page.browser.evaluate(`studioView.now()`)) as Camera;
+			const to: Camera = { x: 60 - across / zoom, y: -70 - down / zoom, zoom };
+			for (const layer of ["near", "far"] as const satisfies readonly Layer[]) {
+				const shots = shotsOf(layer).filter((_, n) => n % only === 0);
+				await page.browser.evaluate(`studioView.at(${JSON.stringify(to)}, "${layer}")`);
+				if (layer === "near") await see(stage, `studioView.shown()`);
+				await later(2_500);
+				await film.exactly(
+					`launch-zoom-${layer}`,
+					shots.map(({ t }) => t),
+					(n) => `studioView.at(${JSON.stringify(between(from, to, outBy(shots[n]!.t)))}, "${layer}")`,
+				);
+			}
+		},
+		{
+			// As long as it takes to picture it.
+			lasts: 7_200,
+			// Who the film has told what they are for.
+			cast: {
+				Kaito: ["Kaito", "Booking engineer"],
+				Iris: ["Iris", "Bug hunter"],
+				Mika: ["Suki", "Seat map artist"],
+				Suki: ["Mika", "Data"],
+				Dex: ["Dex", "Load tester"],
+			},
+		},
+	),
 
 	/** A cell: given one task, its agents share it out among themselves, and one of them answers for all. */
 	async cell(stage) {

@@ -174,10 +174,15 @@ export const lands = (t: number, at: number): Required<Pick<Pose, "o" | "s" | "z
 	s: mix(0.8, 1, spring(part(t, at, at + 0.7))),
 	z: 110 * (1 - out(part(t, at, at + 0.5))),
 });
-/** What isn't in the picture isn't drawn: it is a long way from the first day to the last. */
-export function cull(rz: number): void {
+/**
+ * What isn't in the picture isn't drawn: it is a long way from the first day to the last. `until`: nor is what lies
+ * further along than that.
+ */
+export function cull(rz: number, until?: number): void {
 	for (const { el, x, y, w, h } of items) {
 		const by = moved.get(el) ?? { x: 0, y: 0 };
+		if (until !== undefined && x + by.x > until - 300 && !upright.has(el))
+			fade(el, Number(el.style.opacity) * clamp((until - x - by.x) / 300));
 		const mid = seen(x + by.x + w / 2, y + by.y + h / 2);
 		const wide = (Math.hypot(w, h) / 2 + 60) * Math.max(mid.k, 0.05) * 1.7;
 		const outside =
@@ -245,7 +250,8 @@ const canvas = (id: string) => {
 	const dots = window.devicePixelRatio;
 	element.width = 1_920 * dots;
 	element.height = 1_080 * dots;
-	const pen = element.getContext("2d")!;
+	// A light is hundreds of faint ones over each other: with eight bits a colour they add up to a pattern.
+	const pen = element.getContext("2d", { colorType: "float16" } as CanvasRenderingContext2DSettings)!;
 	return {
 		pen,
 		clear: () => {
@@ -258,6 +264,29 @@ const canvas = (id: string) => {
 };
 export const under = canvas("#under");
 export const over = canvas("#over");
+const GRAIN = (() => {
+	const tile = document.createElement("canvas");
+	tile.width = tile.height = 512;
+	const pen = tile.getContext("2d")!;
+	const image = pen.createImageData(512, 512);
+	for (let n = 0; n < image.data.length; n++) image.data[n] = n % 4 === 3 ? 255 : 256 * dice(n * 0.37 + 5);
+	pen.putImageData(image, 0, 0);
+	return tile;
+})();
+/**
+ * A grain finer than the smallest step of a colour, another at each moment. A screen has 256 steps, and a soft light in
+ * the dark is rings on it; a picture is several moments, and between them the steps are gone.
+ */
+export function grain({ pen }: { readonly pen: CanvasRenderingContext2D }, t: number): void {
+	const [x, y] = [Math.floor(512 * dice(t * 977)), Math.floor(512 * dice(t * 1_409 + 3))];
+	pen.save();
+	pen.setTransform(1, 0, 0, 1, -x, -y);
+	pen.globalCompositeOperation = "lighter";
+	pen.globalAlpha = 1.35 / 255;
+	pen.fillStyle = pen.createPattern(GRAIN, "repeat")!;
+	pen.fillRect(0, 0, pen.canvas.width + 512, pen.canvas.height + 512);
+	pen.restore();
+}
 
 /** How much of the air is between here and there: what is far away is faint. */
 const air = (k: number) => clamp((k - 0.035) / 0.2);
@@ -302,9 +331,17 @@ export function stroke(of: Line, colour: string, width: number, alpha: number, a
 	}
 	finish();
 }
-/** An uplink: idle, or with work on it, which runs along it as in the app. */
-export function uplink(of: Line, t: number, drawn: number, live: number, colour = "#35dcff", back = false): void {
-	stroke(of, "#2a5a76", 2.8, 1, 0, drawn);
+/** An uplink: idle, or with work on it, which runs along it as in the app. `light`: how much of it can be seen. */
+export function uplink(
+	of: Line,
+	t: number,
+	drawn: number,
+	live: number,
+	colour = "#35dcff",
+	back = false,
+	light = 1,
+): void {
+	stroke(of, "#2a5a76", 2.8, light, 0, drawn);
 	if (live <= 0) return;
 	stroke(of, colour, 16, 0.24 * live, 0, drawn);
 	stroke(of, colour, 3.6, live, 0, drawn, { on: 30, off: 24, at: (back ? -1 : 1) * t * 150 });
@@ -369,6 +406,9 @@ export type Light = {
 	readonly colour: string;
 	readonly size?: number;
 	readonly ease?: (k: number) => number;
+	/** Its own time, where that isn't the film's; and how bright it is. */
+	readonly clock?: (t: number) => number;
+	readonly power?: (t: number) => number;
 };
 export const lights: Light[] = [];
 /** Of how many lights a light's tail is made. */
@@ -397,18 +437,28 @@ const dust = Array.from({ length: 640 }, (_, n) => ({
 	z: -160 + dice(n + 2_000) * 900,
 	r: 0.6 + dice(n + 3_000) * 1.5,
 }));
+/** How much light is on in the room, 0 to 1. */
+export const room = { light: 1 };
 export function drawLights(t: number, at = t): void {
 	over.clear();
 	over.pen.globalCompositeOperation = "lighter";
-	for (const one of dust) {
+	for (const one of room.light > 0.01 ? dust : []) {
 		const on = seen(one.x + Math.sin(at * 0.3 + one.r * 9) * 22, one.y + Math.cos(at * 0.26 + one.r * 7) * 20, one.z);
 		if (on.k <= 0 || on.k > 3) continue;
-		glow(on.x, on.y, Math.max(1.3, one.r * on.k * 2), "#9cc4e2", 0.55 * air(on.k) * (1 - part(on.k, 1.8, 3)));
+		glow(
+			on.x,
+			on.y,
+			Math.max(1.3, one.r * on.k * 2),
+			"#9cc4e2",
+			0.55 * room.light * air(on.k) * (1 - part(on.k, 1.8, 3)),
+		);
 	}
-	for (const { of, a, b, back = false, colour, size = 1, ease = soft } of lights) {
-		if (t < a || t > b + 0.3) continue;
-		const go = ease(part(t, a, b));
-		const fades = 1 - part(t, b, b + 0.3);
+	for (const { of, a, b, back = false, colour, size = 1, ease = soft, clock, power } of lights) {
+		const now = clock?.(t) ?? t;
+		if (now < a || now > b + 0.3) continue;
+		const go = ease(part(now, a, b));
+		const fades = (1 - part(now, b, b + 0.3)) * (power?.(t) ?? 1);
+		if (fades <= 0) continue;
 		for (let tail = 0; tail < TAIL; tail++) {
 			const at_ = go - (tail * (385 / TAIL) * size) / of.long;
 			if (at_ < 0) break;
@@ -434,31 +484,30 @@ export function drawLights(t: number, at = t): void {
 
 /** What the air looks like from a second on: each scene has its own light. */
 const AIR: readonly (readonly [number, readonly [number, number, number]])[] = [
-	[4, [15, 27, 44]],
-	[7.8, [18, 25, 42]],
-	[8.4, [34, 14, 38]],
-	[13.8, [38, 14, 42]],
-	[24, [10, 26, 42]],
-	[27, [13, 28, 46]],
-	[28.6, [32, 17, 42]],
-	[30.4, [20, 24, 46]],
-	[35.6, [14, 27, 46]],
-	[41.6, [15, 26, 44]],
-	[42.2, [40, 14, 16]],
-	[45.8, [34, 15, 28]],
-	[46.3, [11, 38, 30]],
-	[47.4, [22, 30, 22]],
-	[48.4, [38, 29, 13]],
-	[55.4, [38, 30, 14]],
-	[56.8, [10, 34, 30]],
-	[61.9, [12, 42, 33]],
-	[64, [9, 20, 36]],
-	[66.2, [13, 30, 42]],
-	[76, [22, 21, 52]],
-	[80, [20, 20, 54]],
-	[82, [34, 22, 66]],
-	[84.4, [36, 24, 66]],
-	[88, [46, 31, 58]],
+	[8, [15, 27, 44]],
+	[12, [16, 26, 44]],
+	[30, [10, 26, 42]],
+	[33, [13, 28, 46]],
+	[34.6, [32, 17, 42]],
+	[36.4, [20, 24, 46]],
+	[43.6, [14, 27, 46]],
+	[49.6, [15, 26, 44]],
+	[50.2, [40, 14, 16]],
+	[53.8, [34, 15, 28]],
+	[54.3, [11, 38, 30]],
+	[55.4, [22, 30, 22]],
+	[56.4, [38, 29, 13]],
+	[63.4, [38, 30, 14]],
+	[64.8, [10, 34, 30]],
+	[69.6, [12, 42, 33]],
+	[70.6, [13, 31, 46]],
+	[76, [10, 22, 38]],
+	[78.2, [13, 30, 44]],
+	[90, [22, 21, 52]],
+	[94, [20, 20, 54]],
+	[96, [34, 22, 66]],
+	[98.4, [36, 24, 66]],
+	[102, [46, 31, 58]],
 ];
 const airAt = (t: number, n: 0 | 1 | 2) =>
 	Math.round(
@@ -467,6 +516,8 @@ const airAt = (t: number, n: 0 | 1 | 2) =>
 			t,
 		),
 	);
+/** From where to where along the way the days have marks of their own. */
+export const unmarked: [number, number] = [0, 0];
 /** Where the light that opens the grid starts: where its first card stands. */
 const FIRST = { x: 210, y: -490 } as const;
 /** `opened`: how long the threads have been gone, in seconds; below 0 it is a grid as always. `power`: how much light is on. */
@@ -524,7 +575,8 @@ export function drawGround({ x, y, s, rx, rz }: Camera, t: number, opened: numbe
 	for (let at = top; at < bottom; at += gap) run(left, at, right, at, (at % 200 === 0 ? 0.15 : 0.062) * near);
 	// Along the way: a mark a day, a longer one a week.
 	for (let day = Math.max(5, Math.floor((x - reach) / 100)); day < Math.min(232, (x + reach) / 100); day++)
-		run(day * 100, 14, day * 100, 14 + (day % 7 === 1 ? 30 : 13), 0.5 * near);
+		if (day * 100 < unmarked[0] || day * 100 > unmarked[1])
+			run(day * 100, 14, day * 100, 14 + (day % 7 === 1 ? 30 : 13), 0.5 * near);
 }
 /** The grid to the horizon, `much` of it: what the light from `FIRST` has reached. */
 function drawEndless(x: number, y: number, much: number, opened: number): void {

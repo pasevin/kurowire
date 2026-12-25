@@ -1,6 +1,6 @@
 // Who and what stands on the grid, drawn as the app draws it. What is said on a card is bars, not words: what matters
 // in the film is who talks to whom, and one can't read twenty cards.
-import { inOut, out, part } from "./easing.ts";
+import { held, inOut, out, part } from "./easing.ts";
 import { CHECK, ROBOT, UP } from "./icons.ts";
 import { $, type Item, type Pose, place, put, show } from "./stage.ts";
 
@@ -15,58 +15,84 @@ export function sign(el: HTMLElement, is: State, t: number): void {
 		for (const [n, dot] of [...el.children].entries())
 			(dot as HTMLElement).style.opacity = `${0.35 + 0.65 * Math.max(0, Math.sin(t * 7 - n * 0.9))}`;
 }
-const head = (name: string) =>
-	`<header><span class="tile">${ROBOT}</span><b class="name">${name}</b><span class="sign"></span></header>`;
+const head = (name: string, roled = false) =>
+	`<header${roled ? ' class="roled"' : ""}><span class="tile">${ROBOT}</span><span class="who"><b class="name">${name}</b>${
+		roled ? '<span class="role"><em></em></span>' : ""
+	}</span><span class="sign"></span></header>`;
+
+/** What an agent is for, as its operator puts it: any words, in a tag below its name. `at`: when it is told. */
+export type Role = { readonly words: string; readonly at: number; readonly hue: string };
+/** What it is until then. */
+const ANY = "Agent";
+/** How long a role takes to be written. */
+const TOLD = 0.3;
 
 /** Something said on a card at second `at`: how wide each line of it is, 0 to 1. */
 export type Said = {
 	readonly at: number;
 	readonly kind: "asks" | "says" | "code" | "adds" | "drops";
 	readonly lines: readonly number[];
+	/** What it says, where one has read that before: in words, not in bars. */
+	readonly words?: string;
+	/** How long a line of it takes to be written. */
+	readonly long?: number;
 };
 /** How long a line takes to be written. */
 const WRITES = 0.34;
 export type Agent = Item & { readonly set: (t: number, more: { is: State; on?: boolean; pose?: Pose }) => void };
-/** An agent, open. `field`: what is written to it at `t`, where that is to be read. */
+/** An agent, open. `role`: what it is for, where one is to see that. */
 export function agent(
 	name: string,
 	[x, y, w, h]: readonly [number, number, number, number],
 	said: readonly Said[],
-	{ lead = false, field }: { lead?: boolean; field?: (t: number) => string } = {},
+	{ lead = false, role }: { lead?: boolean; role?: Role } = {},
 ): Agent {
 	const item = put(
-		`${head(name)}<div class="talk">${said
-			.map(
-				({ kind, lines }) =>
-					`<p class="${kind}">${lines.map((k) => `<i style="width:${k * 100}%"></i>`).join("")}</p>`,
+		`${head(name, role !== undefined)}<div class="talk">${said
+			.map(({ kind, lines, words }) =>
+				words === undefined
+					? `<p class="${kind}">${lines.map((k) => `<i style="width:${k * 100}%"></i>`).join("")}</p>`
+					: `<p class="${kind} said">${words}</p>`,
 			)
-			.join("")}</div><div class="field"><div class="words"></div><span class="send">${UP}</span></div>`,
+			.join("")}</div><div class="field"><span class="send">${UP}</span></div>`,
 		x,
 		y,
 		w,
 		h,
 		`card${lead ? " lead" : ""}`,
 	);
-	const [state, words, send] = [$(".sign", item.el), $(".words", item.el), $(".send", item.el)];
+	const state = $(".sign", item.el);
 	const rows = [...item.el.querySelectorAll<HTMLElement>(".talk p")];
+	const tag = role === undefined ? undefined : $(".role", item.el);
+	if (role !== undefined) item.el.style.setProperty("--role", role.hue);
 	return {
 		...item,
 		set(t, { is, on = false, pose = {} }) {
 			place(item, pose);
 			sign(state, is, t);
 			item.el.classList.toggle("on", on);
-			for (const [n, { at, lines }] of said.entries()) {
+			for (const [n, { at, long = WRITES, words }] of said.entries()) {
 				const row = rows[n]!;
 				row.style.display = t < at ? "none" : "";
 				if (t < at) continue;
+				if (words !== undefined) {
+					const k = out(part(t, at, at + 0.4));
+					row.style.transform = `translateY(${(1 - k) * 26}px) scale(${0.94 + 0.06 * k})`;
+					row.style.opacity = `${part(t, at, at + 0.1)}`;
+					continue;
+				}
 				for (const [k, bar] of ([...row.children] as HTMLElement[]).entries())
-					bar.style.transform = `scaleX(${out(part(t, at + k * WRITES * 0.8, at + (k + 1) * WRITES))})`;
-				void lines;
+					bar.style.transform = `scaleX(${out(part(t, at + k * long * 0.8, at + (k + 1) * long))})`;
 			}
-			if (field === undefined) return;
-			const text = field(t);
-			show(words, text);
-			send.classList.toggle("ready", text !== "" && !text.startsWith("<"));
+			if (role === undefined || tag === undefined) return;
+			// It is told what it is for: the word it had goes, and its own is written.
+			const told = t >= role.at;
+			const letters = Math.round(role.words.length * part(held(t), role.at, role.at + TOLD));
+			show($("em", tag), told ? role.words.slice(0, Math.max(1, letters)) : ANY);
+			item.el.classList.toggle("cast", told);
+			const flash = told ? 1 - part(t, role.at, role.at + 0.7) : 0;
+			tag.style.setProperty("--flash", `${(flash ** 2).toFixed(3)}`);
+			tag.style.transform = `scale(${(1 + 0.12 * (told ? 1 - out(part(t, role.at, role.at + 0.45)) : 0)).toFixed(4)})`;
 		},
 	};
 }
