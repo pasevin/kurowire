@@ -60,7 +60,7 @@ Agents can spawn others, merge branches and open pull requests. Guardrails say w
 
 Notes are the project’s memory: roadmap, tasks, ideas and context, kept by you and your agents. Answers still arrive after the server restarts. A daemon can run a check every night.
 
-(Film) Nova is asked why conversion dropped in March. Haru looks at the numbers, Suki reads the tickets, Wren checks the releases, and their finding appears as a shared note.
+(Film) Four notes, Roadmap, Tasks, Ideas and Context, beside two agents. A person adds an idea. Kaito ticks off a task and writes down that a seat is held for ten minutes. Iris, who is new, is asked what it should know, and answers from what is written there.
 
 ## Ideas.
 

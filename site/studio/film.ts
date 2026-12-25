@@ -74,6 +74,12 @@ export class Film {
 	hideCursor = () =>
 		this.#page.browser.evaluate(`void (document.getElementById("studio-cursor").style.opacity = "0")`);
 
+	/** Whatever moves by itself on the page moves at `rate` of its pace. */
+	async slowly(rate: number): Promise<void> {
+		await this.#page.browser.call("Animation.enable", {});
+		await this.#page.browser.call("Animation.setPlaybackRate", { playbackRate: rate });
+	}
+
 	#mouse(type: string, at: Point, more: object = {}): Promise<unknown> {
 		this.at = at;
 		return this.#page.browser.call("Input.dispatchMouseEvent", { type, ...at, ...more });

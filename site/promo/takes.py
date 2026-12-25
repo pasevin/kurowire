@@ -1,12 +1,12 @@
 """Records the score again: a music model hears it as score.py plays it, and plays it with better instruments.
 
-    python score.py out/guide.wav --music [--story 184-days]
+    python score.py out/guide.wav --music
     cd <ACE-Step-1.5> && uv run python <here>/takes.py <here>/out/guide.wav <here>/out/takes 11 12 13
 
 ACE-Step 1.5 (https://github.com/ace-step/ACE-Step-1.5, MIT) starts from the recording with some noise over it, not from
 noise alone. So it keeps the notes, the chords and every beat where the film has them. NEAR says how much: at 0.4 it is
-new instruments in the same room, below 0.3 it forgets the chords. Each number is a take: "Opening day" has number 13,
-"184 days" number 16.
+new instruments in the same room, and at 0.47 it keeps to more of the chords; below 0.3 it forgets them. Each number is a
+take: the film has number 15, of 54 that were made.
 """
 
 import os
@@ -21,7 +21,7 @@ from acestep.handler import AceStepHandler  # noqa: E402
 from acestep.inference import GenerationConfig, GenerationParams, generate_music  # noqa: E402
 from acestep.llm_inference import LLMHandler  # noqa: E402
 
-NEAR = 0.4
+NEAR = 0.47
 WANTED = (
     "Elegant neoclassical electronica, instrumental. Expressive grand piano, strings, soft analog plucks, deep clean bass, "
     "punchy modern drums, lots of space, hopeful and determined. High fidelity, polished, balanced master."
@@ -31,7 +31,7 @@ player = AceStepHandler()
 player.initialize_service(project_root=os.getcwd(), config_path="acestep-v15-turbo", device="auto")
 # Its own way on a Mac (MLX) leaves `cover_noise_strength` out.
 player.use_mlx_dit = False
-for seed in map(int, seeds or ["16"]):
+for seed in map(int, seeds or ["15"]):
     take = generate_music(
         player,
         LLMHandler(),

@@ -96,7 +96,7 @@ export function shop(em: number, sharp = 2): Shop {
 	const el = document.createElement("div");
 	el.className = "shop";
 	el.style.fontSize = `${em}px`;
-	el.innerHTML = `<header><i></i><i></i><i></i><span>kurohall.example</span><b><u></u>Live</b></header>
+	el.innerHTML = `<header><i></i><i></i><i></i><span>kurohall.example</span><b><u class="dot"></u>Live</b></header>
 <canvas></canvas>
 <aside><small>Opening night</small><h3>Night<br>Concert</h3><p>Kuro Hall<br>3 September, 20:00</p>
 <div class="pick"><span>Row 14, seats 11 and 12</span><b>2 tickets</b></div><button type="button">Buy now</button>

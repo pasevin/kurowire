@@ -305,97 +305,6 @@ const learns = async ({ w }: Stage, words: Record<string, readonly string[]>) =>
 	}
 };
 
-/** Somebody steps in and tells an agent at work what to do otherwise. */
-const steering =
-	(
-		scene: string,
-		words: { name: string; role: string; doing: string; runs: string; asked: string; told: string; says: string },
-	) =>
-	async (stage: Stage) => {
-		const { film, w, page } = stage;
-		const agent = await put(stage, words.name, [report(words.doing, "working", 0.4), sh(words.runs), words.says], {
-			...{ role: words.role, x: 0, y: 0, w: 420, h: 440 },
-		});
-		await look(stage, -432, -30, 1.4);
-		await prompt(w, agent, words.asked);
-		await running(stage, words.name);
-		await film.record(scene, async () => {
-			await later(200);
-			await film.click(composer(words.name), 800);
-			await film.type(words.told, 55);
-			await later(300);
-			await page.browser.enter();
-			await film.hideCursor();
-			await says(agent, new RegExp(words.says.slice(-12)), w);
-			await later(1_200);
-		});
-	};
-
-/** A builder connected by hand to who reviews and who tests. */
-const wiring =
-	(scene: string, words: { builder: readonly [string, string]; tester: string }) => async (stage: Stage) => {
-		const { film, w } = stage;
-		const [asked, done] = words.builder;
-		const kaito = await put(stage, "Kaito", [done], { role: "Builder", x: 0, y: 170, ...CARD });
-		const reads = "I read every diff before it is merged.";
-		const iris = await put(stage, "Iris", [reads], { role: "Reviewer", x: 560, y: 0, ...CARD });
-		const dex = await put(stage, "Dex", [words.tester], { role: "Tester", x: 560, y: 380, ...CARD });
-		await prompt(w, kaito, asked);
-		await prompt(w, iris, "What do you do?");
-		await prompt(w, dex, "And you?");
-		await says(kaito, /118 tests/, w);
-		await says(iris, /every diff/, w);
-		await says(dex, new RegExp(words.tester.slice(-10)), w);
-		await look(stage, -240, -40, 0.92);
-		await later(600);
-		await film.move(await film.middle(`${card("Kaito")} header strong`), 300);
-		await later(300);
-		await film.record(scene, async () => {
-			for (const name of ["Iris", "Dex"]) {
-				const port = await film.middle(`${card("Kaito")} [data-kurowire-port="right"]`);
-				const to = await film.middle(`${card(name)} header`);
-				await film.drag(port, [{ x: to.x - 90, y: to.y + (name === "Iris" ? 70 : 60) }], 1_100, 120);
-				await later(260);
-			}
-			await film.hideCursor();
-			await later(1_200);
-		});
-	};
-
-/** A crew that was saved as `protocol`, on an empty grid. */
-const reusing = (scene: string, protocol: string, description: string) => async (stage: Stage) => {
-	const { film } = stage;
-	await runsOn(stage, ["Ready."]);
-	const ids: SessionId[] = [];
-	for (const [name, role, x, y] of [
-		["Nova", "Operator", 0, 190],
-		["Kaito", "Builder", 500, 0],
-		["Iris", "Reviewer", 960, 0],
-		["Suki", "Data", 500, 400],
-		["Dex", "Tester", 960, 400],
-	] as const)
-		ids.push(await put(stage, name, ["Ready."], { role, operator: role === "Operator", x, y, ...CARD }));
-	const [nova, kaito, iris, suki, dex] = ids as [SessionId, SessionId, SessionId, SessionId, SessionId];
-	await uplink(stage, [nova, kaito], [kaito, iris], [nova, suki], [suki, dex]);
-	await edits(stage, (edit, ctx) => edit.saveProtocol({ name: protocol, description, ids }, ctx));
-	await edits(stage, (edit, ctx) => edit.remove({ ids, archive: true }, ctx));
-	await see(stage, `${many("[data-kurowire-welcome]")} === 1`);
-	await key(stage, "b", "KeyB", 0, 66);
-	await see(stage, `${many("[data-kurowire-protocol]")} === 9`);
-	await later(900);
-	await film.record(scene, async () => {
-		await later(250);
-		await film.click(`[data-kurowire-protocol="${protocol}"]`, 900);
-		await film.skipping(async () => {
-			await see(stage, `${many("[data-kurowire-card]")} === 5`);
-			await film.hideCursor();
-			await opened(stage, 5);
-			await later(500);
-		});
-		await later(2_000);
-	});
-};
-
 const ANSWERED = new Set(["Kaito", "Iris", "Mika", "Ash", "Juno", "Vera", "Quill", "Wren"]);
 /**
  * The ticket shop of the film on one grid, laid out by hand: what belongs together stands together, each decision beside
@@ -447,10 +356,10 @@ const mapped =
 			{ to: "Launch page", title: "Seven languages", details: "Dates and prices, too." },
 		];
 		await one("Nova", "Lead", [-170, -150, 460, 430], "", assign(jobs), "Five are on it. Opening day is on Tuesday.");
-		// The seats: who builds them, and right beside it what was decided about them.
+		// What the project knows stands beside who needs it most. The seats: who builds them, and what is known about them.
 		await note(
-			"How long a seat is held",
-			"Ten minutes. Then it is free again.\n\nDecided on day 3.",
+			"Context",
+			"- A seat is held for ten minutes\n- A payment may arrive twice\n- The database decides who gets a seat",
 			[-1_560, -960, 420, 290],
 		);
 		await one(
@@ -483,8 +392,8 @@ const mapped =
 			["Orin", "Builder"],
 		]);
 		await note(
-			"What we decided",
-			"- A payment may arrive twice\n- The database decides who gets a seat\n- Nothing ships without a test",
+			"Tasks",
+			"- [x] Seat map\n- [x] Checkout\n- [ ] Refunds\n- [ ] Seven languages",
 			[-1_090, 130, 430, 330],
 		);
 		await one(
@@ -494,11 +403,7 @@ const mapped =
 			"What sells first?",
 			"The front rows, and row 14. Nobody knows why row 14.",
 		);
-		await note(
-			"Opening day",
-			"1. Rehearse with 40,000 buyers\n2. Ship\n3. Watch the first hour",
-			[-190, 480, 460, 320],
-		);
+		await note("Roadmap", "1. Rehearse with 40,000 buyers\n2. Ship\n3. Watch the first hour", [-190, 480, 460, 320]);
 		// Money, and whoever reads what touches it.
 		await one(
 			"Juno",
@@ -517,8 +422,8 @@ const mapped =
 			"No card number is ever stored.",
 		);
 		await note(
-			"Refunds",
-			"The whole order, until the doors open.\n\nAsked by the hall on day 61.",
+			"Ideas",
+			"- Refund the whole order in one press\n- A waitlist for nights that are sold out\n- Tickets as a present",
 			[1_330, -560, 390, 280],
 		);
 		await one(
@@ -552,16 +457,16 @@ const mapped =
 			...(
 				[
 					["Nova", "Kaito"],
-					["Kaito", "How long a seat is held"],
+					["Kaito", "Context"],
 					["Kaito", "Iris"],
 					["Kaito", "Mika"],
 					["Nova", "Orders"],
-					["Orders", "What we decided"],
+					["Orders", "Tasks"],
 					["Orders", "Ash"],
-					["Nova", "Opening day"],
+					["Nova", "Roadmap"],
 					["Nova", "Juno"],
 					["Juno", "Vera"],
-					["Vera", "Refunds"],
+					["Vera", "Ideas"],
 					["Juno", "Quill"],
 					["Nova", "Rehearsal"],
 					["Rehearsal", "Wren"],
@@ -585,7 +490,7 @@ const mapped =
 		film.at = { x: 648, y: 394 };
 		await opened(stage, 1);
 		await later(700);
-		await film.record(scene, () => act(stage, of));
+		await film.record(scene, () => act(stage, of), { speed: scene === "launch-zoom" ? 3 : 1 });
 	};
 
 const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
@@ -1037,51 +942,6 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		});
 	},
 
-	// ---- The films' own (promo/stories.ts): a second or two of each, large, in the words of each story
-
-	"promo-steer": steering("promo-steer", {
-		...{ name: "Suki", role: "Data", doing: "Copying the ledger", runs: "sh query ledger 3.4" },
-		...{ asked: "Copy the ledger while it is in use.", told: "Read from the replica." },
-		says: "Reading from the replica now. Production is left alone.",
-	}),
-	"promo-wire": wiring("promo-wire", {
-		builder: ["Move invoices out.", "Invoices run on their own. 118 tests pass."],
-		tester: "I replay last year's events.",
-	}),
-	"promo-again": reusing("promo-again", "Billing crew", "Build, review, data and tests. For work on money."),
-	"launch-steer": steering("launch-steer", {
-		...{ name: "Dex", role: "Tester", doing: "Testing with 1,000 buyers", runs: "sh query buyers 3.4" },
-		...{ asked: "Test the shop with 1,000 buyers.", told: "Make it 40,000." },
-		says: "40,000 buyers. No seat sold twice.",
-	}),
-	"launch-wire": wiring("launch-wire", {
-		builder: ["Build the seat map.", "The seat map is done. 118 tests pass."],
-		tester: "I try to buy one seat twice.",
-	}),
-	"launch-again": reusing("launch-again", "Launch crew", "Build, review, data and tests. For a new product."),
-
-	/** How far operators go by themselves. */
-	async "promo-limits"(stage) {
-		const { film, page } = stage;
-		await put(stage, "Nova", ["Ready."], { role: "Operator", operator: true, x: 0, y: 0, w: 420, h: 440 });
-		await look(stage, -430, -80, 1);
-		await page.browser.evaluate(`document.querySelector("[data-kurowire-more]").click()`);
-		await later(300);
-		await page.browser.evaluate(`${item("Grid settings")}.click()`);
-		await see(stage, `${many('[data-kurowire-dialog="settings"]')} === 1`);
-		await later(700);
-		await film.record("promo-limits", async () => {
-			await later(200);
-			await film.click('[data-kurowire-limit="agents"] input', 800);
-			await film.type("12", 180);
-			await later(240);
-			await film.click('[data-kurowire-toggle="operators-merge"] [role="switch"]', 900);
-			await later(600);
-			await film.click('[data-kurowire-toggle="agents-push"] [role="switch"]', 800);
-			await later(1_400);
-		});
-	},
-
 	/** A whole crew from one press. */
 	async protocol(stage) {
 		const { film } = stage;
@@ -1197,8 +1057,8 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await film.hideCursor();
 		await later(2_700);
 		await film.still("still-map");
-		// The note about refunds goes to who is working on them, and its line comes along.
-		const [from, juno] = [await film.middle(card("Refunds")), await film.middle(card("Juno"))];
+		// The ideas go to who is working on one of them, and their line comes along.
+		const [from, juno] = [await film.middle(card("Ideas")), await film.middle(card("Juno"))];
 		await film.move({ x: from.x + 90, y: from.y + 130 }, 700);
 		await film.drag(
 			from,
@@ -1213,11 +1073,12 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await later(1_900);
 	}),
 	"launch-zoom": mapped("launch-zoom", async ({ film }) => {
-		await later(600);
-		// Slower than in the film, which then has more pictures of it.
-		await film.zoom(0.2, 3_000);
+		// For a large picture: at a third of its pace, and played three times as fast. So no picture is missing.
+		await film.slowly(1 / 3);
+		await later(1_800);
+		await film.zoom(0.2, 11_400);
 		await film.hideCursor();
-		await later(2_600);
+		await later(9_600);
 	}),
 
 	/** A cell: given one task, its agents share it out among themselves, and one of them answers for all. */
@@ -1384,6 +1245,79 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(900);
 			await film.still("still-research");
 			await later(3_000);
+		});
+	},
+
+	/** What the project remembers: whoever works on it writes it down, the person does, and somebody new reads it. */
+	async memory(stage) {
+		const { film, w, page } = stage;
+		const note = async (name: string, lines: string, x: number, y: number) => {
+			const { id } = await edits(stage, (edit, ctx) => edit.addNote({ name, text: `# ${name}\n\n${lines}\n` }, ctx));
+			await edits(stage, (edit, ctx) => edit.place({ boxes: [{ id, x, y, w: 380, h: 300 }] }, ctx));
+			// The card is the grid's, the document in it a thing of its own.
+			const pin = (await w.as(async ({ read }) => read.pins.value)).find((each) => each.id === id)!;
+			return { id, document: pin.thing };
+		};
+		await note("Roadmap", "1. Seat map\n2. Checkout\n3. Refunds\n4. Opening day", 0, 0);
+		const tasks = await note("Tasks", "- [x] Draw six blocks\n- [ ] Hold a seat\n- [ ] Try it on a phone", 410, 0);
+		const ideas = await note("Ideas", "- A waitlist for nights that are sold out\n- Choose seats together", 0, 330);
+		const context = await note("Context", "- 2,304 seats in six blocks\n- The hall opens in September", 410, 330);
+		/** An agent writes in a note, as it does it by itself: in Pi's code mode. */
+		const writes = ({ document }: { document: string }, old: string, words: string) =>
+			script(
+				`await tools.pi__markdown_documents__document__edit({ document: ${JSON.stringify(document)}, edits: [{ old: ${JSON.stringify(old)}, new: ${JSON.stringify(words)} }] });`,
+			);
+		const kaito = await put(
+			stage,
+			"Kaito",
+			[
+				sh("npm test -- hold:4.6"),
+				writes(tasks, "- [ ] Hold a seat", "- [x] Hold a seat"),
+				writes(
+					context,
+					"- The hall opens in September",
+					"- The hall opens in September\n- A seat is held for ten minutes",
+				),
+				"A seat is held for ten minutes. It is ticked off, and in the context for everybody else.",
+			],
+			{ role: "Builder", x: 850, y: 0, w: 380, h: 300 },
+		);
+		const iris = await put(
+			stage,
+			"Iris",
+			["A seat is held for ten minutes, checkout is next, and we open in September. I'll start with the phone."],
+			{ role: "Reviewer", x: 850, y: 330, w: 380, h: 300 },
+		);
+		await uplink(stage, [kaito, tasks.id], [kaito, context.id], [iris, context.id], [kaito, iris]);
+		await look(stage, -52, -92, 0.92);
+		await awake(stage);
+		await film.record("memory", async () => {
+			await later(400);
+			await prompt(w, kaito, "Hold a seat while somebody pays.");
+			// An idea of the person's own, while the agent works.
+			const mine = `[data-kurowire-card="${ideas.id}"]`;
+			const box = await film.middle(mine);
+			await film.move({ x: box.x + 40, y: box.y + 20 }, 600);
+			await film.click(`${mine} [data-markdown-documents-edit]`, 500);
+			await see(stage, `document.querySelector('${mine} [data-text-editor]') !== null`);
+			await later(500);
+			// Into the text, and to its end.
+			await film.click(`${mine} [data-text-editor]`, 350);
+			const down = { key: "ArrowDown", code: "ArrowDown", modifiers: 4, windowsVirtualKeyCode: 40 };
+			await page.browser.call("Input.dispatchKeyEvent", { type: "keyDown", ...down });
+			await page.browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...down });
+			await film.type("- Tickets as a present", 42);
+			await later(450);
+			await film.click(`${mine} [data-markdown-documents-done]`, 450);
+			await film.move({ x: 620, y: 690 }, 700);
+			await film.hideCursor();
+			await says(kaito, /everybody else/, w);
+			await later(700);
+			await prompt(w, iris, "You are new here. What should you know?");
+			await says(iris, /with the phone/, w);
+			await later(500);
+			await film.still("still-memory");
+			await later(2_600);
 		});
 	},
 

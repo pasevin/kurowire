@@ -106,10 +106,12 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		pen.clearRect(0, 0, 1_920, 1_080);
 
 		if (testing) {
+			// The number stands still while the shutter is open: two over each other can't be read.
+			const now = Math.floor(t * 60 + 1e-6) / 60;
 			let [low, high] = [0, order.length];
 			while (low < high) {
 				const mid = (low + high) >> 1;
-				if (order[mid]! <= t) low = mid + 1;
+				if (order[mid]! <= now) low = mid + 1;
 				else high = mid;
 			}
 			const all = t >= beats.last;

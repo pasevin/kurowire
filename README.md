@@ -64,10 +64,10 @@ split the work or talk it over is up to them and to the goal you give the cell.
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src=".github/media/research.webp" alt="Three agents answered an operator's question, and their finding stands on the grid as a shared note.">
-<h3>Answers return by themselves</h3>
-Agents with an <b>uplink</b> can give each other tasks. Each answer goes back to whoever asked, also after a restart.
-<b>Notes</b> are the project's memory: roadmap, tasks, ideas and context, in Markdown that you and your agents keep together.
+<img src=".github/media/memory.webp" alt="Four notes, Roadmap, Tasks, Ideas and Context, beside two agents who read them and write in them.">
+<h3>A project that remembers</h3>
+<b>Notes</b> are its memory: roadmap, tasks, ideas and context, in Markdown that you and your agents keep together. Agents
+with an <b>uplink</b> can give each other tasks, and answers return to whoever asked, also after a restart.
 </td>
 <td width="50%" valign="top">
 <img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push.">

@@ -2,20 +2,19 @@
 
     python score.py guide.wav --music            the music alone, as played here
     python takes.py guide.wav takes              the same, recorded again by a music model that keeps to it
-    python score.py --take takes/best.wav        out/<story>.wav, which render.mjs puts under the pictures
-
-`--story opening-day` (what it is without) or `--story 184-days`: stories.ts has them. They share all but both ends.
+    python score.py --take takes/best.wav        out/opening-day.wav, which render.mjs puts under the pictures
 
 Needs what sound.py says it needs. Without a take the film gets what was played here.
 
 The music does what the film shows. Four agents join, each with one note: D, A, E, F. Those four are the theme: alone on
-a piano while one sentence is typed, then a crew, one by one. A task brings an instrument in. A commit is a note, a merge
-a chord. The server's stop is a full stop, and the four come back in the order they came. At the end the F is sharp.
-"Opening day" has three chords for going live, B flat, C and D major: cut short by the way back at the start, whole at 62.
-The chat is one note from one place, again and again, until it is so fast that it is a string; that snaps, and the grid is
-wide.
+a piano while a prompt is typed, then a crew, one by one. A task brings an instrument in. A commit is a note, a merge a
+chord. What the project remembers is a melody that grows. The server's stop is a full stop, and the four come back in the
+order they came. At the end the F is sharp.
+Going live has three chords, B flat, C and D major: cut short by the way back at the start, whole at 82.
+The chat is one note from one place, again and again. Then there are nine of them, and each is so fast that it is a
+string. They are strummed, wound up, and they snap; and the grid is wide.
 
-120 beats a minute: a beat is half a second, a bar two.
+120 beats a minute: a beat is half a second, a bar two. Every scene starts with a bar.
 """
 
 import json
@@ -27,30 +26,16 @@ from sound import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
-STORY = args[args.index("--story") + 1] if "--story" in args else "opening-day"
-LAUNCH = STORY == "opening-day"
-SHEET = json.load(open(f"{HERE}/beats.json"))
-BEATS = {**SHEET, **SHEET[STORY]}
+BEATS = json.load(open(f"{HERE}/beats.json"))
 LONG = BEATS["length"]
-#: The story's second 0 is this far into the film; everything here counts in the story's seconds.
-LEAD_IN = BEATS["lead"]
+OPENING = BEATS["opening"]
 #: The red card.
 E = BEATS["end"]
-#: Here the story waits for something with a clock of its own (film.ts); `aside(s)`: its second `s`, as a time to play at.
-ASIDE = BEATS["aside"]
-FROM, HELD = ASIDE["at"], ASIDE["long"]
-aside = lambda s: 1_000 + s
-
-
-def clock(at):
-    """The second of the film at which `at`, one of the story's or the aside's, is."""
-    if at >= 1_000:
-        return LEAD_IN + FROM + at - 1_000
-    # What is played by hand is a little early now and then.
-    return LEAD_IN + at + (HELD if at >= FROM - 0.03 else 0)
+CHAT, SNAP, STOP, LIVE = BEATS["chat"], BEATS["snap"], BEATS["stop"], BEATS["live"]
 N = int((LONG + 4) * SR)
+#: A sixteenth.
 S = 0.125
-OUT = args[0] if args and not args[0].startswith("--") else f"{HERE}/out/{STORY}.wav"
+OUT = args[0] if args and not args[0].startswith("--") else f"{HERE}/out/opening-day.wav"
 STEMS = args[args.index("--stems") + 1] if "--stems" in args else None
 TAKE = args[args.index("--take") + 1] if "--take" in args else None
 #: `--music`: without the sounds of what is seen.
@@ -60,11 +45,11 @@ began = time.time()
 tracks = {}
 
 
-def add(name, at, x, gain=1.0, where=None, before=0, film=None):
-    """Puts `x` on a track at second `at`, or so many samples `before`; `film`: at that second of the film. `where`: left -1, right 1."""
+def add(name, at, x, gain=1.0, where=None, before=0):
+    """Puts `x` on a track at second `at`, or so many samples `before`; `where`: left -1, right 1."""
     track = tracks.setdefault(name, np.zeros((N, 2)))
     x = stereo(x) if where is None else pan(x, where)
-    a = int(round((clock(at) if film is None else film) * SR)) - before
+    a = int(round(at * SR)) - before
     if a < 0:
         x, a = x[-a:], 0
     b = min(N, a + len(x))
@@ -77,25 +62,13 @@ def until(name, at, x, gain=1.0, where=None):
     add(name, at, x, gain, where, len(x))
 
 
-#: The story's second at each sample, which stands still in the aside; and the aside's.
-OWN = np.arange(N) / SR - LEAD_IN - FROM
-STORY_AT = np.where(OWN < 0, OWN + FROM, np.maximum(FROM, OWN + FROM - HELD))
-INSIDE = (OWN >= 0) & (OWN < HELD)
+#: The film's second at each sample.
+AT = np.arange(N) / SR
 
 
-def shape(points, inside=()):
-    """A line through (second, value) points, for the whole film; `inside`: another one for the aside, by its clock."""
-    line_ = np.interp(STORY_AT, [p[0] for p in points], [p[1] for p in points])
-    if inside:
-        line_[INSIDE] = np.interp(OWN[INSIDE], [p[0] for p in inside], [p[1] for p in inside])
-    return line_
-
-
-def told(points, start, finale):
-    """A line through a film: "Opening day" has a start (to 2) and a finale (60 to 66) of its own."""
-    if not LAUNCH:
-        return points
-    return (*start, *(p for p in points if 2 <= p[0] <= 60), *finale, *((p[0] + 2, *p[1:]) for p in points if p[0] >= 64))
+def shape(points):
+    """A line through (second, value) points, for the whole film."""
+    return np.interp(AT, [p[0] for p in points], [p[1] for p in points])
 
 
 # ---- Harmony
@@ -105,41 +78,51 @@ Bb = (34, (46, 53, 58, 62, 65, 69))
 F = (29, (41, 48, 57, 60, 65, 67))
 C = (36, (48, 55, 60, 62, 64, 67))
 Gm = (31, (43, 50, 58, 62, 65, 69))
-As = (33, (45, 52, 57, 62, 64))
+G = (31, (43, 50, 59, 62, 67, 69))
 A = (33, (45, 52, 57, 61, 64))
 DM = (26, (50, 57, 62, 66, 69, 76))
 #: From, to, chord. What isn't here has no chord.
 HARMONY = (
-    (8, 10, F),
-    (10, 12, C),
-    (12, 14, Dm),
-    (14, 16, Bb),
-    (16, 18, C),
-    (18, 20, Dm),
-    (20, 22, Bb),
-    (22, 23, F),
-    (23, 23.5, Bb),
-    (23.5, 24, C),
-    (24, 26, Dm),
-    (30, 32, F),
+    (1, 1.5, Bb),
+    (1.5, 2, C),
+    (2, 4, DM),
+    (26, 28, F),
+    (28, 30, C),
+    (30, 32, Dm),
     (32, 34, Bb),
-    (34, 36, F),
-    (36, 38, C),
-    (38, 40, Dm),
-    (40, 42, Bb),
-    (42, 43, C),
-    (43, 44, A),
-    (48, 50, Dm),
-    (50, 52, Bb),
-    (52, 54, F),
+    (34, 36, C),
+    (36, 38, Dm),
+    (38, 39, Bb),
+    (39, 40, F),
+    (40, 40.5, Bb),
+    (40.5, 41, C),
+    (41, 42, Dm),
+    (46, 48, F),
+    (48, 50, Bb),
+    (50, 52, F),
+    (52, 54, Gm),
     (54, 56, C),
-    (56, 58, Gm),
-    (58, 59, Bb),
-    (59, 60, C),
-    *(((61.25, 61.625, Bb), (61.625, 62, C), (62, 64, DM), (64, 65, Bb), (65, 66, C)) if LAUNCH else ((62, 63, Bb), (63, 64, C))),
+    (56, 58, Dm),
+    (58, 60, Bb),
+    (60, 61, C),
+    (61, 62, A),
+    (66, 67, Bb),
+    (67, 68, C),
+    (68, 70, Dm),
+    (70, 72, Bb),
+    (72, 74, F),
+    (74, 76, C),
+    (76, 78, Gm),
+    (78, 79, Bb),
+    (79, 80, C),
+    (81, 81.5, Bb),
+    (81.5, 82, C),
+    (82, 84, DM),
+    (84, 85, Bb),
+    (85, 86, C),
+    (86, 87, G),
+    (87, 88, A),
 )
-#: "Opening day" starts where it ends.
-FIRST = ((-1, -0.5, Bb), (-0.5, 0, C), (0, 2, DM)) if LAUNCH else ()
 
 
 def chord(t):
@@ -191,7 +174,8 @@ def ostinato(a, b, much=1.0, who=lambda t: (0, 1, 2, 3), up=0):
     return out
 
 
-# ---- 1. The hook, to 2
+
+# ---- 1. Live, to 4: the start is where it ends
 
 print("music")
 
@@ -240,58 +224,46 @@ def launched(at, much=1.0, crash=True):
 
 
 TUNE = ((0, 0.75, 81), (0.75, 0.25, 78), (1, 0.95, 86))
-if LAUNCH:
-    # The tests: up two octaves as they pass, one that fails, and the bell that says all.
-    OPENING = BEATS["opening"]
-    blow(OPENING["tests"], 0.62, crash=False)
-    for note, much in ((26, 0.8), (38, 0.75), (50, 0.5)):
-        add("piano", OPENING["tests"], piano.play(note, 1.0, much, 0.001, 0.3), 0.8)
-    for k in range(20):
-        note = (62, 65, 69, 72, 74)[k % 5] + 12 * (k // 5) - (12 if k >= 15 else 0)
-        at = OPENING["tests"] + 0.03 * k
-        add("voices", at, plucked.play(note, 0.3, 0.5 + 0.02 * k, 0.001, 0.15), 0.6, -0.7 + 1.4 * k / 19)
-        if k % 2 == 0:
-            add("voices", at, vibes.play(note, 0.5, 0.6, 0.001, 0.3), 0.5, -0.7 + 1.4 * k / 19)
-    for note in (81, 86, 93):
-        add("voices", OPENING["last"], glock.play(note, 1.2, 0.85), 0.6, 0.55)
-    # It goes out: B flat, C, and a note for each stage.
-    for at, root, much in ((-1, 34, 0.8), (-0.5, 36, 0.66)):
-        blow(at, much, root - 12, crash=at == -1)
-        brass(at, 0.42, (root + 4, root + 11, root + 16), 0.9)
-        for k in range(4):
-            for note in (root + 24, root + 31, root + 36):
-                add("strings short", at + k * S, (violas_short if note < 70 else violins_short).play(note, 0.25, 0.7 + 0.07 * k), 0.8, (note - 64) / 30)
-    for at, note in zip(OPENING["stages"], STAGES):
-        add("voices", at, vibes.play(note, 0.8, 0.95), 1.2, -0.6 + 1.2 * (at + 1))
-        add("voices", at, plucked.play(note, 0.5, 0.95), 1.0, -0.6 + 1.2 * (at + 1))
-        add("piano", at, piano.play(note, 0.7, 0.75), 0.7, -0.4 + 0.8 * (at + 1))
-    launched(OPENING["live"])
-    # Thanks: the four notes at once, the way they end the film.
-    for n, note in enumerate(THEN):
-        add("voices", OPENING["thanks"] + n * 0.055, glock.play(note + 12, 1.2, 0.8), 0.4, PLACE[n])
-        add("voices", OPENING["thanks"] + n * 0.055, vibes.play(note, 1.2, 0.9), 1.0, PLACE[n])
-else:
-    blow(0, 1.1)
-    for note, much in ((26, 1.0), (38, 1.0), (45, 0.7), (50, 0.6)):
-        add("piano", 0, piano.play(note, 1.7, much, 0.001, 0.4), 1.0)
-    brass(0, 0.85, (38, 45, 50), 1.0)
-    add("piano", BEATS["hook"]["line"], piano.play(62, 1.2, 0.75), 0.9, -0.1)
-    add("piano", BEATS["hook"]["line"], piano.play(50, 1.2, 0.6), 0.7)
-    add("piano", BEATS["hook"]["day"], piano.play(69, 1.0, 0.75), 0.9, 0.1)
-    add("piano", BEATS["hook"]["day"], piano.play(57, 1.0, 0.6), 0.7)
+# The tests: up two octaves as they pass, one that fails, and the bell that says all.
+blow(OPENING["tests"], 0.62, crash=False)
+for note, much in ((26, 0.8), (38, 0.75), (50, 0.5)):
+    add("piano", OPENING["tests"], piano.play(note, 1.0, much, 0.001, 0.3), 0.8)
+for k in range(20):
+    note = (62, 65, 69, 72, 74)[k % 5] + 12 * (k // 5) - (12 if k >= 15 else 0)
+    at = OPENING["tests"] + 0.03 * k
+    add("voices", at, plucked.play(note, 0.3, 0.5 + 0.02 * k, 0.001, 0.15), 0.6, -0.7 + 1.4 * k / 19)
+    if k % 2 == 0:
+        add("voices", at, vibes.play(note, 0.5, 0.6, 0.001, 0.3), 0.5, -0.7 + 1.4 * k / 19)
+for note in (81, 86, 93):
+    add("voices", OPENING["last"], glock.play(note, 1.2, 0.85), 0.6, 0.55)
+# It goes out: B flat, C, and a note for each stage.
+for at, root, much in ((1, 34, 0.8), (1.5, 36, 0.66)):
+    blow(at, much, root - 12, crash=at == 1)
+    brass(at, 0.42, (root + 4, root + 11, root + 16), 0.9)
+    for k in range(4):
+        for note in (root + 24, root + 31, root + 36):
+            add("strings short", at + k * S, (violas_short if note < 70 else violins_short).play(note, 0.25, 0.7 + 0.07 * k), 0.8, (note - 64) / 30)
+for at, note in zip(OPENING["stages"], STAGES):
+    add("voices", at, vibes.play(note, 0.8, 0.95), 1.2, -0.6 + 1.2 * (at - 1))
+    add("voices", at, plucked.play(note, 0.5, 0.95), 1.0, -0.6 + 1.2 * (at - 1))
+    add("piano", at, piano.play(note, 0.7, 0.75), 0.7, -0.4 + 0.8 * (at - 1))
+launched(OPENING["live"])
+# Thanks: the four notes at once, the way they end the film.
+for n, note in enumerate(THEN):
+    add("voices", OPENING["thanks"] + n * 0.055, glock.play(note + 12, 1.2, 0.8), 0.4, PLACE[n])
+    add("voices", OPENING["thanks"] + n * 0.055, vibes.play(note, 1.2, 0.9), 1.0, PLACE[n])
 
-# ---- 2. One sentence, 4 to 8: the theme, alone
+# ---- 2. The prompt, 8 to 14: the theme, alone; and what comes after the pause has weight
 
-for at, note, much in ((4.0, 62, 0.5), (5.0, 69, 0.48), (6.0, 76, 0.52), (7.0, 77, 0.5)):
-    add("piano", at + human(), piano.play(note, 1.9, much, 0.002, 0.9), 0.95, (note - 69) / 60)
-for at, note in ((4.0, 38), (4.0, 50), (6.0, 34), (6.0, 46)):
-    add("piano", at, piano.play(note, 2.0, 0.34, 0.002, 0.8), 0.8, -0.1)
-add("sub", BEATS["send"], boom(26, 2.6, 0.8, 1.1), 0.55)
-add("piano", BEATS["send"], piano.play(38, 2.2, 0.6, 0.002, 0.9), 0.8)
+for at, note, much in ((8.0, 62, 0.5), (9.0, 69, 0.48), (10.0, 76, 0.52), (11.0, 77, 0.5)):
+    add("piano", at + human(), piano.play(note, 2.2, much, 0.002, 0.9), 0.95, (note - 69) / 60)
+for at, note, much in ((8.0, 38, 0.34), (8.0, 50, 0.34), (10.0, 34, 0.34), (10.0, 46, 0.34), (12.0, 31, 0.42), (12.0, 43, 0.4), (12.0, 58, 0.34), (12.5, 62, 0.36), (13.0, 33, 0.44), (13.0, 45, 0.4), (13.0, 61, 0.36)):
+    add("piano", at, piano.play(note, 2.0, much, 0.002, 0.8), 0.8, -0.1)
+add("sub", BEATS["send"], boom(26, 2.6, 0.8, 1.1), 0.75)
+add("piano", BEATS["send"], piano.play(38, 2.2, 0.7, 0.002, 0.9), 0.9)
 
-# ---- The thread has snapped: a chord as wide as it goes, in the aside
+# ---- 3. The threads have snapped, 24: a chord as wide as it goes
 
-SNAP = aside(ASIDE["snap"])
 #: B flat with everything on it: from the middle outwards, each further to the side.
 OPEN_CHORD = (58, 62, 53, 65, 69, 46, 74, 60, 77, 81, 84, 89)
 add("sub", SNAP, boom(34, 3.4, 1.4, 1.2), 1.0)
@@ -309,14 +281,18 @@ for n in range(26):
     note = (86, 89, 81, 93, 84, 98, 88, 96)[n % 8]
     add("voices", SNAP + 0.1 + 1.5 * k**0.8 + human(0.012), glock.play(note, 1.6, 0.75 - 0.4 * k), 0.42 * (1 - 0.6 * k), (-1) ** n * (0.15 + 0.85 * k))
 
-# ---- 3. The crew, 8 to 12: four agents, four notes
-
-for at, notes, much in ((8, (41, 53, 60, 65), 0.42), (9, (41, 57, 64), 0.36), (9.5, (43, 55, 62), 0.4)):
+# A slow step to the first card on it, and it says who it is.
+for at, notes, much in ((26, (29, 41, 53, 60, 65), 0.46), (27, (57, 64, 72), 0.36), (28, (24, 36, 48, 55, 64), 0.56), (28.5, (62, 74), 0.5), (29, (55, 60, 67), 0.36), (29.5, (69, 81), 0.42)):
     for note in notes:
-        add("piano", at + human(), piano.play(note, 1.5, much, 0.002, 0.8), 0.7, (note - 55) / 50)
+        add("piano", at + human(), piano.play(note, 1.9, much, 0.002, 0.9), 0.75, (note - 55) / 50)
+add("sub", BEATS["operator"], boom(24, 2.6, 0.5, 1.1), 0.85)
+for note, where in ((62, -0.25), (69, 0.3)):
+    add("voices", BEATS["operator"] + 0.5, vibes.play(note, 1.6, 0.8), 0.9, where)
+
+# ---- 4. The crew, 30 to 32: four agents, four notes
 
 LANDS = BEATS["crew"]
-crew_notes = [each for each in ostinato(10, 12, 0.72, lambda t: [n for n in range(4) if t >= LANDS[n] - 1e-6])]
+crew_notes = [each for each in ostinato(30, 32, 0.72, lambda t: [n for n in range(4) if t >= LANDS[n] - 1e-6])]
 VOICES = (
     lambda note, much: celli_short.play(note, 0.5, much, 0.001, 0.2),
     lambda note, much: vibes.play(note, 1.2, much, 0.001, 0.4),
@@ -328,7 +304,7 @@ for n, at in enumerate(LANDS):
     add("piano", at, piano.play(THEME[n], 1.6, 0.6, 0.001, 0.6), 0.7, PLACE[n] * 0.6)
     add("piano", at, piano.play(THEME[n] - 24, 1.4, 0.45, 0.001, 0.6), 0.5, PLACE[n] * 0.4)
 
-# ---- 4. Tasks, 12 to 18: each brings an instrument
+# ---- 5. Tasks and answers, 32 to 36: each brings an instrument
 
 TASKS = BEATS["tasks"]
 bells = [(BEATS["answers"][0], 84), (BEATS["answers"][1], 83 - 1), (BEATS["answers"][2], 81), (BEATS["answers"][3], 79)]
@@ -337,7 +313,7 @@ for (at, note), where in zip(bells, (0.45, 0.1, 0.35, 0.0)):
     add("voices", at + 0.02, vibes.play(note - 12, 1.6, 0.8), 1.0, where)
     add("piano", at + 0.02, piano.play(note, 1.2, 0.6), 0.5, where * 0.5)
 
-# ---- 5. Three branches, 18 to 26: a commit is a note
+# ---- 6. Three branches, 36 to 42: a commit is a note
 
 LANES = (
     {Dm[0]: (81, 86, 89, 88), Bb[0]: (82, 86, 89, 84), F[0]: (84, 89, 93, 91)},
@@ -367,7 +343,7 @@ for n, at in enumerate(BEATS["merges"]):
     for note in (root + 24, root + 31, root + 36, root + 40 - (n != 1)):
         add("strings short", at, (violas_short if note < 70 else violins_short).play(note, 0.5, 0.95), 0.9, (note - 66) / 40)
 
-# ---- 6. Off by one cent, 26 to 32: two tones that all but agree, until somebody finds out why
+# ---- 7. One hard bug, 42 to 48: two tones that all but agree, until somebody finds out why
 
 at = BEATS["issue"]
 found = BEATS["found"]
@@ -388,72 +364,120 @@ for k, (when, (_, to)) in enumerate(zip(BEATS["hops"], HOPS)):
     add("voices", when + 0.27, vibes.play(SEATS[to], 1.0, much), 0.7, (-0.3, 0.3, -0.1, 0.2)[to])
 for n, note in enumerate((62, 63, 69)):
     x = tremolo.play(note + 12, 3.4, 0.4 + 0.1 * n, 1.6, 0.12) if n else violas.play(note, 3.4, 0.4, 1.6, 0.12)
-    add("strings", 26.6, x * np.linspace(0.25, 1.0, len(x))[:, None], 0.55, (-0.4, 0.2, 0.4)[n])
+    add("strings", at + 0.6, x * np.linspace(0.25, 1.0, len(x))[:, None], 0.55, (-0.4, 0.2, 0.4)[n])
 add("piano", found, piano.play(29, 2.4, 0.7, 0.001, 1.0), 0.8)
 for note in (53, 60, 65, 69, 72):
     add("piano", found + (note - 53) * 0.0022, piano.play(note, 2.2, 0.62, 0.001, 1.0), 0.55, (note - 62) / 40)
 add("voices", found, glock.play(93, 2.0, 0.7), 0.35, 0.1)
 
-# ---- 7. What was decided, 32 to 36: the theme again, an octave up
+# ---- 8. What the project knows, 48 to 56: the tune of going live, slowly; every other bar brings more of it
 
-for n, at in enumerate(BEATS["notes"]):
-    add("piano", at + human(), piano.play(THEME[n] + 12, 1.7, 0.58, 0.001, 0.8), 0.85, PLACE[n] * 0.5)
-    add("voices", at, vibes.play(THEME[n], 1.6, 0.6), 0.6, PLACE[n])
-for at, note, much in ((32, 34, 0.5), (32, 46, 0.42), (34, 29, 0.5), (34, 41, 0.42), (34.5, 81, 0.5), (35, 79, 0.48), (35.5, 77, 0.46), (36, 36, 0.5), (36, 48, 0.42), (36, 76, 0.5), (37, 72, 0.46), (37.5, 74, 0.5)):
-    add("piano", at + human(), piano.play(note, 1.9, much, 0.001, 0.9), 0.85, (note - 60) / 60)
+#: At, how long, note. Its rhythm is TUNE's.
+REMEMBERS = (
+    (48, 0.75, 74), (48.75, 0.25, 77), (49, 1.0, 81),
+    (50, 0.75, 79), (50.75, 0.25, 77), (51, 1.0, 72),
+    (52, 0.75, 74), (52.75, 0.25, 77), (53, 1.0, 82),
+    (54, 0.75, 81), (54.75, 0.25, 79), (55, 0.5, 76), (55.5, 0.5, 79),
+)
+for n, (at, long, note) in enumerate(REMEMBERS):
+    add("piano", at + human(), piano.play(note, long + 0.7, 0.56 + 0.012 * n, 0.001, 0.8), 1.0, 0.05)
+    if at >= 50:
+        add("piano", at + human(), piano.play(note - 12, long + 0.6, 0.46, 0.001, 0.8), 0.6, -0.1)
+    if at >= 52:
+        add("strings lead", at - 0.03, violins.play(note, long + 0.05, 0.62, 0.08, 0.35, 0.05), 0.55 + 0.05 * (at - 52), -0.12)
+    if at >= 54:
+        add("strings lead", at - 0.03, violins.play(note - 12, long + 0.05, 0.62, 0.08, 0.35, 0.05), 0.5, 0.2)
+for at, (low_, *rest) in ((48, (34, 46, 53, 62)), (50, (33, 45, 53, 60)), (52, (31, 43, 50, 58)), (54, (36, 48, 55, 64))):
+    add("piano", at, piano.play(low_, 2.4, 0.5, 0.001, 0.9), 0.85, -0.2)
+    for n, note in enumerate(rest):
+        for k in range(2):
+            add("piano", at + 0.25 + n * 0.25 + k + human(), piano.play(note, 1.4, 0.36 + 0.02 * (at - 48), 0.001, 0.7), 0.7, (note - 58) / 40)
+# A step done is a bell, a task ticked off a pluck, an idea something light, somewhere.
+KNOWS = {Bb[0]: (74, 77, 81, 86), F[0]: (72, 77, 81, 84), Gm[0]: (74, 79, 82, 86), C[0]: (76, 79, 84, 88)}
+for n, at in enumerate(BEATS["roadmap"]):
+    add("voices", at, vibes.play(KNOWS[chord(at)[0]][n % 4], 1.4, 0.72), 0.85, -0.45)
+for n, at in enumerate(BEATS["todo"]):
+    add("voices", at, plucked.play(KNOWS[chord(at)[0]][(n + 1) % 4], 0.6, 0.75), 0.8, 0.4)
+for n, at in enumerate(BEATS["ideas"]):
+    add("voices", at, glock.play(KNOWS[chord(at)[0]][(n * 3 + 2) % 4] + 12 * (n % 2), 1.2, 0.5), 0.16, -0.6 + 0.12 * n)
+# Somebody new, and all of it is theirs: the theme at a run, up to where it opens.
+JOINS = BEATS["joins"]
+for k in range(12):
+    note = (62, 69, 76, 77, 81, 84)[k % 6] + 12 * (k // 6)
+    add("voices", JOINS + 0.5 + k * 0.0625, vibes.play(min(note, 89), 0.9, 0.6 + 0.02 * k), 0.6, -0.2 + 0.07 * k)
+    add("voices", JOINS + 0.5 + k * 0.0625, plucked.play(note, 0.4, 0.6 + 0.02 * k), 0.5, -0.2 + 0.07 * k)
+for note in (84, 88, 91):
+    add("voices", JOINS + 1.25, glock.play(note, 2.0, 0.7), 0.3, 0.6)
 
-# ---- 8. Nights, 35.5 to 44: each week a scale, each week one step up, faster and faster
+# ---- 9. Nights, 56 to 62: each week a scale, each week one step up, faster and faster
 
 SCALE = (50, 52, 53, 55, 57, 58, 60)
 degree = lambda n: SCALE[n % 7] + 12 * (n // 7)
-nights = []
-for day in range(1, 132):
-    at = 35.5 + day / 52 * 2.4 if day <= 52 else BEATS["nights"][day - 53]
-    week, weekday = (day - 1) // 7, (day - 1) % 7
-    if day <= 52:
-        note, much = degree(weekday + 7), 0.3 + 0.12 * (weekday == 0)
-    else:
-        note, much = degree(weekday + 7 + (week - 7)), 0.5 + 0.35 * (at - 38) / 6 + 0.1 * (weekday == 0)
-    wrong = 45 <= day <= 47
-    nights.append((at, 0.1 if at < 42 else 0.05, note - (13 if wrong else 0), min(1, much)))
-build = ostinato(32, 38, 0.5) + ostinato(38, 44, 0.8)
 
-# ---- 9. Back, 46 to 48
+
+def night(day):
+    """When night `day` comes: sixteenths for a bar's half, then twice as fast, and twice as fast again."""
+    k = day - 1
+    first = BEATS["nights"]
+    return first + (k * 0.125 if k < 8 else 1 + (k - 8) * 0.0625 if k < 40 else 3 + (k - 40) * 0.03125)
+
+
+nights = []
+for day in range(1, 137):
+    at = night(day)
+    week, weekday = (day - 1) // 7, (day - 1) % 7
+    much = 0.42 + 0.42 * (at - 56) / 6 + 0.1 * (weekday == 0)
+    # Three nights it went wrong.
+    wrong = 45 <= day <= 47
+    # At the end only every other one is heard.
+    if day > 40 and day % 2 == 0:
+        continue
+    nights.append((at, 0.1 if at < 59 else 0.06, degree(weekday + 7 + week // 2) - (13 if wrong else 0), min(1, much)))
+build = ostinato(48, 52, 0.34) + ostinato(52, 56, 0.44) + ostinato(56, 59, 0.6) + ostinato(59, 62, 0.85)
+
+# ---- 10. Back, 64 to 68: the four, in the order they came; an answer that was on its way arrives
 
 for n, at in enumerate(BEATS["back"]):
     add("voices", at, VOICES[n](THEME[n], 0.95), 1.3, PLACE[n])
     add("piano", at, piano.play(THEME[n], 1.4, 0.62, 0.001, 0.5), 0.75, PLACE[n] * 0.6)
-add("piano", 46, piano.play(38, 1.6, 0.6, 0.001, 0.4), 0.8)
-add("sub", 46, boom(26, 1.6, 0.6, 1.0), 0.5)
+add("piano", 64, piano.play(38, 2.4, 0.6, 0.001, 0.4), 0.8)
+add("sub", 64, boom(26, 1.6, 0.6, 1.0), 0.5)
+at = BEATS["pending"][1]
+add("sub", at, boom(34, 2.0, 0.7, 1.0), 0.6)
+for note in (34, 46, 53, 62, 65, 74):
+    add("piano", at, piano.play(note, 1.6, 0.66, 0.001, 0.6), 0.7, (note - 55) / 60)
+for note in (36, 48, 55, 64, 67, 76):
+    add("piano", at + 1, piano.play(note, 1.2, 0.74, 0.001, 0.4), 0.7, (note - 55) / 60)
 
-# ---- 10. The app itself, 48 to 56, and service after service, 56 to 60: all of it
+# ---- 11. The app itself, 68 to 76, and twelve branches, 76 to 80: all of it
 
 LEAD = (
-    (48, 0.75, 69),
-    (48.75, 0.75, 74),
-    (49.5, 0.5, 76),
-    (50, 0.75, 77),
-    (50.75, 0.75, 74),
-    (51.5, 0.5, 77),
-    (52, 0.75, 81),
-    (52.75, 0.75, 77),
-    (53.5, 0.5, 79),
-    (54, 0.75, 79),
-    (54.75, 0.75, 76),
-    (55.5, 0.5, 84),
-    (56, 1.5, 86),
-    (57.5, 0.5, 84),
-    (58, 1.0, 86),
-    (59, 0.92, 88),
+    (68, 0.75, 69),
+    (68.75, 0.75, 74),
+    (69.5, 0.5, 76),
+    (70, 0.75, 77),
+    (70.75, 0.75, 74),
+    (71.5, 0.5, 77),
+    (72, 0.75, 81),
+    (72.75, 0.75, 77),
+    (73.5, 0.5, 79),
+    (74, 0.75, 79),
+    (74.75, 0.75, 76),
+    (75.5, 0.5, 84),
+    (76, 1.5, 86),
+    (77.5, 0.5, 84),
+    (78, 1.0, 86),
+    (79, 0.92, 88),
 )
-blow(48, 1.05)
-blow(56, 0.8, 31 - 5)
+blow(68, 1.05)
+blow(BEATS["zoom"], 0.7, 34 - 12, crash=False)
+blow(76, 0.8, 31 - 5)
 for at, long, note in LEAD:
     add("piano", at, piano.play(note, long + 0.4, 0.9, 0.001, 0.4), 1.3, 0.0)
     add("piano", at, piano.play(note + 12, long + 0.4, 0.8, 0.001, 0.4), 0.8, 0.05)
-    if at < 52:
+    if at < BEATS["zoom"]:
         continue
-    # The strings and the horns come in halfway.
+    # The strings and the horns come in as the picture opens.
     add("strings lead", at - 0.03, violins.play(note, long, 0.95, 0.03, 0.22, 0.05), 1.0, -0.12)
     add("strings lead", at - 0.03, violins.play(note - 12, long, 0.9, 0.03, 0.22, 0.05), 0.7, 0.2)
     add("strings short", at, violins_short.play(note, 0.4, 0.9), 0.5, -0.1)
@@ -471,61 +495,36 @@ for n, at in enumerate(BEATS["late_merges"]):
     add("strings short", at, violins_short.play(note, 0.3, 0.95), 0.8, 0.3 - 0.6 * (n % 2))
     add("drums low", at, hit(toms[n % 2], seconds=0.6, semitones=-7 + n * 0.5), 0.22 + 0.03 * n, 0.4 - 0.8 * (n % 2))
 
-# ---- 11. What it was all for, from 60 to the red card
+# ---- 12. What it was all for, from 80 to the red card: held breath, two gates, and it is live
 
-if LAUNCH:
-    # The tests once more, held breath, two gates, and it is live.
-    blow(60, 1.0, 26)
-    brass(60, 0.42, (50, 57), 0.95)
-    for note in (26, 38, 50):
-        add("piano", 60, piano.play(note, 1.4, 0.85, 0.001, 0.5), 0.8)
-    for k, at in enumerate(BEATS["tests"]):
-        note = (62, 65, 69, 72, 74, 77, 81, 84, 86, 89, 93, 96)[k]
-        add("voices", at, plucked.play(note, 0.4, 0.55 + 0.03 * k, 0.001, 0.2), 0.7, -0.1 + 0.8 * k / 11)
-        add("voices", at, vibes.play(min(note, 89), 0.7, 0.7, 0.001, 0.3), 0.6, -0.1 + 0.8 * k / 11)
-    for note in (81, 86, 93):
-        add("voices", BEATS["last_test"], glock.play(note, 1.4, 0.85), 0.55, 0.5)
-    x = tremolo.play(74, 1.0, 0.8, 0.4, 0.05)
-    add("strings high", 60.95, x * np.linspace(0.2, 1.0, len(x))[:, None], 0.8, 0.1)
-    for at, root, much, note in zip(BEATS["gates"], (34, 36), (0.85, 0.95), (79, 84)):
-        blow(at, much, root - 12)
-        brass(at, 0.32, (root + 4, root + 11, root + 16, root + 28), 0.95)
-        for k in range(3):
-            for each in (root + 24, root + 31, root + 36):
-                add("strings short", at + k * S, (violas_short if each < 70 else violins_short).play(each, 0.25, 0.8 + 0.06 * k), 0.85, (each - 64) / 30)
-        add("voices", at, vibes.play(note, 0.9, 0.95), 1.0)
-        add("piano", at, piano.play(note, 0.8, 0.85), 0.8)
-        add("piano", at, piano.play(root, 0.8, 0.9), 0.8)
-    launched(BEATS["live"], 1.05)
-    # Thanks: quietly, a note for each light on its way home.
-    for at, note, much in ((64, 34, 0.5), (64, 46, 0.45), (64, 53, 0.4), (65, 36, 0.52), (65, 48, 0.46), (65, 55, 0.42)):
+blow(80, 1.0, 26)
+brass(80, 0.42, (50, 57), 0.95)
+for note in (26, 38, 50):
+    add("piano", 80, piano.play(note, 1.4, 0.85, 0.001, 0.5), 0.8)
+x = tremolo.play(74, 1.9, 0.8, 0.5, 0.05)
+add("strings high", 80.1, x * np.linspace(0.1, 1.0, len(x))[:, None], 0.9, 0.1)
+for at, root, much, note in zip(BEATS["gates"], (34, 36), (0.85, 0.95), (79, 84)):
+    blow(at, much, root - 12)
+    brass(at, 0.42, (root + 4, root + 11, root + 16, root + 28), 0.95)
+    for k in range(4):
+        for each in (root + 24, root + 31, root + 36):
+            add("strings short", at + k * S, (violas_short if each < 70 else violins_short).play(each, 0.25, 0.8 + 0.05 * k), 0.85, (each - 64) / 30)
+    add("voices", at, vibes.play(note, 0.9, 0.95), 1.0)
+    add("piano", at, piano.play(note, 0.8, 0.85), 0.8)
+    add("piano", at, piano.play(root, 0.8, 0.9), 0.8)
+launched(LIVE, 1.05)
+# The light goes home: quietly, a note for each agent it reaches, and four chords up to the last one.
+for at, notes, much in ((84, (34, 46, 53), 0.5), (85, (36, 48, 55), 0.5), (86, (31, 43, 50, 59), 0.54), (87, (33, 45, 52, 61), 0.6)):
+    for note in notes:
         add("piano", at, piano.play(note, 1.5, much, 0.001, 0.8), 0.9, (note - 50) / 60)
-    for n, at in enumerate(BEATS["thanks"]):
-        note = (74, 77, 82, 86, 82, 77, 76, 79, 84, 88, 91, 96)[n]
-        where = 0.55 * (-1) ** n * (0.4 + 0.05 * n)
-        add("piano", at + human(), piano.play(note, 1.4, 0.5 + 0.02 * n, 0.001, 0.7), 0.9, where * 0.6)
-        add("voices", at, vibes.play(min(note, 89), 1.4, 0.7), 0.8, where)
-        add("voices", at, glock.play(note, 1.4, 0.55), 0.2, where)
-else:
-    # The old code goes, 60 to 62: down, half a bar a step, and look back.
-    blow(60, 1.15, 26)
-    FALL = ((60, 38), (60.5, 36), (61, 34), (61.5, 33))
-    for at, note in FALL:
-        brass(at, 0.42, (note + 12, note + 19), 0.95 if at == 60 else 0.75)
-        add("piano", at, piano.play(note, 0.8, 0.85, 0.001, 0.3), 0.9)
-        add("piano", at, piano.play(note - 12, 0.8, 0.8, 0.001, 0.3), 0.8)
-        if at > 60:
-            add("drums low", at, hit(big_drum[2], seconds=1.4, semitones=-1), 0.6)
-            add("sub", at, boom(note - 12, 0.6, 0.7, 1.2), 0.5)
-    blow(62, 0.8, 34 - 12, crash=True)
-    WIDE = ((62, 0.5, 74), (62.5, 0.5, 77), (63, 0.5, 76), (63.5, 0.5, 79))
-    for at, long, note in WIDE:
-        add("strings lead", at - 0.03, violins.play(note + 12, long + 0.05, 0.95, 0.04, 0.3, 0.05), 0.9, -0.12)
-        add("strings lead", at - 0.03, violins.play(note, long + 0.05, 0.95, 0.04, 0.3, 0.05), 0.9, 0.15)
-        add("brass", at - 0.02, horns.play(note - 12, long, 0.95, 0.03, 0.25), 0.8, 0.2)
-        add("piano", at, piano.play(note, 1.0, 0.8, 0.001, 0.5), 0.6)
+for n, at in enumerate(BEATS["gold"]):
+    note = (77, 82, 79, 84, 88, 91, 83, 86, 91, 95, 88, 93)[n]
+    where = 0.55 * (-1) ** n * (0.4 + 0.05 * n)
+    add("piano", at + human(), piano.play(note, 1.4, 0.5 + 0.025 * n, 0.001, 0.7), 0.9, where * 0.6)
+    add("voices", at, vibes.play(min(note, 89), 1.4, 0.7), 0.8, where)
+    add("voices", at, glock.play(note, 1.4, 0.55), 0.2, where)
 
-# ---- 12. The red card: the same four, and the F is sharp
+# ---- 13. The red card: the same four, and the F is sharp
 
 at = BEATS["end"]
 blow(at, 1.2)
@@ -545,65 +544,64 @@ add("sub", at, boom(26, 3.0, 0.4, 1.0), 0.45)
 
 # ---- Chords: strings and the synthesizer's
 
-CHORDED = [each for each in (*FIRST, *HARMONY) if not 23 <= each[0] < 24] + [(E, E + 6.5, DM)]
-LEVEL = shape(
-    told(
-        ((0, 0), (8, 0.3), (12, 0.45), (18, 0.6), (24, 0.8), (26, 0.4), (30, 0.7), (38, 0.6), (43.9, 1.0), (48, 0.85), (60, 0.95), (62, 1.0), (64, 1.0), (72, 0.5)),
-        ((-1, 0.8), (0, 1.0), (1.99, 1.0), (2, 0)),
-        ((61.25, 0.85), (62, 1.0), (63.95, 1.0), (64, 0.45), (65, 0.65), (65.9, 0.85)),
-    )
-)
-level = lambda t: LEVEL[int(clock(t) * SR)]
+CHORDED = [each for each in HARMONY if not 40 <= each[0] < 41] + [(E, E + 5.5, DM)]
+LEVEL = shape((
+    (0, 0.8), (1, 0.8), (2, 1.0), (4, 1.0), (4.01, 0), (26, 0.35), (30, 0.42), (32, 0.45), (36, 0.6), (41, 0.8), (42, 0.4), (46, 0.7), (48, 0.42), (52, 0.55),
+    (55.9, 0.75), (56, 0.6), (61.9, 1.0), (66, 0.6), (67.9, 0.95), (68, 0.85), (80, 0.95), (81, 0.85), (82, 1.0), (83.95, 1.0), (84, 0.42), (86, 0.6), (87.95, 0.95), (88, 1.0), (94, 0.5),
+))
+level = lambda t: LEVEL[int(t * SR)]
 for a, b, (_, notes) in CHORDED:
     much = level(a)
-    if a >= 12 or a < 2:
-        for n, note in enumerate(notes):
-            play = celli if note < 56 else violas if note < 65 else violins
-            slow = 0.5 if a in (30, 32, 34, 36) else 0.12
-            x = play.play(note, b - a - (0.0 if b < E else 0.3), 0.35 + 0.5 * much, slow, 0.45 if b < E else 1.8)
-            add("strings", a - 0.05, x, (0.25 + 0.6 * much) * 0.8, (note - 60) / 34)
+    for n, note in enumerate(notes):
+        play = celli if note < 56 else violas if note < 65 else violins
+        slow = 0.5 if a in (26, 28, 46, 48, 50, 52, 54, 84) else 0.12
+        x = play.play(note, b - a - (0.0 if b < E else 0.3), 0.35 + 0.5 * much, slow, 0.45 if b < E else 1.4)
+        add("strings", a - 0.05, x, (0.25 + 0.6 * much) * 0.8, (note - 60) / 34)
 pads = [(a, b - a - 0.02, note, 0.55 + 0.35 * level(a)) for a, b, (_, notes) in CHORDED for note in notes]
-pads += [(26.2, 3.7, note, 0.5) for note in (50, 57, 62)]
-pads += [(SNAP, 2.2, note, 0.95) for note in (46, 53, 58, 60, 62, 65, 69, 74, 77)]
+pads += [(42.2, 3.7, note, 0.5) for note in (50, 57, 62)]
+pads += [(64.8, 1.15, note, 0.45) for note in (50, 57, 62)]
+pads += [(SNAP, 1.98, note, 0.95) for note in (46, 53, 58, 60, 62, 65, 69, 74, 77)]
 # A line that climbs from the first branch to the last merge.
-for a, b, note in ((18, 20, 81), (20, 22, 82), (22, 23, 84), (23, 23.5, 86), (23.5, 24, 88), (24, 25.6, 89)):
-    add("strings high", a - 0.04, violins.play(note, b - a, 0.8, 0.06, 0.3), 0.5 + 0.04 * (a - 18), 0.05)
-    add("strings high", a - 0.04, violins.play(note - 12, b - a, 0.8, 0.06, 0.3), 0.5 + 0.04 * (a - 18), -0.2)
-for a, b, notes in ((40, 42, (74, 77)), (42, 43, (76, 79)), (43, 43.97, (76, 81))):
+for a, b, note in ((36, 38, 81), (38, 39, 82), (39, 40, 84), (40, 40.5, 86), (40.5, 41, 88), (41, 41.8, 89)):
+    add("strings high", a - 0.04, violins.play(note, b - a, 0.8, 0.06, 0.3), 0.5 + 0.06 * (a - 36), 0.05)
+    add("strings high", a - 0.04, violins.play(note - 12, b - a, 0.8, 0.06, 0.3), 0.5 + 0.06 * (a - 36), -0.2)
+for a, b, notes in ((58, 60, (74, 77)), (60, 61, (76, 79)), (61, 61.97, (76, 81)), (66, 67, (74, 77)), (67, 67.9, (76, 79)), (87, 87.9, (76, 81))):
     for note in notes:
         x = tremolo.play(note, b - a, 0.9, 0.05, 0.06)
-        add("strings high", a, x * np.linspace(0.4 + (a - 40) * 0.13, 0.6 + (a - 40) * 0.13, len(x))[:, None], 0.8, (note - 77) / 10)
+        much = 0.4 + (a - 58) * 0.13 if a < 62 else 0.45 + 0.25 * (a == 67)
+        add("strings high", a, x * np.linspace(much, much + 0.25, len(x))[:, None], 0.8, (note - 77) / 10)
 
 # ---- Low strings and the bass
 
-for a, b, pattern in ((13.5, 18, (0, 0, 12, 0)), (18, 23, (0, 0, 12, 0)), (24, 25.5, (0, 0, 12, 0)), (38, 43.9, (0, 0, 12, 0)), (48, 60, (0, 0, 12, 0, 0, 12, 0, 12))):
+for a, b, pattern in ((32.5, 36, (0, 0, 12, 0)), (36, 40, (0, 0, 12, 0)), (41, 42, (0, 0, 12, 0)), (56, 61.9, (0, 0, 12, 0)), (66, 67.9, (0, 0, 12, 0)), (68, 80, (0, 0, 12, 0, 0, 12, 0, 12))):
     for k in range(int(round((b - a) / 0.25))):
         t = a + k * 0.25
         root = chord(t)[0] + 12
         root += 12 if root < 45 else 0
-        much = (0.9 if k % 2 == 0 else 0.66) * (0.7 if t < 18 else 0.5 + 0.08 * (t - 38) if 38 <= t < 44 else 1.0)
-        add("strings short", t + human(), celli_short.play(root + pattern[k % len(pattern)] - 0, 0.22, min(1, much)), 0.9, -0.3)
-        if t >= 18:
+        much = (0.9 if k % 2 == 0 else 0.66) * (0.7 if t < 36 else 0.45 + 0.09 * (t - 56) if 56 <= t < 62 else 0.6 + 0.15 * (t - 66) if 66 <= t < 68 else 1.0)
+        add("strings short", t + human(), celli_short.play(root + pattern[k % len(pattern)], 0.22, min(1, much)), 0.9, -0.3)
+        if t >= 36:
             add("strings short", t + human(), violas_short.play(root + pattern[k % len(pattern)] + 7, 0.22, min(1, much)), 0.45, 0.35)
 bass = []
-for a, b, every, much in ((12, 18, 0.25, 0.7), (18, 23, 0.25, 0.85), (24, 25.5, 0.25, 0.7), (38, 42, 0.25, 0.7), (42, 43.95, 0.125, 0.8), (48, 60, 0.125, 0.9)):
+for a, b, every, much in ((32, 36, 0.25, 0.75), (36, 40, 0.25, 0.9), (41, 41.75, 0.25, 0.7), (56, 60, 0.25, 0.65), (60, 61.95, 0.125, 0.8), (68, 80, 0.125, 0.9)):
     for k in range(int(round((b - a) / every))):
         t = a + k * every
         root = chord(t)[0]
         root += 12 if root < 33 else 0
         # Off the kick: it leaves the beat to the drum.
-        first = every == 0.125 and k % 4 == 0 and t >= 48
-        bass.append((t, every * (0.8 if not first else 0.5), root + (12 if every == 0.125 and k % 8 == 6 and t >= 48 else 0), much * (0.7 if first else 1.0)))
-LOW_END = ((60, 0.46, 38), (60.5, 0.46, 36), (61, 0.46, 34), (61.5, 0.46, 33), (62, 0.96, 34), (63, 0.96, 36))
-if LAUNCH:
-    LOW_END = ((-1, 0.46, 34), (-0.5, 0.46, 36), (60, 0.46, 38), (61.25, 0.34, 34), (61.625, 0.34, 36), (64, 0.96, 34), (65, 0.9, 36))
-    for start in (0, 62):
-        LOW_END += tuple((start + k * 0.25, 0.2, 38) for k in range(8))
-for at, long, note in ((23, 0.45, 34), (23.5, 0.45, 36), (24, 0.24, 38), *LOW_END, (E, 3.2, 38)):
-    bass.append((at, long, note, 1.0))
-pulse = [(26 + k * 0.5 + d, 0.2, 38, 0.5 if d else 0.7) for k in range(8) for d in (0, 0.25)]
-pulse += [(8 + k * 0.25, 0.18, 41 if k < 8 else 36, 0.35 + 0.02 * k) for k in range(16)]
-pulse += [(32 + k * 0.25, 0.18, chord(32 + k * 0.25)[0] + (12 if chord(32 + k * 0.25)[0] < 34 else 0), 0.4 + 0.014 * k) for k in range(24)]
+        first = every == 0.125 and k % 4 == 0 and t >= 68
+        bass.append((t, every * (0.8 if not first else 0.5), root + (12 if every == 0.125 and k % 8 == 6 and t >= 68 else 0), much * (0.7 if first else 1.0)))
+LONG_NOTES = (
+    (1, 0.46, 34), (1.5, 0.46, 36), (28, 1.9, 36), (40, 0.45, 34), (40.5, 0.45, 36), (41, 0.24, 38), (48, 1.9, 34), (50, 1.9, 33), (52, 1.9, 31), (54, 1.9, 36),
+    (66, 0.96, 34), (67, 0.9, 36), (80, 0.9, 38), (81, 0.46, 34), (81.5, 0.46, 36), (84, 0.96, 34), (85, 0.96, 36), (86, 0.96, 31), (87, 0.9, 33), (E, 3.2, 38),
+    *((start + k * 0.25, 0.2, 38) for start in (2, LIVE) for k in range(8)),
+)
+for at, long, note in LONG_NOTES:
+    bass.append((at, long, note, 0.62 if 48 <= at < 56 or at == 28 else 1.0))
+pulse = [(42 + k * 0.5 + d, 0.2, 38, 0.5 if d else 0.7) for k in range(8) for d in (0, 0.25)]
+pulse += [(26 + k * 0.25, 0.18, 41 if k < 8 else 36, 0.35 + 0.02 * k) for k in range(16)]
+pulse += [(48 + k * 0.25, 0.18, chord(48 + k * 0.25)[0] + (12 if chord(48 + k * 0.25)[0] < 34 else 0), 0.32 + 0.011 * k) for k in range(32)]
+pulse += [(64.75 + k * 0.25, 0.18, 38, 0.4 + 0.06 * k) for k in range(5)]
 
 # ---- Drums
 
@@ -635,49 +633,54 @@ def clap(n, much=1.0):
     return out * much
 
 
-kicks = [(12 + 0.5 * k, 0.72) for k in range(11)] + [(18 + 0.5 * k, 0.95) for k in range(10)] + [(23, 1.1), (23.5, 1.1), (24, 1.15), (24.5, 0.8), (25, 0.8)]
-kicks += [(38 + 0.5 * k, 0.5 + 0.045 * k) for k in range(10)] + [(48 + 0.5 * k, 1.0) for k in range(24)] + [(57.75, 0.6), (59.75, 0.6)]
-if LAUNCH:
-    kicks += [(-2, 0.7), (-1, 1.0), (-0.5, 0.9), (60, 1.2), (61.25, 1.0), (61.625, 1.0), (E, 1.2)]
-    kicks += [(start + 0.5 * k, 1.2 if k == 0 else 0.95) for start in (0, 62) for k in range(4)]
-else:
-    kicks += [(60, 1.2), (61, 0.8), (62, 1.0), (63, 0.8), (64, 1.2)]
-kicks = [each for each in kicks if each[0] not in (55.5, 59.5)] + [(55.75, 0.55)]
-# Under the app's own pictures a big, slow beat; it runs again when the services come.
-kicks = [each for each in kicks if not 48 <= each[0] < 55.5] + [(48 + 2 * k + d, m) for k in range(4) for d, m in ((0, 1.1), (0.75, 0.8), (1.25, 0.7)) if 48 + 2 * k + d < 55.5]
+HALF = tuple((2 * k + d, m) for k in range(4) for d, m in ((0, 1.1), (0.75, 0.8), (1.25, 0.7)))
+kicks = [
+    (0, 0.7), (1, 1.0), (1.5, 0.9),
+    *((start + 0.5 * k, 1.2 if k == 0 else 0.95) for start in (2, LIVE) for k in range(4)),
+    # A crew at work, and three branches.
+    *((32 + 0.5 * k, 0.72) for k in range(7)),
+    *((36 + 0.5 * k, 0.95) for k in range(8)),
+    *((at, 1.12) for at in BEATS["merges"]), (41.5, 0.8),
+    # It starts to grow.
+    *((52 + 0.5 * k, 0.34 + 0.02 * k) for k in range(8)),
+    *((56 + 0.5 * k, 0.5 + 0.04 * k) for k in range(10)), (61, 0.9), (61.25, 0.9), (61.5, 0.95), (61.75, 0.95),
+    (66, 0.9), (66.5, 0.55), (67, 0.7), (67.5, 0.75),
+    # Under the app a big, slow beat; it runs again when the branches come.
+    *((68 + at, much) for at, much in HALF if at < 7.5), (75.75, 0.55),
+    *((76 + 0.5 * k, 1.0) for k in range(8) if k != 7), (77.75, 0.6), (79.75, 0.6),
+    (80, 1.2), *((at, 1.0) for at in BEATS["gates"]), (E, 1.2),
+]
 for at, much in kicks:
     add("kick", at, kick(much), much)
 for k in range(8):
-    # A heart, while they look for the cent.
-    add("kick", 26 + 0.5 * k, low(stereo(kick(0.4)), 130, 2), 0.42)
-beats = [(a + 0.5 + k, m) for a, b, m in ((14, 18, 0.55), (18, 23, 0.9), (24, 26, 0.8), (40, 43, 0.6), (48, 59, 1.0)) for k in range(int(b - a))]
-beats = [each for each in beats if not 48 <= each[0] < 56] + [(49 + 2 * k, 1.2) for k in range(4)]
-beats += [(at, 1.05) for at in (0.5, 1.5, 62.5, 63.5)] if LAUNCH else []
-for n, (at, much) in enumerate(beats):
+    # A heart, while they look for the bug.
+    add("kick", 42 + 0.5 * k, low(stereo(kick(0.4)), 130, 2), 0.42)
+beats = [(a + 0.5 + k, m) for a, b, m in ((34, 36, 0.55), (36, 40, 0.9), (41, 42, 0.8), (58, 61, 0.6), (76, 79, 1.0)) for k in range(int(b - a))]
+beats += [(69 + 2 * k, 1.2) for k in range(4)] + [(at, 1.05) for at in (2.5, 3.5, LIVE + 0.5, LIVE + 1.5)]
+for n, (at, much) in enumerate(sorted(beats)):
     add("clap", at + 0.001, clap(n, much), much)
-for k in range(int((23 - 12.5) / S)):
-    at = 12.5 + k * S
+for k in range(int((40 - 32.5) / S)):
+    at = 32.5 + k * S
     accent = (1.0, 0.45, 0.75, 0.5)[k % 4]
-    add("hats", at + human(0.002), hat(False), accent * (0.42 if at < 18 else 0.6), 0.25)
-    if at >= 18 and k % 4 == 0:
+    add("hats", at + human(0.002), hat(False), accent * (0.42 if at < 36 else 0.6), 0.25)
+    if at >= 36 and k % 4 == 0:
         add("hats", at + 0.25, hat(True), 0.55, -0.2)
-for k in range(int((59.5 - 48) / S)):
-    at = 48 + k * S
-    if 55.5 <= at < 56:
+for k in range(int((79.5 - 68) / S)):
+    at = 68 + k * S
+    if 75.5 <= at < 76:
         continue
     add("hats", at + human(0.002), hat(False), (0.7, 0.45, 0.8, 0.5)[k % 4], 0.25)
     if k % 4 == 2:
         add("hats", at, hat(True), 0.75, -0.2)
-if LAUNCH:
-    for start in (0, 62):
-        for k in range(16):
-            add("hats", start + k * S, hat(k % 4 == 2), (0.7, 0.45, 0.75, 0.5)[k % 4], 0.25)
+for start in (2, LIVE):
+    for k in range(16):
+        add("hats", start + k * S, hat(k % 4 == 2), (0.7, 0.45, 0.75, 0.5)[k % 4], 0.25)
 shaker = [hit(f"{METAL}/Shaker, Small/{name}", start=0.05, seconds=0.16) for name in sorted(os.listdir(f"{SAMPLES}{METAL}/Shaker, Small")) if name.endswith(".wav")][:4]
-for a, b in ((14, 23), (24, 25.5), (35.5, 44), (48, 55.5), (56, 59.5)):
+for a, b in ((33, 40), (41, 41.75), (52, 62), (66, 67.5), (68, 75.5), (76, 79.5)):
     for k in range(int((b - a) / S)):
-        add("hats", a + k * S + human(0.004), shaker[k % len(shaker)], (0.5, 0.28, 0.42, 0.3)[k % 4], -0.45)
+        add("hats", a + k * S + human(0.004), shaker[k % len(shaker)], (0.5, 0.28, 0.42, 0.3)[k % 4] * (0.6 if 52 <= a < 56 and k * S < 4 else 1.0), -0.45)
 # Big drums under the big parts.
-for a, b in ((20, 23), (52, 60)):
+for a, b in ((38, 40), (72, 80)):
     for k in range(int((b - a) / 2) + 1):
         for d, much, tone_ in ((0, 0.8, -3), (0.75, 0.5, 0), (1.25, 0.42, 2), (1.5, 0.6, -1), (1.75, 0.4, 2)):
             at = a + k * 2 + d
@@ -697,15 +700,13 @@ def roll(a, b, start, end, steps):
         n += 1
 
 
-roll(17.25, 18, 0.12, 0.42, ((0.67, 0.125), (9, 0.0625)))
-roll(41, 44, 0.08, 0.72, ((0.34, 0.25), (0.67, 0.125), (9, 0.0625)))
-roll(47, 47.8, 0.12, 0.6, ((0.5, 0.125), (9, 0.0625)))
-roll(58, 59.6, 0.12, 0.66, ((0.5, 0.125), (9, 0.0625)))
-if LAUNCH:
-    roll(-0.5, -0.02, 0.15, 0.6, ((9, 0.0625),))
-    roll(61, 61.95, 0.1, 0.72, ((0.3, 0.125), (9, 0.0625)))
-SWELLS = ((0, 1.5, 0.45), (2.0, 1.5, 0.35), (62, 1.5, 0.6)) if LAUNCH else ((2.0, 1.5, 0.35),)
-for at, long, much in (*SWELLS, (18, 2, 0.4), (24, 1.5, 0.35), (44, 4, 0.55), (47.9, 1.5, 0.6), (56, 1.5, 0.3), (60, 2, 0.6), (E, 2, 0.75)):
+roll(1.5, 1.98, 0.15, 0.6, ((9, 0.0625),))
+roll(35.25, 36, 0.12, 0.42, ((0.67, 0.125), (9, 0.0625)))
+roll(59, 62, 0.08, 0.72, ((0.34, 0.25), (0.67, 0.125), (9, 0.0625)))
+roll(67, 67.95, 0.12, 0.66, ((0.5, 0.125), (9, 0.0625)))
+roll(78, 79.6, 0.12, 0.66, ((0.5, 0.125), (9, 0.0625)))
+roll(81, 81.95, 0.1, 0.72, ((0.3, 0.125), (9, 0.0625)))
+for at, long, much in ((2, 1.5, 0.45), (4, 1.5, 0.35), (36, 2, 0.4), (41, 1.5, 0.35), (62, 4, 0.55), (67.9, 1.5, 0.6), (76, 1.5, 0.3), (80, 2, 0.6), (LIVE, 1.5, 0.6), (E, 2, 0.75)):
     x = read(f"{SAMPLES}{SWELL[long]}")
     peak = int(np.argmax(np.convolve(np.abs(x).max(1), np.ones(2_400) / 2_400, "same")))
     x = fade(x[: peak + 600] / np.abs(x).max(), 0.05, 0.012)
@@ -719,45 +720,37 @@ PRESETS = json.load(open(f"{HERE}/presets.json"))
 
 def synth(name, preset, notes):
     """What a preset plays, as a track of its own; three seconds more for its tail."""
-    # What lies before the aside, in it and after it, each by itself: its time runs on, the story's doesn't.
-    for part_ in (lambda at: at < FROM - 0.03, lambda at: FROM - 0.03 <= at < 1_000, lambda at: at >= 1_000):
-        some = [(clock(at), long, note, much) for at, long, note, much in notes if part_(at)]
-        if not some:
-            continue
-        first = min(each[0] for each in some) - 0.05
-        last = max(each[0] + each[1] for each in some) + 3
-        x = surge(preset, [(at - first, long, note, much) for at, long, note, much in some], last - first)
-        add(name, 0, x, film=first)
+    first = max(0, min(each[0] for each in notes) - 0.05)
+    last = max(each[0] + each[1] for each in notes) + 3
+    add(name, first, surge(preset, [(at - first, long, note, much) for at, long, note, much in notes], last - first))
 
 
-arp = crew_notes + ostinato(12, 18, 0.7) + ostinato(18, 23, 0.42) + ostinato(24, 25.75, 0.6) + build + ostinato(48, 56, 0.95) + ostinato(56, 60, 0.6)
+arp = crew_notes + ostinato(32, 36, 0.7) + ostinato(36, 40, 0.42) + ostinato(41, 41.75, 0.6) + build + ostinato(66, 68, 0.6) + ostinato(68, 76, 0.95) + ostinato(76, 80, 0.6)
 arp += [(at, 0.4, THEME[n], 0.95) for n, at in enumerate(BEATS["back"])] + [(at, 0.6, LAST[n], 0.95) for n, at in enumerate(BEATS["strokes"])]
-if LAUNCH:
-    # Over D major the fourth note is sharp.
-    arp += [(at, long, 78 if note == 77 else note, much) for start in (0, 62) for at, long, note, much in ostinato(start, start + 2, 0.95)]
-    arp += [(at, 0.3, note, 0.95) for at, note in (*zip(OPENING["stages"], STAGES), *zip(BEATS["gates"], (79, 84)))]
+# Over D major the fourth note is sharp.
+arp += [(at, long, 78 if note == 77 else note, much) for start in (2, LIVE) for at, long, note, much in ostinato(start, start + 2, 0.95)]
+arp += [(at, 0.3, note, 0.95) for at, note in (*zip(OPENING["stages"], STAGES), *zip(BEATS["gates"], (79, 84)))]
 synth("arp", PRESETS["pluck"], arp)
 synth("runs", PRESETS["run"], [(at, 0.11, note, 0.8) for lane, at, note in commits] + nights + stamps)
 synth("pad", PRESETS["pad"], pads)
 synth("air", PRESETS["air"], [(at, long, note + 12, much * 0.8) for at, long, note, much in pads if note >= 57])
 synth("bass", PRESETS["bass"], bass)
 synth("pulse", PRESETS["bass"], pulse)
-WIDE = [(start + after, long, note) for start in (0, 62) for after, long, note in TUNE] if LAUNCH else WIDE
-synth("lead", PRESETS["lead"], [(at, long * 0.96, note, 0.95) for at, long, note in LEAD] + [(at, long * 0.96, note, 0.95) for at, long, note in WIDE] + [(E, 2.6, 78, 0.9), (E, 2.6, 74, 0.9), (E, 2.6, 81, 0.9)])
+WIDE = [(start + after, long, note) for start in (2, LIVE) for after, long, note in TUNE]
+synth("lead", PRESETS["lead"], [(at, long * 0.96, note, 0.95) for at, long, note in (*LEAD, *WIDE)] + [(E, 2.6, note, 0.9) for note in (74, 78, 81)])
 for at, long, note, much in bass:
     # Its bite: two saws through a filter that snaps shut.
     t = times(long + 0.09)
     f = hz(note)
     x = ((f * 1.003 * t) % 1 * 2 - 1) * 0.5 + ((f * 0.997 * t + 0.37) % 1 * 2 - 1) * 0.5
-    open_ = 0.25 + 0.75 * (np.interp(at, [12, 18, 23, 38, 43.9, 48, 60], [0.1, 0.35, 0.7, 0.1, 1.0, 0.8, 1.0]) if at >= 2 else 1.0)
+    open_ = 0.25 + 0.75 * np.interp(at, [0, 4, 5, 32, 36, 40, 48, 56, 61.9, 68, 80], [1.0, 1.0, 0.1, 0.15, 0.45, 0.7, 0.05, 0.15, 1.0, 0.8, 1.0])
     x = ladder(x, 90 + 2_600 * open_ * np.exp(-t * (9 if long < 0.2 else 3.5)), 0.28, 1.6)
-    add("bite", at, fade(x, 0.002, 0.06), much)
+    add("bite", at, fade(x, 0.002, 0.06), much * (0.3 if 48 <= at < 56 or at == 28 else 1.0))
     t = times(long + 0.05)
     x = np.sin(2 * np.pi * hz(note if note < 40 else note - 12) * t) * np.minimum(1, t / 0.006)
     add("sub", at, fade(x, 0.004, 0.05), 0.42 * much)
 
 # ---- Sounds: what is seen is heard
-
 
 def key(big=False):
     """A key of a keyboard: it lands, and comes up again."""
@@ -845,46 +838,69 @@ def sold(a, b, much):
         at += rng.uniform(0.6, 1.4) * (0.11 - 0.075 * k)
 
 
-if LAUNCH:
-    # 2,304 tests: a run of ticks, one that fails, then every light is green.
-    a = OPENING["tests"]
-    for k in range(44):
-        add("small", a + 0.62 * k / 44, tick(74 + k // 3, 0.03, 0.9), 0.5, -0.8 + 1.6 * k / 44)
-    add("small", a + 0.34, stereo(refused()), 0.75, 0.6)
-    add("thuds", OPENING["last"], thud(57, 0.6), 0.7, 0.5)
-    # Out it goes, from the left to the right, through every stage.
-    add("air sounds", OPENING["deploy"], wind(0.5, 6_000, 400, 0.08), 0.5)
-    until("air sounds", OPENING["live"], wind(0.98, 260, 9_000, 0.985), 0.85)
-    for n, at in enumerate(OPENING["stages"]):
-        add("thuds", at, relay(), 0.6, -0.8 + 0.53 * n)
-        add("small", at, tick(86 + 2 * n, 0.06, 0.8), 0.7, -0.8 + 0.53 * n)
-    # Live: its seats land like rain, and are sold.
-    add("air sounds", OPENING["live"], wind(1.0, 300, 5_000, 0.2, 0.4, 1.4), 0.7)
-    for k in range(30):
-        add("small", OPENING["live"] + 0.18 + 0.3 * k / 30 + human(0.006), tick(96 - k // 3, 0.025, 1.0), 0.3, 0.1 + 0.7 * k / 30)
-    sold(OPENING["live"] + 0.55, 1.97, 0.45)
-    add("applause", OPENING["live"] + 0.35, applause(1.63, ((0, 0), (0.5, 0.45), (0.8, 1.0), (1.63, 1.0))), 1.0)
-else:
-    # A counter that runs out.
-    for k in range(16):
-        at = 0.75 * (k / 16) ** 1.9
-        add("small", at, tick(86 - k // 3, 0.04), 0.5 * (1 - k / 22), 0.5 - k / 16)
+# 2,304 tests: a run of ticks, one that fails, then every light is green.
+a = OPENING["tests"]
+for k in range(44):
+    add("small", a + 0.62 * k / 44, tick(74 + k // 3, 0.03, 0.9), 0.5, -0.8 + 1.6 * k / 44)
+add("small", a + 0.34, stereo(refused()), 0.75, 0.6)
+add("thuds", OPENING["last"], thud(57, 0.6), 0.7, 0.5)
+# Out it goes, from the left to the right, through every stage.
+add("air sounds", OPENING["deploy"], wind(0.5, 6_000, 400, 0.08), 0.5)
+until("air sounds", OPENING["live"], wind(0.98, 260, 9_000, 0.985), 0.85)
+for n, at in enumerate(OPENING["stages"]):
+    add("thuds", at, relay(), 0.6, -0.8 + 0.53 * n)
+    add("small", at, tick(86 + 2 * n, 0.06, 0.8), 0.7, -0.8 + 0.53 * n)
+# Live: its seats land like rain, and are sold.
+add("air sounds", OPENING["live"], wind(1.0, 300, 5_000, 0.2, 0.4, 1.4), 0.7)
+for k in range(30):
+    add("small", OPENING["live"] + 0.18 + 0.3 * k / 30 + human(0.006), tick(96 - k // 3, 0.025, 1.0), 0.3, 0.1 + 0.7 * k / 30)
+sold(OPENING["live"] + 0.55, 3.97, 0.45)
+add("applause", OPENING["live"] + 0.35, applause(1.63, ((0, 0), (0.5, 0.45), (0.8, 1.0), (1.63, 1.0))), 1.0)
 # Air drawn in before the way back.
-until("air sounds", 2.0, wind(0.9, 300, 7_000, 0.97), 0.55)
-# Back over 184 days: a tick for every fourth.
-line = np.linspace(0, 1, 4_000)
-soft = (line * line * (3 - 2 * line)) ** 1.15
-a, b = BEATS["rewind"]
-for day in range(4, 184, 4):
-    at = a + (b - a) * np.interp((184 - day) / 183, soft, line)
-    add("small", at, tick(86 + day // 15, 0.03, 1.4), 0.36, 0.6 - 1.2 * (at - a) / (b - a))
-# The sentence.
-a, b = BEATS["typing"]
-GOAL = "Build a ticket shop that survives opening day." if LAUNCH else "Move billing out of the monolith. No downtime."
-for n, letter in enumerate(GOAL):
-    add("keys", a + (n + 1) * (b - a) / len(GOAL) + human(0.004), key(letter == " "), rng.uniform(0.6, 1.0), 0.25 + rng.uniform(-0.12, 0.12))
-add("keys", BEATS["send"], key(True), 1.5, 0.3)
-add("air sounds", BEATS["send"] - 0.02, wind(1.1, 5_200, 260, 0.08), 0.42)
+until("air sounds", 4.0, wind(0.9, 300, 7_000, 0.97), 0.55)
+
+
+def back_by(t):
+    """How much of the way back is behind it at `t`: film.ts goes by the same line."""
+    k = np.clip((t - BEATS["count"][0]) / (BEATS["count"][1] - BEATS["count"][0]), 0, 1)
+    return (k * k * (3 - 2 * k)) ** 1.1
+
+
+# Back over 184 days: a tick for every third.
+line = np.linspace(*BEATS["rewind"], 8_000)
+gone = back_by(line)
+for day in range(2, 184, 3):
+    k = (184 - day) / 183
+    at = np.interp(k, gone, line)
+    add("small", at, tick(86 + day // 15, 0.03, 1.4), 0.36, 0.6 - 1.2 * k)
+# The prompt: two lines, a pause, and two words.
+PROMPT = "Let's build a ticket shop\nthat survives opening day.\n"
+TWIST = "No mistakes."
+for words, (a, b), much in ((PROMPT, BEATS["typing"], 1.0), (TWIST, BEATS["twist"], 1.35)):
+    for n, letter in enumerate(words):
+        add("keys", a + (n + 1) * (b - a) / len(words) + human(0.006), key(letter in " \n"), rng.uniform(0.6, 1.0) * much, 0.1 + rng.uniform(-0.12, 0.12))
+add("keys", BEATS["send"], key(True), 1.9, 0.15)
+add("air sounds", BEATS["send"] - 0.02, wind(0.7, 5_200, 260, 0.08), 0.5)
+until("air sounds", CHAT, wind(0.42, 400, 8_000, 0.985), 0.6)
+
+
+def whip(large=True):
+    """Words that come up: hardly more than air."""
+    x = wind(0.26, 900, 7_500, 0.9, 0.5, 1.2) * 0.8
+    return x
+
+
+for at, large, gone_ in BEATS["titles"].values():
+    until("air sounds", large + 0.03, whip(), 0.34, -0.5)
+    add("thuds", large, thud(38, 0.6), 0.34, -0.45)
+# The first card is a beacon: film.ts sends a ring out from it on each of these.
+for n, at in enumerate((25, 25.5, 26, 26.5, 27, 27.5)):
+    t = times(0.9)
+    ping = (np.sin(2 * np.pi * hz(86) * t) + 0.3 * np.sin(2 * np.pi * hz(98) * t)) * np.exp(-t * 7.5) * (1 - np.exp(-t * 400))
+    add("small", at, fade(ping, 0.001, 0.1), 0.5 if n % 2 == 0 else 0.26, -0.05)
+# Who comes to the grid first.
+until("air sounds", BEATS["operator"], wind(1.3, 180, 2_400, 0.9, 0.4, 1.2), 0.7)
+add("thuds", BEATS["operator"], relay(), 0.7, 0.2)
 for n, at in enumerate(LANDS):
     until("air sounds", at + 0.03, go(0.4, 69 + n * 2, 5), 0.6, PLACE[n])
     add("thuds", at, thud(45 + n), 0.85, PLACE[n])
@@ -894,6 +910,7 @@ for n, at in enumerate(TASKS):
     add("thuds", at + 0.4, thud(52, 0.5), 0.6, (-0.1, -0.1, 0.5, 0.5)[n])
 for at, where in zip(BEATS["answers"], (0.4, 0.0, 0.4, 0.0)):
     add("air sounds", at, go(0.46, 86, -5)[::-1], 0.5, where)
+until("air sounds", 36.1, wind(0.9, 260, 3_200, 0.8), 0.5)
 for n, at in enumerate(BEATS["branches"]):
     add("air sounds", at, go(0.6, 57 + 5 * (2 - n), 12), 0.6, WHERE[n])
     add("thuds", at, thud(50), 0.6, WHERE[n])
@@ -901,100 +918,92 @@ for lane, at, note in commits:
     add("small", at, tick(note + (12 if lane == 2 else 0), 0.04, 0.8), 0.3, WHERE[lane])
 for n, at in enumerate(BEATS["merges"]):
     until("air sounds", at + 0.02, wind(0.42, 500, 6_500, 0.96), 0.5, (0.0, 0.2, 0.4)[n])
-# One cent.
-t = times(0.5)
-wrong = np.sign(np.sin(2 * np.pi * 220 * t)) * np.exp(-t * 14) + np.sign(np.sin(2 * np.pi * 233.1 * t)) * np.exp(-t * 14)
-add("thuds", BEATS["issue"], thud(38, 1.2), 1.0, -0.25)
-add("small", BEATS["issue"], low(fade(wrong * 0.3, 0.001, 0.1), 2_400), 0.5, -0.2)
-add("thuds", BEATS["issue"] + 0.5, thud(45), 0.8, 0.25)
+# The bug.
+at = BEATS["issue"]
+until("air sounds", at, wind(0.7, 2_600, 240, 0.9), 0.5)
+add("thuds", at, thud(38, 1.2), 1.0, -0.25)
+add("small", at, stereo(refused()), 0.5, -0.2)
+add("thuds", BEATS["cell"], thud(45), 0.8, 0.25)
 for k in range(8):
-    add("small", 26 + k * 0.5, tick(79 if k % 2 else 81, 0.05, 1.2), 0.24, 0.55)
-add("air sounds", BEATS["found"], wind(1.5, 600, 7_000, 0.12), 0.26)
-add("air sounds", BEATS["noted"] - 0.7, go(1.15, 69, 12), 0.5, 0.1)
-add("thuds", 32, thud(41), 0.7, 0.2)
-for n, at in enumerate(BEATS["notes"]):
-    for k in range(((31, 27, 37, 29) if LAUNCH else (24, 26, 19, 31))[n]):
-        add("small", at + k / 44, tick(100 + (k * 3) % 5, 0.02, 0.7), 0.1, 0.1 + k / 90)
+    add("small", at + k * 0.5, tick(79 if k % 2 else 81, 0.05, 1.2), 0.24, 0.55)
+add("air sounds", BEATS["found"], wind(1.5, 600, 7_000, 0.12), 0.3)
+# What was learned goes where the project keeps it.
+a, b = BEATS["learned"]
+add("air sounds", a, go(b - a, 69, 12), 0.7, 0.2)
+until("air sounds", b + 0.02, wind(1.0, 260, 4_200, 0.9), 0.55)
+add("thuds", b, thud(41), 0.7, -0.1)
+for at in BEATS["roadmap"]:
+    add("small", at, tick(84, 0.06, 0.5), 0.55, -0.4)
+for at in BEATS["todo"]:
+    add("small", at, tick(91, 0.04, 0.9), 0.45, 0.3)
+    add("small", at + 0.07, tick(96, 0.05, 0.9), 0.4, 0.3)
+for at in BEATS["context"]:
+    for k in range(9):
+        add("small", at + k * 0.026 + human(0.003), tick(100 + (k * 3) % 5, 0.02, 0.7), 0.12, 0.3 + k / 40)
+for n, at in enumerate(BEATS["ideas"]):
+    add("small", at, tick(79 + (n * 5) % 12, 0.07, 0.25), 0.32, -0.4)
+# One of them is yours.
+add("keys", BEATS["ideas"][6], key(), 1.0, -0.2)
+until("air sounds", JOINS + 0.03, go(0.4, 74, 5), 0.6, 0.7)
+add("thuds", JOINS, thud(49), 0.9, 0.7)
+add("air sounds", JOINS + 0.5, go(0.75, 74, 12), 0.75, 0.45)
+add("thuds", JOINS + 1.25, relay(), 0.5, 0.7)
+until("air sounds", 56.1, wind(1.0, 260, 3_200, 0.85), 0.5)
+add("air sounds", BEATS["nights"] - 0.62, go(0.62, 69, 12), 0.65, 0.35)
+add("thuds", BEATS["nights"], thud(41, 0.8), 0.6, -0.1)
 for at, _, note, much in nights:
-    add("small", at, tick(note + 24, 0.03, 0.9), 0.16 if at > 38 else 0.12, 0.3 if at > 38 else -0.1)
-t = times(5.9)
-k = t / 5.9
-rise = ladder(noise(5.9, 2), 260 * (9_000 / 260) ** k**1.5, 0.35) * (k**2.4)[:, None]
+    add("small", at, tick(note + 24, 0.03, 0.9), 0.16, -0.5 + 1.0 * (at - 56) / 6)
+t = times(5.4)
+k = t / 5.4
+rise = ladder(noise(5.4, 2), 260 * (9_000 / 260) ** k**1.5, 0.35) * (k**2.4)[:, None]
 saws = sum(((np.cumsum(hz(n) * 2 ** (k**2 * 1.0)) / SR) % 1) * 2 - 1 for n in (50, 50.08, 57, 57.07)) / 4
 rise += ladder(stereo(saws), 200 * (6_000 / 200) ** k**1.4, 0.3) * (k**2)[:, None] * 0.5
-until("air sounds", 44, fade(rise, 0.1, 0.004), 0.85)
-# The full stop: what was there falls away in a third of a second.
+until("air sounds", STOP, fade(rise, 0.1, 0.004), 0.85)
+# The full stop: what was there falls away in a third of a second. Then nothing.
 t = times(0.7)
 down = 220 * np.exp(-t * 6.5) + 24
 x = np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(down) / SR)) * np.exp(-t * 5)
-add("stop", 44, low(x, 1_800), 0.75)
-add("stop", 44, relay(), 0.7)
-a, b = BEATS["terminal"]
-for n, letter in enumerate("pi-roam restart"):
-    add("keys", a + (n + 1) * (b - a) / 15 + human(0.005), key(letter == " "), rng.uniform(0.75, 1.1), -0.25 + rng.uniform(-0.1, 0.1))
-add("keys", b + 0.12, key(True), 1.7, -0.15)
-add("small", b + 0.5, tick(69, 0.08, 0.3), 0.4, -0.3)
-until("air sounds", 46, wind(0.42, 90, 900, 0.97), 0.55)
+add("stop", STOP, low(x, 1_800), 0.75)
+add("stop", STOP, relay(), 0.7)
+until("air sounds", 64, wind(0.34, 90, 900, 0.97), 0.55)
 for n, at in enumerate(BEATS["back"]):
     add("thuds", at, relay(), 0.95, (-0.35, 0.0, 0.4, 0.05)[n])
     add("thuds", at, thud(38 + (n == 3) * 7, 0.7), 0.8, (-0.35, 0.0, 0.4, 0.05)[n])
 a, b = BEATS["pending"]
 add("air sounds", a, go(b - a, 74, 12), 0.75, 0.1)
-until("air sounds", 47.86, wind(0.86, 240, 9_500, 0.98), 0.8)
-add("voices", b, vibes.play(81, 0.6, 0.9), 0.9, -0.2)
-# The app: a cut a bar, and what its cursor does.
-for at in BEATS["cuts"][1:]:
-    until("air sounds", at + 0.03, wind(0.3, 900, 6_000, 0.9), 0.32)
-    add("thuds", at, thud(43), 0.7)
-PRESSES = json.load(open(f"{HERE}/presses.json"))[STORY]
-for at in PRESSES.get("zooms", ()):
-    # Out, until all of it is there.
-    add("air sounds", at, wind(1.5, 5_600, 190, 0.3, 0.45, 1.3), 1.0)
-    add("thuds", at, thud(33, 1.2), 1.0)
-for at in PRESSES["keys"]:
-    add("keys", at, key(), 0.55, 0.35)
-for at in PRESSES["clicks"]:
-    add("small", at, tick(88, 0.05, 1.4), 0.7, 0.35)
-for at in PRESSES["wires"]:
-    until("air sounds", at + 0.02, go(0.42, 74, 7), 0.5, 0.3)
-    add("thuds", at, thud(57, 0.7), 0.7, 0.45)
-for n, at in enumerate(PRESSES["lands"]):
-    add("thuds", at, thud(45 + n * 2, 0.6), 0.6, (0.0, 0.3, 0.6, 0.3, 0.6)[n])
+add("voices", b, vibes.play(81, 0.9, 0.9), 0.9, -0.2)
+until("air sounds", 67.94, wind(1.4, 240, 9_500, 0.98), 0.85)
+# The app: out, until all of it is there.
+at = BEATS["zoom"]
+until("air sounds", at, wind(0.5, 300, 5_000, 0.95), 0.6)
+add("air sounds", at, wind(2.6, 5_600, 190, 0.22, 0.45, 1.3), 1.0)
+add("thuds", at, thud(33, 1.2), 1.0)
 for n, at in enumerate(BEATS["stamps"]):
     add("thuds", at, thud(45 + n, 0.7), 0.32, -0.6 + 1.2 * (n % 2))
 for n, at in enumerate(BEATS["late_merges"]):
     until("air sounds", at + 0.02, go(0.24, 74 + n, 7), 0.18, 0.5 - (n % 2))
-if LAUNCH:
-    # The tests on their wall, the road through both gates, and the shop.
-    for k in range(40):
-        add("small", 60 + 0.6 * k / 40, tick(74 + k // 3, 0.03, 0.9), 0.4, -0.1 + 0.8 * k / 40)
-    add("small", 60.45, stereo(refused()), 0.5, 0.5)
-    add("thuds", BEATS["last_test"], thud(57, 0.6), 0.7, 0.4)
-    add("air sounds", 60.8, wind(0.5, 400, 2_600, 0.7), 0.5)
-    for n, at in enumerate(BEATS["gates"]):
-        until("air sounds", at + 0.04, wind(0.36, 300, 6_500, 0.93), 0.85)
-        add("thuds", at, relay(), 1.0)
-        add("thuds", at, thud(43 + 2 * n), 0.9)
-    until("air sounds", BEATS["live"], wind(0.36, 400, 9_500, 0.97), 0.9)
-    sold(62.55, 65.9, 0.4)
-    # A light for everybody who had a part in it.
-    for n, at in enumerate(BEATS["thanks"]):
-        add("air sounds", at, go(0.75, 81 + (n % 4) * 2, -7), 0.32, 0.6 * (-1) ** n)
-    add("applause", 63.9, applause(4.6, ((0, 0), (0.6, 0.6), (2.0, 1.0), (2.6, 0.9), (4.6, 0))), 1.0)
-else:
-    # 18,402 lines: each beat takes some, and paper tears.
-    for n, at in enumerate(BEATS["deletes"]):
-        column, down = divmod(n, 28 / 3)
-        where = (-0.1, 0.35, 0.75)[int(column)]
-        x = band(noise(0.09, 2), 900 + 260 * (9 - down), 7_500) * np.exp(-times(0.09) * 38)[:, None]
-        add("small", at, fade(x, 0.0005, 0.02), 0.62, where)
-        add("small", at, tick(88 - int(down) * 2, 0.05, 0.2), 0.42, where)
-        add("thuds", at, thud(50 - int(down), 0.4), 0.42, where)
-add("air sounds", 61.95, wind(1.3, 180, 2_600, 0.45, 0.4, 1.4), 0.9)
+# The road, through both gates, and the shop.
+add("air sounds", 79.9, wind(1.3, 200, 3_400, 0.8, 0.4, 1.3), 0.9)
+for n, at in enumerate(BEATS["gates"]):
+    until("air sounds", at + 0.04, wind(0.46, 300, 6_500, 0.93), 0.9)
+    add("thuds", at, relay(), 1.0)
+    add("thuds", at, thud(43 + 2 * n), 0.9)
+until("air sounds", LIVE, wind(0.46, 400, 9_500, 0.97), 0.9)
+# Each frame of light on the way as it is lit: film.ts has them at the same places.
+for n in range(15):
+    at = np.interp(23_770 + n * 640, (23_220, 25_050, 28_250, 33_600), (BEATS["gates"][0] - 0.55, *BEATS["gates"], LIVE))
+    add("small", at, tick(74 + 2 * n, 0.07, 0.5), 0.75, 0.35 * (-1) ** n)
+    add("thuds", at, thud(45 + n, 0.7), 0.34, 0.35 * (-1) ** n)
+sold(LIVE + 0.55, 86.5, 0.4)
+# A light for everybody who had a part in it.
+for n, at in enumerate(BEATS["gold"]):
+    add("air sounds", at - 0.45, go(0.7, 81 + (n % 4) * 2, -7), 0.32, 0.6 * (-1) ** n)
+add("applause", LIVE + 1.2, applause(4.9, ((0, 0), (0.8, 0.7), (2.0, 1.0), (3.4, 0.8), (4.9, 0))), 1.0)
+add("air sounds", LIVE - 0.05, wind(1.3, 180, 2_600, 0.45, 0.4, 1.4), 0.9)
 until("air sounds", E, wind(1.4, 260, 9_000, 0.985), 0.7)
-# The wire is drawn, the goal runs along it, the answers come home.
+# The wire is drawn, the prompt runs along it, the answers come home.
 for n in range(8):
-    add("small", BEATS["end"] + 0.22 + n * 0.035, tick(74 + (0, 4, 7, 12, 16, 19, 24, 28)[n], 0.05, 0.4), 0.26, -0.7 + n * 0.12)
+    add("small", E + 0.22 + n * 0.035, tick(74 + (0, 4, 7, 12, 16, 19, 24, 28)[n], 0.05, 0.4), 0.26, -0.7 + n * 0.12)
 
 
 def wire(seconds, backwards=False):
@@ -1020,22 +1029,27 @@ for n, at in enumerate(BEATS["strokes"]):
 add("thuds", BEATS["home"], relay(), 0.6, -0.8)
 add("thuds", BEATS["home"], thud(38, 0.8), 0.8, -0.3)
 
-# ---- The chat: everything from one place, dry, as from a small loudspeaker
+# ---- The chats: dry, as from a small loudspeaker; one of them in the middle, and then the others left and right of it
 
-paper = np.zeros(N)
+paper = np.zeros((N, 2))
+strung = np.zeros((N, 2))
 
 
-def dot(s, x, gain=1.0):
-    """Puts `x` into the aside at its second `s`: one voice, in the middle."""
+def dot(at, x, gain=1.0, where=0.0, on=paper):
+    """Puts `x` into the chats' world at second `at`."""
     x = x if x.ndim == 1 else x.mean(1)
-    a = int(round((LEAD_IN + FROM + s) * SR))
+    a = int(round(at * SR))
     b = min(N, a + len(x))
-    paper[a:b] += x[: b - a] * gain
+    on[a:b] += pan(x[: b - a], where) * gain
 
 
-#: One note for everything that is said, whoever says it.
-SAYS = band(piano.play(62, 0.42, 0.55, 0.001, 0.12).mean(1), 240, 3_200)
-SAYS = SAYS / np.abs(SAYS).max()
+def said(note):
+    """What a chat sounds like as something is said in it: one note, whoever says it."""
+    x = band(piano.play(note, 0.42, 0.55, 0.001, 0.12).mean(1), 240, 3_200)
+    return x / np.abs(x).max()
+
+
+SAYS = said(62)
 
 
 def pop(low_=False):
@@ -1044,32 +1058,41 @@ def pop(low_=False):
     return fade(x, 0.0006, 0.02)
 
 
-for n, s_ in enumerate(ASIDE["rows"]):
-    dot(s_ + 0.02, SAYS, 0.62)
-    dot(s_ + 0.02, pop(n % 2 == 1), 0.5)
+ROWS, ASKS = BEATS["rows"], BEATS["asks"]
+for n, at in enumerate(ROWS):
+    dot(at + 0.02, SAYS, 0.62)
+    dot(at + 0.02, pop(n % 2 == 1), 0.5)
 # Faster and faster, until it is a rattle; then it stands still.
-at, halt = ASIDE["rows"][-1], ASIDE["asks"][0]
+at, halt = ROWS[-1], ASKS[0]
 while at < halt - 0.03:
-    k = (at - ASIDE["rows"][-1]) / (halt - ASIDE["rows"][-1])
+    k = (at - ROWS[-1]) / (halt - ROWS[-1])
     at += 1 / (9 + 60 * k**1.3)
     dot(at, SAYS[: int(0.12 * SR)] * np.exp(-times(0.12) * 26), 0.5 - 0.18 * k)
     dot(at, pop(), 0.22)
-for n, s_ in enumerate(ASIDE["asks"]):
-    dot(s_ + 0.02, SAYS if n % 2 == 0 else band(piano.play(50, 0.5, 0.5, 0.001, 0.15).mean(1), 160, 2_400) * 9, 0.85 if n % 2 == 0 else 0.6)
-    dot(s_ + 0.02, pop(n % 2 == 1), 0.75)
+for n, at in enumerate(ASKS):
+    dot(at + 0.02, SAYS if n % 2 == 0 else band(piano.play(50, 0.5, 0.5, 0.001, 0.15).mean(1), 160, 2_400) * 9, 0.85 if n % 2 == 0 else 0.6)
+    dot(at + 0.02, pop(n % 2 == 1), 0.75)
 for after, f in ((0, 466), (0.11, 349)):
     t = times(0.3)
-    dot(ASIDE["notice"] + 0.03 + after, fade((np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t)) * np.exp(-t * 17), 0.001, 0.05), 0.55)
-# One steps back: all that was said, so fast that it is a tone. It ends on the D the string is tuned to.
-a, b = ASIDE["away"], ASIDE["string"]
-at = a
-while at < b:
-    k = (at - a) / (b - a)
-    rate = 9 * (146.83 / 9) ** (k**0.8)
-    grain = min(0.09, 2.6 / rate)
-    dot(at, SAYS[: int(grain * SR)] * np.exp(-times(grain) * (18 + 60 * k)), 0.55 + 0.35 * k)
-    dot(at, pop()[: int(0.02 * SR)], 0.3 * (1 - k))
-    at += 1 / rate
+    dot(BEATS["notice"] + 0.03 + after, fade((np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t)) * np.exp(-t * 17), 0.001, 0.05), 0.55)
+#: Nine chats, from the left to the right, and what each is tuned to as a string: the theme, over three octaves.
+TUNED = (50, 57, 62, 64, 65, 69, 74, 76, 77)
+side = lambda n: (n - 4) * 0.2
+near, far, string = BEATS["away"] + 0.9, BEATS["string"] - 0.95, BEATS["string"]
+own = np.random.default_rng(9)
+for n, note in enumerate(TUNED):
+    voice = said(note)
+    at = BEATS["away"] + 0.16 * abs(n - 4) + own.uniform(0, 0.08)
+    pace = own.uniform(8, 13)
+    # First each at its own pace; then all so fast that each is a tone.
+    while at < string:
+        k = max(0.0, (at - far) / (string - far))
+        rate = pace * (hz(note) / pace) ** (k**0.8)
+        grain = min(0.09, 2.6 / rate)
+        much = (0.55 if n == 4 else 0.34) * (0.8 + 0.5 * k)
+        dot(at, voice[: int(grain * SR)] * np.exp(-times(grain) * (18 + 60 * k)), much, side(n))
+        dot(at, pop(n % 2 == 1)[: int(0.02 * SR)], 0.26 * (1 - k), side(n))
+        at += own.uniform(0.9, 1.1) / rate if k == 0 else 1 / rate
 
 
 @numba.njit(cache=True)
@@ -1096,26 +1119,32 @@ def _string(length, tune, bright, seed):
     return out_
 
 
-long_ = ASIDE["snap"] - ASIDE["string"]
-t = times(long_)
-k = t / long_
-# Tighter and tighter: up a fourth, and it trembles.
-tune = 146.83 * 2 ** ((5 * k**2.6 + 0.35 * k**3 * np.sin(2 * np.pi * 27 * t)) / 12)
-strung = _string(len(t), tune, 0.62, 7)
-strung = strung / np.abs(strung).max() * (0.55 + 0.75 * k**1.6)
-creak = band(noise(long_), 500, 2_600) * (np.abs(np.sin(np.cumsum(2 * np.pi * (24 + 60 * k**2)) / SR)) ** 14) * k**2.2
-dot(ASIDE["string"], fade(strung, 0.0006, 0.004), 2.3)
-dot(ASIDE["string"], fade(creak, 0.05, 0.004), 3.0)
+#: One after the other they are plucked, and one after the other they snap: thread.ts has the same two numbers.
+PLUCKED, AFTER = 0.035, 0.028
+for n, note in enumerate(TUNED):
+    a = string + PLUCKED * abs(n - 4)
+    b = SNAP + AFTER * abs(n - 4)
+    t = times(b - a)
+    k = np.clip(t / (SNAP - a), 0, 1)
+    # Tighter and tighter, none like the other, and it trembles.
+    up = 4.2 + 0.45 * ((n * 5) % 9) / 2
+    tune = hz(note) * 2 ** ((up * k**2.6 + 0.35 * k**3 * np.sin(2 * np.pi * (24 + n) * t)) / 12)
+    x = _string(len(t), tune, 0.62 if note < 70 else 0.72, 7 + n)
+    x = x / np.abs(x).max() * (0.62 + 1.1 * k**1.5)
+    dot(a, fade(x, 0.0006, 0.004), 1.7, side(n), strung)
+    creak = band(noise(b - a), 500, 2_600) * (np.abs(np.sin(np.cumsum(2 * np.pi * (20 + 3 * n + 60 * k**2)) / SR)) ** 14) * k**2.2
+    dot(a, fade(creak, 0.05, 0.004), 1.7, side(n), strung)
 # A room with a computer in it.
-dot(0, fade(low(noise(ASIDE["snap"] - 0.02), 420, 1) * 0.02, 0.02, 0.01), 1.0)
-paper = high(low(paper, 4_200, 2), 150, 2)
-# It snaps: a crack, and an end that flies to each side.
+dot(CHAT, fade(low(noise(SNAP - CHAT - 0.02), 420, 1) * 0.02, 0.02, 0.01), 1.0)
+paper = high(low(paper, 4_200, 2), 150, 2) + high(low(strung, 6_500, 2), 120, 2)
+# They snap: a crack each, and two ends that fly.
 t = times(0.5)
-crack = high(noise(0.5), 1_800) * np.exp(-t * 95) + band(noise(0.5), 300, 1_600) * np.exp(-t * 40) * 0.7
-add("stop", SNAP, stereo(fade(crack, 0.0002, 0.05)), 1.1)
-for side in (-1, 1):
-    flies = np.sin(2 * np.pi * np.cumsum(420 + 2_900 * np.exp(-t * (13 + side))) / SR) * np.exp(-t * 13) * 0.35 + band(noise(0.5), 1_200, 7_000) * np.exp(-t * 11) * 0.3
-    add("air sounds", SNAP + 0.012, fade(flies, 0.001, 0.05), 0.85, side * 0.95)
+for n in range(9):
+    at = SNAP + AFTER * abs(n - 4)
+    crack = high(noise(0.5), 1_800) * np.exp(-t * 95) + band(noise(0.5), 300, 1_600) * np.exp(-t * 40) * 0.7
+    add("stop", at, fade(crack, 0.0002, 0.05), 1.0 if n == 4 else 0.62, side(n))
+    flies = np.sin(2 * np.pi * np.cumsum(hz(TUNED[n]) * 1.4 + 2_900 * np.exp(-t * (12 + n % 3))) / SR) * np.exp(-t * 13) * 0.35 + band(noise(0.5), 1_200, 7_000) * np.exp(-t * 11) * 0.3
+    add("air sounds", at + 0.012, fade(flies, 0.001, 0.05), 0.42, side(n))
 add("air sounds", SNAP, wind(2.4, 240, 8_500, 0.16, 0.3, 1.5), 1.0)
 
 KEPT = args[args.index("--kept") + 1] if "--kept" in args else None
@@ -1123,21 +1152,20 @@ if KEPT:
     np.savez(KEPT, kicks=np.array(kicks), **{name: x.astype(np.float32) for name, x in tracks.items()})
 if "--music" in args:
     tracks = {name: x for name, x in tracks.items() if name not in SOUNDS}
+#: The start is what was played here, whole; so is the grid as it opens.
+FIRST = np.maximum((AT < 3.98) * 1.0, np.where(AT >= SNAP - 0.02, np.clip((27.4 - AT) / 1.4, 0, 1), 0))
 if TAKE:
-    # The hook is what was played here, whole; so is the blow of each great hit, and the four notes when they matter.
-    t = STORY_AT
-    # What is played here is what one hears at the start, and as the grid opens.
-    first = np.maximum((t < 1.98) * 1.0, np.where(OWN >= ASIDE["snap"] - 0.02, np.clip((HELD + 0.9 - OWN) / 1.2, 0, 1), 0))
-    window = first.copy()
-    LAST_HITS = ((60, 0.7), (61.25, 0.6), (61.625, 0.6), (62, 0.9)) if LAUNCH else ((60, 0.8), (62, 0.6))
-    for at, much in ((23, 0.35), (23.5, 0.35), (24, 0.45), (48, 0.7), (56, 0.6), *LAST_HITS, (E, 0.8)):
-        window = np.maximum(window, np.where((t >= at - 0.01) & (t < at + 2), np.exp(-(t - at) / 0.5), 0) * much)
-    four = ((t > 9.9) & (t < 12.5)) | ((t > 45.9) & (t < 48)) | ((t > E + 1.4) & (t < E + 7))
-    if LAUNCH:
-        four |= ((t > 60) & (t < 60.98)) | ((t > 64.2) & (t < 66))
-    keep = {**{name: 1.0 for name in SOUNDS}, "voices": np.maximum(four * 1.0, first), **{name: window for name in ("drums low", "metal", "brass", "sub", "piano")}}
-    keep = {**{name: first for name in tracks}, **keep}
-    tracks = {name: x * (keep[name] if np.isscalar(keep[name]) else keep[name][:, None]) for name, x in tracks.items() if name in keep}
+    # And the blow of each great hit, and single notes where something is seen to them.
+    window = FIRST.copy()
+    for at, much in (*zip(BEATS["merges"], (0.35, 0.35, 0.5)), (68, 0.7), (BEATS["zoom"], 0.4), (76, 0.6), (80, 0.7), *((at, 0.6) for at in BEATS["gates"]), (LIVE, 0.9), (E, 0.8)):
+        window = np.maximum(window, np.where((AT >= at - 0.01) & (AT < at + 2), np.exp(-(AT - at) / 0.5), 0) * much)
+    notes_ = np.zeros(N)
+    for a, b, much in ((27.9, 30, 0.8), (30, 32.4, 1.0), (33.9, 35.9, 0.7), (48.4, 55.9, 0.75), (63.9, 66, 1.0), (84.3, 88, 0.9), (E + 1.4, LONG, 1.0)):
+        notes_[(AT > a) & (AT < b)] = much
+    keep = {**{name: FIRST for name in tracks}, **{name: 1.0 for name in SOUNDS}, "voices": np.maximum(notes_, FIRST), **{name: window for name in ("drums low", "metal", "brass", "sub", "piano")}}
+    # Under the operator's first words it is as low as it gets.
+    keep["sub"] = np.maximum(window, ((AT > 27.9) & (AT < 30)) * 0.9)
+    tracks = {name: x * (keep[name] if np.isscalar(keep[name]) else keep[name][:, None]) for name, x in tracks.items()}
 
 # ---- The desk
 
@@ -1178,27 +1206,27 @@ DUCKED = {"bite": 0.62, "bass": 0.62, "sub": 0.5, "pad": 0.5, "air": 0.45, "stri
 CUT = {"pad": 170, "air": 420, "strings": 120, "strings high": 300, "strings lead": 220, "strings short": 90, "arp": 200, "runs": 220, "voices": 160, "lead": 200, "brass": 90, "hats": 4_500, "clap": 150, "metal": 260, "small": 300, "keys": 110, "air sounds": 170, "piano": 34, "tones": 300}
 OPEN = {
     # How far the filter is open.
-    "arp": ((0, 1_100), (10, 1_300), (12, 2_200), (18, 5_200), (23, 8_000), (26, 900), (32, 420), (38, 900), (40, 1_300), (43.9, 9_000), (46, 3_000), (48, 13_000), (60, 13_000), (64, 4_200), (72, 1_500)),
-    "runs": ((0, 9_000), (18, 7_000), (23, 11_000), (35.4, 1_600), (38, 2_200), (43.9, 14_000), (56, 14_000), (72, 9_000)),
-    "bass": ((0, 700), (12, 420), (18, 900), (23, 1_600), (26, 300), (38, 260), (43.9, 3_600), (48, 2_400), (60, 2_800), (64, 900), (72, 300)),
-    "pad": ((0, 900), (8, 700), (18, 2_200), (24, 5_000), (26, 700), (30, 2_400), (38, 1_200), (43.9, 7_000), (48, 6_500), (64, 9_000), (72, 1_200)),
+    "arp": ((0, 6_000), (3.99, 12_000), (30, 1_300), (32, 2_200), (36, 5_200), (40, 8_000), (42, 900), (48, 700), (52, 1_000), (56, 1_300), (61.9, 9_000), (64, 3_000), (67.9, 6_000), (68, 13_000), (83.9, 13_000), (84.1, 3_000), (88, 4_200), (94, 1_500)),
+    "runs": ((0, 9_000), (36, 7_000), (40, 11_000), (56, 1_800), (61.9, 14_000), (76, 14_000), (94, 9_000)),
+    "bass": ((0, 700), (28, 300), (32, 420), (36, 900), (40, 1_600), (42, 300), (48, 220), (55.9, 260), (56, 300), (61.9, 3_600), (68, 2_400), (80, 2_800), (84, 700), (87.9, 1_600), (88, 900), (94, 300)),
+    "pad": ((0, 900), (24, 6_000), (26, 1_600), (30, 900), (36, 2_200), (41, 5_000), (42, 700), (46, 2_400), (48, 1_100), (56, 2_600), (61.9, 7_000), (64, 1_200), (67.9, 6_000), (68, 6_500), (84, 2_600), (88, 9_000), (94, 1_200)),
 }
 duck = np.zeros(N)
 for at, much in kicks:
-    a = int(clock(at) * SR)
+    a = int(at * SR)
     b = min(N, a + int(0.42 * SR))
     t = np.arange(b - a) / SR
     duck[a:b] = np.maximum(duck[a:b], min(1, much) * np.minimum(1, t / 0.006) * np.exp(-np.maximum(0, t - 0.05) / 0.11))
 
 hall = room(3.4, 5_000, 0.024, 210, 1)
 small_room = room(0.55, 7_000, 0.004, 260, 2)
-halves = shape(((0, 1), (43.985, 1), (43.99, 0), (99, 0)))
+halves = shape(((0, 1), (STOP - 0.015, 1), (STOP - 0.01, 0), (99, 0)))
 rooms = np.zeros((N, 2))
 dry = {}
 for name, x in tracks.items():
     want = DESK[name][0]
     if name in OPEN:
-        x = ladder(x, shape(told(OPEN[name], ((-2, 6_000), (1.99, 12_000)), ((63.9, 13_000), (64.1, 3_000)))), 0.12, 0.9)
+        x = ladder(x, shape(OPEN[name]), 0.12, 0.9)
     if name in CUT:
         x = high(x, CUT[name], 2)
     if name in ("strings lead", "lead"):
@@ -1220,7 +1248,7 @@ for name, x in tracks.items():
         x = x * (1 - DUCKED[name] * duck)[:, None]
     dry[name] = x
 # What rings when the server stops goes with it: the rooms before the stop, and those after.
-for part, gate in ((halves, shape(((0, 1), (43.985, 1), (44.04, 0), (99, 0)))), (1 - halves, np.ones(N))):
+for part, gate in ((halves, shape(((0, 1), (STOP - 0.015, 1), (STOP + 0.04, 0), (99, 0)))), (1 - halves, np.ones(N))):
     sends = [np.zeros((N, 2)) for _ in range(3)]
     for name, x in dry.items():
         for bus, send in zip(sends, DESK[name][1:]):
@@ -1229,7 +1257,7 @@ for part, gate in ((halves, shape(((0, 1), (43.985, 1), (44.04, 0), (99, 0)))), 
     tail = echo(sends[2], 0.375, 0.44)
     wet = through(high(sends[0], 180), hall) * 0.75 + through(sends[1], small_room) * 0.9 + tail * 0.75 + through(tail, hall) * 0.2
     rooms += bell(wet, 500, -2.5, 0.8) * (gate * (1 - 0.32 * duck))[:, None]
-before = shape(((0, 1), (43.985, 1), (44.0, 0), (45.98, 0), (46, 1), (99, 1)))
+before = shape(((0, 1), (STOP - 0.015, 1), (STOP, 0), (63.98, 0), (64, 1), (99, 1)))
 after = {"keys", "small", "stop", "air sounds"}
 music = sum(x * (1 if name in after else before[:, None]) for name, x in dry.items()) + rooms
 
@@ -1237,33 +1265,35 @@ music = sum(x * (1 if name in after else before[:, None]) for name, x in dry.ite
 air = low(high(noise(LONG + 4, 2), 90), 3_800, 1) * db(-66)
 music = music + air
 
-# ---- The way back is the film's own end, backwards and seven times as fast, as a tape does it
-
+# ---- The way back is the film's own end, backwards, as fast as the days go by
 
 
 def tape_of(film):
-    a, b = BEATS["rewind"]
-    piece = film[int(clock(50) * SR) : int(clock(64) * SR)][::-1]
-    fast = soxr.resample(piece, SR * 7, SR)
-    t = np.arange(len(fast)) / SR
-    wow = np.interp(np.clip(t + 0.004 * np.sin(2 * np.pi * 7 * t), 0, t[-1]), t, np.arange(len(fast)))
-    fast = fast[np.clip(wow.astype(int), 0, len(fast) - 2)]
-    fast = high(low(fast, 6_500, 2), 320, 2) * np.interp(t, [0, 0.1, 1.55, 2.0], [0.2, 1, 0.8, 0.0])[:, None]
+    a, b = (int(at * SR) for at in BEATS["rewind"])
+    # Four times as fast to start with: what is read from it below is never more than two and a half times that.
+    piece = soxr.resample(film[int(58 * SR) : int(86 * SR)][::-1], SR * 4, SR)
+    gone_ = back_by(np.arange(b - a) / SR + BEATS["rewind"][0])
+    # Before the tape runs and after it, it creeps.
+    creep = np.linspace(0, 0.04, b - a)
+    at = (gone_ * 0.96 + creep) * (len(piece) - 2)
+    at = np.clip(at + 14 * np.sin(2 * np.pi * 7 * np.arange(b - a) / SR), 0, len(piece) - 2)
+    i = at.astype(int)
+    k = (at - i)[:, None]
+    fast = piece[i] * (1 - k) + piece[i + 1] * k
+    speed = np.gradient(at)
+    fast = high(low(fast, 6_500, 2), 300, 2) * np.clip(speed / 0.9, 0.0, 1.0)[:, None] ** 0.7
     tape = np.zeros((N, 2))
-    fast = fast[: int((b - a) * SR)]
-    a = int(clock(a) * SR)
-    tape[a : a + len(fast)] = fast
+    tape[a:b] = fade(fast, 0.08, 0.35)
     return tape
 
 
 if not TAKE and "--music" not in args:
     music = music + tape_of(music) * db(-9)
 
-# ---- The aside goes in: nothing rings on into it, and what is in it has no room
+# ---- The chats go in: nothing rings on into them, and what is in them has no room
 
-SNAPS = ASIDE["snap"]
-PAPER_GATE = np.where((OWN >= 0) & (OWN < SNAPS - 0.004), np.clip(1 - OWN / 0.03, 0, 1), 1.0)
-paper = paper * db(-25.5 - loudness(stereo(paper[int((LEAD_IN + FROM) * SR) : int((LEAD_IN + FROM + SNAPS) * SR)])))
+PAPER_GATE = np.where((AT >= CHAT) & (AT < SNAP - 0.004), np.clip(1 - (AT - CHAT) / 0.03, 0, 1), 1.0)
+paper = paper * db(-23.5 - loudness(paper[int(CHAT * SR) : int((BEATS["string"]) * SR)]))
 music = music * PAPER_GATE[:, None]
 
 # ---- The master
@@ -1271,37 +1301,37 @@ music = music * PAPER_GATE[:, None]
 print("master", round(time.time() - began), "s")
 #: How loud each part of the film may be (dB): it whispers before it shouts.
 ARC = (
-    (0, 0.5), (1.9, 0), (2, -4), (3.9, -4), (4, -8), (8, -8), (9.9, -7), (10, -5.5), (12, -5), (12.1, -5), (18, -3.5),
-    (18.1, -2.2), (22.9, -1.8), (23, -0.2), (25, -0.2), (26, -7.5), (29.5, -5.5), (30, -7), (32, -7), (36, -6.5), (38, -5.5), (42, -2.5),
-    (43.98, 0.5), (44, 0), (44.4, -1), (46, -4.5), (47.8, -2), (48, 0), (60, 0.3), (62, 0), (64, 0.8), (66, -0.5), (68, -2), (72, -5),
+    (0, -2), (1, -3.5), (1.98, -2), (2, 0.8), (3.9, 0.5), (4, -4), (7.9, -4), (8, -8), (13.4, -7.5), (13.5, -5), (14, -5), (24, -3.5), (26, -4), (28, -5.5), (30, -5.5), (32, -5),
+    (36, -3.5), (36.1, -2.2), (39.9, -1.8), (40, -0.2), (41.6, -0.2), (42, -7.5), (45.5, -5.5), (46, -7), (48, -7), (52, -6), (55.9, -5), (56, -6), (60, -2.5),
+    (61.98, 0.5), (62, 0), (62.4, -1), (64, -4.5), (66, -3), (67.9, -1.5), (68, 0), (80, 0.3), (80.7, -1), (81, -0.5), (82, 0.8), (83.9, 0), (84, -4.5), (86, -3.5), (87.9, -1),
+    (88, 0.8), (90, -0.5), (92, -2.5), (94, -5),
 )
-ARC = told(ARC, ((-2, -2), (-1, -3.5), (-0.02, -2), (0, 0.8), (1.9, 0.5)), ((60.7, -1), (61.25, -0.5), (62, 0.8), (63.9, 0), (64, -4.5), (65.9, -2.5)))
 #: What a take still needs (dB): its quiet parts heard on a phone, too.
 RISE = (
-    (0, -60), (1.97, -60), (2, 0), (3.9, 0), (4, 5), (9.9, 5), (10, 2), (14, 0.5), (18, 0), (25.4, 0), (26, 4), (30, 4.5), (37.9, 4.5), (38, 1.5),
-    (43, 0), (46, 2), (47.9, 0.5), (48, 0), (59.9, 0), (60, 1.5), (62, 1), (64, 1.5), (67, 1.5), (68, 2), (72, 3),
+    (0, -60), (3.97, -60), (4, 0), (7.9, 0), (8, 5), (13.9, 5), (13.97, -90), (SNAP - 0.03, -90), (SNAP, 0), (27, 1.5), (29.9, 4), (30, 2), (34, 0.5), (36, 0), (41.4, 0), (42, 4), (46, 6), (47.9, 5.5), (50, 3.5), (52, 1.2),
+    (55.9, 0.8), (56, 1.5), (61, 0), (64, 2), (67.9, 0.5), (68, 0), (79.9, 0), (80, 1.5), (80.7, 1), (82, 1), (83.9, 1), (84.1, 2.5), (87.9, 1.5), (88, 1.5), (89.5, 2), (94, 3),
 )
-RISE = told(RISE, ((-2, -60), (1.97, -60)), ((60.7, 1), (62, 1), (63.9, 1), (64.1, 2), (65.9, 2)))
 #: How far the sounds come forward: more where the music is loud, or nobody hears them.
 HEARD = (
-    (0, 2), (1.99, 2), (2, -1), (3.99, -1), (4, -3), (7.4, -3), (9.6, -4), (12, 0), (18, 2), (25, 2), (26, -1), (30, -1), (35.4, -2), (35.5, -5),
-    (38, -1), (43.9, 1), (44, 2), (44.4, 4), (45.9, 4), (46, -1), (47.9, 0), (48, 4.5), (55.9, 4.5), (56, 1), (60, 2), (62, 2), (64, 0), (67, 0), (72, 0),
+    (0, 0), (0.98, 0), (1, -3), (1.98, -1.5), (2, 3), (3.99, 2.5), (4, -1), (7.99, -1), (8, -3), (13.4, -2), (13.5, 0), (23.9, 0), (24, 4), (26, 2), (30, -3), (32, 0), (36, 2), (41, 2), (42, -1), (46, -1),
+    (48, -2), (55.9, -1.5), (56, -1), (61.9, 1), (62, 2), (62.4, 4), (63.9, 4), (64, -1), (67.9, 0), (68, 3), (75.9, 3), (76, 1), (80, 2), (81.2, 0), (81.97, 0.5), (82, 3), (83.9, 2), (84, 1), (87.9, 1), (88, 0), (94, 0),
 )
-#: Going live is the loudest there is, both times: what comes before it holds back.
-HEARD = told(HEARD, ((-2, 0), (-1.02, 0), (-1, -3), (-0.02, -1.5), (0, 3), (1.99, 2.5)), ((61.2, 0), (61.97, 0.5), (62, 3), (63.9, 2), (64, 1), (65.9, 1)))
 if TAKE:
     take = np.zeros((N, 2))
     x, rate = sf.read(TAKE, always_2d=True)
     x = soxr.resample(x, rate, SR) if rate != SR else x
-    take[: min(N, len(x))] = x[: int((LONG - 0.0) * SR)][:N]
+    x = x[: int(LONG * SR)][:N]
+    take[: len(x)] = x
     # A model fills a silence with something: the full stop stays one.
-    take *= shape(((0, 1), (43.985, 1), (44.01, 0), (45.97, 0), (45.985, 1), (99, 1)))[:, None]
+    take *= shape(((0, 1), (STOP - 0.015, 1), (STOP + 0.01, 0), (63.97, 0), (63.985, 1), (99, 1)))[:, None]
     take *= db(-14.0 - loudness(take[: int(LONG * SR)]))
-    a, b = BEATS["rewind"]
-    take *= db(shape(RISE, ((0, -90), (ASIDE["snap"] - 0.03, -90), (ASIDE["snap"], 0), (HELD - 0.6, 1), (HELD, 5))))[:, None]
-    x = take + music * db(shape(HEARD, ((0, 4), (HELD - 1, 3), (HELD, -3))))[:, None] * PAPER_GATE[:, None]
-    b = int(clock(b) * SR)
-    x[:b] += tape_of(take)[:b] * db(-8)
+    # Where it is as wide as can be, a telephone's one loudspeaker would hear half of it.
+    mid, sides = take.mean(1), (take[:, 0] - take[:, 1]) / 2 * shape(((0, 0.9), (45.8, 0.9), (46.1, 0.5), (47.8, 0.5), (48.2, 0.8), (85.5, 0.8), (86, 0.6), (87.8, 0.6), (88, 0.9), (94, 0.9)))
+    take = np.stack([mid + sides, mid - sides], 1)
+    whole = take.copy()
+    take *= db(shape(RISE))[:, None]
+    x = take + music * db(shape(HEARD))[:, None]
+    x += tape_of(whole) * db(-8)
     x = high(x, 24, 2)
     x = shelf(x, 8_500, 2.0, "high")
 else:
@@ -1310,8 +1340,8 @@ else:
     x = bell(x, 800, -2.0, 0.6)
     x = shelf(x, 9_000, 2.5, "high")
     x = compress(x, -17, 1.6, 0.03, 0.22, 0)
-    x = x * db(shape(ARC, ((0, -4), (HELD - 1.2, -4), (HELD, -8))))[:, None]
-x = x + stereo(paper) * (1 if TAKE or "--music" not in args else 0)
+    x = x * db(shape(ARC))[:, None]
+x = x + paper * (1 if TAKE or "--music" not in args else 0)
 x = np.tanh(x * 1.15) / 1.15
 x = x[: int(LONG * SR)]
 TARGET = -13.0

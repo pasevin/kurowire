@@ -9,8 +9,8 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | --- | --- |
 | `kurowire-mark.svg`, `-light.svg`, `kurowire-icon.svg`, `.png` | The mark on light, on dark, and as an app icon |
 | `kuro.svg` | The character 黒 as drawn on the site |
-| `films/opening-day.mp4` | The film "Opening day": 83 seconds, 1920 by 1080 at 60 pictures a second, with sound |
-| `films/184-days.mp4` | An alternative in the same style, "184 days": 80 seconds |
+| `films/opening-day.mp4` | The film "Opening day": 94 seconds, 1920 by 1080 at 60 pictures a second, with sound |
+| `films/opening-day-4k.mp4` | The same, 3840 by 2160 |
 | `social-card.png` | Link previews, 1200 by 630 |
 | `../../.github/header.svg` | The moving header of the README, drawn by `header.py` |
 | `gif/` | Films for posts, 800 to 960 wide |
@@ -44,15 +44,13 @@ conversation is a card on an infinite grid. I put agents where they make sense, 
 and zoom out to see all of it. A plugin for Pi Roam, MIT license.
 
 **What not to say:** that Kurowire works in one certain way ("each feature gets a worktree", "the operator runs the crew").
-Its parts are tools, and roles say what agents do with them. Say "can", or tell what
-happened in one project, as the films do. And don't say that Pi Roam is a thread: its plugins can bring interfaces of their
+Its parts are tools, and roles say what agents do with them. Say "can". And don't say that Pi Roam is a thread: its plugins can bring interfaces of their
 own, which is why this one is possible.
 
-**About the films:** Each tells the story of one project, from one sentence to its last day, and shows what it would have been
-in a chat: one long thread, which snaps. "Opening day" builds a concert hall's ticket shop. "184 days" moves billing out of
-a monolith, until the old code is deleted. Both projects are made up. The shots marked "The real app" are the app with scripted agents.
+**About the film:** "Opening day" shows a concert hall's ticket shop from the prompt that starts it to day 184. The project is
+made up. The zoom under "At any resolution." is the real app with scripted agents; the rest is drawn (`../promo/film.ts`).
 
-**About their music:** Written for the films and played on Surge XT and on recorded instruments in the public domain
+**About its music:** Written for the film and played on Surge XT and on recorded instruments in the public domain
 (VCSL, VSCO 2), then recorded again with ACE-Step 1.5 (MIT). `../promo/score.py` and `../promo/takes.py` make it.
 
 ## Pi's logo
