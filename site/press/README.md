@@ -10,7 +10,7 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | `kurowire-mark.svg`, `-light.svg`, `kurowire-icon.svg`, `.png` | The mark on light, on dark, and as an app icon |
 | `kuro.svg` | The character 黒 as drawn on the site |
 | `films/opening-day.mp4` | The film "Opening day": 108 seconds, 1920 by 1080 at 60 pictures a second, with sound |
-| `films/opening-day-4k.mp4` | The same, 3840 by 2160 |
+| `opening-day-4k.mp4` | The same, 3840 by 2160: a file of its own on the releases page |
 | `social-card.png` | Link previews, 1200 by 630 |
 | `../../.github/header.svg` | The moving header of the README, drawn by `header.py` |
 | `gif/` | Films for posts, 800 to 960 wide |
