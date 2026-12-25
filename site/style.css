@@ -164,6 +164,12 @@ nav li a:hover {
 	inline-size: calc(42 * var(--unit));
 	fill: var(--ink);
 }
+/* Out of the window's edge while the page fills it; beside a page in the middle, in line with the rest. */
+@media (min-width: 1500px) {
+	.kuro {
+		inset-inline-end: var(--end);
+	}
+}
 .hero-words {
 	inline-size: min(100%, 52 * var(--unit));
 	padding-block: clamp(26px, 3.2 * var(--unit), 60px) clamp(110px, 9 * var(--unit), 160px);
