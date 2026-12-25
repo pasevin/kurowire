@@ -1,4 +1,4 @@
-# The website on Fly.io: `fly deploy` from this folder. It sleeps while nobody visits.
+# The website on Fly.io: `fly deploy` from this folder. One machine always runs, so nobody waits for it to wake up.
 app = "kurowire"
 primary_region = "iad"
 
@@ -7,7 +7,13 @@ internal_port = 8080
 force_https = true
 auto_stop_machines = "stop"
 auto_start_machines = true
-min_machines_running = 0
+min_machines_running = 1
+
+# Files alone: one machine takes far more than Fly gives it by itself.
+[http_service.concurrency]
+type = "requests"
+soft_limit = 400
+hard_limit = 800
 
 [[http_service.checks]]
 method = "GET"

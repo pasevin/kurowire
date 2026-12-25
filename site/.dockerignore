@@ -1,6 +1,7 @@
 *
 !Caddyfile
 !index.html
+!404.html
 !index.md
 !llms.txt
 !robots.txt

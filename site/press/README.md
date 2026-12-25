@@ -31,17 +31,18 @@ the rest (both SIL Open Font License, in `../fonts`).
 
 **What it is:** An infinite grid for AI agents, as a plugin for Pi Roam.
 
-**Why:** Since the first ChatGPT, most AI tools have been a chat: one message below the other. We think that was a wrong
-turn. Work branches, waits and comes back, and people think in places: they put things side by side, draw arrows and step
-back. So on Kurowire a conversation is one card on a grid without edges.
+**Why:** Since the first ChatGPT, nearly every AI tool has been a chat with a list of older chats beside it. We think that was
+a wrong turn. One gets too long, so you start another, and none of them knows what is in the others. Work branches, waits
+and comes back, and people put things side by side, draw arrows and step back. So on Kurowire a conversation is one card on
+a grid without edges.
 
 **In a paragraph:** Kurowire is an infinite grid for AI agents, as a plugin for Pi Roam. You put agents where they make sense,
 draw who talks to whom, and see a project of months at once. They can give each other tasks, share notes, work in git
 worktrees of their own, wake up on a schedule and spawn other agents. Which of these you use, and how, is up to you.
 
-**Short, for a post:** I got tired of scrolling through one long chat to find what we decided on day 3. On Kurowire every
-conversation is a card on an infinite grid. I put agents where they make sense, draw lines between those that should talk,
-and zoom out to see all of it. A plugin for Pi Roam, MIT license.
+**Short, for a post:** I had a dozen chats open for one project, and none of them knew what was decided in the others. On
+Kurowire every conversation is a card on an infinite grid. I put agents where they make sense, draw lines between those that
+should talk, and zoom out to see all of it. A plugin for Pi Roam, MIT license.
 
 **What not to say:** that Kurowire works in one certain way ("each feature gets a worktree", "the operator runs the crew").
 Its parts are tools, and roles say what agents do with them. Say "can". And don't say that Pi Roam is a thread: its plugins can bring interfaces of their

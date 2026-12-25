@@ -42,6 +42,7 @@
 
 	file_server
 	handle_errors {
-		respond "Nothing here. The site is at /" {err.status_code}
+		rewrite * /404.html
+		file_server
 	}
 }

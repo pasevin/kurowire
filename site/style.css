@@ -388,6 +388,21 @@ section {
 	filter: drop-shadow(0 0 22px rgb(53 220 255 / 42%));
 }
 
+/* ---- No such page ---- */
+.lost {
+	display: grid;
+	min-block-size: 100svh;
+	background: var(--red);
+	color: var(--ink);
+	place-content: center start;
+	padding: 0 var(--side);
+}
+.lost p {
+	margin-block-start: 26px;
+	font-size: 1.12em;
+	font-weight: 500;
+}
+
 /* ---- Threads or a grid ---- */
 .versus table {
 	inline-size: 100%;

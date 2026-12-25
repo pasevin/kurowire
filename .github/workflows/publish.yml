@@ -1,0 +1,25 @@
+# Puts a release on npm. npm trusts this workflow (the package's settings there, "Trusted publisher"), so no token is kept
+# here, and the package says which commit it was built from. It runs once that is set up: gh variable set NPM_TRUSTED --body yes
+name: Publish on npm
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    if: vars.NPM_TRUSTED == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci
+      - name: The tag is the version
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm publish
