@@ -5,10 +5,14 @@ import {
 	type EpochMs,
 	forbidden,
 	invalid,
+	KindName,
+	num,
 	obj,
 	type Schema,
 	type SessionId,
 	type Static,
+	str,
+	ThingId,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import {
@@ -19,10 +23,12 @@ import {
 	Daemon,
 	type DaemonRule,
 	type Desk,
+	type GlobalNote,
 	Hue,
 	Id,
 	Link,
 	Name,
+	type NoteScope,
 	OPEN_SETTINGS,
 	Pin,
 	Sector,
@@ -31,10 +37,10 @@ import {
 	type Task,
 } from "./contract.ts";
 
-const boardOf = <C, S>(cell: Schema<C>, settings: Schema<S>) =>
+const boardOf = <C, S, P>(cell: Schema<C>, settings: Schema<S>, pin: Schema<P>) =>
 	obj({
 		agents: arr(Agent),
-		pins: arr(Pin),
+		pins: arr(pin),
 		cells: arr(cell),
 		sectors: arr(Sector),
 		links: arr(Link),
@@ -44,15 +50,30 @@ const boardOf = <C, S>(cell: Schema<C>, settings: Schema<S>) =>
 		settings,
 	});
 
-/** A grid as stored. */
-export const Board = boardOf(Cell, Settings);
+/** A grid as stored. Which notes are global isn't said here but in the one list there is of them (`store.ts`). */
+export const Board = boardOf(Cell, Settings, Pin);
 const CELL_V1 = { id: Id, name: Name, hue: Hue, sector: Id };
+const SIZE_V1 = num({ min: 40, max: 10_000 });
+/** A note as grids had it first: only who was linked to it saw it. */
+const PinV1 = obj({
+	id: Id,
+	thing: ThingId,
+	kind: KindName,
+	name: str({ max: 200 }),
+	sector: Id,
+	x: Coordinate,
+	y: Coordinate,
+	w: SIZE_V1,
+	h: SIZE_V1,
+});
 /** A grid as its first version stored it: a cell was the frame around its agents. */
-export const BoardV1 = boardOf(obj(CELL_V1), SettingsV1);
+export const BoardV1 = boardOf(obj(CELL_V1), SettingsV1, PinV1);
 /** As its second did: a cell nobody was in had a place. */
-export const BoardV2 = boardOf(obj({ ...CELL_V1, x: Coordinate, y: Coordinate }), SettingsV1);
+export const BoardV2 = boardOf(obj({ ...CELL_V1, x: Coordinate, y: Coordinate }), SettingsV1, PinV1);
 /** As its third did: operators added agents without being told how many. */
-export const BoardV3 = boardOf(Cell, SettingsV1);
+export const BoardV3 = boardOf(Cell, SettingsV1, PinV1);
+/** As its fourth did: only who was linked to a note saw it. */
+export const BoardV4 = boardOf(Cell, Settings, PinV1);
 export type Board = Static<typeof Board>;
 
 export const emptyBoard = (at: EpochMs): Board => ({
@@ -122,6 +143,15 @@ export function joined(board: Board, a: string, b: string): boolean {
 /** Whether `pin` is linked to agent `id`, or to its cell. */
 export const pinJoined = (board: Board, pin: string, id: string) =>
 	endsOf(board, id).some((end) => board.links.some((link) => sameLink(link, pin, end)));
+
+/** Who is linked to note `pin`, by name, but `but`: agents, and cells as one. */
+const readersOf = (board: Board, pin: string, but: string): string[] =>
+	board.links.flatMap(({ a, b }) => {
+		const other = a === pin ? b : b === pin ? a : undefined;
+		if (other === undefined || other === but) return [];
+		const name = agentOf(board, other)?.name ?? cellOf(board, other)?.name;
+		return name === undefined ? [] : [name];
+	});
 
 /** The agents `id` may reach: those it is joined with; for an operator, everyone no person took it off from. */
 export function reachOf(board: Board, id: string): Agent[] {
@@ -197,8 +227,33 @@ export function awayIn(board: Crews, folded: readonly string[]): ReadonlySet<str
 	return away;
 }
 
-/** What agent `id` knows of the grid; `null`: it isn't on it. `home`: the project's folder. */
-export function deskOf(board: Board, id: string): Desk | null {
+/** What Pi lets somebody open, by its id: of what kind each is, and what it is called now. */
+export type Known = Readonly<Record<string, { readonly kind: KindName; readonly name: string }>>;
+const knownAs = (known: Known | undefined, thing: string) =>
+	known !== undefined && Object.hasOwn(known, thing) ? known[thing] : undefined;
+
+/** The global notes `things` somebody may open: one that was deleted, or is hidden where they are, is none to them. */
+export const globalsOf = (things: readonly ThingId[], known: Known): GlobalNote[] =>
+	things.flatMap((thing) => {
+		const as = knownAs(known, thing);
+		return as === undefined ? [] : [{ thing, kind: as.kind, name: as.name }];
+	});
+
+/** The notes of a grid as they are now: which of them are global (`globals`), and what each is called. */
+export const pinsOf = (pins: readonly Pin[], globals: readonly ThingId[], known?: Known): Pin[] =>
+	pins.map((pin) => {
+		// Global when it was taken off, and no longer when it was put back.
+		const own: NoteScope = pin.scope === "global" ? "grid" : pin.scope;
+		const scope = globals.includes(pin.thing) ? "global" : own;
+		const name = (knownAs(known, pin.thing)?.name || pin.name).slice(0, 200);
+		return scope === pin.scope && name === pin.name ? pin : { ...pin, scope, name };
+	});
+
+/**
+ * What agent `id` knows of the grid; `null`: it isn't on it. `globals`: the notes the agents of every grid see;
+ * `known`: what the agent may open, all of it when left out.
+ */
+export function deskOf(board: Board, id: string, globals: readonly ThingId[] = [], known?: Known): Desk | null {
 	const me = agentOf(board, id);
 	if (me === undefined) return null;
 	const sector = sectorOf(board, me.sector) ?? board.sectors[0]!;
@@ -231,15 +286,32 @@ export function deskOf(board: Board, id: string): Desk | null {
 			state: each.state,
 			report: each.report === null ? "" : `${each.report.state}: ${each.report.text}`,
 		})),
-		notes: board.pins
-			.filter((pin) => me.operator || pinJoined(board, pin.id, id))
-			.map((pin) => ({
-				id: pin.id,
-				thing: pin.thing,
-				name: pin.name,
-				kind: pin.kind,
-				linked: pinJoined(board, pin.id, id),
-			})),
+		notes: [
+			...pinsOf(board.pins, globals, known)
+				.filter((pin) => known === undefined || knownAs(known, pin.thing) !== undefined)
+				.map((pin) => ({ pin, linked: pinJoined(board, pin.id, id) }))
+				.filter(({ pin, linked }) => me.operator || linked || pin.scope !== "linked")
+				.map(({ pin, linked }) => ({
+					id: pin.id,
+					thing: pin.thing,
+					name: pin.name,
+					kind: pin.kind as string,
+					scope: pin.scope,
+					linked,
+					knownTo: me.operator && pin.scope === "linked" ? readersOf(board, pin.id, id) : [],
+				})),
+			...globalsOf(globals, known ?? {})
+				.filter(({ thing }) => !board.pins.some((pin) => pin.thing === thing))
+				.map(({ thing, name, kind }) => ({
+					id: "",
+					thing,
+					name,
+					kind: kind as string,
+					scope: "global" as const,
+					linked: false,
+					knownTo: [],
+				})),
+		],
 		cells: board.cells
 			.map((cell) => ({ cell, members: membersOf(board, cell.id) }))
 			.filter(
@@ -579,17 +651,24 @@ export function movedTo(board: Board, ids: readonly string[], to: string): Board
 /** How far a cell's frame stood off its cards, and its head's height, while it was a frame. */
 const FRAME = { pad: 24, head: 44 };
 
-/** A grid stored while cells were frames around cards: each a card now where its frame was, its operators beside it. */
 /** Its settings as they are now: what they left open stays so. */
-export const guarded = (old: Static<typeof BoardV3>): Board => ({
+export const guarded = (old: Static<typeof BoardV3>): Static<typeof BoardV4> => ({
 	...old,
 	settings: { ...OPEN_SETTINGS, ...old.settings },
 });
 
+/** Its notes as they are now: whoever didn't see one doesn't by an update either. */
+export const scoped = (old: Static<typeof BoardV4>): Board => ({
+	...old,
+	pins: old.pins.map((pin) => ({ ...pin, scope: "linked" })),
+});
+
+/** A grid stored while cells were frames around cards: each a card now where its frame was, its operators beside it. */
 export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Static<typeof BoardV3> {
 	const leads = old.agents.filter((agent) => agent.operator && agent.cell !== null);
 	let board: Board = {
 		...old,
+		pins: old.pins.map((pin) => ({ ...pin, scope: "linked" })),
 		settings: OPEN_SETTINGS,
 		agents: old.agents.map((agent) => (agent.operator ? { ...agent, cell: null } : agent)),
 		cells: [],
@@ -617,7 +696,7 @@ export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Sta
 		board = { ...board, cells: [...board.cells, { ...next, ...spot }] };
 	}
 	for (const agent of leads) if (agent.cell !== null) board = withLink(board, agent.id, agent.cell, "person");
-	return { ...board, settings: old.settings };
+	return { ...board, pins: old.pins, settings: old.settings };
 }
 
 const overlaps = (a: Box, b: Box, gap: number) =>

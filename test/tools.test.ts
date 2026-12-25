@@ -115,6 +115,32 @@ describe("an operator's tools", () => {
 		assert.match(said.refused, /only a person/);
 	});
 
+	it("say who sees a note: add_note, change_note; what is global is the person's", async () => {
+		const id = await boss();
+		await w.add("Ann", ["ok"]);
+		await runs(
+			id,
+			`await grid.add_note({ name: "Plan" }); await grid.add_note({ name: "Aside", scope: "linked" }); await grid.add_uplink({ a: "Aside", b: "Ann" });`,
+		);
+		const scopes = async () =>
+			((await now("pins")) as { name: string; scope: string }[]).map(({ name, scope }) => [name, scope]);
+		assert.deepEqual(await scopes(), [
+			["Plan", "grid"],
+			["Aside", "linked"],
+		]);
+		await runs(id, `await grid.change_note({ note: "plan", scope: "linked" });`);
+		assert.deepEqual((await scopes())[0], ["Plan", "linked"]);
+		const refused = async (body: string) => (await runs<{ refused: string }>(id, body)).refused;
+		assert.match(await refused(`return grid.change_note({ note: "Roadmap", scope: "grid" });`), /Plan, Aside/);
+		assert.match(await refused(`return grid.change_note({ note: "Plan", scope: "global" });`), /scope/);
+		const [plan] = (await now("pins")) as { id: string }[];
+		await w.as(({ edit }, ctx) => edit.setScope({ id: plan!.id, scope: "global" }, ctx));
+		assert.match(await refused(`return grid.change_note({ note: "Plan", scope: "grid" });`), /the person's to say/);
+		// Taken off this grid it is seen all the same, and can't be uplinked here.
+		await w.as(({ edit }, ctx) => edit.remove({ ids: [plan!.id], archive: false }, ctx));
+		assert.match(await refused(`return grid.add_uplink({ a: "Plan", b: "Ann" });`), /isn't shown on this grid/);
+	});
+
 	it("change, move and dismiss agents: change_agent, move_agent, dismiss", async () => {
 		const id = await boss();
 		const ann = await w.add("Ann", ["ok"]);

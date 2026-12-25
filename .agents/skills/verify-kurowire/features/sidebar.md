@@ -32,6 +32,7 @@ Preconditions:
 - **Add.** Run `verify prove "puts a new agent in a cell nobody is in, and in a sector, from their lines"`. Run `verify prove "adds one from away, opening the grid first, and a note from Notes"`. There, not elsewhere.
 - **On and off.** Run `verify prove "lists an agent among the others again once it is off the grid"`. Run `verify prove "lists one put on the grid there, at once"`. Run `verify prove "lists every agent as Pi does once their grid is deleted"`. Run `verify prove "keeps no agent hidden whose grid was deleted meanwhile"`. Nobody is lost.
 - **Marks.** Run `verify prove "marks a folded grid while one of its agents answered unseen"`. Run `verify prove "shows the mark that most needs a look"`. The mark goes once it was seen.
+- **A global note.** Run `verify prove "lists a global note where it lives, and in the folder of a grid that shows it"`. Both lines are there.
 - **Elsewhere.** Run `verify prove "leaves a project without a grid as it is"`. Run `verify prove "shows a grid's agents again when its project is closed and opened"`. Run `verify prove "folds an agent over its own things while the sidebar shows them"`. Run `verify prove "lists every agent as Pi does while the sidebar shows no things"`. Pi's own list.
 - **Phone, dark.** Run `verify prove "opens a folder by its chevron, and an agent from it"`. Run `verify prove "reads the same in the dark"`. The same.
 

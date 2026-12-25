@@ -22,6 +22,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { ROOT_MAIN, SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { runAsServer } from "./as-server.ts";
 import { type Answer, agentOf, answerTo, type Board, markOf, nextTime, waitsOn } from "./board.ts";
 import type { Daemon, Task } from "./contract.ts";
 import { bringBack, ended, give, kurowireAuthor, say } from "./deliver.ts";
@@ -51,7 +52,8 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 		const runtime = self.registry(ServerRuntime);
 		const live = self.liveQuery(store.tasks.live, {}, { first: LIVE_MAX });
 		self.onLive(async (ctx) => {
-			const asServer = <T>(run: (root: Ctx<PiRoamPrincipal>) => Promise<T>) => runtime.value.host.root(run, ctx);
+			const asServer = <T>(run: (root: Ctx<PiRoamPrincipal>) => Promise<T>) =>
+				runAsServer(runtime.value.host, run, ctx);
 			const stopped = () => ctx.abortSignal?.aborted === true;
 			const guarded = async (what: string, run: () => Promise<unknown>) => {
 				try {
@@ -83,19 +85,23 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 				followed.set(session, () => cancel("no task is open there"));
 				void guarded("following a session", async () => {
 					try {
-						await runtime.value.host.root(async (root) => {
-							const place = withTicks(await root.get(Workspace, { workspace: session }), "present");
-							if (place === undefined) return;
-							const watch = await place.activity.watch(root);
-							let last = "";
-							watch.start(async (call) => {
-								if (call.kind !== "value") return;
-								const { state } = runOf(call.value);
-								if (state !== last && state !== "working") void look(session);
-								last = state;
-							});
-							await untilAborted(root);
-						}, context);
+						await runAsServer(
+							runtime.value.host,
+							async (root) => {
+								const place = withTicks(await root.get(Workspace, { workspace: session }), "present");
+								if (place === undefined) return;
+								const watch = await place.activity.watch(root);
+								let last = "";
+								watch.start(async (call) => {
+									if (call.kind !== "value") return;
+									const { state } = runOf(call.value);
+									if (state !== last && state !== "working") void look(session);
+									last = state;
+								});
+								await untilAborted(root);
+							},
+							context,
+						);
 					} catch (error) {
 						if (context.abortSignal?.aborted !== true) throw error;
 					}

@@ -1,16 +1,28 @@
 // Kurowire for real, without a page: sessions on their workers, a git repository, a scripted model.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type KindName,
+	type PiRoamPrincipal,
+	type ThingId,
+	ThingPlace,
+	until,
+	Workspace,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
+import { Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import { callsAnswer, within } from "@earendil-works/pi-roam/v1/testing";
-import { CORE } from "../contract.ts";
+import { callsAnswer, person, within } from "@earendil-works/pi-roam/v1/testing";
+import { CORE, GridKind, type NoteScope } from "../contract.ts";
 import { PROTOCOLS } from "../library.ts";
 import { modelOf } from "../models.ts";
-import { assign, call, kurowireServer, run, script, type World, world } from "./kit.ts";
+import { assign, call, type GridRef, kurowireServer, run, script, type World, world } from "./kit.ts";
 import "./proof.ts";
 
 let server: Awaited<ReturnType<typeof kurowireServer>>;
@@ -650,6 +662,170 @@ describe("a person", () => {
 		await w.as(({ edit }, ctx) => edit.adopt({ session: ann, name: "Ann" }, ctx));
 		assert.equal((await w.agent("Ann")).id, ann);
 	});
+});
+
+describe("a note", () => {
+	const doc = "pi.markdown-documents.document" as KindName;
+	const SPOT = { sector: CORE, x: 0, y: 900, w: 340, h: 300 };
+	const pinsOf = (of: World) => of.as(({ read }, ctx) => until(read.pins, () => true, ctx));
+	/** Where document `thing` lives, as the owner sees it. */
+	const homeOf = (thing: ThingId) =>
+		w.link.root(async (ctx) => until((await ctx.get(ThingPlace, { thing })).workspace, () => true, ctx), context);
+	const reads = (thing: string) =>
+		script(`return (await tools.pi__markdown_documents__document__read({ document: "${thing}" })).markdown;`);
+
+	it("made global is read and written by agents of other projects, until it is one grid's again", async () => {
+		const other = await world(server.t, { name: "Blog" });
+		try {
+			const { id, thing } = await w.as(({ edit }, ctx) =>
+				edit.addNote({ name: "House style", text: "Say it short.\n" }, ctx),
+			);
+			assert.deepEqual([(await pinsOf(w))[0]!.scope, await homeOf(thing)], ["grid", w.home]);
+			const bob = await other.add("Bob", [
+				reads(thing),
+				"Refused.",
+				reads(thing),
+				script(
+					`await tools.pi__markdown_documents__document__edit({ document: "${thing}", edits: [{ old: "short", new: "in few words" }] });`,
+				),
+				"Written.",
+				reads(thing),
+				"Refused again.",
+			]);
+			// Of another project: not Bob's to open.
+			await prompt(bob, "Read it");
+			await heard(bob, /Refused\./);
+			assert.doesNotMatch(await spoken(bob), /Say it short/);
+
+			assert.deepEqual(await w.as(({ edit }, ctx) => edit.setScope({ id, scope: "global" }, ctx)), { others: 0 });
+			assert.deepEqual([(await pinsOf(w))[0]!.scope, await homeOf(thing)], ["global", w.pi]);
+			await prompt(bob, "And now?");
+			await heard(bob, /Written\./);
+			const text = await w.link.root(async (ctx) => {
+				const document = await ctx.get(DocumentKind.contract, { workspace: w.home, thing: thing as never });
+				return (await withTicks(document, "read")!.readText({}, ctx)).markdown;
+			}, context);
+			assert.equal(text, "Say it in few words.\n");
+
+			// Every grid lists it, and may show it.
+			const listed = () => other.as(({ read }, ctx) => until(read.globals, () => true, ctx));
+			assert.deepEqual(await listed(), [{ thing, kind: doc, name: "House style" }]);
+			await other.as(({ edit }, ctx) => edit.pin({ thing, kind: doc, name: "House style", ...SPOT }, ctx));
+			assert.equal((await pinsOf(other))[0]!.scope, "global");
+			// Renamed in Pi, it has the new name on every grid.
+			await w.asServer(async (root) => (await root.get(Things, {})).rename({ thing, name: "Voice" }, root));
+			assert.deepEqual([(await pinsOf(other))[0]!.name, (await listed())[0]!.name], ["Voice", "Voice"]);
+
+			// Hidden in a project, it is none to anybody there.
+			const hide = (shown: boolean) =>
+				w.link.root(async (ctx) => {
+					const place = withTicks(await ctx.get(Workspace, { workspace: other.home }), "hide")!;
+					await place.hideThing({ thing, shown }, ctx);
+				}, context);
+			await hide(false);
+			assert.deepEqual(
+				[await listed(), (await w.as(({ read }, ctx) => until(read.globals, () => true, ctx))).length],
+				[[], 1],
+			);
+			await hide(true);
+			assert.equal((await listed()).length, 1);
+
+			// Another project's grid would lose it: said first, and done once that is wanted.
+			const back = (leave: boolean) => w.as(({ edit }, ctx) => edit.setScope({ id, scope: "linked", leave }, ctx));
+			assert.deepEqual(await back(false), { others: 1 });
+			assert.deepEqual([(await pinsOf(other)).length, await homeOf(thing)], [1, w.pi]);
+			assert.deepEqual(await back(true), { others: 0 });
+			assert.deepEqual([await pinsOf(other), await listed()], [[], []]);
+			assert.deepEqual([(await pinsOf(w))[0]!.scope, await homeOf(thing)], ["linked", w.home]);
+			await prompt(bob, "Once more");
+			await heard(bob, /Refused again\./);
+		} finally {
+			await other.close();
+		}
+	});
+	it("is made global by who may put things in Global, and by nobody else", async () => {
+		const mo = await person(server.t, { name: "Mo" }, context);
+		await w.link.root(async (ctx) => {
+			const share = withTicks(await ctx.get(Workspace, { workspace: w.home }), "share")!;
+			await share.setRole({ party: { kind: "person", person: mo.person }, role: "editor" }, ctx);
+		}, context);
+		const theirs = await server.t.client(mo, context);
+		const asMo = <T>(fn: (edit: GridRef["edit"], ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
+			theirs.root(async (ctx) => {
+				const grid = await ctx.get(GridKind.contract, { workspace: w.home, thing: w.grid });
+				return fn(withTicks(grid, "edit")!, ctx);
+			}, context);
+		const { id } = await asMo((edit, ctx) => edit.addNote({ name: "Mine" }, ctx));
+		await assert.rejects(
+			asMo((edit, ctx) => edit.setScope({ id, scope: "global" }, ctx)),
+			/An owner of this Pi may/,
+		);
+		await assert.rejects(
+			asMo((edit, ctx) => edit.addNote({ name: "Ours", scope: "global" }, ctx)),
+			/An owner of this Pi may/,
+		);
+		assert.deepEqual(
+			(await pinsOf(w)).map(({ name, scope }) => [name, scope]),
+			[["Mine", "grid"]],
+		);
+		await asMo((edit, ctx) => edit.setScope({ id, scope: "linked" }, ctx));
+		assert.equal((await pinsOf(w))[0]!.scope, "linked");
+	});
+	it("goes into a protocol with who sees it, a global one as the one it is", async () => {
+		const { id: ann } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "Ann" }, ctx));
+		const add = (name: string, scope: NoteScope) =>
+			w.as(({ edit }, ctx) => edit.addNote({ name, text: `# ${name}`, scope }, ctx));
+		const [all, one, style] = [await add("Plan", "grid"), await add("Aside", "linked"), await add("Voice", "global")];
+		await w.as(({ edit }, ctx) => edit.link({ a: one.id, b: ann }, ctx));
+		const ids = [ann, all.id, one.id, style.id];
+		const { id } = await w.as(({ edit }, ctx) => edit.saveProtocol({ name: "Three", description: "", ids }, ctx));
+		const { id: side } = await w.as(({ edit }, ctx) => edit.openSector({ name: "Side", kind: "shared" }, ctx));
+		await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: id, sector: side }, ctx));
+		const put = (await pinsOf(w)).filter(({ sector }) => sector === side);
+		assert.deepEqual(
+			put.map(({ name, scope, thing }) => [name, scope, thing === style.thing]),
+			[
+				["Plan", "grid", false],
+				["Aside", "linked", false],
+				["Voice", "global", true],
+			],
+		);
+		// No longer global, it comes as a copy the grid has for itself.
+		await w.as(({ edit }, ctx) => edit.setScope({ id: style.id, scope: "grid" }, ctx));
+		await w.as(({ edit }, ctx) => edit.remove({ ids: put.map((pin) => pin.id), archive: false }, ctx));
+		await w.as(({ edit }, ctx) => edit.applyProtocol({ protocol: id, sector: side }, ctx));
+		const copy = (await pinsOf(w)).find(({ sector, name }) => sector === side && name === "Voice")!;
+		assert.deepEqual([copy.scope, copy.thing === style.thing], ["grid", false]);
+	});
+});
+
+it("may be deleted while something on it is still being read, and Pi goes on", async () => {
+	await w.as(({ edit }, ctx) => edit.openSector({ name: "Side" }, ctx));
+	// From here on git takes a second to say what changed, as it does in a large project.
+	const slow = join(w.folder, ".git/slow");
+	await writeFile(slow, "#!/bin/sh\nsleep 1\nexit 1\n", { mode: 0o755 });
+	await run(w.folder, "git", "config", "core.fsmonitor", slow);
+	const thrown: unknown[] = [];
+	const note = (error: unknown) => thrown.push(error);
+	process.on("uncaughtException", note);
+	try {
+		const reading = w
+			.as(({ read }, ctx) => read.inspect({}, ctx))
+			.then(
+				() => "read",
+				() => "ended",
+			);
+		await new Promise((next) => setTimeout(next, 300));
+		await w.link.root(async (ctx) => {
+			const place = withTicks(await ctx.get(Workspace, { workspace: w.home }), "move")!;
+			await place.removeThing({ thing: w.grid }, ctx);
+		}, context);
+		assert.equal(await reading, "ended");
+		await new Promise((next) => setTimeout(next, 50));
+	} finally {
+		process.off("uncaughtException", note);
+	}
+	assert.deepEqual(thrown.map(String), []);
 });
 
 it("goes on with an open task after a restart", { timeout: 90_000 }, async () => {

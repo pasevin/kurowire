@@ -14,6 +14,7 @@ import {
 	invalid,
 	num,
 	obj,
+	oneOf,
 	opt,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -152,8 +153,30 @@ const agentNamed = (desk: Desk, name: string) =>
 /** An end of an uplink by its name: an agent, the calling one, a cell or a note. */
 function endNamed(desk: Desk, name: string): string {
 	if (folded(name) === folded(desk.me.name)) return desk.me.id;
-	const note = desk.notes.find((each) => folded(each.name) === folded(name));
-	return cellNamed(desk, name)?.id ?? note?.id ?? peerNamed(desk, name);
+	return cellNamed(desk, name)?.id ?? noteNamed(desk, name)?.id ?? peerNamed(desk, name);
+}
+
+/** The note named `name` on this grid; `undefined`: none is, by that name. */
+function noteNamed(desk: Desk, name: string) {
+	const notes = desk.notes.filter((each) => folded(each.name) === folded(name));
+	const here = notes.find(({ id }) => id !== "");
+	if (here === undefined && notes.length > 0)
+		throw invalid(
+			"args",
+			`kurowire: ${name} is a global note that isn't shown on this grid. Everyone here sees it already; a person can put it on the grid`,
+		);
+	return here;
+}
+
+/** As `noteNamed`; refused, with those there are. */
+function noteOf(desk: Desk, name: string): string {
+	const note = noteNamed(desk, name);
+	if (note === undefined)
+		throw invalid(
+			"args",
+			`kurowire: there is no note named ${name}. There are: ${names(desk.notes.filter(({ id }) => id !== ""))}`,
+		);
+	return note.id;
 }
 
 /** A cell by its name; refused, with those there are. */
@@ -180,6 +203,10 @@ const wished = (model: string | undefined, effort: ModelWish["effort"]) =>
 		? {}
 		: { wish: { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) } };
 const SectorName = described(str({ min: 1, max: 200 }), "The sector's name.");
+const Scope = described(
+	oneOf("linked", "grid"),
+	"Which agents see it: all on the grid (`grid`, as when left out), or those an uplink joins to it, and operators (`linked`). A person can make one global, for every grid in every project.",
+);
 
 function makeTool(here: SessionObjects["here"]) {
 	return defineTool({
@@ -207,7 +234,7 @@ function beginTool() {
 				.join(
 					", ",
 				)}; \`operator: true\` lets one spawn others and open sectors; \`cell\` names the cell one is in: agents who all reach ` +
-			"each other, led by an operator outside it; `model` and `effort` where the project's own aren't wanted), `cells`, what each is for (`goal`), `notes` they share, and `uplinks`, pairs of names of agents, " +
+			"each other, led by an operator outside it; `model` and `effort` where the project's own aren't wanted), `cells`, what each is for (`goal`), `notes` they share (one an uplink names is seen by those alone, any other by everyone; `scope` says otherwise), and `uplinks`, pairs of names of agents, " +
 			`cells and notes that reach each other (left out: each operator with everyone). It is laid out for you. Protocols to start from: ${PROTOCOLS.map(
 				({ id, description }) => `\`${id}\` (${description.replace(/\.$/, "")})`,
 			).join("; ")}; or one a person saved. ` +
@@ -483,7 +510,7 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 			...scripted("add_uplink"),
 			description:
 				"Adds an uplink between two ends, each an agent, a cell or a note: agents and cells may then assign tasks to and message each " +
-				"other, and read and edit the note. One a person cut stays cut.",
+				"other, and see the note, whatever its scope. One a person cut stays cut.",
 			parameters: obj({ a: EndName, b: EndName }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ a, b }, _api, context) => {
@@ -608,15 +635,21 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 			description:
 				"Makes a note, a Markdown document on the grid with an uplink to you: shared memory for what the project should remember, such as context, a roadmap, tasks or ideas. " +
 				"Answers its `document` id, for the document tools.",
-			parameters: obj({ name: Name, text: opt(str({ max: 200_000 })), sector: opt(SectorName) }),
+			parameters: obj({
+				name: Name,
+				text: opt(str({ max: 200_000 })),
+				scope: opt(Scope),
+				sector: opt(SectorName),
+			}),
 			structuredOutputSchema: obj({ document: str() }),
-			execute: async ({ name, text, sector }, _api, context) =>
+			execute: async ({ name, text, scope, sector }, _api, context) =>
 				answered(
 					await onGrid(held, context, async (use, desk, ctx) => {
 						const { thing } = await use.addNote(
 							{
 								name,
 								...(text === undefined ? {} : { text }),
+								...(scope === undefined ? {} : { scope }),
 								...(sector === undefined ? {} : { sector: sectorNamed(desk, sector) }),
 							},
 							ctx,
@@ -624,6 +657,16 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 						return { document: thing as string };
 					}),
 				),
+		}),
+		defineTool({
+			...scripted("change_note"),
+			description: "Says which agents see a note, from their next step.",
+			parameters: obj({ note: described(Name, "The note's name."), scope: Scope }),
+			structuredOutputSchema: obj({}),
+			execute: async ({ note, scope }, _api, context) => {
+				await onGrid(held, context, (use, desk, ctx) => use.setScope({ id: noteOf(desk, note), scope }, ctx));
+				return answered(done);
+			},
 		}),
 		defineTool({
 			...scripted("inspect"),

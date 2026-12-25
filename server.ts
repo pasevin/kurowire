@@ -16,15 +16,17 @@ import {
 	obj,
 	type PiRoamPrincipal,
 	type SessionId,
+	type ThingId,
 	until,
 	type Watchable,
 	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { OneThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { Gives, OneThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
+import { runAsServer } from "./as-server.ts";
 import {
 	agentOf,
 	type Board,
@@ -34,9 +36,12 @@ import {
 	checkInCell,
 	checkName,
 	deskOf,
+	freeSpot,
+	globalsOf,
 	ledBy,
 	membersOf,
 	nextTime,
+	pinsOf,
 	reached,
 	recalled,
 	voiceOf,
@@ -54,6 +59,7 @@ import {
 	GridKind,
 	LibraryKind,
 	OPEN_SETTINGS,
+	type Pin,
 	Protocol,
 	Role,
 	type Sponsor,
@@ -67,12 +73,15 @@ import { PROTOCOLS, ROLES, roleNamed } from "./library.ts";
 import { changeModel, modelForNew, modelOf } from "./models.ts";
 import * as ops from "./ops.ts";
 import { kurowirePlugin } from "./plugin.ts";
-import { boardOf, edit, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
+import { boardOf, edit, GLOBALS_MAX, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
 import { runNow, saidIn } from "./transcript.ts";
 
-/** Version 2: a protocol's agents may say what they run on. Version 3: its cells, where they are and what they are for. */
+/**
+ * Version 2: a protocol's agents may say what they run on. Version 3: its cells, where they are and what they are for.
+ * Version 4: its notes, who sees them.
+ */
 const Saved = kurowirePlugin.thingValue(LibraryKind, "saved", {
-	version: 3,
+	version: 4,
 	schema: obj({ roles: arr(Role), protocols: arr(Protocol) }),
 	empty: { roles: [], protocols: [] },
 	migrate: (old) => old as { roles: Role[]; protocols: Protocol[] },
@@ -124,26 +133,30 @@ export default defineFacet((host) => {
 		implement: ({ thing: grid, workspace, caller, self }) => {
 			const store = self.get(KurowireStore, {});
 			const row = self.liveQuery(store.boards.one, { grid }, { first: 1 });
+			const globals = self.liveQuery(store.globals.all, {}, { first: GLOBALS_MAX });
+			/** What Pi lets the caller open here, with what each is called: a note's name is its document's. */
+			const known = self.get(Gives, { workspace, callerKey: callerKeyOf(caller) }).answers;
+			const things = (rows: readonly { readonly thing: ThingId }[]) => rows.map(({ thing }) => thing);
 			const runtime = self.registry(ServerRuntime);
 			const connections = self.registry(MachineConnections);
 			const library = self.get(OneThing, { kind: LibraryKind.name });
 			const of = <T extends JsonValue>(pick: (board: Board) => T, none: T): Watchable<T> =>
 				self.derive([row], ([{ rows }]) => (rows[0] === undefined ? none : pick(rows[0].board)));
 
+			const asServer = <T>(ctx: Root, fn: (root: Root) => Promise<T>) => runAsServer(runtime.value.host, fn, ctx);
 			/** Runs `fn` as the server, over the board now, once `caller` may: any person here, or an operator. */
 			const asked = <T>(ctx: Root, fn: (desk: ops.Desk, actor: ops.Actor, board: Board) => Promise<T>): Promise<T> =>
-				runtime.value.host.root(async (root) => {
+				asServer(ctx, async (root) => {
 					const { board, place } = await boardOf(grid, root);
 					const desk: ops.Desk = { grid, place, keep: connections.value, root };
 					return fn(desk, actorOf(board, caller, workspace), board);
-				}, ctx);
+				});
 			/** As `asked`, for a change of the board alone. */
 			const changed = (ctx: Root, change: (board: Board, by: "person" | "operator") => Board) =>
 				asked(ctx, async ({ root }, actor) => {
 					await edit(grid, (board) => change(board, ops.actorKind(actor)), root);
 					return null;
 				});
-			const asServer = <T>(ctx: Root, fn: (root: Root) => Promise<T>) => runtime.value.host.root(fn, ctx);
 			const planNamed = async (id: string, root: Root): Promise<Protocol> => {
 				const own = PROTOCOLS.find((each) => each.id === id);
 				if (own !== undefined) return own;
@@ -156,12 +169,16 @@ export default defineFacet((host) => {
 				if (saved === undefined) throw invalid("args", "kurowire: that protocol is gone");
 				return saved;
 			};
-			const spotOf = ({ x, y }: { x?: number; y?: number }) =>
+			const spotOf = ({ x, y }: { x?: number | undefined; y?: number | undefined }) =>
 				x === undefined || y === undefined ? undefined : { x, y };
 
 			return {
 				agents: () => of((board) => board.agents, []),
-				pins: () => of((board) => board.pins, []),
+				pins: () =>
+					self.derive([row, globals, known], ([{ rows }, { rows: all }, answers]) =>
+						rows[0] === undefined ? [] : pinsOf(rows[0].board.pins, things(all), answers),
+					),
+				globals: () => self.derive([globals, known], ([{ rows }, answers]) => globalsOf(things(rows), answers)),
 				cells: () => of((board) => board.cells, []),
 				sectors: () => of((board) => board.sectors, []),
 				links: () => of((board) => board.links, []),
@@ -181,7 +198,12 @@ export default defineFacet((host) => {
 					const rows = self.liveQuery(store.traffic.of, { grid }, { first: TRAFFIC_SHOWN });
 					return self.derive([rows], ([{ rows: found }]): Traffic[] => [...found].reverse());
 				},
-				desk: () => of((board) => (caller.kind === "agent" ? deskOf(board, caller.session) : null), null),
+				desk: () =>
+					self.derive([row, globals, known], ([{ rows }, { rows: all }, answers]) =>
+						rows[0] === undefined || caller.kind !== "agent"
+							? null
+							: deskOf(rows[0].board, caller.session, things(all), answers),
+					),
 
 				addAgent: (args, ctx) =>
 					asked(ctx, async (desk, actor, board) => {
@@ -312,10 +334,15 @@ export default defineFacet((host) => {
 							name: args.name,
 							text: args.text ?? "",
 							sector: args.sector ?? actor.operator?.sector ?? CORE,
+							scope: args.scope ?? "grid",
 							at: spotOf(args),
 						});
 						return { id, thing };
 					}),
+				setScope: ({ id, scope, leave }, ctx) =>
+					asked(ctx, async (desk, actor) => ({
+						others: await ops.setScope(desk, actor, { id, scope, leave: leave ?? false }, ctx),
+					})),
 				openSector: (args, ctx) =>
 					asked(ctx, (desk, actor) =>
 						ops.openSector(desk, actor, {
@@ -442,18 +469,20 @@ export default defineFacet((host) => {
 						await ops.adopt(desk, actor, { session, name, sector: sector ?? CORE, at: spotOf(at) });
 						return null;
 					}),
-				pin: (args, ctx) =>
+				pin: ({ scope, x, y, ...args }, ctx) =>
 					asked(ctx, async ({ root }) => {
 						const id = `pin-${newId()}`;
-						await edit(
+						const isIt = (pin: Pin) => pin.thing === args.thing && pin.sector === args.sector;
+						const { pins } = await edit(
 							grid,
-							(board) =>
-								board.pins.some((pin) => pin.thing === args.thing && pin.sector === args.sector)
-									? board
-									: { ...board, pins: [...board.pins, { ...args, id }] },
+							(board) => {
+								if (board.pins.some(isIt)) return board;
+								const spot = spotOf({ x, y }) ?? freeSpot(board, args.sector, args);
+								return { ...board, pins: [...board.pins, { ...args, ...spot, scope: scope ?? "grid", id }] };
+							},
 							root,
 						);
-						return { id };
+						return { id: pins.find(isIt)!.id };
 					}),
 				place: ({ boxes }, ctx) =>
 					changed(ctx, (board) => {

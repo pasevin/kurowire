@@ -28,6 +28,7 @@ import styles from "./kurowire.module.css";
 import { useDoing, useStill } from "./kurowire.ts";
 import { AgentItems, PinItems } from "./menus.tsx";
 import { twiceIn } from "./press.ts";
+import { ScopeMark, ScopeTag } from "./scope.tsx";
 import { type Live, useBox, useCamera, useLive, useNow } from "./stores.ts";
 
 const SIDES: readonly Side[] = ["left", "right", "top", "bottom"];
@@ -330,6 +331,7 @@ export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
 						</span>
 						<strong className={glances.farName}>{pin.name}</strong>
 					</div>
+					<ScopeMark scope={pin.scope} />
 				</div>
 			}
 			head={
@@ -339,6 +341,7 @@ export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
 					</span>
 					<strong className={styles.name}>
 						<span>{pin.name}</span>
+						<ScopeTag pin={pin} />
 					</strong>
 				</>
 			}

@@ -1,5 +1,6 @@
-// Why a grid: a chat that gets longer as one scrolls, until nobody can read it; then it comes apart, and each message
-// goes to its place. Drawn on a canvas by how far the reader is; for whoever asked for less motion, only the end of it.
+// Why a grid, as the film tells it: a chat with a list of others beside it. As one scrolls it gets longer, and the list
+// does, until one steps back and there are only columns of grey. Then they come apart, and each message goes to its place.
+// Drawn on a canvas by how far the reader is; for whoever asked for less motion, only the end of it.
 
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
@@ -33,34 +34,54 @@ const ROWS: readonly Row[] = [
 		"Build a ticket shop that survives opening day.",
 		as("Nova", "Lead", "lead", [-170, -150, 460, 400], [-210, -110, 420, 300]),
 	),
-	it("Here is a plan in 14 steps."),
+	it("On it. Postgres, a seat map, and Stripe at the checkout."),
 	me("Start with the seat map."),
 	it("Here it is. 340 lines.", as("Kaito", "Builder", "busy", [-1_020, -890, 420, 320], [-600, -620, 400, 270])),
 	me("Hold a seat for ten minutes.", as("Context", "", "note", [-1_560, -960, 420, 290], [-600, -1_010, 400, 270])),
-	it("You’re right. Fixed."),
+	it("Race condition in holdSeat(). Fixed."),
 	it("One finding: a hold never expired.", as("Iris", "Reviewer", "agent", [-1_560, -560, 380, 280])),
 	me("How does it look on a phone?", as("Mika", "Designer", "agent", [-1_060, -440, 380, 280])),
 	me("Now the orders.", as("Orders", "4 agents", "green", [-1_600, 20, 350, 330], [-600, 330, 400, 270])),
 	it("Done. 212 lines."),
-	me("The seat map is broken again."),
+	me("CI is red."),
+	it("Stripe sends the webhook twice."),
 	me("What is still open?", as("Tasks", "", "note", [-1_090, 130, 430, 320], [-600, 730, 400, 270])),
 	it("The front rows sell first.", as("Ash", "Analyst", "agent", [-1_500, 560, 380, 280])),
 	me("Can you do both at the same time?"),
 	it("One after the other."),
+	me("How long do we hold a seat? We decided that on day 3."),
+	it("I can’t see that in this thread."),
 	it("Payments work.", as("Juno", "Builder", "busy", [720, -930, 420, 320], [200, -620, 400, 270])),
 	me("Do we store any card number?", as("Vera", "Security", "agent", [1_280, -980, 390, 290])),
 	me("What about tickets as a present?", as("Ideas", "", "note", [1_330, -560, 390, 280], [200, -1_010, 400, 270])),
-	me("What were we doing before that?"),
-	it("Several things."),
 	me("Say it in nine words.", as("Quill", "Writer", "agent", [700, -450, 390, 280])),
 	me("Try it with 40,000 buyers.", as("Rehearsal", "5 agents", "amber", [620, 0, 350, 340], [200, 330, 400, 270])),
 	it("I can’t do anything else until then."),
 	me("Look at it every night.", as("Wren", "Watch", "agent", [1_160, -130, 390, 280])),
+	me("Rebase it onto main first."),
 	me("We need a launch page.", as("Launch page", "3 agents", "violet", [1_100, 330, 350, 300])),
-	me("Where did we decide how long a seat is held?"),
-	it("Further up."),
+	it("This thread is getting long."),
 	me("What is left before opening day?", as("Roadmap", "", "note", [-190, 480, 460, 300], [200, 730, 400, 270])),
 ];
+/** Where what one looks for was said: the one colour among the grey. */
+const FOUND = "#e0480b";
+/** What is asked in here was said in another one: the row that asks. */
+const ASKED = ROWS.findIndex(({ words }) => words.startsWith("How long do we hold"));
+/** The chats beside this one, the newest first, as in the film: each new one goes on top. */
+const THREADS = [
+	"Which migration?",
+	"Merge conflict",
+	"CI is red, again",
+	"Double booking (3)",
+	"Slow checkout",
+	"Refunds",
+	"CI is red",
+	"Continue: payments",
+	"Double booking (2)",
+	"Stripe webhooks",
+	"Double booking",
+	"Seat holds",
+] as const;
 /** Who reaches whom, by the names above; `true`: there is work on it. `wide`, `slim`: only on such a screen. */
 const LINES: readonly (readonly [string, string, boolean?, ("wide" | "slim")?])[] = [
 	["Nova", "Kaito", true],
@@ -115,7 +136,7 @@ export function untie(): void {
 
 	/** Each message in the column, as large as life. */
 	let column: { row: Row; x: number; y: number; w: number; h: number; lines: string[] }[] = [];
-	let [wide, long, size] = [0, 0, 16];
+	let [wide, long, size, list] = [0, 0, 16, 0];
 	const lay = () => {
 		const box = canvas.getBoundingClientRect();
 		const sharp = Math.min(2, devicePixelRatio);
@@ -124,6 +145,7 @@ export function untie(): void {
 		canvas.width = Math.round(W * sharp);
 		canvas.height = Math.round(H * sharp);
 		pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+		list = slim ? 0 : Math.min(210, W * 0.27);
 		wide = Math.min(W * (slim ? 0.86 : 0.64), 470);
 		size = slim ? 14 : 17;
 		font(500, size);
@@ -259,25 +281,31 @@ export function untie(): void {
 		pen.setLineDash([]);
 	};
 
-	/** The whole picture, `p` of the way: a chat, a long chat, a line of grey, and the grid. */
+	/** The whole picture, `p` of the way: a chat, a list of chats, columns of grey, and the grid. */
 	const draw = (p: number, time: number) => {
 		pen.globalAlpha = 1;
 		pen.fillStyle = "#e6e8eb";
 		pen.fillRect(0, 0, W, H);
-		const away = soft(part(p, 0.32, 0.56));
-		// So small that all of it is there at once.
-		const least = Math.min(0.3, (H * 0.94) / long);
+		const away = soft(part(p, 0.4, 0.58));
+		// So small that several of them stand side by side.
+		const least = Math.min(slim ? 0.2 : 0.21, (H * 0.94) / long);
 		const z = Math.exp(Math.log(least) * away);
-		const reach = Math.max(0, long * 0.62 - H * 0.8);
+		const reach = Math.max(0, column[ASKED + 1]!.y + column[ASKED + 1]!.h - H * (slim ? 0.68 : 0.72));
 		// Up close one reads down; from afar the middle of it is in the middle.
-		const from = mix(H * 0.12 - reach * soft(part(p, 0.02, 0.34)), H / 2 - (long / 2) * z, away);
+		const from = mix(H * 0.12 - reach * soft(part(p, 0.02, 0.33)), H / 2 - (long / 2) * z, away);
+		const beside = slim ? 0 : list;
+		const middle = mix((W + beside) / 2, W / 2, away);
 		const place = (n: number): Box => {
 			const { x, y, w, h } = column[n]!;
-			return { x: W / 2 + x * z, y: from + y * z, w: w * z, h: h * z };
+			return { x: middle + x * z, y: from + y * z, w: w * z, h: h * z };
 		};
+		// The tool's own page at first, then a column among others.
+		const [left, right] = [mix(beside, W / 2 - (wide / 2) * z, away), mix(W, W / 2 + (wide / 2) * z, away)];
 		pen.fillStyle = "#fbfbfc";
-		pen.fillRect(W / 2 - (wide / 2) * z, 0, wide * z, H);
-		const opens = out(part(p, 0.6, 0.86));
+		pen.fillRect(left, 0, right - left, H);
+		const said = away > 0 && p < 0.9 ? others(z, away) : undefined;
+		let asks = 0;
+		const opens = out(part(p, 0.63, 0.87));
 		const spread = Math.hypot(W, H) * 0.62 * opens;
 
 		// It goes on above and below: that is the trouble with it.
@@ -289,10 +317,17 @@ export function untie(): void {
 					const y = side < 0 ? from - (n + 1) * long * 0.036 * z : from + long * z + n * long * 0.036 * z;
 					if (y < -20 || y > H) break;
 					pen.fillStyle = one.row.me ? "#c4c8ce" : "#d6d9de";
-					round(W / 2 + one.x * z, y, one.w * z, 11 * z, 4);
+					round(middle + one.x * z, y, one.w * z, 11 * z, 4);
 					pen.fill();
 				}
 			pen.globalAlpha = 1;
+		}
+
+		// Asked in this one, said in that one.
+		const marked = part(away, 0.92, 1) * (1 - part(p, 0.62, 0.65));
+		if (said !== undefined && marked > 0) {
+			asks = marked;
+			label("Decided on day 3", said.x, said.y, FOUND, marked);
 		}
 
 		// The dark opens from the middle, with a grid on it.
@@ -331,7 +366,9 @@ export function untie(): void {
 		const boxes = new Map<string, Box>();
 		const flights = column.map(({ row }, n) => {
 			const home = row.place === undefined ? undefined : boxOf(row.place);
-			const k = soft(part(p, 0.62 + 0.0035 * ((n * 11) % column.length), 0.8 + 0.0035 * ((n * 11) % column.length)));
+			const k = soft(
+				part(p, 0.65 + 0.0035 * ((n * 11) % column.length), 0.82 + 0.0035 * ((n * 11) % column.length)),
+			);
 			const start = place(n);
 			if (home === undefined) return { row, box: start, k, home };
 			// In an arc, as something that is thrown.
@@ -345,7 +382,7 @@ export function untie(): void {
 			boxes.set(row.place!.name, home);
 			return { row, box, k, home };
 		});
-		const drawn = part(p, 0.86, 0.97);
+		const drawn = part(p, 0.88, 0.98);
 		if (drawn > 0)
 			for (const [n, [a, b, live, only]] of LINES.entries()) {
 				if (only !== undefined && (only === "slim") !== slim) continue;
@@ -356,7 +393,7 @@ export function untie(): void {
 		for (const [n, { row, box, k, home }] of flights.entries()) {
 			const { lines } = column[n]!;
 			// What has no place of its own was only ever there because it had to be typed.
-			const gone = home === undefined ? 1 - part(p, 0.6, 0.72) : 1;
+			const gone = home === undefined ? 1 - part(p, 0.63, 0.74) : 1;
 			if (gone <= 0 || box.y > H + 40 || box.y + box.h < -40) continue;
 			const look = row.place === undefined ? undefined : LOOK[row.place.kind];
 			const read = part(z, 0.42, 0.62) * (1 - part(k, 0, 0.25));
@@ -386,8 +423,7 @@ export function untie(): void {
 			// Too small to be read: grey where words were.
 			if (read < 1 && k < 0.5) {
 				pen.globalAlpha = gone * (1 - read) * (1 - part(k, 0, 0.4));
-				const day3 = row.place?.name === "How long a seat is held";
-				pen.fillStyle = day3 ? "#a85a00" : row.me ? "#7b8088" : "#a5aab1";
+				pen.fillStyle = row.me ? "#7b8088" : "#a5aab1";
 				for (const [m] of lines.entries()) {
 					round(
 						box.x + 15 * z,
@@ -398,32 +434,124 @@ export function untie(): void {
 					);
 					pen.fill();
 				}
-				if (day3) {
-					pen.globalAlpha *= part(away, 0.7, 1);
-					font(700, slim ? 13 : 16);
-					const x = W / 2 + (wide / 2) * z + 14;
-					pen.fillText("What we decided on day 3", x, box.y + box.h / 2 + 5, W - x - 8);
-				}
 			}
 			if (row.place !== undefined && home !== undefined && k > 0.5) face(row.place, box, soft(part(k, 0.55, 1)));
 		}
+		if (asks > 0) {
+			const { x, y, w } = place(ASKED);
+			label("Asked in this one", x + w / 2, y + size * 0.6 * z, "#26282c", asks);
+		}
 		pen.globalAlpha = 1;
-		frame_(1 - part(away, 0, 0.1));
+		tool(1 - part(away, 0, 0.1), middle);
+		threads(p, away);
+	};
+
+	/** The other chats, once one has stepped back: as long as they got, and none knows of the one beside it. */
+	const others = (z: number, away: number) => {
+		const [across, gap] = [wide * z, Math.max(7, 40 * z)];
+		const there = part(away, 0.15, 0.75);
+		const bar = Math.max(1.6, size * 0.55 * z);
+		let said: { readonly x: number; readonly y: number } | undefined;
+		for (let side = 1; side <= Math.ceil((W / 2 + across) / (across + gap)); side++)
+			for (const way of [-1, 1]) {
+				const n = side * 2 + (way > 0 ? 1 : 0);
+				// They come in from where they were: beside it, out of sight.
+				const x = W / 2 + way * side * (across + gap) + way * (1 - soft(there)) * across * 0.8;
+				pen.globalAlpha = there;
+				pen.fillStyle = "#fbfbfc";
+				pen.fillRect(x - across / 2, 0, across, H);
+				const ends = H * (0.5 + ((n * 37) % 50) / 100);
+				let y = -((n * 53) % 40);
+				for (let at = n * 7; y < ends; at++) {
+					const { row, w, h, x: off, lines } = column[at % column.length]!;
+					const found = said === undefined && way === 1 && side === (slim ? 1 : 2) && y > H * 0.3;
+					pen.fillStyle = found ? FOUND : row.me ? "#a9aeb6" : "#c9cdd3";
+					for (const [m] of lines.entries()) {
+						round(
+							x + (off + 15) * z,
+							y + (size * 0.8 + m * size * 1.3) * z,
+							(w - 30) * z,
+							bar * (found ? 1.7 : 1),
+							2,
+						);
+						pen.fill();
+					}
+					if (found) said = { x: x + (off + w / 2) * z, y: y + size * 0.8 * z };
+					y += (h + size * 0.72) * z;
+				}
+			}
+		pen.globalAlpha = 1;
+		return said;
+	};
+
+	/** What a line of grey was: `words` above it, in the colour of that line. */
+	const label = (words: string, x: number, y: number, colour: string, much: number) => {
+		if (much <= 0) return;
+		pen.globalAlpha = much;
+		const [text, high, stem] = [slim ? 12 : 15, slim ? 24 : 30, slim ? 9 : 13];
+		font(700, text);
+		const w = pen.measureText(words).width + text * 1.3;
+		const left = clamp(x - w / 2, 6, W - w - 6);
+		pen.fillStyle = colour;
+		round(left, y - stem - high, w, high, 4);
+		pen.fill();
+		pen.fillRect(x - 1, y - stem - 1, 2, stem);
+		pen.fillStyle = "#fff";
+		pen.fillText(words, left + text * 0.65, y - stem - high / 2 + text * 0.36);
+		pen.globalAlpha = 1;
+	};
+
+	/** The list beside the chat, which gets a new one again and again; on a phone it comes in over it. */
+	const threads = (p: number, away: number) => {
+		const drawer = slim ? soft(part(p, 0.2, 0.25)) * (1 - soft(part(p, 0.38, 0.43))) : 1 - soft(part(away, 0, 0.5));
+		if (drawer <= 0) return;
+		const w = slim ? W * 0.68 : list;
+		const x = (drawer - 1) * w;
+		if (slim) {
+			pen.fillStyle = `rgb(20 24 30 / ${Math.round(32 * drawer)}%)`;
+			pen.fillRect(0, 0, W, H);
+		}
+		pen.fillStyle = "#eceef1";
+		pen.fillRect(x, 0, w, H);
+		pen.fillStyle = "#d9dce1";
+		pen.fillRect(x + w - 1, 0, 1, H);
+		const [pad, high, letter] = [slim ? 14 : 16, slim ? 29 : 32, slim ? 13 : 14.5];
+		font(600, letter);
+		pen.fillStyle = "#26282c";
+		pen.fillText("+  New thread", x + pad, slim ? 27 : 34);
+		const count = 1 + Math.floor(part(p, slim ? 0.24 : 0.19, 0.36) * THREADS.length);
+		const top = slim ? 50 : 64;
+		for (let n = 0; n < count; n++) {
+			const name = n === count - 1 ? "Build a ticket shop" : THREADS[THREADS.length - (count - 1) + n]!;
+			const y = top + n * high;
+			if (y > H - 10) break;
+			// The one that is open: the first there was, until it is asked in another.
+			const open = n === Math.max(0, count - 2) || count === 1;
+			if (open) {
+				pen.fillStyle = "#dadde2";
+				round(x + pad - 8, y - high * 0.02, w - pad * 2 + 16, high * 0.92, 6);
+				pen.fill();
+			}
+			font(open ? 650 : 500, letter);
+			pen.fillStyle = open ? "#1d1f23" : "#5c626b";
+			letters(name, x + pad, y + high * 0.6, w - pad * 2);
+		}
 	};
 
 	/** What every chat has: its name above, and below the field one writes in. */
-	const frame_ = (much: number) => {
+	const tool = (much: number, middle: number) => {
 		if (much <= 0) return;
-		const [left, head, foot] = [W / 2 - wide / 2, slim ? 42 : 54, slim ? 54 : 72];
+		const beside = slim ? 0 : list;
+		const [left, head, foot] = [middle - wide / 2, slim ? 42 : 54, slim ? 54 : 72];
 		pen.globalAlpha = much;
 		pen.fillStyle = "#fbfbfc";
-		pen.fillRect(left, 0, wide, head);
-		pen.fillRect(left, H - foot, wide, foot);
+		pen.fillRect(beside, 0, W - beside, head);
+		pen.fillRect(beside, H - foot, W - beside, foot);
 		pen.fillStyle = "#dcdfe4";
-		pen.fillRect(left, head - 1, wide, 1);
+		pen.fillRect(beside, head - 1, W - beside, 1);
 		font(650, size);
 		pen.fillStyle = "#26282c";
-		pen.fillText("Ticket shop", left + 18, head / 2 + size * 0.34);
+		pen.fillText(now > 0.2 ? "Seat holds" : "Build a ticket shop", left + 18, head / 2 + size * 0.34);
 		pen.fillStyle = "#eceef1";
 		round(left + 14, H - foot + 8, wide - 28, foot - 22, 40);
 		pen.fill();
@@ -444,16 +572,19 @@ export function untie(): void {
 			const { top, height } = step.getBoundingClientRect();
 			return (top + height / 2 - innerHeight / 2) / innerHeight;
 		});
-		const [one, two, three] = middles as [number, number, number];
+		const [one, two, three, four] = middles as [number, number, number, number];
 		const marks: readonly (readonly [number, number, number])[] = [
 			// The step, how far it is from the middle, and what is to be seen then.
 			[one, 0.7, 0],
-			[one, -0.1, 0.24],
-			[two, 0.45, 0.34],
-			[two, 0, 0.56],
-			[three, 0.55, 0.6],
-			[three, 0.02, 0.97],
-			[three, -0.12, 1],
+			[one, -0.1, 0.16],
+			[two, 0.45, 0.2],
+			[two, 0, 0.36],
+			[two, -0.12, 0.38],
+			[three, 0.45, 0.42],
+			[three, 0, 0.6],
+			[four, 0.55, 0.64],
+			[four, 0.02, 0.97],
+			[four, -0.12, 1],
 		];
 		let p = 0;
 		for (const [n, [step, at, value]] of marks.entries()) {

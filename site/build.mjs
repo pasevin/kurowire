@@ -119,6 +119,17 @@ const markdown = (html) =>
 			let n = 0;
 			return `\n\n${items.replace(/<li>([\s\S]*?)<\/li>/g, (_li, words) => `${++n}. ${text(words)}\n`)}\n`;
 		})
+		.replace(/<table>([\s\S]*?)<\/table>/g, (_all, rows) => {
+			const lines = [...rows.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, cells]) =>
+				[...cells.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, words]) => text(words)),
+			);
+			lines.splice(
+				1,
+				0,
+				lines[0].map(() => "---"),
+			);
+			return `\n\n${lines.map((line) => `| ${line.join(" | ")} |`).join("\n")}\n\n`;
+		})
 		.replace(/<li>([\s\S]*?)<\/li>/g, (_all, words) => `- ${text(words)}\n`)
 		.replace(
 			/<div><dt>([^<]+)<\/dt><dd>([\s\S]*?)<\/dd><\/div>/g,

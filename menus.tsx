@@ -29,9 +29,10 @@ import type { Point } from "./geometry.ts";
 import { CellIcon, CollapseIcon, ExpandIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
+import { ScopeItems } from "./scope.tsx";
 
 /** Elanor's menu or its context menu: both have these parts. */
-type Parts = Pick<typeof Menu | typeof ContextMenu, "Item" | "Separator" | "Group" | "GroupLabel">;
+export type Parts = Pick<typeof Menu | typeof ContextMenu, "Item" | "Separator" | "Group" | "GroupLabel">;
 type Of<T> = T & { readonly menu: Parts };
 
 export function Keys({ of }: { readonly of: keyof typeof COMMANDS }) {
@@ -166,6 +167,8 @@ export function PinItems({ pin, menu: M }: Of<{ readonly pin: Pin }>) {
 				Go to it
 			</M.Item>
 			<CollapseItem ids={[pin.id]} kind="pin" menu={M} />
+			<M.Separator />
+			<ScopeItems menu={M} pin={pin} />
 			<M.Separator />
 			<KeyItem menu={M} keys="remove" icon={<CloseIcon />} onClick={() => acts.remove([pin.id])}>
 				Take off the grid

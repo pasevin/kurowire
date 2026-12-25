@@ -12,6 +12,7 @@ import type {
 	GitState,
 	GridKind,
 	Link,
+	NoteScope,
 	Pin,
 	Sector,
 	Settings,
@@ -48,6 +49,8 @@ export type Dialog =
 			readonly cell?: string;
 	  }
 	| { readonly kind: "note"; readonly at?: Point; readonly linkTo?: string }
+	/** A global note that would leave `others` grids of other projects. */
+	| { readonly kind: "scope"; readonly id: string; readonly scope: NoteScope; readonly others: number }
 	| { readonly kind: "sector" }
 	| { readonly kind: "merge"; readonly sector: string }
 	| { readonly kind: "close"; readonly sector: string }
@@ -81,6 +84,8 @@ export type Acts = {
 	readonly remove: (ids: readonly string[], archive?: boolean) => void;
 	readonly link: (a: string, b: string) => void;
 	readonly unlink: (a: string, b: string) => void;
+	/** Says who sees note `id`; asks first where other projects' grids would lose it, unless told to `leave` them. */
+	readonly scope: (id: string, scope: NoteScope, leave?: boolean) => void;
 	readonly move: (ids: readonly SessionId[], sector: string) => void;
 	readonly cell: (ids: readonly SessionId[]) => void;
 	readonly ungroup: (cell: string) => void;

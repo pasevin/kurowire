@@ -73,8 +73,9 @@ const cid = await w.add("Cid", ["ok"], { x: 0, y: 900 });
 await w.as(async ({ edit }, ctx) => {
 	await edit.link({ a: ann, b: bob }, ctx);
 	await edit.makeCell({ name: "Old cell", members: [cid] }, ctx);
-	await edit.saveProtocol({ name: "Old crew", description: "", ids: [ann, bob, cid] }, ctx);
-	await edit.addNote({ name: "Old note", text: "Kept." }, ctx);
+	const { id: note } = await edit.addNote({ name: "Old note", text: "Kept." }, ctx);
+	await edit.link({ a: note, b: ann }, ctx);
+	await edit.saveProtocol({ name: "Old crew", description: "", ids: [ann, bob, cid, note] }, ctx);
 });
 await prompt(old, ann, "One");
 await heard(old, ann, /First is back/);
@@ -135,8 +136,10 @@ await grid(async (read, _edit, ctx) => {
 	const [cell] = await until(read.cells, (all) => all.length === 1, within("the cell", ctx));
 	assert.equal(cell!.name, "Old cell");
 	assert.equal(agents[2]!.cell, cell!.id);
-	assert.equal(read.links.value.length, 1);
-	assert.equal(read.pins.value[0]!.name, "Old note");
+	assert.equal(read.links.value.length, 2);
+	// Before 0.12 a note was for those linked to it: an update shows it to nobody else.
+	const [note] = await until(read.pins, (all) => all.length === 1, within("the note", ctx));
+	assert.deepEqual([note!.name, note!.scope], ["Old note", "linked"]);
 	assert.equal(read.sectors.value[0]!.id, "core");
 	const tasks = await until(read.tasks, (all) => all.length === 2, within("the tasks", ctx));
 	assert.ok(tasks.some(({ title, state }) => title === "First" && state === "done"));
@@ -157,6 +160,14 @@ await grid(async (read, edit, ctx) => {
 	await edit.applyProtocol({ protocol: names.find(({ name }) => name === "Old crew")!.id }, ctx);
 	const agents = await until(read.agents, (all) => all.length === 6, within("the crew put on", ctx));
 	assert.ok(agents.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y)));
+	const notes = await until(read.pins, (all) => all.length === 2, within("the crew's note", ctx));
+	assert.deepEqual(
+		notes.map(({ name, scope }) => [name, scope]),
+		[
+			["Old note", "linked"],
+			["Old note", "linked"],
+		],
+	);
 });
 
 // It comes over once: another start finds it as it was left, and one deleted stays deleted.

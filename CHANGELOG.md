@@ -9,12 +9,21 @@ Kurowire's parts are tools, and it no longer tells you or your agents how to use
 - **Operator is an ability, not a job.** An operator can spawn agents and arrange the grid. The built-in role by that name
   has no brief now. For an agent that hands out work and brings the answers together, there is the new role **Lead**.
   Agents already on your grids keep the brief they have.
+- **A note says who sees it:** every agent on every grid, in any project (Global), every agent on its grid (Grid), or the
+  agents with an uplink to it, and operators (Linked). A tag beside its name says which, and a press on that changes it.
+  A new note is for its whole grid. The ones you have stay with the agents they are linked to until you say otherwise.
+- A global note lives in Pi's own Global place. Every grid can show it: **Add note** lists them. Making a note global is
+  yours alone. Operators can choose between Grid and Linked, with `add_note` and `change_note`.
 - **Eight protocols instead of four, as examples.** New: Two attempts (the same task in two git worktrees), Second opinions
   (three answers to one question, compared), Writers' room (a cell around one draft) and Night watch (one agent that wakes
   itself up). Protocols you saved come first, on the start page too.
 - An empty grid asks what you want to do, and shows another idea each time.
 - The New sector dialog is shorter: protocols are pictures with a name, and the one you pick says what it is for.
 - The dialogs, the settings and the guide say what each part does and give examples, no rules.
+- Deleting a grid while Kurowire was reading one of its sectors from git could take Pi's server down. In a large
+  repository that takes a second or more. It no longer does.
+- A note's card has the name its document has in Pi, also after you rename it there.
+- What you add from the project ("Add something already here") goes to a free spot. It landed on what stood in the middle.
 
 ## [0.11.0]
 

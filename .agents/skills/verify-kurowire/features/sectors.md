@@ -31,6 +31,7 @@ Preconditions:
 - **Merge.** Run `verify prove "is renamed and merged from its menu, who still works there named"`. Run `verify prove "merges as a single commit and keeps the sector when asked"`. Run `verify prove "merges it into the project's branch"`. Run `verify prove "squashes to one commit when asked"`. Run `verify prove "says so when there is nothing to merge"`. `git log` on the project's branch.
 - **No merge.** Run `verify prove "names the files a merge would conflict in, and refuses it"`. Run `verify prove "refuses a conflict, naming the file, and changes nothing"`. Run `verify prove "refuses uncommitted work on either side, and changes nothing"`. Run `verify prove "backs out of a merge an untracked file is in the way of"`. Run `verify prove "reads the names of changed files as they are"`. Both branches are as they were.
 - **Close.** Run `verify prove "keeps what wasn't merged under a recovery ref, uncommitted files too"`. `git show-ref` has the recovery ref.
+- **Its grid deleted meanwhile.** Run `verify prove "may be deleted while something on it is still being read, and Pi goes on"`. No error in the server: one there ends Pi.
 - **What goes wrong.** Run `verify prove "a sector git won't let go of stays, says why, and closes once it can"`. Run `verify prove "a project that is under git no more says so for each sector"`. The sector is still there and says why.
 - **After a reload.** Run `verify prove "is as it was after the page is loaded again"`. The same sector, the same view.
 

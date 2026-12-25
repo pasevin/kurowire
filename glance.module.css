@@ -459,6 +459,12 @@
 	inline-size: calc(var(--name) * 1.1);
 	block-size: calc(var(--name) * 1.1);
 }
+.farPin > [data-kurowire-scope] {
+	align-self: flex-start;
+	margin-block-start: calc(var(--name) * 0.34);
+	margin-inline-start: calc(var(--name) * 1.44);
+	font-size: calc(var(--name) * 0.52);
+}
 .farName {
 	display: -webkit-box;
 	overflow: hidden;
@@ -478,6 +484,9 @@
 	}
 	.farName {
 		-webkit-line-clamp: 1;
+	}
+	.farPin > [data-kurowire-scope] {
+		display: none;
 	}
 }
 

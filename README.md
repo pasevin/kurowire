@@ -31,15 +31,24 @@ so you can read along and step in at any time.
 
 ## Why a grid
 
-Since the first ChatGPT, most AI tools have been a chat: one message below the other, in the order they were typed. Each new
-one improves the chat, and the thread stays. We think that was a wrong turn.
+Since the first ChatGPT, nearly every AI tool has been a chat with a list of older chats beside it. The models got better
+every few months, and the thread stayed. We think it was a wrong turn.
 
-Work isn't one line. It branches, waits, comes back and leaves loose ends. In a thread all of that is one column, and what
-you decided on day 3 is thousands of messages up. When people plan something hard, they go to a whiteboard: they put things
-side by side, group them, draw arrows and step back.
+One thread gets too long, so you start another. Soon there are a dozen, and none of them knows what is in the others. Work
+isn't one line either: it branches, waits, comes back and leaves loose ends. When people plan something hard, they go to a
+whiteboard. They put things side by side, group them, draw arrows and step back to see what is missing.
 
-So Kurowire has no thread to live in. A conversation is one card on a grid without edges. Put it beside the work it belongs
-to, draw a line to whoever should know, and manage your project at any resolution: one message, one branch, or all of it.
+So on Kurowire a conversation is one card on a grid without edges. Put it beside the work it belongs to, draw a line to
+whoever should know, and manage your project at any resolution: one message, one branch, or all of it.
+
+| | In threads | On the grid |
+| --- | --- | --- |
+| **What you see** | One conversation, and a list of names | Every agent, its task and how it is going |
+| **At the same time** | You switch from one to the next | They all work in front of you |
+| **What they know** | Each thread knows only itself | Notes that every agent can read and add to |
+| **Handing over** | Copy and paste | Tasks and answers go along the lines you draw |
+| **After three weeks** | You read up on where you were | Everything is where you left it |
+| **How you work** | The way the tool was built | The way you arrange it |
 
 <p align="center">
   <img src=".github/media/map.webp" width="100%" alt="A ticket shop as one project on the grid: 27 agents and notes placed by hand, with lines between those that belong together. Work is running along five of them.">
@@ -66,8 +75,8 @@ split the work or talk it over is up to them and to the goal you give the cell.
 <td width="50%" valign="top">
 <img src=".github/media/memory.webp" alt="Four notes, Roadmap, Tasks, Ideas and Context, beside two agents who read them and write in them.">
 <h3>A project that remembers</h3>
-<b>Notes</b> are its memory: roadmap, tasks, ideas and context, in Markdown that you and your agents keep together. Agents
-with an <b>uplink</b> can give each other tasks, and answers return to whoever asked, also after a restart.
+<b>Notes</b> are its memory: roadmap, tasks, ideas and context, in Markdown that you and your agents keep together. Each is
+visible to <b>linked</b> agents, to the whole <b>grid</b> or, as a <b>global</b> note, to every project.
 </td>
 <td width="50%" valign="top">
 <img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push.">

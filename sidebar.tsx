@@ -232,11 +232,13 @@ function Folder({ row, model }: { readonly row: GridRow; readonly model: RailMod
 		);
 	}, [agents, sessions]);
 	const content = things.kind === "ready" ? things.content : undefined;
+	const above = things.kind === "ready" ? things.above : undefined;
 	const pins = data?.pins;
-	const notes = useMemo(
-		() => content?.filter((each) => pins?.some((pin) => pin.thing === each.thing)) ?? [],
-		[content, pins],
-	);
+	/** Its notes: of the project, and the global ones it shows, which live above it. */
+	const notes = useMemo(() => {
+		const all = [...(content ?? []), ...(above ?? []).flatMap((group) => group.rows)];
+		return all.filter((each) => pins?.some((pin) => pin.thing === each.thing));
+	}, [content, above, pins]);
 
 	const facts = useMemo((): Facts | undefined => {
 		// All of it at once: with only some of it there, what it lists would seem to be less.
@@ -244,7 +246,8 @@ function Folder({ row, model }: { readonly row: GridRow; readonly model: RailMod
 		return {
 			agents: new Set(agents.map((agent) => agent.id)),
 			pins: new Map(pins?.map((pin) => [pin.thing as string, pin.id])),
-			listed: new Set([...rows.keys(), ...notes.map((note) => note.thing)]),
+			// A global note's own row is where it lives, and stays there: any grid may show it.
+			listed: new Set([...rows.keys(), ...notes.flatMap((note) => (note.from === null ? [note.thing] : []))]),
 			status: mostUrgent(
 				[...rows.values()].map((each) => (each.presence.kind === "present" ? markOf(each.presence) : "idle")),
 			),

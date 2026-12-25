@@ -6,7 +6,7 @@ Agents work the grid by tools: every agent reaches its own, operators build and 
 
 - `tool-shared` `assign_task`, `message_agent`, `report_status`.
 - `tool-crew` `spawn_agent`, `change_agent`, `move_agent`, `dismiss`, `make_cell`, `change_cell`.
-- `tool-grid` `roster`, `check`, `add_uplink`, `cut_uplink`, `add_note`, `take_back`.
+- `tool-grid` `roster`, `check`, `add_uplink`, `cut_uplink`, `add_note`, `change_note`, `take_back`.
 - `tool-sector` `open_sector`, `inspect`, `commit`, `merge_sector`, `close_sector`.
 - `tool-again` `protocols`, `run_protocol`, `save_protocol`, `start_daemon`, `end_daemon`.
 - `tool-outside` `make`, `begin`, `rename`.
@@ -25,6 +25,7 @@ Preconditions:
 
 - **Who is there.** Run `verify prove "say who is there: roster, check"`. Names, what each does, what it said last.
 - **Spawn.** Run `verify prove "spawns with a task whose answer comes back, linked to it"`. Run `verify prove "chooses the model and the effort of who it spawns, and changes them"`. The card runs on that model.
+- **Who sees a note.** Run `verify prove "say who sees a note: add_note, change_note; what is global is the person's"`. The scope on the grid, and the refusals' words.
 - **Uplinks and notes.** Run `verify prove "join and part agents and notes: add_uplink, cut_uplink, add_note; what a person cut stays cut"`. A person's cut wins.
 - **Agents.** Run `verify prove "change, move and dismiss agents: change_agent, move_agent, dismiss"`. As asked, and its session with it.
 - **Cells.** Run `verify prove "group agents: make_cell of those there are, change_cell, and out again"`. One card for them.

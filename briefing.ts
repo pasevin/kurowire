@@ -70,15 +70,7 @@ export function briefing(desk: Desk, space: string): string {
 		'An input that starts with "[Task …]" is work another agent assigned to you. Your final answer goes back to it whole and by itself, and is all it sees of your work, so nothing has to follow it, not even thanks. ' +
 			"If you pass part of it on, end your turn: you are called again with the answer, and what you say then is what goes back.",
 	);
-	if (notes.length > 0)
-		parts.push(
-			`Notes ${me.operator ? "on the grid" : "with an uplink to you"}: the project's shared memory, such as context, a roadmap, tasks or ideas. The agents joined to one and the person all read and edit it:\n${notes
-				.map(
-					(note) =>
-						`- ${note.name} (${note.kind === "pi.markdown-documents.document" ? "document" : note.kind} ${note.thing})`,
-				)
-				.join("\n")}\nThe pi__markdown_documents__document tools read and edit a document.`,
-		);
+	if (notes.length > 0) parts.push(notesText(notes));
 	parts.push(
 		`${TOOLS.report} puts one short line by your sector's name, which the person reads at a glance: where things stand, that you need them, or that something is ready to look at.`,
 	);
@@ -117,6 +109,34 @@ function peersText({ me, sector, peers, cells }: Desk): string {
 	return `Agents you reach${me.operator ? "" : " (over uplinks, or as your cell)"}:\n${peers.map(line).join("\n")}${whole}`;
 }
 
+/** The notes it sees, by who else does: what is meant for it stands apart from what everyone knows. */
+function notesText(notes: Desk["notes"]): string {
+	const line = ({ name, kind, thing, knownTo }: Desk["notes"][number]) =>
+		`- ${name} (${kind === "pi.markdown-documents.document" ? "document" : kind} ${thing})${knownTo.length === 0 ? "" : `, seen by ${listed(knownTo)}`}`;
+	const group = (title: string, some: Desk["notes"]) =>
+		some.length === 0 ? [] : [`${title}:\n${some.map(line).join("\n")}`];
+	const others = notes.filter(({ linked }) => !linked);
+	return [
+		"Notes are shared memory, such as context, a roadmap, tasks or ideas. The person and every agent that sees one read and edit it; the pi__markdown_documents__document tools do that for a document.",
+		...group(
+			"With an uplink to you",
+			notes.filter(({ linked }) => linked),
+		),
+		...group(
+			"For everyone on this grid",
+			others.filter(({ scope }) => scope === "grid"),
+		),
+		...group(
+			"Global, for every agent on every grid, in other projects too",
+			others.filter(({ scope }) => scope === "global"),
+		),
+		...group(
+			"For those an uplink joins to them, and for operators",
+			others.filter(({ scope }) => scope === "linked"),
+		),
+	].join("\n");
+}
+
 /** An operator is an agent that can spawn others and arrange the grid: an ability, said as one, with no job in it. */
 function operatorText({ sectors, may }: Desk, space: string): string {
 	const all = sectors.map(
@@ -139,7 +159,7 @@ function operatorText({ sectors, may }: Desk, space: string): string {
 					? "- Push the project's branch, or have a sector go up as a pull request. Never force-push."
 					: "- A sector's agents may push its branch and open a pull request. Pushing the project's own branch is the person's."
 				: "- Pushing is the person's too, unless they ask you to.",
-			`- In scripts, under \`${space}\` (api("${space}") lists it): see everyone (roster) and what one does now (check), add and cut uplinks (of agents, cells and notes), change, move and dismiss agents, make notes, look at the sectors' git state (inspect), commit and close sectors, ${may.spawn ? "run protocols, " : ""}set daemons, which send an agent or you a prompt by the clock, and save the crew as a protocol (save_protocol) if the person wants it again.`,
+			`- In scripts, under \`${space}\` (api("${space}") lists it): see everyone (roster) and what one does now (check), add and cut uplinks (of agents, cells and notes), change, move and dismiss agents, make notes and say who sees them (add_note, change_note), look at the sectors' git state (inspect), commit and close sectors, ${may.spawn ? "run protocols, " : ""}set daemons, which send an agent or you a prompt by the clock, and save the crew as a protocol (save_protocol) if the person wants it again.`,
 		].join("\n"),
 		`Sectors now:\n${all.join("\n")}`,
 	].join("\n\n");

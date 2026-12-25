@@ -14,7 +14,7 @@ import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/ser
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, targetPath } from "@earendil-works/pi-roam/v1/testing";
 import { GridKind } from "../contract.ts";
-import { card, type Desk, desk, dialog, type Hands, item, noErrors } from "./hands.ts";
+import { card, type Desk, desk, dialog, type Hands, item, noErrors, settled } from "./hands.ts";
 import type { World } from "./kit.ts";
 
 const fold = (grid: string) => `[data-kurowire-folder="${grid}"]`;
@@ -162,6 +162,14 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.click(line("Notes"));
 			await shows(OPEN.filter((each) => each !== "Plan"));
 			await h.click(line("Notes"));
+			await shows(OPEN);
+		});
+		it("lists a global note where it lives, and in the folder of a grid that shows it", async () => {
+			const [plan] = await settled(w, "pins", (pins) => pins.length === 1);
+			const put = (scope: "global" | "grid") => w.as(({ edit }, ctx) => edit.setScope({ id: plan!.id, scope }, ctx));
+			await put("global");
+			await shows(["Kurowire library", "Plan", ...OPEN.slice(1)]);
+			await put("grid");
 			await shows(OPEN);
 		});
 		it("never lists its agents loose while the page loads", async () => {

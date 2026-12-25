@@ -43,7 +43,7 @@ import {
 	useCollapses,
 } from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
-import { CORE, type GitState, type GridKind, LibraryKind, type Role } from "./contract.ts";
+import { CORE, type GitState, type GridKind, LibraryKind, type NoteScope, type Role } from "./contract.ts";
 import { Dialogs, worded } from "./dialogs.tsx";
 import { Dock, SectorBar, TopControls, ZoomControls } from "./dock.tsx";
 import {
@@ -481,6 +481,25 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 					() => run((may, ctx) => may.unlink({ a, b }, ctx)),
 					() => run((may, ctx) => may.link({ a, b }, ctx)),
 				),
+			scope: (id, to, leave = false) => {
+				const pin = latest.current.data.pins.find((each) => each.id === id);
+				if (pin === undefined || pin.scope === to) return;
+				const { scope: from, name } = pin;
+				let others = 0;
+				const put = (scope: NoteScope, gone: boolean) =>
+					run(async (may, ctx) => {
+						({ others } = await may.setScope({ id, scope, leave: gone }, ctx));
+					}).then((done) => done && others === 0);
+				void step(
+					"Change who sees it",
+					() => put(to, leave),
+					// Taken back, it leaves the grids it was put on meanwhile.
+					() => put(from, true),
+				).then((done) => {
+					if (others > 0) setDialog({ kind: "scope", id, scope: to, others });
+					else if (done) say(seenBy(name, to), () => void undoRef.current());
+				});
+			},
 			move: (ids, to) => {
 				const { data: all } = latest.current;
 				const from = all.agents.find((agent) => agent.id === ids[0])?.sector ?? CORE;
@@ -1521,6 +1540,13 @@ const EMPTY_BOX: Box = { x: 0, y: 0, w: 0, h: 0 };
 const PATIENCE = 300;
 /** How finely the letters and edges sized against the zoom follow it: by 5%. */
 const UNZOOM_STEP = Math.log(1.05);
+const seenBy = (name: string, scope: NoteScope): string =>
+	scope === "global"
+		? `Agents on every grid see ${name} now`
+		: scope === "grid"
+			? `Every agent on this grid sees ${name} now`
+			: `Only linked agents see ${name} now`;
+
 const freeCell = (cells: Data["cells"]): string => {
 	const names = new Set(cells.map((cell) => cell.name));
 	let n = cells.length + 1;

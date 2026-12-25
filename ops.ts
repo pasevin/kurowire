@@ -15,6 +15,7 @@ import {
 	type SessionId,
 	sessionOf,
 	type ThingId,
+	ThingPlace,
 	ThingsList,
 	until,
 	Workspace,
@@ -45,6 +46,7 @@ import {
 	freeSpot,
 	movedTo,
 	NOTE,
+	pinsOf,
 	sameLink,
 	sectorOf,
 	withLink,
@@ -58,6 +60,7 @@ import {
 	type GitState,
 	GridKind,
 	type Hue,
+	type NoteScope,
 	type Pin,
 	type Protocol,
 	type Sector,
@@ -78,7 +81,7 @@ import {
 } from "./git.ts";
 import { type Project, projectAt } from "./machine.ts";
 import { modelForNew, modelOf } from "./models.ts";
-import { boardOf, edit } from "./store.ts";
+import { boardOf, edit, GLOBALS_MAX, KurowireStore, whole } from "./store.ts";
 
 /** Who asks: the caller, whom it is made for, and whether it is an operator (and which). */
 export type Actor = {
@@ -426,54 +429,149 @@ export async function stop(session: SessionId, root: Root): Promise<boolean> {
 
 // Notes
 
-/** Makes a note, a document of the project, and shows it. */
-export async function addNote(
-	desk: Desk,
-	actor: Actor,
-	wanted: {
-		name: string;
-		text: string;
-		sector: string;
-		at: { x: number; y: number } | undefined;
-		size?: { w: number; h: number };
-	},
-): Promise<Pin> {
-	const { grid, place, root } = desk;
+type NewNote = {
+	readonly name: string;
+	readonly text: string;
+	readonly sector: string;
+	readonly scope: NoteScope;
+	readonly at: { readonly x: number; readonly y: number } | undefined;
+	readonly size?: { readonly w: number; readonly h: number };
+};
+
+/** Makes a note, a document of the project or a global one, and shows it. */
+export async function addNote(desk: Desk, actor: Actor, wanted: NewNote): Promise<Pin> {
+	const { place, root } = desk;
 	const things = await root.get(Things, {});
+	const global = wanted.scope === "global";
+	const pi = await things.pi({}, root);
+	if (global) {
+		await checkMoreGlobals(actor, root);
+		const there = await things.answerOf({ workspace: pi, thing: pi, callerKey: callerKeyOf(actor.caller) }, root);
+		if (there?.ticks.includes("make") !== true) throw notYours();
+	}
 	const { thing } = await makeThing(
 		things,
 		DocumentKind,
 		{
-			workspace: place,
+			workspace: global ? pi : place,
 			name: wanted.name,
 			input: { markdown: wanted.text },
 			by: actor.sponsor,
 		},
 		root,
 	);
+	if (global) await (await root.get(KurowireStore, {})).setGlobal({ thing, global, at: epochNow() }, root);
+	return showNote(desk, actor, thing, wanted);
+}
+
+/** Shows document `thing` as a note; the one that shows it there already, if one does. */
+async function showNote(
+	{ grid, root }: Desk,
+	actor: Actor,
+	thing: ThingId,
+	{ name, sector, scope, at, size = NOTE }: Omit<NewNote, "text">,
+): Promise<Pin> {
 	const id = `pin-${newId()}`;
-	const size = wanted.size ?? NOTE;
+	const isIt = (pin: Pin) => pin.thing === thing && pin.sector === sector;
 	const board = await edit(
 		grid,
 		(now) => {
+			if (now.pins.some(isIt)) return now;
 			const near = actor.operator === null ? undefined : agentOf(now, actor.operator.id);
-			const spot =
-				wanted.at ?? freeSpot(now, wanted.sector, size, near?.sector === wanted.sector ? near : undefined);
-			const pin: Pin = {
-				id,
-				thing,
-				kind: DocumentKind.name,
-				name: wanted.name,
-				sector: wanted.sector,
-				...spot,
-				...size,
-			};
+			const spot = at ?? freeSpot(now, sector, size, near?.sector === sector ? near : undefined);
+			const pin: Pin = { id, thing, kind: DocumentKind.name, name, sector, scope, ...spot, ...size };
 			const added = { ...now, pins: [...now.pins, pin] };
 			return actor.operator === null ? added : withLink(added, id, actor.operator.id, "operator");
 		},
 		root,
 	);
-	return board.pins.find((pin) => pin.id === id)!;
+	return board.pins.find(isIt)!;
+}
+
+/**
+ * Says who sees note `id`. A global one lives in Pi's own Global place, which every project's agents reach: its
+ * document moves there, and back, as the person who asks, in their own call `ctx`. Back in this project it can't be
+ * opened in others: their grids lose it, once `leave` says so. Answers how many such grids there are while it doesn't.
+ */
+export async function setScope(
+	desk: Desk,
+	actor: Actor,
+	{ id, scope, leave }: { readonly id: string; readonly scope: NoteScope; readonly leave: boolean },
+	ctx: Root,
+): Promise<number> {
+	const { grid, place, root } = desk;
+	const { board } = await boardOf(grid, root);
+	const thing = board.pins.find((pin) => pin.id === id)?.thing;
+	if (thing === undefined) throw invalid("args", "kurowire: that note is not on the grid any more");
+	const store = await root.get(KurowireStore, {});
+	const global = scope === "global";
+	if ((await store.isGlobal({ thing }, root)) !== global) {
+		if (global) await checkMoreGlobals(actor, root);
+		else checkGlobal(actor);
+		const others = global ? [] : await elsewhere(thing, place, root);
+		if (others.length > 0 && !leave) return others.length;
+		await moveAs(thing, global ? await (await root.get(Things, {})).pi({}, root) : place, ctx);
+		await store.setGlobal({ thing, global, at: epochNow() }, root);
+		for (const other of others)
+			await edit(
+				other,
+				(now) =>
+					without(
+						now,
+						now.pins.flatMap((pin) => (pin.thing === thing ? [pin.id] : [])),
+					),
+				root,
+			);
+	}
+	if (!global)
+		await edit(
+			grid,
+			(now) => ({ ...now, pins: now.pins.map((pin) => (pin.thing === thing ? { ...pin, scope } : pin)) }),
+			root,
+		);
+	return 0;
+}
+
+/** Refuses an operator what changes what the agents of every project are told. */
+function checkGlobal(actor: Actor): void {
+	if (actor.operator !== null)
+		throw forbidden(
+			"kurowire: a global note is visible to every agent in every project, so what is global is the person's to say: they choose it on the note's card. Yours to choose are linked and grid",
+		);
+}
+
+async function checkMoreGlobals(actor: Actor, root: Root): Promise<void> {
+	checkGlobal(actor);
+	const { items } = await (await root.get(KurowireStore, {})).globals.all.page({}, GLOBALS_MAX, root);
+	if (items.length >= GLOBALS_MAX)
+		throw invalid(
+			"args",
+			`kurowire: there are ${GLOBALS_MAX} global notes already, and every agent is told of each; make one of them visible to one grid first`,
+		);
+}
+
+const notYours = () =>
+	forbidden(
+		"kurowire: a global note lives in Pi's Global place, and you may not put one there. An owner of this Pi may",
+	);
+
+/** Moves document `thing` to place `to`, as who made the call `ctx`. */
+async function moveAs(thing: ThingId, to: WorkspaceId, ctx: Root): Promise<void> {
+	const from = await until((await ctx.get(ThingPlace, { thing })).workspace, () => true, ctx);
+	if (from === to) return;
+	const there = await ctx.get(Workspace, { workspace: to }).catch(() => undefined);
+	const move = there === undefined ? undefined : withTicks(there, "move");
+	if (move === undefined) throw notYours();
+	await move.moveThing({ thing, from }, ctx);
+}
+
+/** The grids of other projects than `place` that show document `thing`. */
+async function elsewhere(thing: ThingId, place: WorkspaceId, root: Root): Promise<ThingId[]> {
+	const { boards } = await root.get(KurowireStore, {});
+	const all = await whole((at) => boards.all.page({}, 100, root, at));
+	return all.flatMap((row) =>
+		row.place !== place && row.board.pins.some((pin) => pin.thing === thing) ? [row.grid] : [],
+	);
 }
 
 // Sectors
@@ -803,12 +901,18 @@ export async function applyProtocol(
 		ids.set(agent.key, id);
 		made.push({ id, name });
 	}
+	const store = await root.get(KurowireStore, {});
 	for (const note of plan.notes) {
-		const pin = await addNote(
-			desk,
-			{ ...actor, operator: null },
-			{ name: note.name, text: note.text, sector, at: place(note), size: { w: note.w, h: note.h } },
-		);
+		const by = { ...actor, operator: null };
+		const linked = plan.links.some(({ a, b }) => a === note.key || b === note.key);
+		// One nobody said a scope of is for whom its links name.
+		const scope = note.scope === "global" ? "grid" : (note.scope ?? (linked ? "linked" : "grid"));
+		const wanted = { name: note.name, sector, scope, at: place(note), size: { w: note.w, h: note.h } };
+		const same = note.scope === "global" ? note.thing : undefined;
+		const pin =
+			same !== undefined && (await store.isGlobal({ thing: same }, root))
+				? await showNote(desk, by, same, wanted)
+				: await addNote(desk, by, { ...wanted, text: note.text });
 		ids.set(note.key, pin.id);
 	}
 	await edit(
@@ -844,7 +948,13 @@ export async function protocolOf(
 ): Promise<Protocol> {
 	const { board } = await boardOf(desk.grid, desk.root);
 	const agents = board.agents.filter((agent) => ids.includes(agent.id));
-	const pins = board.pins.filter((pin) => ids.includes(pin.id) && pin.kind === DocumentKind.name);
+	const { globals } = await desk.root.get(KurowireStore, {});
+	const global = (await globals.all.page({}, GLOBALS_MAX, desk.root)).items.map(({ thing }) => thing);
+	const pins = pinsOf(
+		board.pins.filter((pin) => ids.includes(pin.id) && pin.kind === DocumentKind.name),
+		global,
+	);
+	const things = await desk.root.get(Things, {});
 	const cells = board.cells.filter((cell) => ids.includes(cell.id) || agents.some((agent) => agent.cell === cell.id));
 	const keys = new Set([
 		...agents.map(({ id }) => id as string),
@@ -852,10 +962,21 @@ export async function protocolOf(
 		...cells.map(({ id }) => id),
 	]);
 	const notes = await Promise.all(
-		pins.map(async ({ id, thing, name: title, x, y, w, h }) => {
+		pins.map(async ({ id, thing, scope, name, x, y, w, h }) => {
 			const document = await desk.root.get(DocumentKind.contract, { workspace: desk.place, thing: thing as never });
 			const text = (await withTicks(document, "read")?.readText({}, desk.root))?.markdown ?? "";
-			return { key: id, name: title.slice(0, 60), text: text.slice(0, 50_000), x, y, w, h };
+			const title = (await things.nameOf({ thing }, desk.root)) || name;
+			return {
+				key: id,
+				name: title.slice(0, 60),
+				text: text.slice(0, 50_000),
+				scope,
+				...(scope === "global" ? { thing } : {}),
+				x,
+				y,
+				w,
+				h,
+			};
 		}),
 	);
 	// Whose model isn't the project's own keeps it.

@@ -44,7 +44,7 @@ Any Pi session with Editor in the project can start one too: "Start a Kurowire g
 | **Core** | The sector that is the project itself. |
 | **Merge** | A sector's branch goes into the project's current branch, on this machine: by you, or by an operator you let. |
 | **Cell** | A group of agents in one card. They all reach each other and whoever leads them, and can be given a task as one. Nobody in one spawns agents. |
-| **Note** | The project's memory: context, a roadmap, tasks, ideas, decisions. A Markdown document that you and the uplinked agents write in, for as long as the project runs. |
+| **Note** | The project's memory: context, a roadmap, tasks, ideas, decisions. A Markdown document that you and your agents write in, for as long as the project runs. It is visible to linked agents, to the whole grid or to every project. |
 | **Protocol** | A saved arrangement: agents with their roles, briefs and models, cells, notes and uplinks. Every grid offers it. Eight come with Kurowire as examples. |
 | **Daemon** | A prompt sent to an agent by the clock, while Pi runs. |
 | **Freeze** | Holds everything the agents send each other. The **kill switch** ends their runs. |
@@ -110,6 +110,30 @@ work took, and the notes it reads.
 - **Who leads it** reaches every agent in it, and each of them reaches who leads. An operator can make a cell, give it a
   goal, notes and tasks, and spawn agents into it. Nobody in a cell spawns agents, in it or outside.
 
+## Notes
+
+A note is a Markdown document of the project. You write in it on the grid, and agents read and edit it with Pi's own document
+tools, all at the same time. The tag beside its name says which agents are told that it exists:
+
+| Visible to | Which agents | For example |
+| --- | --- | --- |
+| **Global** | Every agent on every grid, in any project | A house style, your accounts and servers, how you like to work |
+| **Grid** | Every agent on this grid, in all its sectors | A roadmap, tasks, decisions |
+| **Linked** | Agents with an uplink to it, or whose cell has one, and operators | A draft, the notes of one investigation |
+
+- **Change it:** press the tag, or right-click the note. Agents are told from their next step. A new note is for the whole
+  grid, one you make from a cell's menu for that cell.
+- **A global note** lives in Pi's own Global place, so it also stands at the top of Pi's sidebar. Another grid can show it:
+  **N** lists the global notes that aren't there yet. Agents see them whether or not a grid shows them.
+- **Back to one grid:** its document moves back into this project. If grids of other projects show it, Kurowire asks first,
+  because they lose it.
+- **Who may:** making a note global is for a person who may put things in Pi's Global place. An operator can choose between
+  Grid and Linked. Every agent that sees a note can edit it, a global one too.
+- An uplink to a note that everyone sees changes nothing about who sees it. It tells that agent that the note is meant for it.
+
+An agent is told a note's name, not its text: it opens what it needs. To keep a global note out of one project, use **Hide**
+in that project's Settings in Pi.
+
 ## Collapsed cards
 
 A card you don't need to read can show the job instead of the conversation: whose model it is, how the agent does in one
@@ -172,15 +196,15 @@ whom, a sector on which files they work.
 An agent on a grid is told at each request who it is, where it works, whom it reaches and what the tools do. How to work is
 left to its role, its brief and you. It has `assign_task`,
 `message_agent` and `report_status`, the first two to a cell's name too; an operator also `spawn_agent` and `open_sector`,
-and in scripts the rest under `pasevin__kurowire__grid`, `make_cell` and `change_cell` among them. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
+and in scripts the rest under `pasevin__kurowire__grid`, `make_cell`, `add_note` and `change_note` among them. An operator chooses the model and the effort of who it spawns (`model: "haiku 5.5", effort:
 "low"`) and may change both later. Agents that aren't operators spawn nobody. Its session's own agent-to-agent messaging is switched off while it is on the grid.
 
 ## How it is built
 
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
-`engine.ts` answers brought back, daemons · `briefing.ts`, `worker.ts` what agents are told and their tools ·
+`engine.ts` answers brought back, daemons · `as-server.ts` work done as the server · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
+rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `scope.tsx` who sees a note · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.
 

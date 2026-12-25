@@ -25,7 +25,7 @@ import {
 	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Board, BoardV1, BoardV2, BoardV3, emptyBoard, grown, guarded, settled } from "./board.ts";
+import { Board, BoardV1, BoardV2, BoardV3, BoardV4, emptyBoard, grown, guarded, scoped, settled } from "./board.ts";
 import { Task, Traffic } from "./contract.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
@@ -35,6 +35,12 @@ export const TASKS_SHOWN = 200;
 
 const BoardRow = obj({ grid: ThingId, place: WorkspaceId, revision: int(), board: Board });
 const TaskRow = obj({ grid: ThingId, delivered: bool(), task: Task });
+
+/** A board as version 4 had it. A row is brought there from whichever version it was written in, in one step. */
+const toV4 = (old: unknown, from: number): Static<typeof BoardV4> =>
+	from === 4
+		? (old as Static<typeof BoardV4>)
+		: guarded(from < 3 ? grown(old as Static<typeof BoardV1>) : (old as Static<typeof BoardV3>));
 
 /** The tables under the name of plugin `by`: this one's, or the one's it was before (`former.ts`). */
 export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
@@ -65,20 +71,13 @@ export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
 	);
 
 	/** Version 4: a person says whether operators add agents, how many there may be, and whether agents push. */
-	const Boards = evolveTable(BoardsV3, (t) =>
-		t.json(
-			"board",
-			json(Board, {
-				version: 4,
-				// A row is brought here from whichever version it was written in, in one step.
-				migrate: (old, from) =>
-					guarded(
-						from < 3
-							? grown(old as unknown as Static<typeof BoardV1>)
-							: (old as unknown as Static<typeof BoardV3>),
-					),
-			}),
-		),
+	const BoardsV4 = evolveTable(BoardsV3, (t) =>
+		t.json("board", json(BoardV4, { version: 4, migrate: (old, from) => toV4(old, from) })),
+	);
+
+	/** Version 5: a note says who sees it. */
+	const Boards = evolveTable(BoardsV4, (t) =>
+		t.json("board", json(Board, { version: 5, migrate: (old, from) => scoped(toV4(old, from)) })),
 	);
 
 	/** `live`: open, or ended with its answer not brought back yet. */
@@ -106,6 +105,20 @@ export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
 }
 const { Boards, Tasks, Traffics } = tablesOf(kurowirePlugin);
 
+/**
+ * The notes the agents of every grid see, by their documents. What each is called, and whether it is still there for
+ * somebody, Pi says (`Gives`): a row of a document that was deleted says nothing to anyone.
+ */
+const Globals = kurowirePlugin.table("globals", {
+	version: 1,
+	columns: { thing: ThingId, at: EpochMs },
+	key: ["thing"],
+	indexes: { by_at: ["at"] },
+});
+const GlobalRow = obj({ thing: ThingId });
+/** How many of them there may be: each is a line in what every agent is told. */
+export const GLOBALS_MAX = 100;
+
 /** A task and whether its answer was brought back, and all there is of a grid, as both go to a new one (`former.ts`). */
 export const GivenTask = obj({ delivered: bool(), task: Task });
 export const WholeGrid = obj({
@@ -121,6 +134,7 @@ export const KurowireStore = kurowirePlugin.local("store", {
 	params: {},
 	members: {
 		boards: queries(BoardRow, { one: obj({ grid: ThingId }), all: obj({}) }),
+		globals: queries(GlobalRow, { all: obj({}) }),
 		tasks: queries(TaskRow, { live: obj({}), of: obj({ grid: ThingId }) }),
 		traffic: queries(Traffic, { of: obj({ grid: ThingId }) }),
 		start: method(obj({ grid: ThingId, place: WorkspaceId, at: EpochMs })),
@@ -132,6 +146,9 @@ export const KurowireStore = kurowirePlugin.local("store", {
 		putTasks: method(obj({ grid: ThingId, tasks: arr(Task), delivered: bool() })),
 		task: method(obj({ id: str() }), union([TaskRow, nul()])),
 		note: method(obj({ grid: ThingId, traffic: Traffic })),
+		/** Whether the document `thing` is a global note. */
+		isGlobal: method(obj({ thing: ThingId }), bool()),
+		setGlobal: method(obj({ thing: ThingId, global: bool(), at: EpochMs })),
 		drop: method(obj({ grid: ThingId })),
 	},
 });
@@ -151,7 +168,13 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const boards = self.table(Boards);
 		const tasks = self.table(Tasks);
 		const traffics = self.table(Traffics);
+		const globals = self.table(Globals);
 		return {
+			globals: self.queries(
+				globals,
+				{ map: ({ thing }) => ({ thing }), reads: ["thing"] },
+				{ all: (_none: Record<never, never>) => query(Globals).orderBy((row) => row.at, "asc") },
+			),
 			boards: self.queries(
 				boards,
 				{
@@ -233,6 +256,13 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.put(traffics, trafficRow(grid, traffic));
 					return null;
 				}, ctx),
+			isGlobal: ({ thing }, ctx) => self.tx(async (tx) => (await tx.get(globals, { thing })) !== undefined, ctx),
+			setGlobal: ({ thing, global, at }, ctx) =>
+				self.tx(async (tx) => {
+					if (global) tx.put(globals, { thing, at });
+					else tx.delete(globals, { thing });
+					return null;
+				}, ctx),
 			drop: ({ grid }, ctx) =>
 				self.tx(async (tx) => {
 					tx.delete(boards, { grid });
@@ -242,6 +272,20 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx),
 		};
 	});
+}
+
+/** Everything a named query answers: `page` reads one page of it, from `at` on. */
+export async function whole<T>(
+	page: (at: { readonly after?: string }) => Promise<{ readonly items: readonly T[]; readonly next?: string }>,
+): Promise<T[]> {
+	const all: T[] = [];
+	let after: string | undefined;
+	do {
+		const { items, next } = await page(after === undefined ? {} : { after });
+		all.push(...items);
+		after = next;
+	} while (after !== undefined);
+	return all;
 }
 
 /** Grid `grid`'s row now; refused once it is gone. */

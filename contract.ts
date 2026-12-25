@@ -76,9 +76,29 @@ export const Agent = obj({
 });
 export type Agent = Static<typeof Agent>;
 
+/**
+ * Which agents see a note: those an uplink joins to it, or to their cell (`linked`); every one on its grid, in any
+ * sector (`grid`); every one on every grid of this Pi, in any project (`global`: it lives in Pi's own Global place then).
+ * An operator sees every note on its grid.
+ */
+export const NoteScope = oneOf("linked", "grid", "global");
+export type NoteScope = Static<typeof NoteScope>;
+
 /** A thing of the project shown on the grid: a note (a document), a board, a widget. */
-export const Pin = obj({ id: Id, thing: ThingId, kind: KindName, name: str({ max: 200 }), sector: Id, ...BOX });
+export const Pin = obj({
+	id: Id,
+	thing: ThingId,
+	kind: KindName,
+	name: str({ max: 200 }),
+	sector: Id,
+	scope: NoteScope,
+	...BOX,
+});
 export type Pin = Static<typeof Pin>;
+
+/** A global note, on this grid or not. */
+export const GlobalNote = obj({ thing: ThingId, kind: KindName, name: str() });
+export type GlobalNote = Static<typeof GlobalNote>;
 
 /** What a cell is for, as its agents are told it. */
 export const Goal = str({ max: 400 });
@@ -260,7 +280,19 @@ export const Protocol = obj({
 	cells: arr(obj({ key: Id, name: Name, hue: Hue, goal: opt(Goal), x: opt(Coordinate), y: opt(Coordinate) }), {
 		max: 100,
 	}),
-	notes: arr(obj({ key: Id, name: Name, text: str({ max: 50_000 }), ...BOX }), { max: 100 }),
+	notes: arr(
+		obj({
+			key: Id,
+			name: Name,
+			text: str({ max: 50_000 }),
+			/** Left out, in one saved before notes had a scope: whom its links name, else everyone. */
+			scope: opt(NoteScope),
+			/** The document a global one is: put on a grid it is that one again, as long as it is global. */
+			thing: opt(ThingId),
+			...BOX,
+		}),
+		{ max: 100 },
+	),
 	links: arr(Link, { max: 2_000 }),
 });
 export type Protocol = Static<typeof Protocol>;
@@ -314,7 +346,19 @@ export const Desk = obj({
 	/** The agents it may reach: the linked ones and its cell's; for an operator, every one on the grid. */
 	peers: arr(Peer),
 	sectors: arr(obj({ id: str(), name: str(), kind: str(), branch: str(), state: str(), report: str() })),
-	notes: arr(obj({ id: str(), thing: ThingId, name: str(), kind: str(), linked: bool() })),
+	/** The notes it sees. `id`: its pin's; `""`: a global one that isn't on this grid. */
+	notes: arr(
+		obj({
+			id: str(),
+			thing: ThingId,
+			name: str(),
+			kind: str(),
+			scope: NoteScope,
+			linked: bool(),
+			/** For an operator: who else knows of a linked one. */
+			knownTo: arr(str()),
+		}),
+	),
 	/** Its own cell, and those it reaches; for an operator, every one. */
 	cells: arr(obj({ id: str(), name: str(), goal: str(), agents: arr(str()), mine: bool(), lead: str() })),
 	/** What a person lets the agents here do by themselves. */
@@ -355,6 +399,8 @@ export const GridKind = kurowirePlugin.thing("grid", {
 	state: {
 		agents: arr(Agent),
 		pins: arr(Pin),
+		/** The global notes, on this grid or not: every agent here sees them. */
+		globals: arr(GlobalNote),
 		cells: arr(Cell),
 		sectors: arr(Sector),
 		links: arr(Link),
@@ -413,9 +459,23 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		),
 		dissolveCell: method(obj({ id: Id })),
 		addNote: method(
-			obj({ name: Name, text: opt(str({ max: 200_000 })), sector: opt(Id), x: opt(Coordinate), y: opt(Coordinate) }),
+			obj({
+				name: Name,
+				text: opt(str({ max: 200_000 })),
+				sector: opt(Id),
+				/** Left out: the whole grid. */
+				scope: opt(NoteScope),
+				x: opt(Coordinate),
+				y: opt(Coordinate),
+			}),
 			obj({ id: Id, thing: ThingId }),
 		),
+		/**
+		 * Says who sees a note. Making one global, or no longer, is a person's: its document moves to Pi's Global
+		 * place, or back to this project, and with that leaves the grids of others. While there are such and `leave` isn't
+		 * given nothing is done, and `others` says how many.
+		 */
+		setScope: method(obj({ id: Id, scope: NoteScope, leave: opt(bool()) }), obj({ others: int({ min: 0 }) })),
 		openSector: method(
 			obj({
 				name: Name,
@@ -472,8 +532,19 @@ export const GridKind = kurowirePlugin.thing("grid", {
 
 		// A person's alone.
 		adopt: method(obj({ session: SessionId, name: Name, sector: opt(Id), x: opt(Coordinate), y: opt(Coordinate) })),
+		/** Shows a thing of the project, or a global note; without a spot, in a free one. Once in a sector. */
 		pin: method(
-			obj({ thing: ThingId, kind: KindName, name: str({ max: 200 }), sector: Id, ...BOX }),
+			obj({
+				thing: ThingId,
+				kind: KindName,
+				name: str({ max: 200 }),
+				sector: Id,
+				scope: opt(NoteScope),
+				x: opt(Coordinate),
+				y: opt(Coordinate),
+				w: Extent,
+				h: Extent,
+			}),
 			obj({ id: Id }),
 		),
 		place: method(
@@ -542,7 +613,19 @@ export const GridKind = kurowirePlugin.thing("grid", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["agents", "pins", "cells", "sectors", "links", "daemons", "settings", "tasks", "traffic", "inspect"],
+			gives: [
+				"agents",
+				"pins",
+				"globals",
+				"cells",
+				"sectors",
+				"links",
+				"daemons",
+				"settings",
+				"tasks",
+				"traffic",
+				"inspect",
+			],
 			atLeast: viewer,
 		},
 		use: {
@@ -568,6 +651,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				"updateCell",
 				"dissolveCell",
 				"addNote",
+				"setScope",
 				"openSector",
 				"updateSector",
 				"closeSector",
@@ -597,6 +681,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				"updateCell",
 				"dissolveCell",
 				"addNote",
+				"setScope",
 				"openSector",
 				"updateSector",
 				"closeSector",

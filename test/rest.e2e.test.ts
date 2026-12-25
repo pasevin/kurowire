@@ -10,7 +10,7 @@ import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, targetPath, within } from "@earendil-works/pi-roam/v1/testing";
 import { LibraryKind } from "../contract.ts";
 import { card, type Desk, desk, dialog, type Hands, item, noErrors, type Point, settled, text } from "./hands.ts";
-import { assign, call, run, type World } from "./kit.ts";
+import { assign, call, run, type World, world } from "./kit.ts";
 
 const field = (name: string) => `[data-kurowire-field="${name}"]`;
 const submit = (name: string) => `${dialog(name)} [data-kurowire-submit]`;
@@ -426,6 +426,104 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.write("Findings");
 			await h.click(text(`${dialog("existing")} button`, "Findings"));
 			await settled(w, "pins", ([one]) => one?.thing === pin!.thing);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
+	describe("who sees a note", () => {
+		let blog: World;
+		const tag = (name: string) => `${card(name)} [data-kurowire-scope]`;
+		const says = (name: string, scope: string) => h.there(`${card(name)} [data-kurowire-scope="${scope}"]`);
+		const pick = async (scope: string) => {
+			await h.click(`[data-kurowire-scope-of="${scope}"]`);
+			await h.gone("[data-kurowire-scope-of]");
+		};
+		const scopeOf = async (name: string, scope: string) => {
+			await settled(w, "pins", (all) => all.some((pin) => pin.name === name && pin.scope === scope));
+			await says(name, scope);
+		};
+		const opens = async (of: World) => {
+			await h.page.open(targetPath([of.pi, of.home], { kind: "thing", workspace: of.home, thing: of.grid }));
+			await h.there("[data-kurowire-stage]");
+		};
+		before(() =>
+			start(async () => {
+				const ann = await w.add("Ann", ["ok"], { x: 0, y: 0 });
+				await w.as(({ edit }, ctx) => edit.makeCell({ name: "Pair", members: [ann] }, ctx));
+				await w.as(({ edit }, ctx) => edit.addNote({ name: "Style", text: "# Style", x: 520, y: 0 }, ctx));
+				blog = await world(d.h.page.server, { name: "Blog" });
+				await says("Style", "grid");
+			}),
+		);
+		after(async () => {
+			await blog?.close();
+			await d?.close();
+		});
+		beforeEach(() => calm());
+
+		it("is a tag beside its name: a press on it changes that, and an undo changes it back", async () => {
+			await h.click(tag("Style"));
+			await h.there("[data-kurowire-scope-of]");
+			await h.shot("note-scope");
+			await pick("linked");
+			await scopeOf("Style", "linked");
+			await h.there(text("*", "Only linked agents see Style now"));
+			await h.gridKey("z", { meta: true });
+			await scopeOf("Style", "grid");
+			// The one it has is no change.
+			await h.click(tag("Style"));
+			await pick("grid");
+			await scopeOf("Style", "grid");
+		});
+		it("is chosen as a note is made, and is whom it is made for where that is somebody", async () => {
+			await h.click("[data-kurowire-add-note]");
+			await h.there(dialog("note"));
+			await h.write("Aside");
+			await h.click('[data-kurowire-scope-pick="linked"]');
+			await h.click(submit("note"));
+			await scopeOf("Aside", "linked");
+			await calm();
+			await h.click(`${frame} [data-kurowire-cell-notes]`);
+			await h.choose("New note for it");
+			await h.there('[data-kurowire-scope-pick="linked"][data-pressed]');
+			await h.write("Theirs");
+			await h.key("Enter");
+			await scopeOf("Theirs", "linked");
+		});
+		it("is every grid when it is global: another project's shows it from its own list of them", async () => {
+			await h.menuOn(head("Style"));
+			await pick("global");
+			await scopeOf("Style", "global");
+			await opens(blog);
+			assert.equal(await h.count(note), 0);
+			await h.gridKey("n");
+			await h.there(dialog("note"));
+			await h.shot("note-globals");
+			await h.click('[data-kurowire-global="Style"]');
+			await says("Style", "global");
+			await h.there(`${card("Style")} [data-markdown-documents-text]`);
+			assert.equal((await settled(blog, "pins", (all) => all.length === 1))[0]!.scope, "global");
+			// Shown here already, it isn't offered again.
+			await h.gridKey("n");
+			await h.there(dialog("note"));
+			assert.equal(await h.count("[data-kurowire-global]"), 0);
+			await h.key("Escape");
+		});
+		it("asks before other projects' grids lose it", async () => {
+			await opens(w);
+			await h.click(tag("Style"));
+			await pick("grid");
+			await h.there(dialog("scope"));
+			await h.see(`document.querySelector('${dialog("scope")}').textContent.includes("a grid in another project")`);
+			await h.shot("note-scope-asks");
+			await h.key("Escape");
+			await h.gone(dialog("scope"));
+			await scopeOf("Style", "global");
+			await h.click(tag("Style"));
+			await pick("grid");
+			await h.click(submit("scope"));
+			await scopeOf("Style", "grid");
+			await settled(blog, "pins", (all) => all.length === 0);
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

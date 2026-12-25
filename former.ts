@@ -29,11 +29,12 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { makeThing, OneThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { runAsServer } from "./as-server.ts";
 import { Board } from "./board.ts";
 import { GridKind, LibraryKind, Protocol, Role, Traffic } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
-import { GivenTask, KurowireStore, tablesOf } from "./store.ts";
+import { GivenTask, KurowireStore, tablesOf, whole } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
 
@@ -77,7 +78,7 @@ const FormerLibrary = former.thing("library", {
 	ticks: { edit: { label: messages.message("tickLibraryEdit"), gives: ["saved", "clear"], ...OWNERS } },
 });
 const FormerSaved = former.thingValue(FormerLibrary, "saved", {
-	version: 3,
+	version: 4,
 	schema: Saved,
 	empty: { roles: [], protocols: [] },
 	migrate: (old) => old as { roles: Role[]; protocols: Protocol[] },
@@ -153,7 +154,7 @@ export function serveFormer(host: FacetHost<PiRoamPrincipal>): void {
 			const stopped = () => ctx.abortSignal?.aborted === true;
 			try {
 				for (;;) {
-					const left = await runtime.value.host.root(bringOver, ctx).catch((error) => {
+					const left = await runAsServer(runtime.value.host, bringOver, ctx).catch((error) => {
 						if (!stopped()) reportError("kurowire: bringing grids over from ghost.kurowire", error, ctx);
 						return 1;
 					});
@@ -167,20 +168,6 @@ export function serveFormer(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
-/** Everything a named query answers. */
-async function whole<T>(
-	page: (after: string | undefined) => Promise<{ readonly items: readonly T[]; readonly next?: string }>,
-): Promise<T[]> {
-	const all: T[] = [];
-	let after: string | undefined;
-	do {
-		const { items, next } = await page(after);
-		all.push(...items);
-		after = next;
-	} while (after !== undefined);
-	return all;
-}
-
 /** Brings over what it can; how much is left. */
 async function bringOver(root: Root): Promise<number> {
 	const things = await root.get(Things, {});
@@ -188,7 +175,7 @@ async function bringOver(root: Root): Promise<number> {
 	const to = await root.get(KurowireStore, {});
 	await bringLibrary(root);
 	let left = 0;
-	const grids = await whole((after) => from.grids.all.page({}, 200, root, after === undefined ? {} : { after }));
+	const grids = await whole((at) => from.grids.all.page({}, 200, root, at));
 	for (const { grid } of grids) {
 		const row = await from.board({ grid }, root);
 		const name = await things.nameOf({ thing: grid }, root);
@@ -211,9 +198,8 @@ async function bringOver(root: Root): Promise<number> {
 				},
 				root,
 			);
-			const at = (after: string | undefined) => (after === undefined ? {} : { after });
-			const tasks = await whole((after) => from.tasks.of.page({ grid }, 500, root, at(after)));
-			const traffic = await whole((after) => from.traffic.of.page({ grid }, 500, root, at(after)));
+			const tasks = await whole((at) => from.tasks.of.page({ grid }, 500, root, at));
+			const traffic = await whole((at) => from.traffic.of.page({ grid }, 500, root, at));
 			await to.take({ grid: thing, whole: { ...row, tasks, traffic } }, root);
 			await things.remove({ thing: grid }, root);
 		} catch (error) {

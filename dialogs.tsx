@@ -4,19 +4,31 @@ import { Button, Field, Input, Modal, SegmentedControl, Switch, TextArea } from 
 import type { EpochMs, SessionId, ThingId } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ErrorLine, useKindIcon, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, useKindIcon, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { branchName, calledFor, cellSize, freeName, notesOf } from "./board.ts";
+import { branchName, calledFor, cellSize, freeName, NOTE, notesOf } from "./board.ts";
 import { asOne } from "./briefing.ts";
 import { StatusDot } from "./cards.tsx";
 import { useAllCollapsed } from "./collapsed.ts";
-import { CORE, type Daemon, type DaemonRule, type Hue, type Protocol, type Role, type Settings } from "./contract.ts";
+import {
+	CORE,
+	type Daemon,
+	type DaemonRule,
+	type GlobalNote,
+	GridKind,
+	type Hue,
+	type NoteScope,
+	type Protocol,
+	type Role,
+	type Settings,
+} from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
 import { OPENS_SECTORS, ownFirst } from "./library.ts";
 import { setNeon, useNeon } from "./look.ts";
+import { SCOPE_ORDER, SCOPES } from "./scope.tsx";
 import { useStatuses } from "./stores.ts";
 
 type Context = Parameters<Edit["link"]>[1];
@@ -169,6 +181,8 @@ export function Dialogs({
 			);
 		case "note":
 			return <NoteDialog dialog={dialog} onClose={onClose} />;
+		case "scope":
+			return <ScopeDialog dialog={dialog} onClose={onClose} />;
 		case "sector":
 			return <SectorDialog protocols={protocols} onClose={onClose} />;
 		case "merge":
@@ -408,6 +422,8 @@ function AgentDialog({
 	);
 }
 
+const GLOBALS = ["globals"] as const;
+
 function NoteDialog({
 	dialog,
 	onClose,
@@ -415,7 +431,7 @@ function NoteDialog({
 	readonly dialog: Extract<Dialog, { kind: "note" }>;
 	readonly onClose: () => void;
 }) {
-	const { sector, acts, data } = useKurowire();
+	const { workspace, grid, sector, acts, data } = useKurowire();
 	const { pending, error, run } = useCalls(onClose);
 	const [name, setName] = useState(
 		freeName(
@@ -423,17 +439,30 @@ function NoteDialog({
 			"Note",
 		),
 	);
-	const save = async () => {
+	// One made for somebody is theirs.
+	const [scope, setScope] = useState<NoteScope>(dialog.linkTo === undefined ? "grid" : "linked");
+	// Read here alone: the grid itself has no use for those it doesn't show.
+	const hold = useThing(GridKind, workspace, grid as never, GLOBALS);
+	const shown = new Set(data.pins.filter((pin) => pin.sector === sector).map((pin) => pin.thing as string));
+	const globals =
+		hold.kind === "ready" ? hold.held.data.globals.filter(({ thing }: GlobalNote) => !shown.has(thing)) : [];
+	/** Adds the note `add` makes, for whom it is asked, and shows it. */
+	const put = async (add: (edit: Edit, context: Context) => Promise<{ readonly id: string }>) => {
 		let made: string | undefined;
 		const done = await run(async (edit, ctx) => {
-			({ id: made } = await edit.addNote(
-				{ name: name.trim(), text: `# ${name.trim()}\n\n`, sector, ...(dialog.at ?? {}) },
-				ctx,
-			));
+			({ id: made } = await add(edit, ctx));
 			if (dialog.linkTo !== undefined) await edit.link({ a: made, b: dialog.linkTo }, ctx);
 		});
 		if (done && made !== undefined) acts.show(sector, made);
 	};
+	const save = () =>
+		put((edit, ctx) =>
+			edit.addNote({ name: name.trim(), text: `# ${name.trim()}\n\n`, sector, scope, ...(dialog.at ?? {}) }, ctx),
+		);
+	const show = ({ thing, kind, name: called }: GlobalNote) =>
+		put((edit, ctx) =>
+			edit.pin({ thing, kind, name: called.slice(0, 200), sector, ...NOTE, ...(dialog.at ?? {}) }, ctx),
+		);
 	return (
 		<Frame name="note" onClose={onClose} title="Add a note">
 			<form
@@ -443,6 +472,10 @@ function NoteDialog({
 					if (name.trim() !== "") void save();
 				}}
 			>
+				<p className={styles.muted}>
+					Something the project should remember: context, a roadmap, tasks, ideas. You and the agents write in it
+					together, live.
+				</p>
 				<Field.Root>
 					<Field.Label>Name</Field.Label>
 					<Input
@@ -453,10 +486,44 @@ function NoteDialog({
 						value={name}
 					/>
 				</Field.Root>
-				<p className={styles.muted}>
-					Something the project should remember: context, a roadmap, tasks, ideas. You and the agents linked to it
-					write in it together, live.
-				</p>
+				<section className={styles.pick}>
+					<b>Visible to</b>
+					<SegmentedControl.Root
+						aria-label="Visible to"
+						onValueChange={(value) => value[0] !== undefined && setScope(value[0] as NoteScope)}
+						value={[scope]}
+					>
+						{SCOPE_ORDER.map((each) => (
+							<SegmentedControl.Item data-kurowire-scope-pick={each} key={each} value={each}>
+								{SCOPES[each].label}
+							</SegmentedControl.Item>
+						))}
+					</SegmentedControl.Root>
+					<p className={styles.muted}>
+						{SCOPES[scope].hint}.
+						{scope === "global" ? " It lives in Pi's Global place, not in this project." : ""}
+					</p>
+				</section>
+				{globals.length === 0 ? null : (
+					<section className={styles.pick}>
+						<b>Or show a global note here</b>
+						<div className={styles.chips}>
+							{globals.map((each) => (
+								<button
+									className={styles.chip}
+									data-kurowire-global={each.name}
+									disabled={pending}
+									key={each.thing}
+									onClick={() => void show(each)}
+									type="button"
+								>
+									{each.name}
+								</button>
+							))}
+						</div>
+						<p className={styles.muted}>Every agent on this grid sees them, shown or not.</p>
+					</section>
+				)}
 				<Actions error={error} onClose={onClose}>
 					<Button
 						data-kurowire-submit=""
@@ -469,6 +536,41 @@ function NoteDialog({
 					</Button>
 				</Actions>
 			</form>
+		</Frame>
+	);
+}
+
+/** Before a global note is one grid's own again, and with that leaves the grids of other projects. */
+function ScopeDialog({
+	dialog: { id, scope, others },
+	onClose,
+}: {
+	readonly dialog: Extract<Dialog, { kind: "scope" }>;
+	readonly onClose: () => void;
+}) {
+	const { acts, data } = useKurowire();
+	const name = data.pins.find((pin) => pin.id === id)?.name ?? "This note";
+	const one = others === 1;
+	return (
+		<Frame name="scope" onClose={onClose} title={`Take ${name} back into this project?`}>
+			<div className={styles.form}>
+				<p className={styles.muted}>
+					It is also on {one ? "a grid in another project" : `${others} grids in other projects`}. It leaves{" "}
+					{one ? "that grid" : "those"}, and agents there can't open it any more. Its text stays as it is.
+				</p>
+				<Actions error={undefined} onClose={onClose}>
+					<Button
+						data-kurowire-submit=""
+						hierarchy="primary"
+						onClick={() => {
+							onClose();
+							acts.scope(id, scope, true);
+						}}
+					>
+						Take it back
+					</Button>
+				</Actions>
+			</div>
 		</Frame>
 	);
 }
@@ -869,7 +971,7 @@ function ExistingDialog({
 											sector,
 											w: 420,
 											h: 360,
-											...(dialog.at ?? { x: 0, y: 0 }),
+											...(dialog.at ?? {}),
 										},
 										ctx,
 									),

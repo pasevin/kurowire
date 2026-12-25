@@ -1,7 +1,7 @@
 // The grid's rules: who reaches whom, when a task is answered, names, daemons.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type EpochMs, sessionOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type EpochMs, type KindName, sessionOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	agentOf,
 	answerTo,
@@ -29,8 +29,10 @@ import {
 	type NewCell,
 	nextTime,
 	notesOf,
+	pinsOf,
 	reached,
 	type Said,
+	scoped,
 	settled,
 	voiceOf,
 	waitsOn,
@@ -73,6 +75,7 @@ const note: Pin = {
 	kind: "k" as never,
 	name: "Spec",
 	sector: CORE,
+	scope: "linked",
 	x: 0,
 	y: 0,
 	w: 300,
@@ -121,15 +124,6 @@ describe("reach", () => {
 			() => reached({ ...on, settings: { ...on.settings, frozen: true } }, id("Ann"), id("Bob")),
 			/froze this grid/,
 		);
-	});
-	it("tells an agent of the notes linked to it or its cell, an operator of all", () => {
-		const on = linked(three, "p1", id("Ann"));
-		assert.deepEqual(
-			deskOf(on, id("Ann"))!.notes.map((each) => each.name),
-			["Spec"],
-		);
-		assert.deepEqual(deskOf(on, id("Bob"))!.notes, []);
-		assert.equal(deskOf(on, "nobody"), null);
 	});
 	it("goes with what is taken off the grid", () => {
 		const gone = without(linked(linked(three, id("Ann"), id("Bob")), "p1", id("Bob")), [id("Bob")]);
@@ -185,6 +179,89 @@ describe("an id", () => {
 		} finally {
 			Math.random = chance;
 		}
+	});
+});
+
+describe("a note", () => {
+	const doc = "pi.markdown-documents.document" as KindName;
+	const pin = (name: string, more: Partial<Pin> = {}): Pin => ({
+		...note,
+		id: name,
+		thing: `${name}-doc` as ThingId,
+		kind: doc,
+		name,
+		...more,
+	});
+	const web = { id: "web", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0, goal: "", spawner: null };
+	const crew = [
+		agent("Boss", { operator: true }),
+		agent("Ann"),
+		agent("Bob", { cell: "web" }),
+		agent("Cy", { sector: "side" }),
+	];
+	const on = linked(
+		linked(
+			{ ...empty, agents: crew, cells: [web], pins: [pin("Spec"), pin("Plan", { scope: "grid" }), pin("Draft")] },
+			"Spec",
+			id("Ann"),
+		),
+		"Draft",
+		"web",
+	);
+	const known = Object.fromEntries(
+		["Spec", "Plan", "Draft", "Style"].map((name) => [`${name}-doc`, { kind: doc, name }]),
+	);
+	const told = (who: string, globals: readonly string[] = [], as = known, of: Board = on) =>
+		deskOf(of, id(who), globals as ThingId[], as)!.notes.map(({ name, scope }) => `${name}: ${scope}`);
+
+	it("is seen by those an uplink joins to it or to their cell, or by all on the grid, wherever they work", () => {
+		assert.deepEqual(told("Ann"), ["Spec: linked", "Plan: grid"]);
+		assert.deepEqual(told("Bob"), ["Plan: grid", "Draft: linked"]);
+		assert.deepEqual(told("Cy"), ["Plan: grid"]);
+		assert.equal(deskOf(on, "nobody"), null);
+	});
+	it("is seen by an operator in any case, with who else sees it", () => {
+		assert.deepEqual(told("Boss"), ["Spec: linked", "Plan: grid", "Draft: linked"]);
+		assert.deepEqual(
+			deskOf(on, id("Boss"))!.notes.map(({ knownTo }) => knownTo),
+			[["Ann"], [], ["Web"]],
+		);
+		assert.deepEqual(deskOf(on, id("Ann"))!.notes[0]!.knownTo, []);
+	});
+	it("is seen by everyone while it is global, on this grid or not", () => {
+		assert.deepEqual(told("Cy", ["Draft-doc", "Style-doc"]), ["Plan: grid", "Draft: global", "Style: global"]);
+		assert.equal(deskOf(on, id("Cy"), ["Style-doc" as ThingId], known)!.notes.at(-1)!.id, "");
+	});
+	it("goes by its document's name, and is none where the document isn't there for somebody", () => {
+		const { "Plan-doc": _gone, ...left } = known;
+		assert.deepEqual(told("Ann", ["Plan-doc", "Lost-doc"], { ...left, "Spec-doc": { kind: doc, name: "Brief" } }), [
+			"Brief: linked",
+		]);
+	});
+	it("is the grid's again when it was global as it was taken off, and isn't when it is put back", () => {
+		const back = [pin("Spec", { scope: "global" })];
+		assert.equal(pinsOf(back, [])[0]!.scope, "grid");
+		assert.equal(pinsOf(back, ["Spec-doc" as ThingId])[0]!.scope, "global");
+		const same = pin("Spec");
+		assert.equal(pinsOf([same], [])[0], same, "nothing to change is the same note");
+	});
+	it("stays with those it was linked to on a grid from before notes had a scope", () => {
+		const { scope: _scope, ...old } = pin("Spec");
+		const now = scoped({ ...on, pins: [old] });
+		assert.deepEqual([told("Ann", [], known, now), told("Cy", [], known, now)], [["Spec: linked"], []]);
+	});
+	it("is told an agent by who else sees it, what is meant for it first", () => {
+		const said = (who: string) => briefing(deskOf(on, id(who), ["Style-doc" as ThingId], known)!, "grid");
+		assert.match(
+			said("Ann"),
+			/With an uplink to you:\n- Spec \(document Spec-doc\)\nFor everyone on this grid:\n- Plan .*\nGlobal, for every agent on every grid, in other projects too:\n- Style /,
+		);
+		assert.doesNotMatch(said("Ann"), /Draft|for operators/);
+		assert.match(
+			said("Boss"),
+			/and for operators:\n- Spec \(document Spec-doc\), seen by Ann\n- Draft .*, seen by Web/,
+		);
+		assert.doesNotMatch(briefing(deskOf({ ...on, pins: [] }, id("Ann"))!, "grid"), /shared memory/);
 	});
 });
 
@@ -300,7 +377,7 @@ describe("a cell", () => {
 			cells: [framed, { ...framed, id: "two" }, { ...framed, id: "none", x: 5_000, y: 40 }],
 			links: [{ a: id("Boss"), b: "cell" }],
 		};
-		const now = guarded(grown(old));
+		const now = scoped(guarded(grown(old)));
 		assert.deepEqual(
 			now.cells.map(({ x, y, spawner }) => [x, y, spawner]),
 			[
@@ -636,7 +713,7 @@ describe("the guardrails", () => {
 		);
 	});
 	it("stand open where a grid from before had none, what a person had set kept", () => {
-		const old = { ...on, settings: { frozen: false, operatorsMerge: true, hourly: 9 } };
+		const old = { ...on, pins: [], settings: { frozen: false, operatorsMerge: true, hourly: 9 } };
 		const { settings } = guarded(old);
 		assert.deepEqual(settings, {
 			frozen: false,

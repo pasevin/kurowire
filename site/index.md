@@ -8,19 +8,38 @@ Create your own workflow on an infinite grid for AI agents. Put them where they 
 
 ## The thread was a wrong turn.
 
-Since the first ChatGPT, most AI tools have been a chat: one message below the other, in the order they were typed. Each new one improves the chat. The thread stays.
+Since the first ChatGPT, nearly every AI tool has been a chat with a list of older chats beside it. The models got better every few months. The thread stayed.
+
+### You’re lost in threads.
+
+One gets too long, so you start another. Soon there are a dozen more, and none of them knows what is in the others. You remember which one has the answer, and you carry it over by copy and paste.
 
 ### Work isn’t one line.
 
-It branches, waits, comes back and leaves loose ends. In a thread all of that is one column, and what you decided on day 3 is thousands of messages up.
+It branches, waits, comes back and leaves loose ends. A thread puts all of that in one column, in the order you typed it. What you decided on day 3 is in one of them, thousands of messages up.
 
 ### So we took it apart.
 
-On Kurowire a conversation is one card. Put it beside the work it belongs to, draw a line to whoever should know, and keep the rest where you can see it.
+On Kurowire a conversation is one card on a grid without edges. Put it beside the work it belongs to, draw a line to whoever should know, and keep the rest where you can see it.
+
+## Room to think.
+
+At a whiteboard you put things side by side, group them, draw arrows and step back to see what is missing. The grid gives you that for AI agents. It has no edges, no order of its own and no template to follow. Where a thing stands is up to you, and it stays there.
+
+## What changes.
+
+|  | In threads | On the grid |
+| --- | --- | --- |
+| What you see | One conversation, and a list of names | Every agent, its task and how it is going |
+| At the same time | You switch from one to the next | They all work in front of you |
+| What they know | Each thread knows only itself | Notes that every agent can read and add to |
+| Handing over | Copy and paste | Tasks and answers go along the lines you draw |
+| After three weeks | You read up on where you were | Everything is where you left it |
+| How you work | The way the tool was built | The way you arrange it |
 
 ## Manage your project at any resolution.
 
-A thread keeps ideas in the order you typed them. Here you put them side by side, group them, draw arrows and step back, as you would at a whiteboard. Zoom from one message to a project of months.
+Zoom from one message to a project of months. From far away every card still says in large letters who it is and how it is doing.
 
 (Film) Nova has given out 24 tasks. The view moves out until four groups of six agents are there, all at work, then into one of them.
 
@@ -37,6 +56,12 @@ Drag a line from one agent to another, and they can give each other tasks. Add a
 Place agents and uplinks by hand, or talk to an operator, an agent that can spawn others. Save a crew as a protocol to use it again.
 
 (Film) Nova suggests a crew for a billing rewrite. Asked to add someone for security, it spawns five agents around itself, then saves them as a protocol that every grid offers.
+
+### Share what you know
+
+A note is memory that outlasts a conversation: context, a roadmap, tasks, ideas. Make it visible to linked agents, to the whole grid or, as a global note, to every project.
+
+(Film) A note with the house style is visible to the agents on its grid. Its tag is pressed and Global is chosen. On the grid of another project Quill, who was never told about it, writes a release note the way it says.
 
 ### Keep branches apart
 
@@ -56,9 +81,9 @@ Agents can spawn others, merge branches and open pull requests. Guardrails say w
 
 (Film) In the grid’s settings, operators may have twelve agents at most, may merge sectors, and agents may push. Then somebody steps in and tells Mika, who is at work, to match the checkout screen.
 
-## Built for long runs.
+## Pick up where you left off.
 
-Notes are the project’s memory: roadmap, tasks, ideas and context, kept by you and your agents. Answers still arrive after the server restarts. A daemon can run a check every night.
+Come back after a night or three weeks. Agents, tasks and notes are where they were, and an answer still arrives after the server restarts. Whoever is new reads the notes and can start. A daemon can run a check every night.
 
 (Film) Four notes, Roadmap, Tasks, Ideas and Context, beside two agents. A person adds an idea. Kaito ticks off a task and writes down that a seat is held for ten minutes. Iris, who is new, is asked what it should know, and answers from what is written there.
 
@@ -84,7 +109,7 @@ All of these are tools, and none is required. How an agent behaves comes from it
 - **Uplink**: A route between two agents. Tasks go out on it and results return.
 - **Cell**: A group whose agents all reach each other. You can give it a task as one.
 - **Sector**: Another grid in the same project, with its own git worktree if you want one.
-- **Note**: Shared memory: a roadmap, tasks, ideas or context, in Markdown that you and your agents edit.
+- **Note**: Shared memory in Markdown that you and your agents edit. Visible to linked agents, to the grid or to every project.
 - **Protocol**: A saved arrangement of agents, roles and uplinks.
 - **Daemon**: A prompt on a schedule, such as a nightly check.
 
@@ -99,6 +124,10 @@ Pi Roam is Earendil’s open-source platform for agents on your own machine. Its
 ### Do I have to work in a certain way?
 
 No. One agent with a schedule is a fine grid, and so are thirty in six worktrees. Operators, uplinks, cells, sectors, notes and daemons are there when they help. An agent does what its role and your words say.
+
+### What is wrong with a chat?
+
+Nothing, for one question. A project has many at once, and they depend on each other. A list of chats doesn’t show how, and each new one starts without what the others know.
 
 ### Isn’t every card a thread, too?
 
@@ -161,6 +190,7 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 - A goal, a lead and shared notes
 - Drag agents in and out
 - Notes edited live by people and agents
+- Visible to linked agents, the grid or every project
 
 #### Control
 

@@ -380,8 +380,11 @@ const mapped =
 				await put(stage, called, [busy(name, lasts), "Done."], { role: as, cell: id });
 			}
 		};
-		const note = async (name: string, lines: string, [x, y, wide = 380, high = 280]: Spot) => {
-			const { id } = await edits(stage, (edit, ctx) => edit.addNote({ name, text: `# ${name}\n\n${lines}\n` }, ctx));
+		/** `linked`: seen by who has a line to it alone, not by everyone here. */
+		const note = async (name: string, lines: string, [x, y, wide = 380, high = 280]: Spot, linked = false) => {
+			const { id } = await edits(stage, (edit, ctx) =>
+				edit.addNote({ name, text: `# ${name}\n\n${lines}\n`, scope: linked ? "linked" : "grid" }, ctx),
+			);
 			await edits(stage, (edit, ctx) => edit.place({ boxes: [{ id, x, y, w: wide, h: high }] }, ctx));
 			ids.set(name, id);
 		};
@@ -462,6 +465,7 @@ const mapped =
 			"Ideas",
 			"- Refund the whole order in one press\n- A waitlist for nights that are sold out\n- Tickets as a present",
 			[1_330, -560, 390, 280],
+			true,
 		);
 		await one(
 			"Quill",
@@ -855,7 +859,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		const { film, w, page } = stage;
 		const text =
 			"# The seat map\n\n- 2,304 seats, six blocks\n- A seat is held for ten minutes\n- It has to work on a phone\n";
-		const { id: note } = await edits(stage, (edit, ctx) => edit.addNote({ name: "The seat map", text }, ctx));
+		const { id: note } = await edits(stage, (edit, ctx) =>
+			edit.addNote({ name: "The seat map", text, scope: "linked" }, ctx),
+		);
 		await edits(stage, (edit, ctx) => edit.place({ boxes: [{ id: note, x: -90, y: -90, w: 370, h: 310 }] }, ctx));
 		const kaito = await put(
 			stage,
@@ -1158,6 +1164,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			edit.addNote(
 				{
 					name: "What we know",
+					scope: "linked",
 					x: 940,
 					y: 0,
 					text: "# What we know\n\n- Checkout takes 4 seconds since Monday\n- Only with more than 20 items\n- The database is fine\n",
@@ -1386,6 +1393,91 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await film.still("still-memory");
 			await later(2_600);
 		});
+	},
+
+	/** Who sees a note: made global by its tag, it is read by an agent of another project, whom nobody told of it. */
+	async notes(stage) {
+		const { film, w, page } = stage;
+		const add = async (of: World, name: string, lines: string, [x, y]: readonly [number, number], linked = false) => {
+			const made = await of.as(({ edit }, ctx) =>
+				edit.addNote({ name, text: `# ${name}\n\n${lines}\n`, scope: linked ? "linked" : "grid" }, ctx),
+			);
+			await of.as(({ edit }, ctx) => edit.place({ boxes: [{ id: made.id, x, y, w: 400, h: 300 }] }, ctx));
+			return made;
+		};
+		const rules = "- Short sentences\n- Say what it does\n- No exclamation marks";
+		const style = await add(w, "House style", rules, [0, 0]);
+		await add(w, "Roadmap", "1. Seat map\n2. Checkout\n3. Refunds", [440, 0]);
+		const spec = await add(w, "Refunds", "- One press, the whole order\n- Money back in two days", [0, 340], true);
+		const size = { w: 400, h: 300 };
+		const kaito = await put(
+			stage,
+			"Kaito",
+			["Done. One press sends the whole order back, and the money is there in two days."],
+			{ role: "Builder", x: 440, y: 340, ...size },
+		);
+		const iris = await put(stage, "Iris", ["No findings. The money is there in two days."], {
+			...{ role: "Reviewer", x: 880, y: 0, ...size },
+		});
+		await uplink(stage, [spec.id, kaito], [kaito, iris]);
+		// The other project: a newsletter, and who writes it.
+		const other = await world(page.server, { name: "Newsletter" });
+		const there: Stage = { ...stage, w: other };
+		await add(other, "Newsletter", "- [x] Interview\n- [ ] Refunds, in two lines\n- [ ] Dates", [440, 60]);
+		const quill = await put(
+			there,
+			"Quill",
+			[
+				script(
+					`return (await tools.pi__markdown_documents__document__read({ document: ${JSON.stringify(style.thing)} })).markdown;`,
+				),
+				"“One press sends the whole order back. The money is there in two days.”\n\nShort, and without an exclamation mark. House style asks for that, the global note.",
+			],
+			{ role: "Writer", x: 880, y: 60, w: 400, h: 460 },
+		);
+		try {
+			await look(there, 230, -90, 0.92);
+			await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
+			await see(stage, `document.querySelector("[data-kurowire-stage]") !== null`);
+			await prompt(w, kaito, "Build the refunds.");
+			await prompt(w, iris, "Review src/refunds.");
+			await says(kaito, /two days/, w);
+			await says(iris, /two days/, w);
+			await look(stage, -56, -76, 0.92);
+			await awake(there);
+			const tag = `[data-kurowire-card="${style.id}"] [data-kurowire-scope]`;
+			await film.record("notes", async () => {
+				await later(700);
+				await film.click(tag, 800);
+				await see(stage, `${many("[data-kurowire-scope-of]")} === 3`);
+				await later(1_300);
+				await film.click('[data-kurowire-scope-of="global"]', 450);
+				await see(stage, `document.querySelector('${tag}').dataset.kurowireScope === "global"`);
+				await later(500);
+				await film.still("still-notes");
+				await later(1_300);
+				await film.hideCursor();
+				await film.skipping(async () => {
+					await page.open(
+						targetPath([other.pi, other.home], { kind: "thing", workspace: other.home, thing: other.grid }),
+					);
+					await see(there, `document.querySelector("[data-kurowire-card] [data-composer-field]") !== null`);
+					await film.cursor();
+					await later(1_200);
+				});
+				await later(900);
+				await film.click(composer("Quill"), 700);
+				await film.type("Write the two lines on refunds.", 28);
+				await later(250);
+				await page.browser.enter();
+				await film.move({ x: 420, y: 640 }, 800);
+				await film.hideCursor();
+				await says(quill, /exclamation mark/, other);
+				await later(3_600);
+			});
+		} finally {
+			await other.close();
+		}
 	},
 
 	/** The same grid in Pi's own look and in neon. */

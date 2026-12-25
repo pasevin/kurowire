@@ -1,7 +1,7 @@
 // A crew an agent describes by names alone (who, in which cell, who reaches whom), made into a protocol the grid can
 // put on: every card with a place, laid out by its uplinks. Pure.
 
-import { arr, bool, invalid, obj, opt, type Static, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, invalid, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 import { ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import { CARD, cellSize, NOTE } from "./board.ts";
 import { Brief, Goal, Name, type Protocol } from "./contract.ts";
@@ -24,7 +24,8 @@ export const Crew = obj({
 	),
 	/** What the cells named above are for; one named here alone starts with nobody in it. */
 	cells: opt(arr(obj({ name: Name, goal: opt(Goal) }), { max: 30 })),
-	notes: opt(arr(obj({ name: Name, text: str({ max: 50_000 }) }), { max: 30 })),
+	/** `scope` left out: whom an uplink joins to it, or everyone where none does. */
+	notes: opt(arr(obj({ name: Name, text: str({ max: 50_000 }), scope: opt(oneOf("linked", "grid")) }), { max: 30 })),
 	/** Pairs of names: of agents, cells and notes. Left out: each operator with everyone. */
 	uplinks: opt(arr(arr(Name, { min: 2, max: 2 }), { max: 1_000 })),
 });
@@ -130,7 +131,14 @@ export function planOf(crew: Crew): Protocol {
 			...(goalOf(cell) === "" ? {} : { goal: goalOf(cell) }),
 			...at.get(fold(cell))!,
 		})),
-		notes: notes.map(({ name, text }) => ({ key: fold(name), name, text, ...at.get(fold(name))!, ...NOTE })),
+		notes: notes.map(({ name, text, scope }) => ({
+			key: fold(name),
+			name,
+			text,
+			...(scope === undefined ? {} : { scope }),
+			...at.get(fold(name))!,
+			...NOTE,
+		})),
 		links,
 	};
 }

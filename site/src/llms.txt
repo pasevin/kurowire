@@ -1,6 +1,6 @@
 # {{name}}
 
-> {{name}} is a free, open-source plugin (MIT) for Pi Roam: an infinite, freeform grid for AI agents, instead of one chat thread. A person places agents where they make sense, draws lines between them and zooms from one message to the whole project. The grid gives agents uplinks for tasks and messages, groups, shared notes, git worktrees and schedules. Some agents can spawn others. None of these parts is required, and none prescribes a way to work: that comes from each agent's role and from the user.
+> {{name}} is a free, open-source plugin (MIT) for Pi Roam: an infinite, freeform grid for AI agents, instead of a chat with a list of older chats beside it. A person places agents where they make sense, draws lines between them and zooms from one message to the whole project. The grid gives agents uplinks for tasks and messages, groups, shared notes, git worktrees and schedules. Some agents can spawn others. None of these parts is required, and none prescribes a way to work: that comes from each agent's role and from the user.
 
 Version {{version}}. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
 
@@ -23,7 +23,7 @@ The plugin runs with access to the user's Pi. Ask the user before you install it
 - Task: work one agent gives another. The final answer returns by itself, also after a restart.
 - Sector: a grid of its own in the same project. It can have a git worktree, on its own branch in `.kurowire/<project>/<branch>`, or share the project's folder. For example for a feature, a second attempt at a problem or a risky refactor.
 - Cell: a group of agents who all reach each other and can be given a task as one. One of them answers for all.
-- Note: the project's shared memory, as a Markdown document that people and agents edit together: context that accumulates over months, a roadmap, tasks, ideas, decisions.
+- Note: the project's shared memory, as a Markdown document that people and agents edit together: context that accumulates over months, a roadmap, tasks, ideas, decisions. Each one is visible to linked agents, to every agent on its grid, or, as a global note, to every agent on every grid in any project. Only a person makes one global.
 - Protocol: a saved arrangement of agents with their roles, briefs, models and uplinks. Eight come with it as examples: Build and review, Research desk, Two attempts, Writers' room, Parallel sectors, Second opinions, Bug hunt, Night watch.
 - Daemon: a prompt sent to an agent on a schedule while Pi runs.
 
@@ -37,7 +37,7 @@ Merge and spawn limits are enforced. Not pushing is an instruction: an agent has
 
 - Every agent: `assign_task`, `message_agent`, `report_status`.
 - Operators also: `spawn_agent`, `open_sector`.
-- In Pi's code mode operators have the rest in the namespace `pasevin__kurowire__grid`, among them `make_cell`, `change_cell` and `save_protocol`.
+- In Pi's code mode operators have the rest in the namespace `pasevin__kurowire__grid`, among them `make_cell`, `change_cell`, `add_note`, `change_note` and `save_protocol`.
 
 ## Links
 

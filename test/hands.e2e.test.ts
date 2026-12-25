@@ -1413,6 +1413,15 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal((await w.agent("Ann")).x, 0);
 			await h.shot("looks-only");
 		});
+		it("sees who sees a note, and has no say in it", async () => {
+			await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", x: 520, y: 0 }, ctx));
+			const mark = `${card("Plan")} [data-kurowire-scope="grid"]`;
+			await h.there(mark);
+			assert.equal(await h.js(`document.querySelector(${JSON.stringify(mark)}).tagName`), "SPAN");
+			await h.click(mark);
+			await h.nap(200);
+			assert.equal(await h.count("[data-kurowire-scope-of]"), 0);
+		});
 		it("collapses a card for itself alone", async () => {
 			await h.click(`${card("Ann")} [data-kurowire-collapse]`);
 			await h.there(`${card("Ann")}[data-collapsed]`);
