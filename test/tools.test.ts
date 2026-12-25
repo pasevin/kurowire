@@ -6,10 +6,12 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, type SessionId, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
-import { Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
+import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import type { GitState } from "../contract.ts";
+import { changedBy } from "../lock.ts";
 import { assign, call, type GridRef, kurowireServer, run, script, type World, world } from "./kit.ts";
 import "./proof.ts";
 
@@ -457,6 +459,147 @@ describe("the guardrails hold", () => {
 			`return grid.rename({ grid: "${w.grid}", agents: [{ agent: "Nobody", name: "Sol" }] });`,
 		);
 		assert.match(said.refused, /nobody is named Nobody.*Boss, Ann/s);
+	});
+});
+
+describe("a global note", () => {
+	const DOCUMENT = "pi__markdown_documents__document";
+	/** One every project's agents read, by its document. */
+	const style = async () => {
+		const { thing } = await w.as(({ edit }, ctx) =>
+			edit.addNote({ name: "Style", text: "Say it short.\n", scope: "global" }, ctx),
+		);
+		return thing as string;
+	};
+	const textOf = (thing: string) =>
+		w.link.root(async (ctx) => {
+			const document = await ctx.get(DocumentKind.contract, { workspace: w.home, thing: thing as never });
+			return (await withTicks(document, "read")!.readText({}, ctx)).markdown;
+		}, context);
+	const edits = (thing: string, old: string, words: string) =>
+		`tools.${DOCUMENT}__edit(${JSON.stringify({ document: thing, edits: [{ old, new: words }] })})`;
+	/** What each of `calls` came to: `null`, or why it was refused. */
+	const tries = (id: SessionId, ...calls: string[]) =>
+		runs<(string | null)[]>(
+			id,
+			`const out = []; for (const go of [${calls.map((each) => `() => ${each}`).join(", ")}]) out.push(await go().then(() => null, (error) => why(error).refused)); return out;`,
+		);
+
+	it("is read by an agent, which changes it only once a person lets those of its grid do that", async () => {
+		const ann = await w.add("Ann", STEPS);
+		const thing = await style();
+		assert.equal(
+			await runs(ann, `return (await tools.${DOCUMENT}__read({ document: "${thing}" })).markdown;`),
+			"Say it short.\n",
+		);
+		const write = `tools.${DOCUMENT}__write({ document: "${thing}", markdown: "Mine now." })`;
+		const refused = await tries(ann, edits(thing, "short", "at length"), write);
+		for (const why of refused) assert.match(why ?? "", /a global note.*the person's.*under Guardrails/);
+		assert.equal(await textOf(thing), "Say it short.\n");
+		// One for its grid alone is anybody's there, as before.
+		const { thing: plan } = await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "One\n" }, ctx));
+		assert.deepEqual(await tries(ann, edits(plan, "One", "Two")), [null]);
+		assert.equal(await textOf(plan), "Two\n");
+
+		await w.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: true }, ctx));
+		assert.deepEqual(await tries(ann, edits(thing, "short", "in few words")), [null]);
+		assert.equal(await textOf(thing), "Say it in few words.\n");
+		await w.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: false }, ctx));
+		assert.match((await tries(ann, write))[0] ?? "", /a global note/);
+	});
+
+	it("is as closed to a subagent, and to a session on no grid whatever a grid allows", async () => {
+		const thing = await style();
+		const tried = script(
+			`const why = await ${edits(thing, "short", "at length")}.then(() => "changed", (error) => String(error.message)); await tools.bash({ command: "cat >> tries.txt <<'END'\\n" + why + "\\nEND" });`,
+		);
+		const tries = async () => (await readFile(join(w.folder, "tries.txt"), "utf8")).trim().split("\n");
+		// Its helper goes on where it is in the script, and so does Ann after it: both try.
+		const ann = await w.add("Ann", [
+			script(`await tools.pi__subagents__tools__spawn({ name: "Helper", task: "Change it", once: true });`),
+			tried,
+			"Tried it.",
+		]);
+		await prompt(ann, "Have it changed");
+		await heard(ann, /Tried it/);
+		assert.equal((await tries()).length, 2);
+		for (const why of await tries()) assert.match(why, /a global note/);
+
+		await w.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: true }, ctx));
+		const { workspace } = await w.asServer(async (ctx) =>
+			makeWorkspace(
+				await ctx.get(Things, {}),
+				SessionWorkspace,
+				{ workspace: w.home, name: "Alone", input: {}, by: { kind: "person", person: w.owner.person } },
+				ctx,
+			),
+		);
+		const alone = workspace as string as SessionId;
+		await w.scripted(alone, [tried, "Tried it, too."]);
+		await prompt(alone, "Change it");
+		await heard(alone, /Tried it, too/);
+		const why = (await tries())[2] ?? "";
+		assert.match(why, /a global note/);
+		// There is no grid whose settings could let it.
+		assert.doesNotMatch(why, /Guardrails/);
+		assert.equal(await textOf(thing), "Say it short.\n");
+	});
+
+	it("is looked at and not touched where it is a board or a widget", async () => {
+		const ann = await w.add("Ann", STEPS);
+		const [board, widget] = [
+			{ kind: "pi.canvas.board", tools: "tools.pi__canvas__board__" },
+			{ kind: "pi.html-widgets.widget", tools: "tools.pi__html_widgets__widget__" },
+		] as const;
+		const made = await runs<{ board: string; widget: string }>(
+			ann,
+			`const { board } = await ${board.tools}make({ name: "Map" }); const { widget } = await ${widget.tools}make({ name: "Dice", html: "<p>6</p>" }); return { board, widget };`,
+		);
+		const ids: string[] = [];
+		for (const [thing, kind] of [
+			[made.board, board.kind],
+			[made.widget, widget.kind],
+		] as const) {
+			const SPOT = { sector: "core", x: 0, y: 900 + ids.length * 400, w: 340, h: 300 };
+			await w.as(({ edit }, ctx) =>
+				edit.pin({ thing: thing as never, kind: kind as never, name: kind, ...SPOT }, ctx),
+			);
+			ids.push(((await now("pins")) as { id: string; thing: string }[]).find((pin) => pin.thing === thing)!.id);
+		}
+		const draw = `${board.tools}draw({ board: "${made.board}", items: [{ kind: "rect", x: 0, y: 0, w: 9, h: 9 }] })`;
+		const looks = [
+			`${board.tools}read({ board: "${made.board}" })`,
+			`${widget.tools}read({ widget: "${made.widget}" })`,
+			`${widget.tools}state({ widget: "${made.widget}" })`,
+		];
+		const changes = [
+			draw,
+			`${widget.tools}write({ widget: "${made.widget}", html: "<p>1</p>" })`,
+			`${widget.tools}change_state({ widget: "${made.widget}", ops: [["s", ["a"], 1]] })`,
+		];
+		assert.deepEqual(await tries(ann, draw), [null]);
+		for (const id of ids) await w.as(({ edit }, ctx) => edit.setScope({ id, scope: "global" }, ctx));
+		assert.deepEqual(await tries(ann, ...looks), [null, null, null]);
+		for (const why of await tries(ann, ...changes)) assert.match(why ?? "", /a global note/);
+		await w.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: true }, ctx));
+		assert.deepEqual(await tries(ann, ...changes), [null, null, null]);
+	});
+
+	it("is asked about by its id whatever an agent does to it, and nothing else is", () => {
+		const thing = "01a2a8db-44e2-71e9-8ac6-64d6eb815ebb";
+		assert.equal(changedBy(`${DOCUMENT}__edit`, { document: thing, edits: [] }), thing);
+		assert.equal(changedBy(`${DOCUMENT}__append`, { document: thing }), thing, "a tool Pi adds one day");
+		for (const verb of ["rename", "move", "remove"])
+			assert.equal(changedBy(`pi__things__workspace__${verb}`, { thing }), thing);
+		for (const [tool, args] of [
+			[`${DOCUMENT}__read`, { document: thing }],
+			[`${DOCUMENT}__make`, { name: "New" }],
+			["pi__things__workspace__open", { thing }],
+			["pi__things__workspace__remove", { workspace: thing }],
+			["pasevin__kurowire__grid__change_note", { note: "Style" }],
+			["bash", { command: "ls" }],
+		] as const)
+			assert.equal(changedBy(tool, args as never), undefined, tool);
 	});
 });
 

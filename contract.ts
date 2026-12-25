@@ -17,6 +17,7 @@ import {
 	oneOf,
 	opt,
 	PersonId,
+	Server,
 	SessionId,
 	type Static,
 	str,
@@ -95,6 +96,16 @@ export const Pin = obj({
 	...BOX,
 });
 export type Pin = Static<typeof Pin>;
+
+/**
+ * What of a project can stand on a grid, by its kind, and which of the agents' tools for it leave it as it is: any other
+ * changes it, one that Pi adds one day too (`lock.ts`).
+ */
+export const SHOWN_KINDS: Readonly<Record<string, readonly string[]>> = {
+	"pi.markdown-documents.document": ["read"],
+	"pi.canvas.board": ["read", "view"],
+	"pi.html-widgets.widget": ["read", "state", "errors", "frames"],
+};
 
 /** A global note, on this grid or not. */
 export const GlobalNote = obj({ thing: ThingId, kind: KindName, name: str() });
@@ -199,9 +210,7 @@ const SETTINGS_V1 = {
 };
 /** As grids had them first. */
 export const SettingsV1 = obj(SETTINGS_V1);
-
-/** How far the agents may go by themselves: a person sets it, for the whole grid. */
-export const Settings = obj({
+const SETTINGS_V2 = {
 	...SETTINGS_V1,
 	/** Whether an operator may add agents, one by one or by a protocol. */
 	operatorsSpawn: bool(),
@@ -209,6 +218,15 @@ export const Settings = obj({
 	maxAgents: int({ min: 0, max: 10_000 }),
 	/** Whether agents are told they may push their branches and open pull requests. */
 	agentsPush: bool(),
+};
+/** As they were before a note could be global. */
+export const SettingsV2 = obj(SETTINGS_V2);
+
+/** How far the agents may go by themselves: a person sets it, for the whole grid. */
+export const Settings = obj({
+	...SETTINGS_V2,
+	/** Whether its agents may change a global note, which those of every other project read too. */
+	agentsEditGlobals: bool(),
 });
 export type Settings = Static<typeof Settings>;
 
@@ -218,6 +236,7 @@ export const OPEN_SETTINGS: Settings = {
 	maxAgents: 0,
 	operatorsMerge: false,
 	agentsPush: false,
+	agentsEditGlobals: false,
 	hourly: 0,
 };
 
@@ -366,6 +385,8 @@ export const Desk = obj({
 		spawn: bool(),
 		merge: bool(),
 		push: bool(),
+		/** Whether they may change a global note. */
+		globals: bool(),
 		/** Agents there may be, and are; 0: any number. */
 		atMost: int({ min: 0 }),
 		agents: int({ min: 0 }),
@@ -573,6 +594,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				maxAgents: opt(int({ min: 0, max: 10_000 })),
 				operatorsMerge: opt(bool()),
 				agentsPush: opt(bool()),
+				agentsEditGlobals: opt(bool()),
 				hourly: opt(int({ min: 0, max: 100_000 })),
 			}),
 		),
@@ -728,4 +750,16 @@ export const LibraryKind = kurowirePlugin.thing("library", {
 		},
 	},
 	seed: { name: "Kurowire library", input: {} },
+});
+
+/** What stands before the global notes: whether the agents of the calling session may change one. */
+export const NoteLock = kurowirePlugin.remote("note-lock", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ session: SessionId }),
+	methods: {
+		/** Why they may not change `thing`; `""`: they may, as far as Kurowire goes. */
+		why: method(obj({ thing: str({ max: 200 }) }), str()),
+	},
 });

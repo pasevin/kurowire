@@ -2,11 +2,14 @@
 // who asks: a person with Edit, or an agent on the grid, which may do what a person does only while it is an operator.
 
 import {
+	allow,
 	arr,
 	type Caller,
 	type Ctx,
 	callerKeyOf,
+	constant,
 	defineFacet,
+	deny,
 	type EpochMs,
 	epochNow,
 	epochPlus,
@@ -58,6 +61,7 @@ import {
 	type Daemon,
 	GridKind,
 	LibraryKind,
+	NoteLock,
 	OPEN_SETTINGS,
 	type Pin,
 	Protocol,
@@ -93,6 +97,24 @@ export default defineFacet((host) => {
 	serveStore(host);
 	serveEngine(host);
 	serveFormer(host);
+	host.serve(
+		NoteLock,
+		(_params, _principal, { session }, self) => {
+			const runtime = self.registry(ServerRuntime);
+			return {
+				why: ({ thing }, ctx) =>
+					runAsServer(runtime.value.host, (root) => ops.whyLocked(thing as ThingId, session, root), ctx),
+			};
+		},
+		{
+			admit: (_params, principal) =>
+				constant(
+					principal.kind === "worker"
+						? allow({ session: principal.session })
+						: deny("kurowire: for a session's agents only"),
+				),
+		},
+	);
 	thingServer(host, LibraryKind, {
 		values: [Saved],
 		implement: ({ thing, self }) => {

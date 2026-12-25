@@ -532,6 +532,20 @@ export async function setScope(
 	return 0;
 }
 
+/**
+ * Why the agents of session `session` may not change `thing`; `""`: they may. What stands in a global note holds in every
+ * project, so none of them changes one by itself, on a grid or not, until a person lets those of its grid do that.
+ */
+export async function whyLocked(thing: ThingId, session: SessionId, root: Root): Promise<string> {
+	const store = await root.get(KurowireStore, {});
+	if (!(await store.isGlobal({ thing }, root))) return "";
+	const all = await whole((at) => store.boards.all.page({}, 100, root, at));
+	const on = all.filter(({ board }) => agentOf(board, session) !== undefined);
+	if (on.some(({ board }) => board.settings.agentsEditGlobals)) return "";
+	const how = on.length === 0 ? "" : ", or that they can let you, in the grid's settings under Guardrails";
+	return `kurowire: this is a global note, which agents in every project read, so changing it is the person's. You can tell them what should change${how}`;
+}
+
 /** Refuses an operator what changes what the agents of every project are told. */
 function checkGlobal(actor: Actor): void {
 	if (actor.operator !== null)

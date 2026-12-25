@@ -34,6 +34,7 @@ import {
 	Sector,
 	Settings,
 	SettingsV1,
+	SettingsV2,
 	type Task,
 } from "./contract.ts";
 
@@ -73,7 +74,9 @@ export const BoardV2 = boardOf(obj({ ...CELL_V1, x: Coordinate, y: Coordinate })
 /** As its third did: operators added agents without being told how many. */
 export const BoardV3 = boardOf(Cell, SettingsV1, PinV1);
 /** As its fourth did: only who was linked to a note saw it. */
-export const BoardV4 = boardOf(Cell, Settings, PinV1);
+export const BoardV4 = boardOf(Cell, SettingsV2, PinV1);
+/** As its fifth did: agents changed every note they saw, a global one too. */
+export const BoardV5 = boardOf(Cell, SettingsV2, Pin);
 export type Board = Static<typeof Board>;
 
 export const emptyBoard = (at: EpochMs): Board => ({
@@ -330,6 +333,7 @@ export function deskOf(board: Board, id: string, globals: readonly ThingId[] = [
 			spawn: board.settings.operatorsSpawn,
 			merge: board.settings.operatorsMerge,
 			push: board.settings.agentsPush,
+			globals: board.settings.agentsEditGlobals,
 			atMost: board.settings.maxAgents,
 			agents: board.agents.length,
 		},
@@ -658,9 +662,15 @@ export const guarded = (old: Static<typeof BoardV3>): Static<typeof BoardV4> => 
 });
 
 /** Its notes as they are now: whoever didn't see one doesn't by an update either. */
-export const scoped = (old: Static<typeof BoardV4>): Board => ({
+export const scoped = (old: Static<typeof BoardV4>): Static<typeof BoardV5> => ({
 	...old,
 	pins: old.pins.map((pin) => ({ ...pin, scope: "linked" })),
+});
+
+/** Its global notes as they are now: a person's to change, until one lets its agents do that. */
+export const locked = (old: Static<typeof BoardV5>): Board => ({
+	...old,
+	settings: { ...OPEN_SETTINGS, ...old.settings },
 });
 
 /** A grid stored while cells were frames around cards: each a card now where its frame was, its operators beside it. */

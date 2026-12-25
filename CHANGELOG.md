@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0]
+
+- **Global notes are yours to edit.** What stands in one holds in every project, so agents read it and can't change it. Any
+  tool that would is refused, also in a subagent and in a session that is on no grid.
+- The new guardrail **Agents may edit global notes**, in a grid's settings, lets the agents of that grid do it. It is off
+  at first, on the grids you have too.
+- A note's tag and the Add note dialog say who may edit a global note.
+
 ## [0.12.0]
 
 Kurowire's parts are tools, and it no longer tells you or your agents how to use them.

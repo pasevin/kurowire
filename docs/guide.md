@@ -60,6 +60,7 @@ dock's **…** menu under **Grid settings**:
 | Most agents on the grid | No limit |
 | Operators may merge sectors | Off: only you can |
 | Agents may push, and open pull requests | Off: they are told to leave it to you |
+| Agents may edit global notes | Off: they read them, and only you edit them |
 | Most messages an hour between agents | No limit |
 
 Whatever is set, you can open any agent and write to it, stop one, freeze the grid or pull the kill switch. Kurowire holds
@@ -117,7 +118,7 @@ tools, all at the same time. The tag beside its name says which agents are told 
 
 | Visible to | Which agents | For example |
 | --- | --- | --- |
-| **Global** | Every agent on every grid, in any project | A house style, your accounts and servers, how you like to work |
+| **Global** | Every agent on every grid, in any project. They read it, you edit it | A house style, your accounts and servers, how you like to work |
 | **Grid** | Every agent on this grid, in all its sectors | A roadmap, tasks, decisions |
 | **Linked** | Agents with an uplink to it, or whose cell has one, and operators | A draft, the notes of one investigation |
 
@@ -127,8 +128,11 @@ tools, all at the same time. The tag beside its name says which agents are told 
   **N** lists the global notes that aren't there yet. Agents see them whether or not a grid shows them.
 - **Back to one grid:** its document moves back into this project. If grids of other projects show it, Kurowire asks first,
   because they lose it.
-- **Who may:** making a note global is for a person who may put things in Pi's Global place. An operator can choose between
-  Grid and Linked. Every agent that sees a note can edit it, a global one too.
+- **Who may choose:** making a note global is for a person who may put things in Pi's Global place. An operator can choose
+  between Grid and Linked.
+- **Who may edit:** every agent that sees a note can edit it, but not a global one. What stands there holds in every project,
+  so it is yours to change. **⋯ → Grid settings → Agents may edit global notes** lets the agents of that one grid do it
+  too. Everybody else's edits are refused, those of sessions on no grid as well.
 - An uplink to a note that everyone sees changes nothing about who sees it. It tells that agent that the note is meant for it.
 
 An agent is told a note's name, not its text: it opens what it needs. To keep a global note out of one project, use **Hide**
@@ -204,7 +208,8 @@ and in scripts the rest under `pasevin__kurowire__grid`, `make_cell`, `add_note`
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
 `engine.ts` answers brought back, daemons · `as-server.ts` work done as the server · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `scope.tsx` who sees a note · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
+rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `scope.tsx` who sees a note · `lock.ts` who may
+change a global one · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.
 

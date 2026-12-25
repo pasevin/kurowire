@@ -25,7 +25,20 @@ import {
 	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Board, BoardV1, BoardV2, BoardV3, BoardV4, emptyBoard, grown, guarded, scoped, settled } from "./board.ts";
+import {
+	Board,
+	BoardV1,
+	BoardV2,
+	BoardV3,
+	BoardV4,
+	BoardV5,
+	emptyBoard,
+	grown,
+	guarded,
+	locked,
+	scoped,
+	settled,
+} from "./board.ts";
 import { Task, Traffic } from "./contract.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
@@ -41,6 +54,8 @@ const toV4 = (old: unknown, from: number): Static<typeof BoardV4> =>
 	from === 4
 		? (old as Static<typeof BoardV4>)
 		: guarded(from < 3 ? grown(old as Static<typeof BoardV1>) : (old as Static<typeof BoardV3>));
+const toV5 = (old: unknown, from: number): Static<typeof BoardV5> =>
+	from === 5 ? (old as Static<typeof BoardV5>) : scoped(toV4(old, from));
 
 /** The tables under the name of plugin `by`: this one's, or the one's it was before (`former.ts`). */
 export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
@@ -76,8 +91,13 @@ export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
 	);
 
 	/** Version 5: a note says who sees it. */
-	const Boards = evolveTable(BoardsV4, (t) =>
-		t.json("board", json(Board, { version: 5, migrate: (old, from) => scoped(toV4(old, from)) })),
+	const BoardsV5 = evolveTable(BoardsV4, (t) =>
+		t.json("board", json(BoardV5, { version: 5, migrate: (old, from) => toV5(old, from) })),
+	);
+
+	/** Version 6: a person says whether agents may change a global note. */
+	const Boards = evolveTable(BoardsV5, (t) =>
+		t.json("board", json(Board, { version: 6, migrate: (old, from) => locked(toV5(old, from)) })),
 	);
 
 	/** `live`: open, or ended with its answer not brought back yet. */

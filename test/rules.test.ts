@@ -24,6 +24,7 @@ import {
 	grown,
 	guarded,
 	joined,
+	locked,
 	markOf,
 	movedTo,
 	type NewCell,
@@ -247,8 +248,25 @@ describe("a note", () => {
 	});
 	it("stays with those it was linked to on a grid from before notes had a scope", () => {
 		const { scope: _scope, ...old } = pin("Spec");
-		const now = scoped({ ...on, pins: [old] });
+		const now = locked(scoped({ ...on, pins: [old] }));
 		assert.deepEqual([told("Ann", [], known, now), told("Cy", [], known, now)], [["Spec: linked"], []]);
+	});
+	it("is the person's to change while it is global, unless they let the grid's agents do it", () => {
+		const said = (who: string, globals: readonly string[], agentsEditGlobals = false) =>
+			briefing(
+				deskOf(
+					{ ...on, settings: { ...on.settings, agentsEditGlobals } },
+					id(who),
+					globals as readonly ThingId[],
+					known,
+				)!,
+				"grid",
+			);
+		assert.doesNotMatch(said("Ann", []), /global/i);
+		assert.match(said("Cy", ["Style-doc"]), /Changing a global one is the person's: you read it/);
+		assert.match(said("Cy", ["Style-doc"], true), /What you change in a global one, agents in every project read/);
+		// One that is meant for it says so on its own line.
+		assert.match(said("Ann", ["Spec-doc"]), /With an uplink to you:\n- Spec \(document Spec-doc, global\)/);
 	});
 	it("is told an agent by who else sees it, what is meant for it first", () => {
 		const said = (who: string) => briefing(deskOf(on, id(who), ["Style-doc" as ThingId], known)!, "grid");
@@ -377,7 +395,7 @@ describe("a cell", () => {
 			cells: [framed, { ...framed, id: "two" }, { ...framed, id: "none", x: 5_000, y: 40 }],
 			links: [{ a: id("Boss"), b: "cell" }],
 		};
-		const now = scoped(guarded(grown(old)));
+		const now = locked(scoped(guarded(grown(old))));
 		assert.deepEqual(
 			now.cells.map(({ x, y, spawner }) => [x, y, spawner]),
 			[
@@ -714,13 +732,14 @@ describe("the guardrails", () => {
 	});
 	it("stand open where a grid from before had none, what a person had set kept", () => {
 		const old = { ...on, pins: [], settings: { frozen: false, operatorsMerge: true, hourly: 9 } };
-		const { settings } = guarded(old);
+		const { settings } = locked(scoped(guarded(old)));
 		assert.deepEqual(settings, {
 			frozen: false,
 			operatorsSpawn: true,
 			maxAgents: 0,
 			operatorsMerge: true,
 			agentsPush: false,
+			agentsEditGlobals: false,
 			hourly: 9,
 		});
 	});

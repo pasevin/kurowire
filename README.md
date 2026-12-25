@@ -79,10 +79,10 @@ split the work or talk it over is up to them and to the goal you give the cell.
 visible to <b>linked</b> agents, to the whole <b>grid</b> or, as a <b>global</b> note, to every project.
 </td>
 <td width="50%" valign="top">
-<img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push.">
+<img src=".github/media/guardrails.webp" alt="The grid's settings: whether operators spawn agents, how many, whether they merge, and whether agents push or edit global notes.">
 <h3>As far as you let them</h3>
-<b>Guardrails</b> say whether operators may spawn agents, how many, and whether they merge or push. You can freeze the
-grid at any time, or end every run with the kill switch.
+<b>Guardrails</b> say whether operators may spawn agents, how many, and whether they merge. Pushing and editing global
+notes stay with you until you allow them. You can freeze the grid at any time, or end every run with the kill switch.
 </td>
 </tr>
 </table>
@@ -127,12 +127,12 @@ You need [Pi Roam](https://pi.dev/roam) 1.10 or newer, which is in public alpha,
 2. In a project, choose **New → Kurowire grid**.
 3. Say what you want, start from a protocol, or spawn your first agent.
 
-To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.12.0`.
+To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.13.0`.
 
 > [!NOTE]
 > Like any Pi plugin, Kurowire runs with access to your Pi's data. Its agents have a shell, as in every Pi session, and use
-> the models you set up. Limits on spawning, merging and messages are enforced; not pushing is an instruction the agents
-> are given, not a sandbox. [More on guardrails](docs/guide.md#guardrails)
+> the models you set up. Limits on spawning, merging, messages and global notes are enforced; not pushing is an
+> instruction the agents are given, not a sandbox. [More on guardrails](docs/guide.md#guardrails)
 
 ## Learn more
 

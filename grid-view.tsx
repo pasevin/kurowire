@@ -1542,7 +1542,7 @@ const PATIENCE = 300;
 const UNZOOM_STEP = Math.log(1.05);
 const seenBy = (name: string, scope: NoteScope): string =>
 	scope === "global"
-		? `Agents on every grid see ${name} now`
+		? `Agents on every grid can read ${name} now`
 		: scope === "grid"
 			? `Every agent on this grid sees ${name} now`
 			: `Only linked agents see ${name} now`;

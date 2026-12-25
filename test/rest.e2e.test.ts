@@ -509,6 +509,28 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.count("[data-kurowire-global]"), 0);
 			await h.key("Escape");
 		});
+		it("says that a global one is the person's to edit, until the grid's settings let its agents", async () => {
+			await opens(w);
+			const says = async (words: string) => {
+				await h.click(tag("Style"));
+				await h.there(
+					text('[data-kurowire-scope-of="global"] small', `Every agent on every grid, in any project. ${words}`),
+				);
+				await h.key("Escape");
+				await h.gone("[data-kurowire-scope-of]");
+			};
+			await says("Only you edit it");
+			await h.click("[data-kurowire-more]");
+			await h.choose("Grid settings");
+			await h.there(dialog("settings"));
+			await h.shot("settings-globals");
+			await h.click(`${dialog("settings")} [data-kurowire-toggle="agents-edit-globals"]`);
+			await h.click(text(`${dialog("settings")} button`, "Done"));
+			await w.as(({ read }, ctx) =>
+				until(read.settings, (all) => all.agentsEditGlobals, within("the setting", ctx)),
+			);
+			await says("Agents here may edit it");
+		});
 		it("asks before other projects' grids lose it", async () => {
 			await opens(w);
 			await h.click(tag("Style"));

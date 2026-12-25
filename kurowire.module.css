@@ -636,14 +636,14 @@ button.scope:focus-visible {
 	outline-offset: 1px;
 }
 /* An item of a menu with what it means below it. */
-.explained {
+.hinted {
 	display: flex;
 	flex-direction: column;
 	padding-block: 1px;
 	line-height: 1.35;
 	white-space: nowrap;
 }
-.explained > small {
+.hinted > small {
 	color: var(--quiet);
 	font: var(--semantic-typography-ui-tertiary);
 	font-weight: 400;

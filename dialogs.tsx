@@ -23,12 +23,13 @@ import {
 	type Protocol,
 	type Role,
 	type Settings,
+	SHOWN_KINDS,
 } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
 import { OPENS_SECTORS, ownFirst } from "./library.ts";
 import { setNeon, useNeon } from "./look.ts";
-import { SCOPE_ORDER, SCOPES } from "./scope.tsx";
+import { SCOPE_ORDER, SCOPES, writersOf } from "./scope.tsx";
 import { useStatuses } from "./stores.ts";
 
 type Context = Parameters<Edit["link"]>[1];
@@ -501,7 +502,9 @@ function NoteDialog({
 					</SegmentedControl.Root>
 					<p className={styles.muted}>
 						{SCOPES[scope].hint}.
-						{scope === "global" ? " It lives in Pi's Global place, not in this project." : ""}
+						{scope === "global"
+							? ` It lives in Pi's Global place, not in this project. ${writersOf(scope, data.settings)}`
+							: ""}
 					</p>
 				</section>
 				{globals.length === 0 ? null : (
@@ -996,7 +999,7 @@ function ExistingDialog({
 }
 
 /** The project's things that show something worth a place on a grid. */
-const SHOWN = new Set<string>(["pi.markdown-documents.document", "pi.canvas.board", "pi.html-widgets.widget"]);
+const SHOWN = new Set(Object.keys(SHOWN_KINDS));
 
 function FindDialog({ onClose }: { readonly onClose: () => void }) {
 	const kurowire = useKurowire();
@@ -1958,6 +1961,13 @@ function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
 							label="Agents may push"
 							name="agents-push"
 							onChange={(agentsPush) => set({ agentsPush })}
+						/>
+						<Toggle
+							checked={settings.agentsEditGlobals}
+							hint="They can change what agents in every project read. Off: they read it, and only you edit it."
+							label="Agents may edit global notes"
+							name="agents-edit-globals"
+							onChange={(agentsEditGlobals) => set({ agentsEditGlobals })}
 						/>
 						<Limit
 							hint="Messages and tasks between agents. A stop for those that keep each other busy."

@@ -54,6 +54,7 @@ import {
 } from "./contract.ts";
 import { Crew, planOf } from "./crew.ts";
 import { PROTOCOLS, ROLES } from "./library.ts";
+import { NOTE_LOCK } from "./lock.ts";
 
 type Held = HeldThing<typeof GridKind>;
 type Root = Ctx<PiRoamPrincipal>;
@@ -69,6 +70,7 @@ export default defineFacet((_host, self) => {
 		description:
 			"Kurowire grids: agents side by side, arranged as one likes with uplinks, cells, git sectors, notes and daemons.",
 		tools: ({ here }) => [makeTool(here), beginTool(), renameTool()],
+		hooks: NOTE_LOCK,
 	});
 	thingHarness(self, GridKind, (things) => {
 		const uses = things.map(gridAt).filter((use) => use !== undefined);

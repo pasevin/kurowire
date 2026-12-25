@@ -3,7 +3,7 @@
 import { Menu } from "@earendil-works/elanor-react";
 import { CheckIcon, LanIcon, LinkIcon, PublicIcon } from "@earendil-works/pi-roam/v1/web";
 import { type ComponentType, memo } from "react";
-import type { NoteScope, Pin } from "./contract.ts";
+import type { NoteScope, Pin, Settings } from "./contract.ts";
 import styles from "./kurowire.module.css";
 import { useKurowire, useStill } from "./kurowire.ts";
 import type { Parts } from "./menus.tsx";
@@ -17,6 +17,9 @@ export const SCOPES: Readonly<
 };
 /** The widest first. */
 export const SCOPE_ORDER = ["global", "grid", "linked"] as const satisfies readonly NoteScope[];
+/** Who writes in a note such agents see, where that isn't all of them. */
+export const writersOf = (scope: NoteScope, { agentsEditGlobals }: Settings): string =>
+	scope !== "global" ? "" : agentsEditGlobals ? "Agents here may edit it." : "Only you edit it.";
 
 /** Who sees a note, for a person who may only look, or from too far away to press. */
 export const ScopeMark = ({ scope }: { readonly scope: NoteScope }) => {
@@ -66,13 +69,14 @@ export const ScopeTag = memo(function ScopeTag({ pin }: { readonly pin: Pin }) {
 
 export function ScopeItems({ pin, menu: M }: { readonly pin: Pin; readonly menu: Parts }) {
 	// A right click's menu stands outside the cards.
-	const { acts } = useKurowire();
+	const { acts, data } = useKurowire();
 	return (
 		<M.Group>
 			<M.GroupLabel>Visible to</M.GroupLabel>
 			{SCOPE_ORDER.map((scope) => {
 				const { label, hint, Icon } = SCOPES[scope];
 				const on = pin.scope === scope;
+				const writers = writersOf(scope, data.settings);
 				return (
 					<M.Item
 						data-kurowire-scope-of={scope}
@@ -80,9 +84,9 @@ export function ScopeItems({ pin, menu: M }: { readonly pin: Pin; readonly menu:
 						key={scope}
 						onClick={() => on || acts.scope(pin.id, scope)}
 					>
-						<span className={styles.explained}>
+						<span className={styles.hinted}>
 							{label}
-							<small>{hint}</small>
+							<small>{writers === "" ? hint : `${hint}. ${writers}`}</small>
 						</span>
 					</M.Item>
 				);

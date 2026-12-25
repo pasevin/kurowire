@@ -674,7 +674,7 @@ describe("a note", () => {
 	const reads = (thing: string) =>
 		script(`return (await tools.pi__markdown_documents__document__read({ document: "${thing}" })).markdown;`);
 
-	it("made global is read and written by agents of other projects, until it is one grid's again", async () => {
+	it("made global is read by agents of other projects, and written where a person lets them, until it is one grid's again", async () => {
 		const other = await world(server.t, { name: "Blog" });
 		try {
 			const { id, thing } = await w.as(({ edit }, ctx) =>
@@ -699,6 +699,7 @@ describe("a note", () => {
 
 			assert.deepEqual(await w.as(({ edit }, ctx) => edit.setScope({ id, scope: "global" }, ctx)), { others: 0 });
 			assert.deepEqual([(await pinsOf(w))[0]!.scope, await homeOf(thing)], ["global", w.pi]);
+			await other.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: true }, ctx));
 			await prompt(bob, "And now?");
 			await heard(bob, /Written\./);
 			const text = await w.link.root(async (ctx) => {

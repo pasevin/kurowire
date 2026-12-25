@@ -70,7 +70,7 @@ export function briefing(desk: Desk, space: string): string {
 		'An input that starts with "[Task …]" is work another agent assigned to you. Your final answer goes back to it whole and by itself, and is all it sees of your work, so nothing has to follow it, not even thanks. ' +
 			"If you pass part of it on, end your turn: you are called again with the answer, and what you say then is what goes back.",
 	);
-	if (notes.length > 0) parts.push(notesText(notes));
+	if (notes.length > 0) parts.push(notesText(desk));
 	parts.push(
 		`${TOOLS.report} puts one short line by your sector's name, which the person reads at a glance: where things stand, that you need them, or that something is ready to look at.`,
 	);
@@ -110,14 +110,20 @@ function peersText({ me, sector, peers, cells }: Desk): string {
 }
 
 /** The notes it sees, by who else does: what is meant for it stands apart from what everyone knows. */
-function notesText(notes: Desk["notes"]): string {
-	const line = ({ name, kind, thing, knownTo }: Desk["notes"][number]) =>
-		`- ${name} (${kind === "pi.markdown-documents.document" ? "document" : kind} ${thing})${knownTo.length === 0 ? "" : `, seen by ${listed(knownTo)}`}`;
+function notesText({ notes, may }: Desk): string {
+	const line = ({ name, kind, thing, scope, linked, knownTo }: Desk["notes"][number]) =>
+		`- ${name} (${kind === "pi.markdown-documents.document" ? "document" : kind} ${thing}${linked && scope === "global" ? ", global" : ""})${knownTo.length === 0 ? "" : `, seen by ${listed(knownTo)}`}`;
 	const group = (title: string, some: Desk["notes"]) =>
 		some.length === 0 ? [] : [`${title}:\n${some.map(line).join("\n")}`];
 	const others = notes.filter(({ linked }) => !linked);
 	return [
-		"Notes are shared memory, such as context, a roadmap, tasks or ideas. The person and every agent that sees one read and edit it; the pi__markdown_documents__document tools do that for a document.",
+		`Notes are shared memory, such as context, a roadmap, tasks or ideas. The person and every agent that sees one read and edit it; the pi__markdown_documents__document tools do that for a document.${
+			!notes.some(({ scope }) => scope === "global")
+				? ""
+				: may.globals
+					? " What you change in a global one, agents in every project read."
+					: " Changing a global one is the person's: you read it, and can tell them what should change."
+		}`,
 		...group(
 			"With an uplink to you",
 			notes.filter(({ linked }) => linked),
