@@ -61,7 +61,7 @@ Place agents and uplinks by hand, or talk to an operator, an agent that can spaw
 
 A note is memory that outlasts a conversation: context, a roadmap, tasks, ideas. Make it visible to linked agents, to the whole grid or, as a global note, to every project.
 
-(Film) A note with the house style is visible to the agents on its grid. Its tag is pressed and Global is chosen. On the grid of another project Quill, who was never told about it, writes a release note the way it says.
+(Film) A note with the house style is visible to the agents on its grid. Its tag is pressed and Global is chosen. On the grid of another project Quill, whom nobody told about it, writes two lines for a newsletter the way it says.
 
 ### Keep branches apart
 
