@@ -1,9 +1,9 @@
-# What check.yml does, on a Mac. By itself, as GitHub may not get one in time.
+# What check.yml does, on a Mac: once a week and by hand. GitHub has few of those, and a push that gets none in 15 minutes
+# would count as broken.
 name: Checks on a Mac
 on:
-  push:
-    branches: [main]
-  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch:
 permissions:
   contents: read

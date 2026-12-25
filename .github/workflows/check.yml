@@ -1,6 +1,6 @@
 # Types, lint, Pi's own check of the plugin, and every test that needs no browser. The page is driven by hand:
 # .agents/skills/verify-kurowire/verify prove all
-# The same on a Mac is in check-mac.yml: GitHub has few of those, and one it can't get in time counts as a failure.
+# The same on a Mac is in check-mac.yml, once a week.
 name: Checks
 on:
   push:
