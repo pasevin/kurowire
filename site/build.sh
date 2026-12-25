@@ -4,12 +4,18 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p assets
-# A film's first picture is the moment it is about. The page shows these nine; the others are in the press folder.
+# What stands there before a film plays is the moment it is about. The page shows these nine; the others are in the press folder.
 film() {
 	ffmpeg -y -loglevel error -i "footage/$1.mp4" -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart -an "assets/$1.mp4"
 	ffmpeg -y -loglevel error -ss "$2" -i "footage/$1.mp4" -frames:v 1 /tmp/poster.png && cwebp -quiet -q 86 -resize 1600 0 /tmp/poster.png -o "assets/$1.webp"
 }
 film map 6.4; film scale 6.5; film draw 17.5; film shape 11.5; film sectors 17; film cell 9; film guardrails 7.6; film memory 10.5; film notes 3.4
+# The short ones beside the ideas and the concepts (studio/short.ts) end on the picture that stands there before and after.
+short() {
+	ffmpeg -y -loglevel error -i "footage/$1.mp4" -c:v libx264 -preset slower -crf 26 -aq-mode 3 -pix_fmt yuv420p -movflags +faststart -an "assets/$1.mp4"
+	ffmpeg -y -loglevel error -sseof -0.3 -i "assets/$1.mp4" -update 1 /tmp/poster.png && cwebp -quiet -q 84 /tmp/poster.png -o "assets/$1.webp"
+}
+for each in idea-attempts idea-opinions idea-watch idea-room is-agent is-operator is-uplink is-cell is-sector is-note is-protocol is-daemon; do short "$each"; done
 # promo/render.mjs, promo/score.py and promo/takes.py make the film. The page has a lighter one than the press folder.
 if [ -f promo/out/opening-day.mp4 ]; then
 	ffmpeg -y -loglevel error -i promo/out/opening-day.mp4 -c:v libx264 -preset slow -crf 25 -aq-mode 3 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -c:a aac -b:a 192k assets/promo.mp4
@@ -17,9 +23,9 @@ if [ -f promo/out/opening-day.mp4 ]; then
 	ffmpeg -y -loglevel error -i promo/out/opening-day.mp4 -vf "fps=30,scale=1280:-2:flags=lanczos" -c:v libx264 -preset slow -crf 26 -aq-mode 3 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -c:a aac -b:a 128k assets/promo-small.mp4
 	ffmpeg -y -loglevel error -ss 100.4 -i promo/out/opening-day.mp4 -frames:v 1 /tmp/poster.png && cwebp -quiet -q 88 -resize 1600 0 /tmp/poster.png -o assets/promo.webp
 fi
-mkdir -p press/screenshots press/films
-rm -f press/films/*.mp4
-for each in footage/*.mp4; do case "$each" in */launch-* | */promo-*) ;; *) cp "$each" press/films/ ;; esac; done
+mkdir -p press/screenshots press/films/short
+rm -f press/films/*.mp4 press/films/short/*.mp4
+for each in footage/*.mp4; do case "$each" in */launch-* | */promo-*) ;; */is-* | */idea-*) cp "$each" press/films/short/ ;; *) cp "$each" press/films/ ;; esac; done
 for film in opening-day opening-day-4k; do if [ -f "promo/out/$film.mp4" ]; then cp "promo/out/$film.mp4" press/films/; fi; done
 cp footage/still-*.png press/screenshots/
 ../node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2022 --outfile=app.js --log-level=warning

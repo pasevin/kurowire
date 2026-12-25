@@ -23,15 +23,15 @@ The plugin runs with access to the user's Pi. Ask the user before you install it
 - Task: work one agent gives another. The final answer returns by itself, also after a restart.
 - Sector: a grid of its own in the same project. It can have a git worktree, on its own branch in `.kurowire/<project>/<branch>`, or share the project's folder. For example for a feature, a second attempt at a problem or a risky refactor.
 - Cell: a group of agents who all reach each other and can be given a task as one. One of them answers for all.
-- Note: the project's shared memory, as a Markdown document that people and agents edit together: context that accumulates over months, a roadmap, tasks, ideas, decisions. Each one is visible to linked agents, to every agent on its grid, or, as a global note, to every agent on every grid in any project. Only a person makes one global.
+- Note: the project's shared memory, as a Markdown document that people and agents edit together: context that accumulates over months, a roadmap, tasks, ideas, decisions. Each one is visible to linked agents, to every agent on its grid, or, as a global note, to every agent on every grid in any project. Only a person makes one global. Agents read global notes and can't edit them, unless a person allows it in the grid's settings.
 - Protocol: a saved arrangement of agents with their roles, briefs, models and uplinks. Eight come with it as examples: Build and review, Research desk, Two attempts, Writers' room, Parallel sectors, Second opinions, Bug hunt, Night watch.
 - Daemon: a prompt sent to an agent on a schedule while Pi runs.
 
 ## What agents may do
 
-A person sets this for each grid. From the start operators may spawn agents and may not merge, and agents are told not to push. There is no limit on agents or messages unless one is set. A person can write to any agent, freeze the grid or end all runs at any time.
+A person sets this for each grid. From the start operators may spawn agents and may not merge, agents are told not to push, and global notes are the person's to edit. There is no limit on agents or messages unless one is set. A person can write to any agent, freeze the grid or end all runs at any time.
 
-Merge and spawn limits are enforced. Not pushing is an instruction: an agent has a shell, as in any Pi session. A sector is not a sandbox.
+The limits on merging, spawning and global notes are enforced. Not pushing is an instruction: an agent has a shell, as in any Pi session. A sector is not a sandbox.
 
 ## Tools an agent on a grid has
 

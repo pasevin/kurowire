@@ -102,7 +102,10 @@ writeFileSync(
 const markdown = (html) =>
 	html
 		.replace(/<(svg|nav|dialog|script|button|video)\b[\s\S]*?<\/\1>/g, "")
-		.replace(/<img [^>]*alt="([^"]+)"[^>]*loading="lazy" decoding="async">/g, "<p>(Film) $1.</p>")
+		.replace(
+			/<img [^>]*alt="([^"]+)"[^>]*loading="lazy" decoding="async">/g,
+			(_all, words) => `<p>(Film) ${words}${/[.?!]$/.test(words) ? "" : "."}</p>`,
+		)
 		.replace(
 			/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g,
 			(_all, to, words) => `[${text(words)}](${new URL(to, brand.url)})`,

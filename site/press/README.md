@@ -14,7 +14,8 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | `social-card.png` | Link previews, 1200 by 630 |
 | `../../.github/header.svg` | The moving header of the README, drawn by `header.py` |
 | `gif/` | Films for posts, 800 to 960 wide |
-| `films/` | The short films, 1920 wide (made by `../build.sh`) |
+| `films/` | The app at work, 1920 wide (made by `../build.sh`) |
+| `films/short/` | A few seconds each, 768 or 1280 wide: what each concept is, and four ideas |
 | `screenshots/` | Screenshots, 2560 by 1440 |
 
 The folders aren't in git: they are large, and everyone who installs the plugin would download them. They are in

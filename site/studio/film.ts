@@ -13,8 +13,14 @@ type Session = {
 };
 type Point = { readonly x: number; readonly y: number };
 
-/** What is seen of the page: Pi's own bar above and its list beside are left out. */
-export type Frame = { readonly width: number; readonly height: number; readonly top: number; readonly left: number };
+/** What is seen of the page, and how wide its film is where that isn't as wide as all: Pi's own bar and list are left out. */
+export type Frame = {
+	readonly width: number;
+	readonly height: number;
+	readonly top: number;
+	readonly left: number;
+	readonly wide?: number;
+};
 
 /** How wide a film is, and how many pictures a second it has. */
 const WIDE = Number(process.env.STUDIO_WIDTH ?? 1920);
@@ -68,16 +74,19 @@ export class Film {
 	readonly #out: string;
 	readonly #frame: Frame;
 	readonly #scale: number;
+	/** How wide the whole page is. */
+	readonly #pageWide: number;
 	#skipped: { readonly from: number; readonly to: number }[] = [];
 	/** What the page's clock says at second 0 of what is taken exactly: the same each time. */
 	#noon: number | undefined;
 
-	constructor(page: OpenedPage, session: Session, out: string, frame: Frame, scale: number) {
+	constructor(page: OpenedPage, session: Session, out: string, frame: Frame, scale: number, pageWide: number) {
 		this.#page = page;
 		this.#session = session;
 		this.#out = out;
 		this.#frame = frame;
 		this.#scale = scale;
+		this.#pageWide = pageWide;
 	}
 
 	cursor = () => this.#page.browser.evaluate(`${KEPT} ${CURSOR}`);
@@ -112,9 +121,9 @@ export class Film {
 		}
 	}
 
-	/** Leaves out of the film the time `wait` takes, but its first moment: nothing is to be seen in it. */
-	async skipping(wait: () => Promise<unknown>): Promise<void> {
-		const from = Date.now() / 1_000 + 0.35;
+	/** Leaves out of the film the time `wait` takes, but for its first `but` seconds: nothing is to be seen in it. */
+	async skipping(wait: () => Promise<unknown>, but = 0.35): Promise<void> {
+		const from = Date.now() / 1_000 + but;
 		await wait();
 		const to = Date.now() / 1_000 - 0.05;
 		if (to > from) this.#skipped.push({ from, to });
@@ -125,8 +134,9 @@ export class Film {
 		return { x: x + width / 2, y: y + height / 2 };
 	}
 
-	async click(selector: string, ms = 650): Promise<void> {
-		await this.move(await this.middle(selector), ms);
+	/** Clicks what `at` selects in its middle, or a point of the page. */
+	async click(at: string | Point, ms = 650): Promise<void> {
+		await this.move(typeof at === "string" ? await this.middle(at) : at, ms);
 		await later(120);
 		await this.#mouse("mousePressed", this.at, { button: "left", buttons: 1, clickCount: 1 });
 		await later(70);
@@ -198,7 +208,7 @@ export class Film {
 			void this.#session.call("Page.screencastFrameAck", { sessionId });
 			const bytes = Buffer.from(data, "base64");
 			// The first may be of before the page had its size.
-			if (widthOf(bytes) !== (width + left) * this.#scale) return;
+			if (widthOf(bytes) !== this.#pageWide * this.#scale) return;
 			const file = join(folder, `${String(frames.length).padStart(5, "0")}.jpg`);
 			frames.push({ file, at: metadata.timestamp });
 			writes.push(writeFile(file, bytes));
@@ -245,7 +255,7 @@ export class Film {
 			// The page's pictures are full range; a film says which colours it means, or each browser guesses.
 			...[
 				"-vf",
-				`${crop},${pace}fps=${RATE},scale=${WIDE}:-2:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p`,
+				`${crop},${pace}fps=${RATE},scale=${this.#frame.wide ?? WIDE}:-2:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p`,
 			],
 			...["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-aq-mode", "3", "-movflags", "+faststart"],
 			...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],

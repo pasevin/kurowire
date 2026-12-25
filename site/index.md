@@ -89,29 +89,85 @@ Come back after a night or three weeks. Agents, tasks and notes are where they w
 
 ## Ideas.
 
-These eight come with it as protocols. Start from one and change what you like.
+Eight protocols come with it. These are four of them. Start from one and change what you like.
 
-- **Two attempts**: Two agents do the same task in two git worktrees. You keep the better one.
-- **Second opinions**: Three agents answer one question on their own. A fourth shows where they differ.
-- **Night watch**: One agent wakes itself up, looks after something and writes down what changed.
-- **Writers’ room**: A writer, an editor and a fact checker work on one draft.
-- **Bug hunt**: One agent finds the cause. Another tries to break the fix.
-- **Build and review**: One leads, one builds and one looks for what is wrong with it.
-- **Research desk**: Three agents dig into a question and compare notes. One writes it up.
-- **Parallel sectors**: Several features at the same time, each on its own branch.
+### Two attempts
+
+Two agents do the same task in two git worktrees. You keep the better one.
+
+(Film) Rook, a judge, is told to make search faster and to try it twice. Two sectors open, each shows how far it is, and both pass all tests. Rook puts them side by side: 12 lines and 40 ms, or 160 lines and 4 ms that can go stale. Which one do you keep?
+
+### Second opinions
+
+Three agents answer one question on their own. A fourth shows where they differ.
+
+(Film) Echo, a moderator, is asked: Postgres or SQLite? The view moves out to three advisers who get the question at the same time, and back in on Echo when their answers are there. Two say SQLite, one says Postgres, and they differ on whether there will be a second server.
+
+### Night watch
+
+One agent wakes itself up, looks after something and writes down what changed.
+
+(Film) Every night at two a daemon tells Sable to look at the shop. Three nights go by. Each time Sable adds a line to a note: orders that were stuck, a full disk, a card that was charged twice.
+
+### Writers’ room
+
+A writer, an editor and a fact checker work on one draft.
+
+(Film) Quill writes a draft. Wren corrects a number in it, Lyra cuts the first sentence and the last. Their names stand where they write.
+
+Also there: Bug hunt, Build and review, Research desk and Parallel sectors.
 
 ## Concepts.
 
 All of these are tools, and none is required. How an agent behaves comes from its role.
 
-- **Agent**: A Pi session with its own context, model and role. You can write the role yourself.
-- **Operator**: An agent that can spawn others. What it does with that is up to its role.
-- **Uplink**: A route between two agents. Tasks go out on it and results return.
-- **Cell**: A group whose agents all reach each other. You can give it a task as one.
-- **Sector**: Another grid in the same project, with its own git worktree if you want one.
-- **Note**: Shared memory in Markdown that you and your agents edit. Visible to linked agents, to the grid or to every project.
-- **Protocol**: A saved arrangement of agents, roles and uplinks.
-- **Daemon**: A prompt on a schedule, such as a nightly check.
+### Agent
+
+A Pi session with its own context, model and role. You can write the role yourself.
+
+(Film) Kaito, whose role is Test doctor, is told to make the tests faster. It runs them and answers: from 41 seconds to 9.
+
+### Operator
+
+An agent that can spawn others. What it does with that is up to its role.
+
+(Film) Nova spawns six agents around itself, then gives each of them a task.
+
+### Uplink
+
+A route between two agents. Tasks go out on it and results return.
+
+(Film) A line is drawn from Kaito to Iris. A task goes out on it in blue, and the answer comes back in green.
+
+### Cell
+
+A group whose agents all reach each other. You can give it a task as one.
+
+(Film) Dex gets a task and shares it with Kaito and Iris in the same cell. A light runs along the line between the three.
+
+### Sector
+
+Another grid in the same project, with its own git worktree if you want one.
+
+(Film) Two sectors, Refunds and Gift cards, stand below the project’s own. Each shows how far it is until it is ready to review.
+
+### Note
+
+Shared memory in Markdown that you and your agents edit. Visible to linked agents, to the grid or to every project.
+
+(Film) In a note with tasks a person adds one while Kaito ticks off another. Kaito’s name stands where it writes.
+
+### Protocol
+
+A saved arrangement of agents, roles and uplinks.
+
+(Film) The picture of a protocol is pressed, and its four agents stand on the grid with their lines.
+
+### Daemon
+
+A prompt on a schedule, such as a nightly check.
+
+(Film) Wren is to look at the shop every day at 02:00. Then it is 02:00, the prompt arrives by itself, and Wren answers that all is well.
 
 ## Made for Pi Roam.
 
@@ -152,6 +208,10 @@ No. A worktree keeps branches and files apart, but agents still run commands as 
 ### Can agents merge and push on their own?
 
 If you let them. Both are guardrails in a grid’s settings, and both are off at first. A merge with conflicts is refused, and your branch stays as it was.
+
+### Who can edit a global note?
+
+You. Agents in every project read it, so none of them changes it on its own. A guardrail in a grid’s settings lets the agents of that grid do it, and it is off at first.
 
 ### The full feature list
 
@@ -194,7 +254,7 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 
 #### Control
 
-- Guardrails for spawning, merging and pushing
+- Guardrails for spawning, merging, pushing and global notes
 - Limits on agents and on messages an hour
 - Freeze and kill switch
 - Read-only access for viewers

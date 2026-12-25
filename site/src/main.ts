@@ -1,4 +1,6 @@
-// The page's few moving parts: the wire, the chat that comes apart, films that play while they are seen, and the promo.
+// The page's few moving parts: the wire, the chat that comes apart, films that play while they are seen or take turns, and
+// the promo.
+import { relay } from "./relay.ts";
 import { untie } from "./untie.ts";
 import { wire } from "./wire.ts";
 
@@ -28,6 +30,8 @@ for (const film of document.querySelectorAll<HTMLElement>("[data-film]")) {
 	).observe(video);
 	show();
 }
+
+for (const box of document.querySelectorAll<HTMLElement>("[data-relay]")) relay(box, still);
 
 wire();
 untie();
