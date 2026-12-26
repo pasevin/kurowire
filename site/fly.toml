@@ -2,6 +2,10 @@
 app = "kurowire"
 primary_region = "iad"
 
+# Which site this is in Umami. Where that is and its key are secrets: INSIGHTS_URL and INSIGHTS_KEY.
+[env]
+INSIGHTS_SITE = "ca8eb332-aa39-4cf9-8239-d979e608bcca"
+
 [http_service]
 internal_port = 8080
 force_https = true

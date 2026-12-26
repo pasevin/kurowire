@@ -44,6 +44,32 @@
 		box-decoration-break: clone;
 	}
 }
+.copy {
+	min-inline-size: 5.4em;
+	margin-inline-start: 8px;
+	padding: 0.18em 0.7em 0.24em;
+	border: 0;
+	background: none;
+	box-shadow: inset 0 0 0 2px var(--ink);
+	color: var(--ink);
+	cursor: pointer;
+	font: inherit;
+	font-weight: 700;
+	transition:
+		background 120ms,
+		color 120ms;
+}
+.copy:hover {
+	background: var(--ink);
+	color: #fff;
+}
+/* On a phone the address takes the line, so its button gets one of its own. */
+@media (max-width: 620px) {
+	.copy:not([hidden]) {
+		display: block;
+		margin: 10px 0 6px;
+	}
+}
 .block .aside {
 	margin-block-start: 22px;
 	font-weight: 500;
