@@ -9,7 +9,9 @@ import {
 } from "@earendil-works/pi-roam/v1";
 
 type Root = Ctx<PiRoamPrincipal>;
-type Host = { root<T>(fn: (root: Root) => Promise<T>, context: Context): Promise<T> };
+interface Host {
+	root<T>(fn: (root: Root) => Promise<T>, context: Context): Promise<T>;
+}
 
 /**
  * Runs `fn` as the server until `context` ends. When a grid is deleted, Pi ends the calls that still run on it inside the
@@ -21,8 +23,11 @@ export async function runAsServer<T>(host: Host, fn: (root: Root) => Promise<T>,
 	const over = new AbortController();
 	const end = () => over.abort(signal?.reason);
 	const ended = () => queueMicrotask(end);
-	if (signal?.aborted === true) end();
-	else signal?.addEventListener("abort", ended, { once: true });
+	if (signal?.aborted === true) {
+		end();
+	} else {
+		signal?.addEventListener("abort", ended, { once: true });
+	}
 	try {
 		return await host.root(fn, withAbortSignal(over.signal, BACKGROUND_CONTEXT));
 	} finally {

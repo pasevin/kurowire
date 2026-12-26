@@ -2,7 +2,7 @@
 // the pointer is, blinks, likes to be stroked, and falls asleep when nobody comes by.
 
 /** How long nobody moves before it sleeps, how long it looks after a pointer that rests, and when it wakes on its own. */
-const [TIRED, RESTS, WAKES] = [24_000, 3_500, 1_250];
+const [TIRED, RESTS, WAKES] = [24_000, 3500, 1250];
 /** To the side, and up or down: each -1 to 1. */
 type Way = readonly [x: number, y: number];
 /** Where it looks when it looks about, and while it thinks. */
@@ -23,7 +23,9 @@ const THINKS: readonly Way[] = [
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 const one = (of: readonly Way[]): Way => of[Math.floor(Math.random() * of.length)]!;
 
-export type Kuro = { readonly glad: (ms?: number) => void };
+export interface Kuro {
+	readonly glad: (ms?: number) => void;
+}
 
 export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 	const thinks = svg.dataset.kuro === "thinks";
@@ -32,13 +34,18 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		svg.style.setProperty("--y", y.toFixed(3));
 	};
 	const is = (mood: "awake" | "glad" | "") => {
-		if (mood === "") delete svg.dataset.mood;
-		else svg.dataset.mood = mood;
+		if (mood === "") {
+			delete svg.dataset.mood;
+		} else {
+			svg.dataset.mood = mood;
+		}
 	};
 	if (still) {
 		is("awake");
-		if (thinks) look(...THINKS[0]!);
-		return { glad: () => {} };
+		if (thinks) {
+			look(...THINKS[0]!);
+		}
+		return { glad: () => undefined };
 	}
 	let [seen, stroked, moved] = [false, false, 0];
 	let timers: ReturnType<typeof setTimeout>[] = [];
@@ -48,21 +55,28 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		svg.classList.add("blinks");
 		later(() => svg.classList.remove("blinks"), 110);
 		// Now and then twice.
-		later(blinks, Math.random() < 0.2 ? 260 : between(2_200, 6_400));
+		later(blinks, Math.random() < 0.2 ? 260 : between(2200, 6400));
 	};
 	const looks = () => {
-		if (thinks) look(...one(THINKS));
-		else if (performance.now() - moved > RESTS) look(...one(ABOUT));
-		later(looks, thinks ? between(1_400, 3_200) : between(1_800, 4_200));
+		if (thinks) {
+			look(...one(THINKS));
+		} else if (performance.now() - moved > RESTS) {
+			look(...one(ABOUT));
+		}
+		later(looks, thinks ? between(1400, 3200) : between(1800, 4200));
 	};
 	const sleeps = () => {
 		const rest = TIRED - (performance.now() - moved);
-		if (rest > 0) return void later(sleeps, rest);
+		if (rest > 0) {
+			return void later(sleeps, rest);
+		}
 		stop();
 		is("");
 	};
 	const stop = () => {
-		for (const each of timers) clearTimeout(each);
+		for (const each of timers) {
+			clearTimeout(each);
+		}
 		timers = [];
 		svg.classList.remove("blinks");
 	};
@@ -71,13 +85,19 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		moved = performance.now();
 		is(stroked ? "glad" : "awake");
 		later(blinks, 900);
-		later(looks, 1_600);
-		if (!thinks) later(sleeps, TIRED);
+		later(looks, 1600);
+		if (!thinks) {
+			later(sleeps, TIRED);
+		}
 	};
 	/** Somebody is there. */
 	const stir = () => {
-		if (!seen) return;
-		if (svg.dataset.mood === undefined && timers.length === 0) wakes();
+		if (!seen) {
+			return;
+		}
+		if (svg.dataset.mood === undefined && timers.length === 0) {
+			wakes();
+		}
 		moved = performance.now();
 	};
 
@@ -85,13 +105,20 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		([entry]) => {
 			seen = entry?.isIntersecting === true;
 			stop();
-			if (!seen) return;
-			if (svg.dataset.mood === undefined) later(wakes, thinks ? 300 : WAKES);
-			else wakes();
+			if (!seen) {
+				return;
+			}
+			if (svg.dataset.mood === undefined) {
+				later(wakes, thinks ? 300 : WAKES);
+			} else {
+				wakes();
+			}
 		},
 		{ threshold: 0.2 },
 	).observe(svg);
-	if (thinks) return { glad: () => {} };
+	if (thinks) {
+		return { glad: () => undefined };
+	}
 
 	addEventListener("scroll", stir, { passive: true });
 	addEventListener("keydown", stir);
@@ -99,7 +126,9 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		"pointermove",
 		({ clientX, clientY, pointerType }) => {
 			stir();
-			if (!seen || pointerType !== "mouse") return;
+			if (!seen || pointerType !== "mouse") {
+				return;
+			}
 			const box = svg.getBoundingClientRect();
 			const [x, y] = [clientX - box.x - box.width / 2, clientY - box.y - box.height * 0.22];
 			// The further away, the further to the side it looks, up to the edge of its eyes.
@@ -115,7 +144,7 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		svg.classList.add("hops");
 	};
 	let back: ReturnType<typeof setTimeout> | undefined;
-	const glad = (ms = 1_700) => {
+	const glad = (ms = 1700) => {
 		clearTimeout(back);
 		stir();
 		is("glad");
@@ -123,7 +152,9 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		back = setTimeout(() => !stroked && is("awake"), ms);
 	};
 	svg.addEventListener("pointerenter", ({ pointerType }) => {
-		if (pointerType !== "mouse") return;
+		if (pointerType !== "mouse") {
+			return;
+		}
 		stroked = true;
 		is("glad");
 	});

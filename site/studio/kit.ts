@@ -69,13 +69,17 @@ console.log(\`\${passed} passed, 0 failed\`);
 `,
 		// What somebody without a project of code looks things up with, for as long as a scene wants.
 		query: 'sleep "$2"; echo "$1: found"\n',
-		"src/shop.js": `export const cart = [];\n\nexport function add(item) {\n\tcart.push(item);\n}\n`,
+		"src/shop.js": "export const cart = [];\n\nexport function add(item) {\n\tcart.push(item);\n}\n",
 		"README.md": "# Nightmarket\n\nA shop that opens after dark.\n",
 	},
 };
 
 export type Rule = Parameters<GridRef["edit"]["putDaemon"]>[0]["rule"];
-export type Stage = { readonly w: World; readonly film: Film; readonly page: Awaited<ReturnType<typeof openPage>> };
+export interface Stage {
+	readonly w: World;
+	readonly film: Film;
+	readonly page: Awaited<ReturnType<typeof openPage>>;
+}
 export type Placed = Partial<Parameters<GridRef["edit"]["addAgent"]>[0]> & { readonly w?: number; readonly h?: number };
 
 /** Puts agent `name` on the grid with its words and its place. */
@@ -86,20 +90,25 @@ export async function put(
 	{ w: wide, h: high, ...more }: Placed,
 ) {
 	const id = await w.add(name, script, more);
-	if (wide !== undefined || high !== undefined)
+	if (wide !== undefined || high !== undefined) {
 		await w.as(({ edit }, ctx) =>
 			edit.place({ boxes: [{ id, x: more.x ?? 0, y: more.y ?? 0, w: wide ?? 420, h: high ?? 520 }] }, ctx),
 		);
+	}
 	return id;
 }
 export const uplink = ({ w }: Stage, ...pairs: (readonly [string, string])[]) =>
 	w.as(async ({ edit }, ctx) => {
-		for (const [a, b] of pairs) await edit.link({ a, b }, ctx);
+		for (const [a, b] of pairs) {
+			await edit.link({ a, b }, ctx);
+		}
 	});
 export const says = (id: SessionId, words: RegExp, w: World) =>
 	(async () => {
 		for (let tries = 0; tries < 400; tries++) {
-			if ((await w.said(id)).some((one) => words.test(one.text))) return;
+			if ((await w.said(id)).some((one) => words.test(one.text))) {
+				return;
+			}
 			await later(80);
 		}
 		throw new Error(`never said ${words}`);
@@ -118,8 +127,10 @@ export const see = ({ page }: Stage, expression: string) => page.browser.wait(ex
 
 /** Wakes every agent: a session that sleeps takes a moment to take its first task. */
 export const awake = async ({ w }: Stage) => {
-	for (const { id } of await w.agents()) await w.said(id);
-	await later(2_500);
+	for (const { id } of await w.agents()) {
+		await w.said(id);
+	}
+	await later(2500);
 };
 
 /** Once somebody works: until then nothing moves. */
@@ -151,9 +162,13 @@ export async function look(
 	await page.browser.reload();
 	await see(stage, `document.querySelector(${JSON.stringify(shown)}) !== null`);
 	await film.cursor();
-	await later(1_400);
+	await later(1400);
 }
-export type Camera = { readonly x: number; readonly y: number; readonly zoom: number };
+export interface Camera {
+	readonly x: number;
+	readonly y: number;
+	readonly zoom: number;
+}
 /**
  * Holds the grid's view, to put it exactly where a picture wants it: the page's own camera, found in what React keeps.
  * What a card says from afar comes when it is told to, not when the view rests; and what was to be read stays there.

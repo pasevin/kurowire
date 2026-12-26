@@ -80,10 +80,15 @@ const clockSays = ({ page }: Stage, time: string) =>
 const written = ({ w }: Stage, id: string, words: RegExp) =>
 	w.link.root(async (ctx) => {
 		const document = await ctx.get(DocumentKind.contract, { workspace: w.home, thing: id as never });
-		while (!words.test((await withTicks(document, "read")!.readText({}, ctx)).markdown)) await later(50);
+		while (!words.test((await withTicks(document, "read")!.readText({}, ctx)).markdown)) {
+			await later(50);
+		}
 	}, context);
 
-type Short = { readonly frame: Frame; readonly act: (stage: Stage) => Promise<void> };
+interface Short {
+	readonly frame: Frame;
+	readonly act: (stage: Stage) => Promise<void>;
+}
 
 export const SHORT: Readonly<Record<string, Short>> = {
 	/** A card is a conversation: one writes, it works, it answers. Its role is in one's own words. */
@@ -111,7 +116,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await film.hideCursor();
 				await film.skipping(() => working(stage));
 				await says(kaito, /Nothing left out/, w);
-				await later(1_500);
+				await later(1500);
 			});
 		},
 	},
@@ -160,7 +165,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await taught;
 				await later(500);
 				await film.skipping(() => see(stage, `${many("svg g[data-flowing]")} >= 6`));
-				await later(1_900);
+				await later(1900);
 			});
 		},
 	},
@@ -198,7 +203,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await prompt(w, kaito, "Have it reviewed.");
 				await film.skipping(() => see(stage, `${many("svg g[data-flowing]")} >= 1`));
 				await says(kaito, /Reviewed/, w);
-				await later(1_300);
+				await later(1300);
 			});
 		},
 	},
@@ -236,7 +241,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await prompt(w, dex, "Find out why checkout is slow");
 				await film.skipping(() => see(stage, `${many('[data-kurowire-member][data-tone="working"]')} >= 2`));
 				await says(dex, /Fast again/, w);
-				await later(1_300);
+				await later(1300);
 			});
 		},
 	},
@@ -294,7 +299,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await prompt(w, nova, "Refunds and gift cards, please.");
 				await film.skipping(() => see(stage, `${many("[data-kurowire-progress]")} >= 1`));
 				await says(nova, /ready to merge/, w);
-				await later(1_500);
+				await later(1500);
 			});
 		},
 	},
@@ -312,7 +317,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				"Kaito",
 				[writes(tasks.document, ["- [ ] Refunds", "- [x] Refunds"]), "Done."],
 				{
-					...{ role: "Builder", x: 1_000, y: 0 },
+					...{ role: "Builder", x: 1000, y: 0 },
 				},
 			);
 			await frames(stage, SMALL, -8, -8, 1);
@@ -335,7 +340,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await prompt(w, kaito, "Refunds are in.");
 				await film.type(" a present", 90);
 				await film.skipping(() => says(kaito, /Done/, w));
-				await later(1_700);
+				await later(1700);
 			});
 		},
 	},
@@ -356,15 +361,15 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await film.skipping(async () => {
 					await see(stage, `${many("[data-kurowire-card]")} === 4`);
 					// The grid goes to what is new by itself, first.
-					await later(1_100);
+					await later(1100);
 					const zoom = 0.195;
 					const { x, y } = await stage.w.agent("Echo");
 					const at = { x: x + 210 - (756 + 192 - FOLDED) / zoom, y: y + 570 - (312 + 120 - 40) / zoom, zoom };
 					await page.browser.evaluate(`studioView.at(${JSON.stringify(at)}, "far")`);
 					await film.hideCursor();
-					await later(1_500);
+					await later(1500);
 				}, 0.05);
-				await later(1_900);
+				await later(1900);
 			});
 		},
 	},
@@ -384,10 +389,11 @@ export const SHORT: Readonly<Record<string, Short>> = {
 			await page.browser.evaluate(`${item("Daemons")}.click()`);
 			await see(stage, `${many('[data-kurowire-dialog="daemons"]')} === 1`);
 			const dialog = '[data-kurowire-dialog="daemons"]';
-			for (const each of ["Sat", "Sun"])
+			for (const each of ["Sat", "Sun"]) {
 				await page.browser.evaluate(
 					`[...document.querySelectorAll('${dialog} button')].find((one) => one.textContent === "${each}").dataset.film = "${each}"`,
 				);
+			}
 			await clockSays(stage, "02:00");
 			await later(500);
 			await film.record("is-daemon", async () => {
@@ -416,7 +422,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 					await see(stage, `/Look at the shop/.test(document.querySelector('${card("Wren")}').textContent)`);
 				}, 0.1);
 				await says(wren, /none stuck/, w);
-				await later(1_700);
+				await later(1700);
 			});
 		},
 	},
@@ -455,7 +461,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await film.type("Make search faster. Try it twice.", 20);
 				await later(150);
 				await page.browser.enter();
-				await film.move({ x: 1_100, y: 660 }, 600);
+				await film.move({ x: 1100, y: 660 }, 600);
 				await film.hideCursor();
 				await film.skipping(() => see(stage, `${many("[data-kurowire-show-sector]")} === 3`));
 				await film.skipping(async () => {
@@ -482,7 +488,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 					await see(stage, `${many("[data-kurowire-progress]")} >= 2`);
 				}, 0.6);
 				await says(rook, /do you keep/, w);
-				await later(2_900);
+				await later(2900);
 			});
 		},
 	},
@@ -532,11 +538,11 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await film.skipping(() => see(stage, `${many("svg g[data-flowing]")} === 3`));
 				// Out to all four, around the middle of the picture's upper edge.
 				film.at = { x: 300 + 400, y: 120 + 20 };
-				await film.zoom(0.5, 1_100);
+				await film.zoom(0.5, 1100);
 				await film.skipping(() => says(echo, /one file/, w), 2.6);
 				await later(700);
-				await film.zoom(2, 1_000);
-				await later(2_700);
+				await film.zoom(2, 1000);
+				await later(2700);
 			});
 		},
 	},
@@ -596,7 +602,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 					await says(sable, new RegExp(words.slice(0, 20)), w);
 					await later(850);
 				}
-				await later(1_600);
+				await later(1600);
 			});
 		},
 	},
@@ -665,7 +671,7 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await prompt(w, quill, "A few lines on opening night.");
 				await film.skipping(() => written(stage, draft.document, /unforgettable/), 0.5);
 				await says(quill, /It is done/, w);
-				await later(2_300);
+				await later(2300);
 			});
 		},
 	},

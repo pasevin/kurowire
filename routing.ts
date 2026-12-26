@@ -3,15 +3,20 @@
 // dozen cards takes a few milliseconds; while a card is dragged its links take the direct elbow (`direct`).
 
 import { type Box, centreOf, type Placed, type Point, type Side } from "./geometry.ts";
+import { sure } from "./sure.ts";
 
-export type Wire = { readonly key: string; readonly a: string; readonly b: string };
-export type Route = {
+export interface Wire {
+	readonly key: string;
+	readonly a: string;
+	readonly b: string;
+}
+export interface Route {
 	readonly key: string;
 	readonly points: readonly Point[];
 	/** The route as an SVG path, its corners rounded. */
 	readonly path: string;
 	readonly middle: Point;
-};
+}
 
 /** How far a line keeps from a card it passes, and how far it leaves one before it turns. */
 const MARGIN = 24;
@@ -32,11 +37,16 @@ export function facing(a: Box, b: Box): readonly [Side, Side] {
 	const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
 	const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
 	// The way there is more room, sideways first: a line down between two stacked cards needs room for it.
-	if (gapX >= gapY || gapX > MARGIN) return to.x >= from.x ? ["right", "left"] : ["left", "right"];
+	if (gapX >= gapY || gapX > MARGIN) {
+		return to.x >= from.x ? ["right", "left"] : ["left", "right"];
+	}
 	return to.y >= from.y ? ["bottom", "top"] : ["top", "bottom"];
 }
 
-type End = { readonly side: Side; at: Point };
+interface End {
+	readonly side: Side;
+	at: Point;
+}
 
 /** Where each wire leaves its boxes: spread along a side it shares, in the order of what is at the other end. */
 function portsOf(boxes: ReadonlyMap<string, Box>, wires: readonly Wire[]): Map<string, readonly [End, End]> {
@@ -44,7 +54,9 @@ function portsOf(boxes: ReadonlyMap<string, Box>, wires: readonly Wire[]): Map<s
 	const sides = new Map<string, { readonly end: End; readonly other: Point }[]>();
 	for (const wire of wires) {
 		const [a, b] = [boxes.get(wire.a), boxes.get(wire.b)];
-		if (a === undefined || b === undefined) continue;
+		if (a === undefined || b === undefined) {
+			continue;
+		}
 		const [sideA, sideB] = facing(a, b);
 		const ends: readonly [End, End] = [
 			{ side: sideA, at: centreOf(a) },
@@ -60,7 +72,7 @@ function portsOf(boxes: ReadonlyMap<string, Box>, wires: readonly Wire[]): Map<s
 	}
 	for (const [key, ends] of sides) {
 		const side = key.slice(key.lastIndexOf(" ") + 1) as Side;
-		const box = boxes.get(key.slice(0, key.lastIndexOf(" ")))!;
+		const box = sure(boxes.get(key.slice(0, key.lastIndexOf(" "))));
 		const flat = side === "left" || side === "right";
 		ends.sort((p, q) => (flat ? p.other.y - q.other.y : p.other.x - q.other.x));
 		const length = flat ? box.h : box.w;
@@ -86,7 +98,9 @@ export function elbow(a: End, b: End): Point[] {
 	} else if (!flat(a.side) && !flat(b.side)) {
 		const y = (start.y + end.y) / 2;
 		points.push({ x: start.x, y }, { x: end.x, y });
-	} else points.push(flat(a.side) ? { x: end.x, y: start.y } : { x: start.x, y: end.y });
+	} else {
+		points.push(flat(a.side) ? { x: end.x, y: start.y } : { x: start.x, y: end.y });
+	}
 	points.push(end, b.at);
 	return straightened(points);
 }
@@ -103,14 +117,16 @@ export function routed(
 	const ports = portsOf(boxes, wires);
 	return wires.flatMap((wire) => {
 		const ends = ports.get(wire.key);
-		if (ends === undefined) return [];
+		if (ends === undefined) {
+			return [];
+		}
 		const [a, b] = ends;
 		const walls = placed.filter((box) => box.id !== wire.a && box.id !== wire.b);
 		const straight = elbow(a, b);
 		const fine =
 			quick.has(wire.a) ||
 			quick.has(wire.b) ||
-			!crosses(straight, [...walls, boxes.get(wire.a)!, boxes.get(wire.b)!]);
+			!crosses(straight, [...walls, sure(boxes.get(wire.a)), sure(boxes.get(wire.b))]);
 		const points = fine ? straight : (around(a, b, [...placed]) ?? straight);
 		return [routeOf(wire.key, points)];
 	});
@@ -122,7 +138,7 @@ export function routeOf(key: string, points: readonly Point[]): Route {
 
 /** Whether a line through `points` goes through one of `boxes` (their edges aside). */
 function crosses(points: readonly Point[], boxes: readonly Box[]): boolean {
-	return points.slice(1).some((to, index) => boxes.some((box) => cuts(points[index]!, to, box)));
+	return points.slice(1).some((to, index) => boxes.some((box) => cuts(sure(points[index]), to, box)));
 }
 
 const cuts = (from: Point, to: Point, box: Box) =>
@@ -132,6 +148,7 @@ const cuts = (from: Point, to: Point, box: Box) =>
 	Math.min(from.y, to.y) < box.y + box.h - 1;
 
 /** The shortest way around `boxes` with the fewest turns (A* over the lines a margin off them); none: walled in. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function around(a: End, b: End, boxes: readonly Box[]): Point[] | undefined {
 	const [start, goal] = [out(a), out(b)];
 	// Only what stands near the way: far cards add lines, not better routes.
@@ -159,7 +176,7 @@ function around(a: End, b: End, boxes: readonly Box[]): Point[] | undefined {
 		...walls.flatMap((box) => [box.y - MARGIN, box.y + box.h + MARGIN]),
 	]);
 	const [columns, rows] = [xs.length, ys.length];
-	const pointAt = (node: number): Point => ({ x: xs[node % columns]!, y: ys[Math.floor(node / columns)]! });
+	const pointAt = (node: number): Point => ({ x: sure(xs[node % columns]), y: sure(ys[Math.floor(node / columns)]) });
 	const nodeAt = (point: Point) => ys.indexOf(point.y) * columns + xs.indexOf(point.x);
 	const from = nodeAt(start);
 	const to = nodeAt(goal);
@@ -177,7 +194,9 @@ function around(a: End, b: End, boxes: readonly Box[]): Point[] | undefined {
 		const way = state & 1;
 		if (node === to) {
 			const points: Point[] = [b.at];
-			for (let at: number | undefined = state; at !== undefined; at = before.get(at)) points.push(pointAt(at >> 1));
+			for (let at: number | undefined = state; at !== undefined; at = before.get(at)) {
+				points.push(pointAt(at >> 1));
+			}
 			points.push(a.at);
 			return straightened(points.reverse());
 		}
@@ -190,15 +209,21 @@ function around(a: End, b: End, boxes: readonly Box[]): Point[] | undefined {
 			[0, -1],
 		] as const) {
 			const [nextColumn, nextRow] = [column + dx, row + dy];
-			if (nextColumn < 0 || nextColumn >= columns || nextRow < 0 || nextRow >= rows) continue;
+			if (nextColumn < 0 || nextColumn >= columns || nextRow < 0 || nextRow >= rows) {
+				continue;
+			}
 			const next = nextRow * columns + nextColumn;
 			const there = pointAt(next);
-			if (walls.some((box) => cuts(here, there, box))) continue;
+			if (walls.some((box) => cuts(here, there, box))) {
+				continue;
+			}
 			const nextWay = dx === 0 ? 1 : 0;
 			const turns = (nextWay === way ? 0 : 1) + (next === to && nextWay !== lastWay ? 1 : 0);
-			const total = cost.get(state)! + Math.abs(there.x - here.x) + Math.abs(there.y - here.y) + turns * TURN;
+			const total = sure(cost.get(state)) + Math.abs(there.x - here.x) + Math.abs(there.y - here.y) + turns * TURN;
 			const key = next * 2 + nextWay;
-			if (total >= (cost.get(key) ?? Number.POSITIVE_INFINITY)) continue;
+			if (total >= (cost.get(key) ?? Number.POSITIVE_INFINITY)) {
+				continue;
+			}
 			cost.set(key, total);
 			before.set(key, state);
 			heap.push(key, total + guess(there));
@@ -215,25 +240,36 @@ class Heap {
 		items.push({ state, rank });
 		for (let at = items.length - 1; at > 0; ) {
 			const up = (at - 1) >> 1;
-			if (items[up]!.rank <= items[at]!.rank) break;
-			[items[up], items[at]] = [items[at]!, items[up]!];
+			if (sure(items[up]).rank <= sure(items[at]).rank) {
+				break;
+			}
+			[items[up], items[at]] = [sure(items[at]), sure(items[up])];
 			at = up;
 		}
 	}
+	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 	pop(): number | undefined {
 		const items = this.#items;
 		const first = items[0];
 		const last = items.pop();
-		if (first === undefined || last === undefined) return undefined;
+		if (first === undefined || last === undefined) {
+			return undefined;
+		}
 		if (items.length > 0) {
 			items[0] = last;
 			for (let at = 0; ; ) {
 				const [left, right] = [at * 2 + 1, at * 2 + 2];
 				let least = at;
-				if (left < items.length && items[left]!.rank < items[least]!.rank) least = left;
-				if (right < items.length && items[right]!.rank < items[least]!.rank) least = right;
-				if (least === at) break;
-				[items[least], items[at]] = [items[at]!, items[least]!];
+				if (left < items.length && sure(items[left]).rank < sure(items[least]).rank) {
+					least = left;
+				}
+				if (right < items.length && sure(items[right]).rank < sure(items[least]).rank) {
+					least = right;
+				}
+				if (least === at) {
+					break;
+				}
+				[items[least], items[at]] = [sure(items[at]), sure(items[least])];
 				at = least;
 			}
 		}
@@ -246,14 +282,17 @@ export function straightened(points: readonly Point[]): Point[] {
 	const kept: Point[] = [];
 	for (const point of points) {
 		const last = kept.at(-1);
-		if (last !== undefined && last.x === point.x && last.y === point.y) continue;
+		if (last !== undefined && last.x === point.x && last.y === point.y) {
+			continue;
+		}
 		const prior = kept.at(-2);
 		if (
 			last !== undefined &&
 			prior !== undefined &&
 			((prior.x === last.x && last.x === point.x) || (prior.y === last.y && last.y === point.y))
-		)
+		) {
 			kept.pop();
+		}
 		kept.push(point);
 	}
 	return kept;
@@ -262,10 +301,12 @@ export function straightened(points: readonly Point[]): Point[] {
 /** An SVG path through `points`, each corner rounded as far as its shorter side allows. */
 export function rounded(points: readonly Point[]): string {
 	const first = points[0];
-	if (first === undefined) return "";
+	if (first === undefined) {
+		return "";
+	}
 	let path = `M ${first.x} ${first.y}`;
 	for (let index = 1; index < points.length - 1; index++) {
-		const [before, corner, after] = [points[index - 1]!, points[index]!, points[index + 1]!];
+		const [before, corner, after] = [sure(points[index - 1]), sure(points[index]), sure(points[index + 1])];
 		const reach = (to: Point) => Math.hypot(to.x - corner.x, to.y - corner.y);
 		const radius = Math.min(RADIUS, reach(before) / 2, reach(after) / 2);
 		const toward = (to: Point) => {
@@ -274,17 +315,19 @@ export function rounded(points: readonly Point[]): string {
 		};
 		path += ` L ${toward(before)} Q ${corner.x} ${corner.y} ${toward(after)}`;
 	}
-	const last = points.at(-1)!;
+	const last = sure(points.at(-1));
 	return points.length > 1 ? `${path} L ${last.x} ${last.y}` : path;
 }
 
 /** The point half way along `points`. */
 export function middleOf(points: readonly Point[]): Point {
-	const lengths = points.slice(1).map((to, index) => Math.hypot(to.x - points[index]!.x, to.y - points[index]!.y));
+	const lengths = points
+		.slice(1)
+		.map((to, index) => Math.hypot(to.x - sure(points[index]).x, to.y - sure(points[index]).y));
 	let left = lengths.reduce((sum, length) => sum + length, 0) / 2;
 	for (const [index, length] of lengths.entries()) {
 		if (left <= length) {
-			const [from, to] = [points[index]!, points[index + 1]!];
+			const [from, to] = [sure(points[index]), sure(points[index + 1])];
 			const part = length === 0 ? 0 : left / length;
 			return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
 		}

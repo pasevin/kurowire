@@ -11,14 +11,18 @@ import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { type Route, routed, type Wire } from "./routing.ts";
 import { useBoxes, useCamera } from "./stores.ts";
+import { sure } from "./sure.ts";
 
 /** How long a message's pulse and words show. */
-const PULSE_MS = 2_600;
+const PULSE_MS = 2600;
 
 const keyOf = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
 
 /** Something under way or just said between two agents, and the wire it is drawn on. */
-type Flow = { readonly wire: string; readonly back: boolean };
+interface Flow {
+	readonly wire: string;
+	readonly back: boolean;
+}
 
 export function Links({
 	picked,
@@ -64,16 +68,25 @@ export function Links({
 			const ends = [drawnAt(from), drawnAt(to)].sort();
 			const [a, b] = ends as [string, string];
 			// Within a cell its own line shows what goes between two.
-			if (a === b || !ids.has(a) || !ids.has(b)) return;
+			if (a === b || !ids.has(a) || !ids.has(b)) {
+				return;
+			}
 			const key = keyOf(a, b);
 			const there = all.get(key);
 			// The cell's own link stands for those of single agents in it.
-			if (there === undefined || (own !== undefined && (there.own === undefined || (own.a === a && own.b === b))))
+			if (there === undefined || (own !== undefined && (there.own === undefined || (own.a === a && own.b === b)))) {
 				all.set(key, { key, a, b, own });
+			}
 		};
-		for (const link of links) add(link.a, link.b, link);
+		for (const link of links) {
+			add(link.a, link.b, link);
+		}
 		// Work and words between two with no link drawn between them.
-		for (const { from, to } of [...open, ...pulses]) if (!all.has(wireOf(from, to).wire)) add(from, to, undefined);
+		for (const { from, to } of [...open, ...pulses]) {
+			if (!all.has(wireOf(from, to).wire)) {
+				add(from, to, undefined);
+			}
+		}
 		return all;
 	}, [links, open, pulses, placed, wireOf, drawnAt]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for what is dragged.
@@ -100,7 +113,7 @@ export function Links({
 			<svg className={styles.links} data-kurowire-sector={sector}>
 				<title>Uplinks</title>
 				{routes.map((route) => {
-					const wire = wires.get(route.key)!;
+					const wire = sure(wires.get(route.key));
 					const flow = flows.get(route.key);
 					return (
 						<Line
@@ -136,10 +149,14 @@ export function Links({
 			</svg>
 			{routes.map((route) => {
 				const flow = flows.get(route.key);
-				if (flow === undefined || isFar) return null;
+				if (flow === undefined || isFar) {
+					return null;
+				}
 				// The card of who has the task says it already, unless it shows the conversation.
 				const { to } = flow.task;
-				if (drawnAt(to) !== to || isCollapsed({ id: to, kind: "agent" })) return null;
+				if (drawnAt(to) !== to || isCollapsed({ id: to, kind: "agent" })) {
+					return null;
+				}
 				return (
 					<button
 						className={styles.flowLabel}
@@ -196,9 +213,13 @@ export function Links({
 const RING = 4.5;
 /** The end of `wire` at the agent that leads the other. */
 const originOf = (points: Route["points"], { a, b }: Wire, leads: ReadonlySet<string>): string => {
-	if (leads.has(a) === leads.has(b)) return "";
+	if (leads.has(a) === leads.has(b)) {
+		return "";
+	}
 	const [at, next] = leads.has(a) ? [points[0], points[1]] : [points.at(-1), points.at(-2)];
-	if (at === undefined || next === undefined) return "";
+	if (at === undefined || next === undefined) {
+		return "";
+	}
 	// Beside the card, not under it.
 	return `${at.x + Math.sign(next.x - at.x) * RING} ${at.y + Math.sign(next.y - at.y) * RING}`;
 };
@@ -222,7 +243,11 @@ const Line = memo(function Line(props: {
 	const line = useRef<SVGGElement>(null);
 	// Every line steps on the same beat: the page is drawn anew for all of them at once, not for each in its own time.
 	useEffect(() => {
-		if (flowing) for (const each of line.current?.getAnimations({ subtree: true }) ?? []) each.startTime = 0;
+		if (flowing) {
+			for (const each of line.current?.getAnimations({ subtree: true }) ?? []) {
+				each.startTime = 0;
+			}
+		}
 	}, [flowing]);
 	return (
 		<g
@@ -246,7 +271,9 @@ const Line = memo(function Line(props: {
 					data-kurowire-solid=""
 					onClick={() => onPick(picked ? undefined : wire)}
 					onKeyDown={(event) => {
-						if (event.key !== "Enter" && event.key !== " ") return;
+						if (event.key !== "Enter" && event.key !== " ") {
+							return;
+						}
 						event.preventDefault();
 						onPick(picked ? undefined : wire);
 					}}
@@ -274,7 +301,9 @@ function PulseWords({
 	const newest = new Map(pulses.map((pulse) => [wireOf(pulse.from, pulse.to).wire, pulse]));
 	return [...newest].map(([wire, pulse]) => {
 		const route = routes.find((each) => each.key === wire);
-		if (route === undefined || (pulse.kind === "task" && flows.has(wire))) return null;
+		if (route === undefined || (pulse.kind === "task" && flows.has(wire))) {
+			return null;
+		}
 		return (
 			<div
 				className={styles.pulseWords}
@@ -301,7 +330,9 @@ function Between({ link }: { readonly link: Link }) {
 		.filter(({ from, to }) => (a.has(from) && b.has(to)) || (b.has(from) && a.has(to)))
 		.slice(-6);
 	const nameOf = (id: string) => data.agents.find((agent) => agent.id === id)?.name ?? "?";
-	if (said.length === 0) return <p className={styles.muted}>Nothing went over it yet.</p>;
+	if (said.length === 0) {
+		return <p className={styles.muted}>Nothing went over it yet.</p>;
+	}
 	return (
 		<ol className={styles.lines}>
 			{said.map((one) => (
@@ -327,10 +358,14 @@ function usePulses(traffic: readonly Traffic[]): readonly Traffic[] {
 	const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 	const [pulses, setPulses] = useState<readonly Traffic[]>([]);
 	useEffect(() => {
-		const known = seen.current!;
+		const known = sure(seen.current);
 		const fresh = traffic.filter(({ id }) => !known.has(id));
-		if (fresh.length === 0) return;
-		for (const { id } of fresh) known.add(id);
+		if (fresh.length === 0) {
+			return;
+		}
+		for (const { id } of fresh) {
+			known.add(id);
+		}
 		setPulses((now) => [...now, ...fresh]);
 		const timer = setTimeout(() => {
 			timers.current.delete(timer);
@@ -341,7 +376,9 @@ function usePulses(traffic: readonly Traffic[]): readonly Traffic[] {
 	useEffect(() => {
 		const all = timers.current;
 		return () => {
-			for (const timer of all) clearTimeout(timer);
+			for (const timer of all) {
+				clearTimeout(timer);
+			}
 		};
 	}, []);
 	return pulses;

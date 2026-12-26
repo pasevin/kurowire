@@ -72,6 +72,7 @@ export const ended = (task: Task, state: "done" | "failed" | "cancelled", result
 });
 
 /** Brings the answers of `tasks`, one or a whole batch, back to who gave them, and notes them delivered. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export async function bringBack(
 	grid: ThingId,
 	board: Board,
@@ -79,7 +80,9 @@ export async function bringBack(
 	root: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
 	const first = tasks[0];
-	if (first === undefined) return;
+	if (first === undefined) {
+		return;
+	}
 	const store = await root.get(KurowireStore, {});
 	const nameOf = (id: string) => agentOf(board, id)?.name ?? "An agent no longer here";
 	// Who gave it may have left the grid meanwhile: nobody waits for it.
@@ -93,7 +96,7 @@ export async function bringBack(
 					.join("\n\n")}`;
 		const author = single && taker !== undefined ? agentAuthor(taker) : kurowireAuthor();
 		await say(first.from, text, author, `kurowire:back:${first.batch ?? first.id}`, "steer", root);
-		for (const task of tasks)
+		for (const task of tasks) {
 			await show(
 				grid,
 				{
@@ -105,6 +108,7 @@ export async function bringBack(
 				},
 				root,
 			);
+		}
 	}
 	await store.putTasks({ grid, tasks: [...tasks], delivered: true }, root);
 }
@@ -121,6 +125,6 @@ let latest = 0;
  */
 export function newId(): string {
 	latest = Math.max(latest + 1, epochNow());
-	const chance = Math.floor(Math.random() * 1_296);
+	const chance = Math.floor(Math.random() * 1296);
 	return `${(latest % 2_176_782_336).toString(36)}${chance.toString(36).padStart(2, "0")}`;
 }

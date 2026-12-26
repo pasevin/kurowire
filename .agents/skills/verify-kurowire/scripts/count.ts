@@ -9,7 +9,12 @@ import { join } from "node:path";
 import { type ParserOptions, parse } from "@babel/parser";
 
 /** A function as people find it: its file, its line, and its name or what it is given to. */
-export type Fn = { readonly id: string; readonly file: string; readonly line: number; readonly name: string };
+export interface Fn {
+	readonly id: string;
+	readonly file: string;
+	readonly line: number;
+	readonly name: string;
+}
 
 type Node = {
 	readonly type: string;
@@ -38,13 +43,25 @@ const textOf = (node: unknown, code: string) => (isNode(node) ? code.slice(node.
 /** What function `node` is called, by itself or by what it is given to. */
 function nameOf(node: Node, parents: readonly Node[], code: string): string {
 	const own = textOf(node.id ?? node.key, code);
-	if (own !== "") return own;
+	if (own !== "") {
+		return own;
+	}
 	const parent = parents.at(-1);
-	if (parent === undefined) return "?";
-	if (parent.type === "VariableDeclarator") return textOf(parent.id, code).split(":")[0]!;
-	if (parent.type === "ObjectProperty" || parent.type === "ClassProperty") return textOf(parent.key, code);
-	if (parent.type === "JSXExpressionContainer") return textOf(parents.at(-2)?.name, code) || "child";
-	if (parent.type === "CallExpression") return `${textOf(parent.callee, code).split("\n").at(-1)!.slice(-40)}()`;
+	if (parent === undefined) {
+		return "?";
+	}
+	if (parent.type === "VariableDeclarator") {
+		return textOf(parent.id, code).split(":")[0]!;
+	}
+	if (parent.type === "ObjectProperty" || parent.type === "ClassProperty") {
+		return textOf(parent.key, code);
+	}
+	if (parent.type === "JSXExpressionContainer") {
+		return textOf(parents.at(-2)?.name, code) || "child";
+	}
+	if (parent.type === "CallExpression") {
+		return `${textOf(parent.callee, code).split("\n").at(-1)!.slice(-40)}()`;
+	}
 	return parent.type;
 }
 
@@ -71,15 +88,22 @@ export function counted(file: string, code: string): { readonly fns: readonly Fn
 			}
 		}
 		for (const [key, value] of Object.entries(node)) {
-			if (key === "loc" || key === "extra" || key.endsWith("Comments")) continue;
-			for (const each of Array.isArray(value) ? value : [value]) if (isNode(each)) visit(each, [...parents, node]);
+			if (key === "loc" || key === "extra" || key.endsWith("Comments")) {
+				continue;
+			}
+			for (const each of Array.isArray(value) ? value : [value]) {
+				if (isNode(each)) {
+					visit(each, [...parents, node]);
+				}
+			}
 		}
 	};
 	visit(parse(code, reading(file)).program as unknown as Node, []);
 	let out = code;
 	// From the end, so that nothing before moves; at one place the inner first.
-	for (const { at, text } of puts.toSorted((a, b) => b.at - a.at || b.order - a.order))
+	for (const { at, text } of puts.toSorted((a, b) => b.at - a.at || b.order - a.order)) {
 		out = out.slice(0, at) + text + out.slice(at);
+	}
 	return { fns, code: out };
 }
 const closing = (code: string, from: number) => code.indexOf(")", from) + 1;

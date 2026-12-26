@@ -5,6 +5,7 @@ import type { LibraryKind } from "./contract.ts";
 import { Sketch } from "./dialogs.tsx";
 import styles from "./kurowire.module.css";
 import { ownFirst } from "./library.ts";
+import { sure } from "./sure.ts";
 
 export const LIBRARY_READ = ["roles", "protocols"] as const;
 
@@ -31,7 +32,7 @@ export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeo
 						{mine(plan.id) ? (
 							<button
 								className={styles.textButton}
-								onClick={() => action.run((ctx) => edit!.removeProtocol({ id: plan.id }, ctx))}
+								onClick={() => action.run((ctx) => sure(edit).removeProtocol({ id: plan.id }, ctx))}
 								type="button"
 							>
 								Delete
@@ -54,7 +55,7 @@ export function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeo
 						{mine(role.id) ? (
 							<button
 								className={styles.textButton}
-								onClick={() => action.run((ctx) => edit!.removeRole({ id: role.id }, ctx))}
+								onClick={() => action.run((ctx) => sure(edit).removeRole({ id: role.id }, ctx))}
 								type="button"
 							>
 								Delete

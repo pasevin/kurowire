@@ -368,8 +368,9 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			);
 			await h.gone(fold("Kurowire"));
 			const left = await lines();
-			for (const name of ["Ann", "Cid", "Dee", "Pam", "Pat", "Rex", "Solo"])
+			for (const name of ["Ann", "Cid", "Dee", "Pam", "Pat", "Rex", "Solo"]) {
 				assert.ok(left.includes(name), `${name} is nowhere: ${left.join(", ")}`);
+			}
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});
@@ -393,13 +394,14 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 					{ workspace: w.pi, name: "Plain", input: { folder: w.folder as FolderPath }, by: by() },
 					ctx,
 				);
-				for (const name of ["One", "Two"])
+				for (const name of ["One", "Two"]) {
 					await makeWorkspace(
 						await ctx.get(Things, {}),
 						SessionWorkspace,
 						{ workspace, name, input: {}, by: by() },
 						ctx,
 					);
+				}
 			});
 			await h.click(
 				`js:[...document.querySelectorAll("[data-coding-row]")].find((each) => each.textContent.trim() === "Plain")`,
@@ -437,7 +439,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.there(row("Draft"));
 			await h.shot("sidebar-things");
 			await h.click(row("Draft"));
-			await h.see(`/~thing/.test(location.href)`);
+			await h.see("/~thing/.test(location.href)");
 			await h.click(chevron);
 			await h.gone(row("Draft"));
 		});

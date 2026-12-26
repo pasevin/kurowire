@@ -9,13 +9,13 @@ import { clamp, dice, mix, part, soft } from "./easing.ts";
 import { type Beats, PAPER, STRINGS, swing } from "./thread.ts";
 
 /** A word on the paper: where its first letter stands, and in which font. */
-export type Printed = {
+export interface Printed {
 	readonly words: string;
 	readonly x: number;
 	readonly y: number;
 	readonly font: string;
 	readonly spaced: string;
-};
+}
 /** From how long before the snap on the paper is drawn here. */
 export const LEAD = 0.9;
 /** How long after the snap the last of it is gone. */
@@ -24,11 +24,11 @@ export const GONE = 1.6;
 /** Of how many strips the cloth is, how wide each is, and of how many pieces each half of one. */
 const [STRIPS, WIDE, PIECES] = [768, 3, 64];
 /** It reaches out of the picture on both sides, so that no end of it is ever seen. */
-const BEYOND = (STRIPS * WIDE - 1_920) / 2;
+const BEYOND = (STRIPS * WIDE - 1920) / 2;
 /** Where it starts: at the string in the middle. */
 const FIRST = { x: STRINGS[4]!.x, y: 520 } as const;
 /** How fast it tears to the sides, in pixels a second; and how fast it is known along the cloth that its end is loose. */
-const [RUNS, TOLD] = [3_300, 4_800];
+const [RUNS, TOLD] = [3300, 4800];
 /** Something that changes slowly from one place on the cloth to the next: neighbours move alike. */
 const drift = (x: number, seed: number) =>
 	Math.sin(x * 0.0061 + seed) * 0.6 +
@@ -51,14 +51,18 @@ const pull = (x: number, since: number) =>
 /** Where the edge of the cloth is at `x`: the upper half's, or the lower one's. */
 function edgeAt(x: number, half: 0 | 1, t: number): number {
 	const [cut, since] = [tears(x), t - after(x)];
-	if (since <= 0) return cut;
+	if (since <= 0) {
+		return cut;
+	}
 	const gone = flies(since, takes(x));
-	return half === 0 ? cut - gone * (cut + 260) - pull(x, since) : cut + gone * (1_340 - cut) + pull(x, since);
+	return half === 0 ? cut - gone * (cut + 260) - pull(x, since) : cut + gone * (1340 - cut) + pull(x, since);
 }
 /** How far to the side the cloth is blown at `x`, `far` from its loose end of `long`, `since` it is loose. */
 function folds(x: number, far: number, long: number, since: number): number {
 	const known = since - far / TOLD;
-	if (known <= 0) return 0;
+	if (known <= 0) {
+		return 0;
+	}
 	const k = 1 - far / long;
 	const grows = soft(part(known, 0, 0.26)) * Math.exp(-since * 0.8);
 	const turn = x * 0.0068 + 2.8 * drift(x, 0.4);
@@ -71,7 +75,7 @@ function folds(x: number, far: number, long: number, since: number): number {
 }
 /** The threads that are loose at the edge: where, how long each trails, and how it turns. */
 const LOOSE = Array.from({ length: 150 }, (_, n) => ({
-	x: 12 + 1_896 * ((n + 0.8 * dice(n + 11)) / 150),
+	x: 12 + 1896 * ((n + 0.8 * dice(n + 11)) / 150),
 	half: (n % 2) as 0 | 1,
 	trails: 0.025 + 0.12 * dice(n + 31) ** 2.6,
 	turn: dice(n + 51) * 6,
@@ -104,8 +108,8 @@ export function snap(
 	slides: (t: number) => number,
 ) {
 	const sharp = window.devicePixelRatio;
-	canvas.width = 1_920 * sharp;
-	canvas.height = 1_080 * sharp;
+	canvas.width = 1920 * sharp;
+	canvas.height = 1080 * sharp;
 	const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, preserveDrawingBuffer: true })!;
 	const program = gl.createProgram();
 	for (const [kind, source] of [
@@ -115,7 +119,9 @@ export function snap(
 		const shader = gl.createShader(kind)!;
 		gl.shaderSource(shader, source);
 		gl.compileShader(shader);
-		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? "shader");
+		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+			throw new Error(gl.getShaderInfoLog(shader) ?? "shader");
+		}
 		gl.attachShader(program, shader);
 	}
 	gl.linkProgram(program);
@@ -151,7 +157,7 @@ export function snap(
 		const pen = paper.getContext("2d")!;
 		pen.scale(sharp, sharp);
 		pen.fillStyle = PAPER;
-		pen.fillRect(0, 0, 1_920, 1_080);
+		pen.fillRect(0, 0, 1920, 1080);
 		pen.fillStyle = "#0a0a0c";
 		for (const { words, x, y, font, spaced } of printed()) {
 			pen.font = font;
@@ -182,10 +188,17 @@ export function snap(
 		glows: number,
 		shade: number,
 	) => {
-		for (const one of [x, y, u / 1_920, v / 1_080, red!, green!, blue!, much, across, there, glows, shade])
+		for (const one of [x, y, u / 1920, v / 1080, red!, green!, blue!, much, across, there, glows, shade]) {
 			numbers[at++] = one;
-		if (++corners % 2 === 1) return;
-		if (!begins) for (const back of [4, 3, 2, 2, 3, 1]) order[turns++] = corners - back;
+		}
+		if (++corners % 2 === 1) {
+			return;
+		}
+		if (!begins) {
+			for (const back of [4, 3, 2, 2, 3, 1]) {
+				order[turns++] = corners - back;
+			}
+		}
 		begins = false;
 	};
 	const [ICE, INK, CYAN] = [
@@ -200,7 +213,7 @@ export function snap(
 		// The string that holds it: the paper trembles with that, and opens a little beside it.
 		const holds = STRINGS.find((one) => Math.abs(one.x - middle) < 45);
 		const own = dice(n + 200);
-		const edge = half === 0 ? -80 : 1_160;
+		const edge = half === 0 ? -80 : 1160;
 		const sides = [-1, 1].map((across) => {
 			const x = middle + (across * WIDE) / 2;
 			return { across, x, since: t - after(x), cut: tears(x), end: edgeAt(x, half, t) };
@@ -215,8 +228,7 @@ export function snap(
 				const y0 = mix(edge, cut, k);
 				if (since <= 0) {
 					const near = holds === undefined ? 0 : Math.exp(-(((x - holds.x) / 17) ** 2));
-					const gap =
-						0.55 * pulled * near * (0.35 + 0.65 * own) * Math.sin((Math.PI * clamp(y0, 0, 1_080)) / 1_080);
+					const gap = 0.55 * pulled * near * (0.35 + 0.65 * own) * Math.sin((Math.PI * clamp(y0, 0, 1080)) / 1080);
 					const swings = holds === undefined ? 0 : swing(beats, t + beats.snap, y0, holds.k) * near * 0.85;
 					corner(x + swings - across * gap * WIDE * 0.5, y0, x - slid, y0, ICE, 0, across, 1, 0, 1);
 					continue;
@@ -247,7 +259,9 @@ export function snap(
 				);
 			}
 		}
-		if (sides[0]!.since <= 0 || sides[1]!.since <= 0) return;
+		if (sides[0]!.since <= 0 || sides[1]!.since <= 0) {
+			return;
+		}
 		// The light at the edge, out over the dark.
 		begins = true;
 		for (const [out_, there] of [
@@ -255,18 +269,21 @@ export function snap(
 			[0, 0.75],
 			[7, 0.3],
 			[30, 0],
-		] as const)
+		] as const) {
 			for (const { x, since, cut, end } of sides) {
 				const long = Math.abs(cut - edge);
 				const y = end + (half === 0 ? out_ : -out_);
 				corner(x + folds(x, 0, long, since), y, 0, 0, CYAN, 1, 0, there * part(since, 0, 0.05), 1, 1);
 			}
+		}
 	};
 	/** A thread that is loose at the edge: along it lies where the edge was, moments ago. */
 	const loose = ({ x, half, trails, turn, wide }: (typeof LOOSE)[number], t: number) => {
 		const since = t - after(x);
-		if (since <= 0) return;
-		const long = Math.abs(tears(x) - (half === 0 ? -80 : 1_160));
+		if (since <= 0) {
+			return;
+		}
+		const long = Math.abs(tears(x) - (half === 0 ? -80 : 1160));
 		begins = true;
 		for (let piece = 0; piece <= PIECES; piece += 2) {
 			const k = piece / PIECES;
@@ -276,7 +293,7 @@ export function snap(
 				x +
 				folds(x, 0, long, mix(since, was, 0.7)) +
 				26 * k ** 1.4 * Math.sin(k * 4.2 + turn - since * 8) * part(since, 0, 0.2);
-			for (const across of [-1, 1])
+			for (const across of [-1, 1]) {
 				corner(
 					px + across * wide * (1 - 0.75 * k),
 					y,
@@ -289,13 +306,14 @@ export function snap(
 					0,
 					1,
 				);
+			}
 		}
 	};
 	/** Half of a string: ink over the paper, and light over the dark. `glows`: the light around it. */
 	const string = (n: number, half: 0 | 1, t: number, glows: boolean) => {
 		const { k: order_, x } = STRINGS[n]!;
 		const since = t - after(x);
-		const [cut, edge] = [tears(x), half === 0 ? -80 : 1_160];
+		const [cut, edge] = [tears(x), half === 0 ? -80 : 1160];
 		const long = Math.abs(cut - edge);
 		const own = dice(order_ + 60 + half * 13);
 		begins = true;
@@ -304,8 +322,9 @@ export function snap(
 			const far = (1 - k) * long;
 			let [px, y] = [x, mix(edge, cut, k)];
 			let [there, over] = [1, 0];
-			if (since <= 0) px += swing(beats, t + beats.snap, y, order_);
-			else {
+			if (since <= 0) {
+				px += swing(beats, t + beats.snap, y, order_);
+			} else {
 				// As the cloth where it holds that; its last piece whips on its own.
 				const told = edgeAt(x, half, t - far / TOLD) - cut;
 				y += told * mix(0.74, 1, k) + (half === 0 ? 1 : -1) * 90 * own * k ** 6 * part(since, 0, 0.1);
@@ -317,7 +336,7 @@ export function snap(
 			}
 			const wide = glows ? 20 : since > 0 ? mix(2.5, 1.7, part(since, 0, 0.2)) * mix(1, 0.4, k ** 9) : 2.5;
 			const colour = glows ? CYAN : INK.map((ink, one) => mix(ink, ICE[one]!, over));
-			for (const across of [-1, 1])
+			for (const across of [-1, 1]) {
 				corner(
 					px + across * wide,
 					y,
@@ -330,6 +349,7 @@ export function snap(
 					glows ? 1 : 0,
 					1,
 				);
+			}
 		}
 	};
 
@@ -337,15 +357,30 @@ export function snap(
 		const t = when - beats.snap;
 		const on = t >= -LEAD && t < GONE;
 		canvas.style.display = on ? "block" : "none";
-		if (!on) return;
-		if (sheet === undefined) lay();
+		if (!on) {
+			return;
+		}
+		if (sheet === undefined) {
+			lay();
+		}
 		const slid = slides(when);
 		const pulled = part(t, -0.62, 0) ** 1.7;
 		at = corners = turns = 0;
-		for (let n = 0; n < STRIPS; n++) for (const half of [0, 1] as const) cloth(n, half, t, slid, pulled);
-		for (const one of LOOSE) loose(one, t);
-		for (const glows of [true, false])
-			for (const n of STRINGS.keys()) for (const half of [0, 1] as const) string(n, half, t, glows);
+		for (let n = 0; n < STRIPS; n++) {
+			for (const half of [0, 1] as const) {
+				cloth(n, half, t, slid, pulled);
+			}
+		}
+		for (const one of LOOSE) {
+			loose(one, t);
+		}
+		for (const glows of [true, false]) {
+			for (const n of STRINGS.keys()) {
+				for (const half of [0, 1] as const) {
+					string(n, half, t, glows);
+				}
+			}
+		}
 		gl.viewport(0, 0, canvas.width, canvas.height);
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);

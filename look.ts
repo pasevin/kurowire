@@ -25,7 +25,9 @@ export function setNeon(on: boolean): void {
 		// It holds until the page is loaded again.
 	}
 	show();
-	for (const listener of [...listeners]) listener();
+	for (const listener of [...listeners]) {
+		listener();
+	}
 }
 
 const subscribe = (listener: () => void) => {

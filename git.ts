@@ -5,6 +5,7 @@
 
 import { invalid } from "@earendil-works/pi-roam/v1";
 import type { GitState } from "./contract.ts";
+import { sure } from "./sure.ts";
 
 /** Runs a command on the project's machine, in `cwd`: never a shell line, always its arguments. */
 export type Shell = (
@@ -42,7 +43,9 @@ async function git(shell: Shell, cwd: string, args: readonly string[], timeoutMs
 
 async function must(shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number): Promise<string> {
 	const { code, out, err } = await git(shell, cwd, args, timeoutMs);
-	if (code !== 0) throw refused(`git ${args[0]} failed: ${firstLines(err || out)}`);
+	if (code !== 0) {
+		throw refused(`git ${args[0]} failed: ${firstLines(err || out)}`);
+	}
 	return out.trim();
 }
 
@@ -50,11 +53,16 @@ const firstLines = (text: string) => text.trim().split("\n").slice(0, 4).join(" 
 const listed = (text: string) => text.split("\0").filter((each) => each !== "");
 
 /** Where a project's folder is in its repository: the repository's root, and the folder below it (`""`: the root). */
-export type Repository = { readonly root: string; readonly below: string };
+export interface Repository {
+	readonly root: string;
+	readonly below: string;
+}
 
 export async function repositoryOf(shell: Shell, folder: string): Promise<Repository | undefined> {
 	const top = await git(shell, folder, ["rev-parse", "--show-toplevel"]);
-	if (top.code !== 0) return undefined;
+	if (top.code !== 0) {
+		return undefined;
+	}
 	const below = await must(shell, folder, ["rev-parse", "--show-prefix"]);
 	return { root: top.out.trim(), below: below.replace(/\/$/, "") };
 }
@@ -79,27 +87,33 @@ export async function changesIn(shell: Shell, folder: string, untracked = true) 
 	const files: { path: string; status: string }[] = [];
 	const parts = listed(out.length === 0 ? "" : `${out}\0`);
 	for (let index = 0; index < parts.length; index++) {
-		const part = parts[index]!;
+		const part = sure(parts[index]);
 		// `must` trims: the first entry may have lost its leading space.
 		const at = part[2] === " " ? 3 : 2;
 		const status = part.slice(0, at - 1).trim();
 		files.push({ path: part.slice(at), status });
-		if (status.startsWith("R") || status.startsWith("C")) index++;
+		if (status.startsWith("R") || status.startsWith("C")) {
+			index++;
+		}
 	}
 	return files;
 }
 
-export type NewWorktree = {
+export interface NewWorktree {
 	readonly repository: Repository;
 	readonly branch: string;
 	/** What the branch starts from. */
 	readonly base: string | undefined;
 	/** Whether the project's uncommitted changes come along. */
 	readonly carry: boolean;
-};
+}
 
 /** A worktree as made: its folder, where in it the project's folder is, and what couldn't be brought along. */
-export type Worktree = { readonly folder: string; readonly workdir: string; readonly problem: string };
+export interface Worktree {
+	readonly folder: string;
+	readonly workdir: string;
+	readonly problem: string;
+}
 
 /** Where a repository's worktrees go: beside it, so no tool walking the project meets them. */
 export function worktreeFolder(root: string, branch: string): string {
@@ -113,22 +127,28 @@ export async function freeBranch(shell: Shell, root: string, branch: string): Pr
 		const name = n === 1 ? branch : `${branch}-${n}`;
 		const taken = await git(shell, root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]);
 		const folder = await shell(["test", "-e", worktreeFolder(root, name)], root);
-		if (taken.code !== 0 && folder.code !== 0) return name;
+		if (taken.code !== 0 && folder.code !== 0) {
+			return name;
+		}
 	}
 }
 
 /** Adds a worktree on a new branch and copies what git ignores into it, by clone where the disk can. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export async function addWorktree(shell: Shell, { repository, branch, base, carry }: NewWorktree): Promise<Worktree> {
 	const { root, below } = repository;
 	const valid = await git(shell, root, ["check-ref-format", "--branch", branch]);
-	if (valid.code !== 0) throw refused(`${branch} is no name for a branch`);
+	if (valid.code !== 0) {
+		throw refused(`${branch} is no name for a branch`);
+	}
 	const folder = worktreeFolder(root, branch);
 	const from = base ?? "HEAD";
 	if (
 		base !== undefined &&
 		(await git(shell, root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`])).code !== 0
-	)
+	) {
 		throw refused(`there is no commit or branch named ${base}`);
+	}
 	await must(shell, root, ["worktree", "add", "-b", branch, folder, from], SLOW);
 	const problems: string[] = [];
 	const copy = await copier(shell, root);
@@ -136,15 +156,25 @@ export async function addWorktree(shell: Shell, { repository, branch, base, carr
 		(await git(shell, root, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], SLOW))
 			.out,
 	).filter((path) => !path.split("/").some((part) => BUILT.has(part)));
-	for (const path of ignored) if (!(await copy(path, folder))) problems.push(path);
+	for (const path of ignored) {
+		if (!(await copy(path, folder))) {
+			problems.push(path);
+		}
+	}
 	if (carry) {
 		const stash = await must(shell, root, ["stash", "create"]);
 		if (stash !== "") {
 			const applied = await git(shell, folder, ["stash", "apply", stash], SLOW);
-			if (applied.code !== 0) problems.push("your uncommitted changes");
+			if (applied.code !== 0) {
+				problems.push("your uncommitted changes");
+			}
 		}
 		const fresh = listed((await git(shell, root, ["ls-files", "-z", "--others", "--exclude-standard"], SLOW)).out);
-		for (const path of fresh) if (!(await copy(path, folder))) problems.push(path);
+		for (const path of fresh) {
+			if (!(await copy(path, folder))) {
+				problems.push(path);
+			}
+		}
 	}
 	const problem = problems.length === 0 ? "" : `Could not be copied: ${problems.slice(0, 8).join(", ")}`;
 	return { folder, workdir: below === "" ? folder : `${folder}/${below}`, problem };
@@ -168,7 +198,9 @@ async function copier(shell: Shell, root: string) {
 		await shell(["mkdir", "-p", parent], root);
 		for (const way of ways) {
 			const { code } = await shell([...way, `${root}/${clean}`, `${parent}/`], root, { timeoutMs: SLOW });
-			if (code === 0) return true;
+			if (code === 0) {
+				return true;
+			}
 		}
 		return false;
 	};
@@ -176,8 +208,9 @@ async function copier(shell: Shell, root: string) {
 
 export async function commitAll(shell: Shell, folder: string, message: string): Promise<string> {
 	await must(shell, folder, ["add", "--all"], SLOW);
-	if ((await git(shell, folder, ["diff", "--cached", "--quiet"])).code === 0)
+	if ((await git(shell, folder, ["diff", "--cached", "--quiet"])).code === 0) {
 		throw refused("there is nothing to commit in this sector");
+	}
 	await must(shell, folder, ["commit", "-m", message], SLOW);
 	return must(shell, folder, ["rev-parse", "--short", "HEAD"]);
 }
@@ -212,35 +245,48 @@ export async function merge(
 	}: { root: string; folder: string; branch: string; message: string; squash: boolean },
 ): Promise<{ readonly commit: string; readonly into: string }> {
 	const into = await branchIn(shell, root);
-	if (into === "") throw refused("the project has no branch checked out to merge in");
+	if (into === "") {
+		throw refused("the project has no branch checked out to merge in");
+	}
 	const named = (files: readonly { path: string }[]) =>
 		files
 			.slice(0, 5)
 			.map(({ path }) => path)
 			.join(", ") + (files.length > 5 ? ` and ${files.length - 5} more` : "");
 	const here = await changesIn(shell, folder);
-	if (here.length > 0) throw refused(`the sector has uncommitted changes (${named(here)}); commit them first`);
+	if (here.length > 0) {
+		throw refused(`the sector has uncommitted changes (${named(here)}); commit them first`);
+	}
 	const there = await changesIn(shell, root, false);
-	if (there.length > 0)
+	if (there.length > 0) {
 		throw refused(`the project has uncommitted changes on ${into} (${named(there)}); commit or stash them first`);
+	}
 	const ahead = await must(shell, root, ["rev-list", "--count", `HEAD..${branch}`]);
-	if (ahead === "0") throw refused(`${into} has everything on ${branch} already; there is nothing to merge`);
+	if (ahead === "0") {
+		throw refused(`${into} has everything on ${branch} already; there is nothing to merge`);
+	}
 	const conflicts = await conflictsOf(shell, root, branch);
-	if (conflicts.length > 0)
+	if (conflicts.length > 0) {
 		throw refused(
 			`merging would conflict with ${into} in ${named(conflicts.map((path) => ({ path })))}. ` +
 				`Merge ${into} into ${branch} in the sector, resolve it there, commit, then merge again`,
 		);
+	}
 	const merged = squash
 		? await git(shell, root, ["merge", "--squash", branch], SLOW)
 		: await git(shell, root, ["merge", "--no-ff", "-m", message, branch], SLOW);
 	if (merged.code !== 0) {
 		// An untracked file in the way, a hook: back to where it was.
-		if (squash) await git(shell, root, ["reset", "--merge"]);
-		else await git(shell, root, ["merge", "--abort"]);
+		if (squash) {
+			await git(shell, root, ["reset", "--merge"]);
+		} else {
+			await git(shell, root, ["merge", "--abort"]);
+		}
 		throw refused(`git couldn't merge: ${firstLines(merged.err || merged.out)}`);
 	}
-	if (squash) await must(shell, root, ["commit", "-m", message], SLOW);
+	if (squash) {
+		await must(shell, root, ["commit", "-m", message], SLOW);
+	}
 	return { commit: await must(shell, root, ["rev-parse", "--short", "HEAD"]), into };
 }
 
@@ -290,7 +336,9 @@ export async function removeWorktree(
 		recovery = `refs/kurowire/closed/${branch}-${stamp}`;
 		await must(shell, root, ["update-ref", recovery, branch]);
 	}
-	if (there) await must(shell, root, ["worktree", "remove", "--force", folder], SLOW);
+	if (there) {
+		await must(shell, root, ["worktree", "remove", "--force", folder], SLOW);
+	}
 	await git(shell, root, ["worktree", "prune"]);
 	await git(shell, root, ["branch", "-D", branch]);
 	return recovery;
@@ -305,8 +353,12 @@ export async function stateOf(
 	const own = branch === "" || folder === root;
 	const [files, base] = await Promise.all([changesIn(shell, folder), branchIn(shell, root)]);
 	const shown = { dirty: files.length, files: files.slice(0, 200) };
-	if (own) return { ...none, ...shown, branch: base };
-	if (!(await hasCommits(shell, root))) return { ...none, ...shown, branch };
+	if (own) {
+		return { ...none, ...shown, branch: base };
+	}
+	if (!(await hasCommits(shell, root))) {
+		return { ...none, ...shown, branch };
+	}
 	const [counts, fork] = await Promise.all([
 		git(shell, root, ["rev-list", "--left-right", "--count", `HEAD...${branch}`]),
 		git(shell, root, ["merge-base", "HEAD", branch]),

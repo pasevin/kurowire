@@ -7,7 +7,7 @@ import { $ } from "./stage.ts";
 
 /** When the small line comes, when the large one, and when they go. */
 type When = readonly [number, number, number];
-type Title = {
+interface Title {
 	readonly when: When;
 	readonly small?: string;
 	readonly large: string;
@@ -17,7 +17,7 @@ type Title = {
 	readonly colour?: string;
 	/** The picture behind it is dark already. */
 	readonly dark?: true;
-};
+}
 const WHEN = SHEET.titles as unknown as Record<keyof typeof SHEET.titles, When>;
 const TITLES: readonly Title[] = [
 	{ when: WHEN.threads, small: "You’re lost", large: "in threads...", paper: true },
@@ -43,19 +43,21 @@ const [COMES, APART] = [0.52, 0.06];
 /** How far a title has slid to the right at `t`: it is never quite still. */
 const slides = ([first, , gone]: When, t: number) => part(t, first, gone) * 14;
 
-export type Titles = {
+export interface Titles {
 	/** Draws them; answers how dark it has to be behind them. */
 	readonly draw: (t: number) => number;
 	/** The words that are printed on the paper, where they stand before they slide, and how far they have at `t`. */
 	readonly printed: () => readonly Printed[];
 	readonly slid: (t: number) => number;
-};
+}
 export function titles(into: HTMLElement): Titles {
 	const all = TITLES.map((title) => {
 		const el = document.createElement("h2");
 		el.className = `title${title.paper ? " paper" : ""}`;
 		el.innerHTML = `${title.small === undefined ? "" : `<b>${words(title.small)}</b>`}<strong>${words(title.large)}</strong>`;
-		if (title.colour !== undefined) $("strong", el).style.color = title.colour;
+		if (title.colour !== undefined) {
+			$("strong", el).style.color = title.colour;
+		}
 		into.append(el);
 		const small = [...el.querySelectorAll<HTMLElement>("b i")];
 		const large = [...el.querySelectorAll<HTMLElement>("strong i")];
@@ -90,7 +92,9 @@ export function titles(into: HTMLElement): Titles {
 				const [first, second, gone] = when;
 				const on = t >= first - 0.05 && t < gone - (onPaper ? LEAD : 0);
 				el.style.display = on ? "block" : "none";
-				if (!on) continue;
+				if (!on) {
+					continue;
+				}
 				const come = (list: readonly HTMLElement[], at: number, apart: number) => {
 					for (const [n, word] of list.entries()) {
 						// The large line is there on its beat: it leaves a little before.
@@ -103,8 +107,9 @@ export function titles(into: HTMLElement): Titles {
 				// "Day by day.": a word on each half of a beat.
 				come(large, second - 0.1, large.length === 3 && small.length === 0 ? 0.25 : APART);
 				el.style.transform = `translate3d(${slides(when, t).toFixed(3)}px, 0, 0)`;
-				if (!already && !onPaper)
+				if (!already && !onPaper) {
 					dark = Math.max(dark, part(t, first - 0.2, second) * (1 - part(t, gone - 0.35, gone + 0.1)));
+				}
 			}
 			return dark;
 		},

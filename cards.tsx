@@ -33,6 +33,7 @@ import { type Live, useBox, useCamera, useLive, useNow } from "./stores.ts";
 
 const SIDES: readonly Side[] = ["left", "right", "top", "bottom"];
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function Shell({
 	id,
 	box,
@@ -80,7 +81,9 @@ function Shell({
 	const card = useRef<HTMLElement>(null);
 	useEffect(() => {
 		const element = card.current;
-		if (element === null) return;
+		if (element === null) {
+			return;
+		}
 		const seen = new IntersectionObserver(
 			([entry]) => {
 				setInView(entry?.isIntersecting === true);
@@ -94,14 +97,21 @@ function Shell({
 	// A conversation is loaded where it can be read: not in a card collapsed or too far away.
 	const reads = inView && !isFar && !collapsed;
 	useEffect(() => {
-		if (collapsed) live.drop(id);
-		else live.want(id, reads);
+		if (collapsed) {
+			live.drop(id);
+		} else {
+			live.want(id, reads);
+		}
 	}, [live, id, reads, collapsed]);
 	useEffect(() => () => live.drop(id), [live, id]);
 	const onDown = (event: PointerEvent) => {
 		// A popup of the card's is drawn elsewhere, though React brings its presses here.
-		if (!event.currentTarget.contains(event.target as Node)) return;
-		if (event.button !== 0 || event.shiftKey || now.value.selected.has(id)) return;
+		if (!event.currentTarget.contains(event.target as Node)) {
+			return;
+		}
+		if (event.button !== 0 || event.shiftKey || now.value.selected.has(id)) {
+			return;
+		}
 		// A press anywhere in it selects it, without taking the press from what is under it.
 		acts.select([id]);
 	};
@@ -130,6 +140,7 @@ function Shell({
 			<header className={styles.head} data-kurowire-head="" {...drags}>
 				{head}
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: it only keeps presses from the card under it. */}
+				{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: the same. */}
 				<div
 					className={styles.acts}
 					onDoubleClick={(event) => event.stopPropagation()}
@@ -208,7 +219,9 @@ export const AgentCard = memo(function AgentCard({ agent }: { readonly agent: Ag
 	const collapsed = useCollapsed({ id: agent.id, kind: "agent" });
 	const [inView, setInView] = useState(false);
 	const does = useDoing(agent.id);
-	if (box === undefined) return null;
+	if (box === undefined) {
+		return null;
+	}
 	const { tone } = does;
 	return (
 		<>
@@ -270,8 +283,12 @@ export const Conversation = memo(function Conversation({ id }: { readonly id: Se
 		},
 		[onShown, statuses, id],
 	);
-	if (main.kind === "loading") return <div className={styles.placeholder} />;
-	if (main.kind !== "ready") return <p className={styles.gone}>This session is archived or no longer yours to see.</p>;
+	if (main.kind === "loading") {
+		return <div className={styles.placeholder} />;
+	}
+	if (main.kind !== "ready") {
+		return <p className={styles.gone}>This session is archived or no longer yours to see.</p>;
+	}
 	return <Talk id={id} main={main.main} onShown={shown} />;
 });
 
@@ -279,9 +296,13 @@ export const Conversation = memo(function Conversation({ id }: { readonly id: Se
 function writeAt(event: MouseEvent): void {
 	const target = event.target as Element;
 	const box = target.closest("[data-composer-field]");
-	if (event.button !== 0 || box === null || target.closest("button, a, input, [contenteditable]") !== null) return;
+	if (event.button !== 0 || box === null || target.closest("button, a, input, [contenteditable]") !== null) {
+		return;
+	}
 	const field = box.querySelector<HTMLElement>("[contenteditable]");
-	if (field === null) return;
+	if (field === null) {
+		return;
+	}
 	// It would take the focus from the field again.
 	event.preventDefault();
 	field.focus({ preventScroll: true });
@@ -299,6 +320,7 @@ const Talk = memo(function Talk({
 	readonly onShown: Parameters<typeof Transcript>[0]["onShown"];
 }) {
 	return (
+		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the field in it is what takes the keys.
 		// biome-ignore lint/a11y/noStaticElementInteractions: the field in it is what takes the keys.
 		<div className={styles.talk} onMouseDown={writeAt}>
 			<Transcript conversation={main} session={id} {...(onShown === undefined ? {} : { onShown })} />
@@ -317,7 +339,9 @@ export const PinCard = memo(function PinCard({ pin }: { readonly pin: Pin }) {
 	const collapsed = useCollapsed({ id: pin.id, kind: "pin" });
 	const Icon = useKindIcon()(pin.kind);
 	const [piece, setPiece] = useState<readonly string[]>([]);
-	if (box === undefined) return null;
+	if (box === undefined) {
+		return null;
+	}
 	return (
 		<Shell
 			box={box}
@@ -387,7 +411,7 @@ const CardMenu = ({ label, children }: { readonly label: string; readonly childr
 	</Menu.Root>
 );
 
-type Stub = {
+interface Stub {
 	readonly id: string;
 	readonly name: string;
 	readonly sector: string;
@@ -398,18 +422,22 @@ type Stub = {
 	readonly hint: boolean;
 	/** Folded away with a crew: a small round mark is left of it. */
 	readonly folded: boolean;
-};
+}
 
 /** Below the card of an agent or a cell, `of`: the agents and cells in other sectors it is linked to, each a way there. */
 export function Stubs({ of, sector }: { readonly of: string; readonly sector: string }) {
 	const { now, acts } = useStill();
 	// In one word while it stays: most agents reach no other sector, and none of them renders for the grid's changes.
 	const far = useNow(now, ({ data, hinted, away }) => {
-		if (data.sectors.length < 2) return "[]";
+		if (data.sectors.length < 2) {
+			return "[]";
+		}
 		const inside = (id: string) => data.agents.filter(({ cell }) => cell === id).map((agent) => agent.id as string);
 		const mine = new Set([of, ...inside(of)]);
 		const reached = new Set(data.links.flatMap(({ a, b }) => (mine.has(a) ? [b] : mine.has(b) ? [a] : [])));
-		if (reached.size === 0) return "[]";
+		if (reached.size === 0) {
+			return "[]";
+		}
 		const found = [
 			...data.agents.filter(({ cell }) => cell === null).map((agent) => ({ ...agent, ids: [agent.id as string] })),
 			...data.cells.map((cell) => ({ ...cell, ids: [cell.id, ...inside(cell.id)] })),
@@ -433,7 +461,9 @@ export function Stubs({ of, sector }: { readonly of: string; readonly sector: st
 			);
 		return JSON.stringify(found);
 	});
-	if (far === "[]") return null;
+	if (far === "[]") {
+		return null;
+	}
 	const stubs = JSON.parse(far) as Stub[];
 	const small = stubs.filter(({ folded }) => folded);
 	const shown = [...stubs.filter(({ folded }) => !folded).slice(0, 4), ...small.slice(0, 10)];

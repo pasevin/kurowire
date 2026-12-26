@@ -16,9 +16,10 @@ const LONG = Array.from(
 		`## Step ${n + 1}\n\nRead \`src/part-${n}.ts\` and **changed** how it counts. See the list:\n\n- one thing\n- another\n\n\`\`\`ts\nexport const part${n} = (value: number) => value * ${n};\n\`\`\`\n`,
 ).join("\n");
 const across = Math.ceil(Math.sqrt(N * 1.4));
-const ids = [];
-for (let n = 0; n < N; n++)
+const ids: Awaited<ReturnType<typeof w.add>>[] = [];
+for (let n = 0; n < N; n++) {
 	ids.push(await w.add(`Agent ${n + 1}`, [LONG, LONG], { x: (n % across) * 520, y: Math.floor(n / across) * 620 }));
+}
 await Promise.all(
 	ids.map((session) =>
 		w.asServer(async (root) =>
@@ -29,7 +30,7 @@ await Promise.all(
 		),
 	),
 );
-await h.nap(9_000);
+await h.nap(9000);
 if (collapsed !== undefined) {
 	await h.gridKey("c", { shift: true });
 	await h.see(`document.querySelectorAll("[data-collapsed]").length === ${N}`);
@@ -56,10 +57,10 @@ const measured = async (name: string, act: () => Promise<void>) => {
 	const before = await metrics();
 	await h.js("window.frames.length = 0");
 	await act();
-	await h.nap(2_000);
+	await h.nap(2000);
 	const after = await metrics();
 	const frames = (await h.js<number[]>("window.frames")).sort((a, b) => a - b);
-	const spent = (key: string) => Math.round((after[key]! - before[key]!) * 1_000);
+	const spent = (key: string) => Math.round((after[key]! - before[key]!) * 1000);
 	const at = (part: number) => Math.round(frames[Math.min(frames.length - 1, Math.floor(frames.length * part))] ?? 0);
 	console.log(
 		`${name.padEnd(26)} script ${String(spent("ScriptDuration")).padStart(5)} ms   style ${String(spent("RecalcStyleDuration")).padStart(5)} ms   layout ${String(spent("LayoutDuration")).padStart(5)} ms   frames p50 ${at(0.5)} p95 ${at(0.95)} worst ${at(1)} ms`,
@@ -67,26 +68,36 @@ const measured = async (name: string, act: () => Promise<void>) => {
 };
 
 await h.gridKey("!", { shift: true });
-await h.nap(1_500);
+await h.nap(1500);
 await measured("zoom, far all along", async () => {
-	for (let n = 0; n < 40; n++) await wheel({ deltaY: n % 20 < 10 ? 3 : -3, modifiers: 2 });
+	for (let n = 0; n < 40; n++) {
+		await wheel({ deltaY: n % 20 < 10 ? 3 : -3, modifiers: 2 });
+	}
 });
 await h.gridKey("0");
-await h.nap(1_500);
+await h.nap(1500);
 await measured("zoom, near all along", async () => {
-	for (let n = 0; n < 40; n++) await wheel({ deltaY: n % 20 < 10 ? 3 : -3, modifiers: 2 });
+	for (let n = 0; n < 40; n++) {
+		await wheel({ deltaY: n % 20 < 10 ? 3 : -3, modifiers: 2 });
+	}
 });
 await h.gridKey("!", { shift: true });
-await h.nap(1_500);
+await h.nap(1500);
 await measured("zoom in, far to near", async () => {
-	for (let n = 0; n < 40; n++) await wheel({ deltaY: -6, modifiers: 2 });
+	for (let n = 0; n < 40; n++) {
+		await wheel({ deltaY: -6, modifiers: 2 });
+	}
 });
 await measured("zoom out, near to far", async () => {
-	for (let n = 0; n < 40; n++) await wheel({ deltaY: 6, modifiers: 2 });
+	for (let n = 0; n < 40; n++) {
+		await wheel({ deltaY: 6, modifiers: 2 });
+	}
 });
 await h.gridKey("!", { shift: true });
 await measured("pan", async () => {
-	for (let n = 0; n < 40; n++) await wheel({ deltaX: n % 20 < 10 ? 30 : -30 });
+	for (let n = 0; n < 40; n++) {
+		await wheel({ deltaX: n % 20 < 10 ? 30 : -30 });
+	}
 });
 await measured("marquee over all", async () => {
 	const box = await h.js<{ x: number; y: number; r: number; b: number }>(

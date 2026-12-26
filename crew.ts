@@ -7,6 +7,7 @@ import { CARD, cellSize, NOTE } from "./board.ts";
 import { Brief, Goal, Name, type Protocol } from "./contract.ts";
 import { type Placed, type Point, tidied } from "./geometry.ts";
 import { roleNamed } from "./library.ts";
+import { sure } from "./sure.ts";
 
 export const Crew = obj({
 	agents: arr(
@@ -27,7 +28,7 @@ export const Crew = obj({
 	/** `scope` left out: whom an uplink joins to it, or everyone where none does. */
 	notes: opt(arr(obj({ name: Name, text: str({ max: 50_000 }), scope: opt(oneOf("linked", "grid")) }), { max: 30 })),
 	/** Pairs of names: of agents, cells and notes. Left out: each operator with everyone. */
-	uplinks: opt(arr(arr(Name, { min: 2, max: 2 }), { max: 1_000 })),
+	uplinks: opt(arr(arr(Name, { min: 2, max: 2 }), { max: 1000 })),
 });
 export type Crew = Static<typeof Crew>;
 
@@ -46,14 +47,17 @@ export function planOf(crew: Crew): Protocol {
 	const notes = crew.notes ?? [];
 	const names = [...crew.agents.map(({ name }) => name), ...cells, ...notes.map(({ name }) => name)];
 	const twice = names.find((name, index) => names.findIndex((each) => fold(each) === fold(name)) !== index);
-	if (twice !== undefined)
+	if (twice !== undefined) {
 		throw invalid(
 			"args",
 			`kurowire: two of the crew are named ${twice}; agents, cells and notes each need a name of their own`,
 		);
+	}
 	const key = (name: string) => {
 		const found = names.find((each) => fold(each) === fold(name));
-		if (found === undefined) throw invalid("args", `kurowire: the crew has nobody and nothing named ${name}`);
+		if (found === undefined) {
+			throw invalid("args", `kurowire: the crew has nobody and nothing named ${name}`);
+		}
 		return fold(found);
 	};
 	const operates = (agent: Crew["agents"][number]) => agent.operator ?? roleNamed(agent.role)?.operator ?? false;
@@ -63,7 +67,7 @@ export function planOf(crew: Crew): Protocol {
 	const free = crew.agents.filter((agent) => cellOf(agent) === undefined);
 
 	const given =
-		crew.uplinks?.map(([a, b]) => ({ a: key(a!), b: key(b!) })) ??
+		crew.uplinks?.map(([a, b]) => ({ a: key(sure(a)), b: key(sure(b)) })) ??
 		free.filter(operates).flatMap((operator) =>
 			[...free.filter((agent) => agent !== operator).map(({ name }) => name), ...cells].map((other) => ({
 				a: fold(operator.name),
@@ -73,7 +77,7 @@ export function planOf(crew: Crew): Protocol {
 
 	const leads = crew.agents
 		.filter((agent) => operates(agent) && agent.cell !== undefined)
-		.map((agent) => ({ a: fold(agent.name), b: fold(agent.cell!) }));
+		.map((agent) => ({ a: fold(agent.name), b: fold(sure(agent.cell)) }));
 	const links = [
 		...given,
 		...leads.filter(
@@ -98,7 +102,7 @@ export function planOf(crew: Crew): Protocol {
 	const joins = links.map(({ a, b }) => ({ a: blockOf(a), b: blockOf(b) })).filter(({ a, b }) => a !== b);
 	const roots = free.filter(operates).map(({ name }) => fold(name));
 	const at = around(blocks, joins, roots) ?? tidied(blocks, joins, new Set(roots), { x: 220, y: 80 });
-	const placeOf = (agent: Crew["agents"][number]) => at.get(fold(cellOf(agent) ?? agent.name))!;
+	const placeOf = (agent: Crew["agents"][number]) => sure(at.get(fold(cellOf(agent) ?? agent.name)));
 	return {
 		id: "crew",
 		name: "Crew",
@@ -111,7 +115,7 @@ export function planOf(crew: Crew): Protocol {
 				role: known?.name ?? agent.role,
 				brief: agent.brief ?? known?.brief ?? "",
 				operator: operates(agent),
-				cell: cellOf(agent) === undefined ? null : fold(cellOf(agent)!),
+				cell: cellOf(agent) === undefined ? null : fold(sure(cellOf(agent))),
 				...(agent.model === undefined && agent.effort === undefined
 					? {}
 					: {
@@ -127,16 +131,16 @@ export function planOf(crew: Crew): Protocol {
 		cells: cells.map((cell, index) => ({
 			key: fold(cell),
 			name: cell,
-			hue: HUES[index % HUES.length]!,
+			hue: sure(HUES[index % HUES.length]),
 			...(goalOf(cell) === "" ? {} : { goal: goalOf(cell) }),
-			...at.get(fold(cell))!,
+			...sure(at.get(fold(cell))),
 		})),
 		notes: notes.map(({ name, text, scope }) => ({
 			key: fold(name),
 			name,
 			text,
 			...(scope === undefined ? {} : { scope }),
-			...at.get(fold(name))!,
+			...sure(at.get(fold(name))),
 			...NOTE,
 		})),
 		links,
@@ -144,7 +148,7 @@ export function planOf(crew: Crew): Protocol {
 }
 
 /** How tall what stands beside an operator may get before it goes on its other side too. */
-const TALL = 1_700;
+const TALL = 1700;
 
 /**
  * Where `blocks` go around the one operator every link starts from: beside it on the right, and on the left as well once
@@ -158,14 +162,20 @@ function around(
 	const [root] = roots;
 	const middle = blocks.find(({ id }) => id === root);
 	const near = new Set(joins.flatMap(({ a, b }) => (a === root ? [b] : b === root ? [a] : [])));
-	if (roots.length !== 1 || middle === undefined || near.size < 3) return undefined;
-	if (joins.some(({ a, b }) => !near.has(a) && a !== root && !near.has(b) && b !== root)) return undefined;
+	if (roots.length !== 1 || middle === undefined || near.size < 3) {
+		return undefined;
+	}
+	if (joins.some(({ a, b }) => !near.has(a) && a !== root && !near.has(b) && b !== root)) {
+		return undefined;
+	}
 	const [gapX, gapY] = [220, 80];
 	const beside = blocks.filter(({ id }) => near.has(id));
 	const height = (side: readonly Placed[]) => side.reduce((sum, { h }) => sum + h + gapY, -gapY);
 	const [left, right]: [Placed[], Placed[]] = [[], []];
 	const both = height(beside) > TALL;
-	for (const block of beside) (both && height(left) < height(right) ? left : right).push(block);
+	for (const block of beside) {
+		(both && height(left) < height(right) ? left : right).push(block);
+	}
 	const at = new Map<string, Point>([[middle.id, { x: 0, y: -middle.h / 2 }]]);
 	const stack = (side: readonly Placed[], x: (block: Placed) => number) => {
 		let y = -height(side) / 2;
@@ -178,7 +188,9 @@ function around(
 	stack(left, ({ w }) => -gapX - w);
 	let y = middle.h / 2 + gapY;
 	for (const block of blocks) {
-		if (at.has(block.id)) continue;
+		if (at.has(block.id)) {
+			continue;
+		}
 		at.set(block.id, { x: 0, y });
 		y += block.h + gapY;
 	}

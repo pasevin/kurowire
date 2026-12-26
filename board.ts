@@ -37,6 +37,7 @@ import {
 	SettingsV2,
 	type Task,
 } from "./contract.ts";
+import { sure } from "./sure.ts";
 
 const boardOf = <C, S, P>(cell: Schema<C>, settings: Schema<S>, pin: Schema<P>) =>
 	obj({
@@ -118,7 +119,12 @@ export const cellSize = (members: number, goal: boolean) => ({
 	h: CELL.head + (goal ? CELL.goal : 0) + (members === 0 ? CELL.nobody : members * CELL.row) + CELL.foot,
 });
 
-type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+interface Box {
+	readonly x: number;
+	readonly y: number;
+	readonly w: number;
+	readonly h: number;
+}
 
 export const sameLink = (link: Link, a: string, b: string) =>
 	(link.a === a && link.b === b) || (link.a === b && link.b === a);
@@ -135,9 +141,13 @@ const endsOf = (board: Board, id: string): readonly string[] => {
 
 /** Whether a link, or a cell they share, joins agents `a` and `b`. */
 export function joined(board: Board, a: string, b: string): boolean {
-	if (a === b) return false;
+	if (a === b) {
+		return false;
+	}
 	const [one, other] = [endsOf(board, a), endsOf(board, b)];
-	if (one[1] !== undefined && one[1] === other[1]) return true;
+	if (one[1] !== undefined && one[1] === other[1]) {
+		return true;
+	}
 	return board.links.some(
 		(link) => (one.includes(link.a) && other.includes(link.b)) || (one.includes(link.b) && other.includes(link.a)),
 	);
@@ -151,7 +161,9 @@ export const pinJoined = (board: Board, pin: string, id: string) =>
 const readersOf = (board: Board, pin: string, but: string): string[] =>
 	board.links.flatMap(({ a, b }) => {
 		const other = a === pin ? b : b === pin ? a : undefined;
-		if (other === undefined || other === but) return [];
+		if (other === undefined || other === but) {
+			return [];
+		}
 		const name = agentOf(board, other)?.name ?? cellOf(board, other)?.name;
 		return name === undefined ? [] : [name];
 	});
@@ -159,7 +171,9 @@ const readersOf = (board: Board, pin: string, but: string): string[] =>
 /** The agents `id` may reach: those it is joined with; for an operator, everyone no person took it off from. */
 export function reachOf(board: Board, id: string): Agent[] {
 	const me = agentOf(board, id);
-	if (me === undefined) return [];
+	if (me === undefined) {
+		return [];
+	}
 	return board.agents.filter(
 		(other) =>
 			other.id !== id &&
@@ -167,20 +181,26 @@ export function reachOf(board: Board, id: string): Agent[] {
 	);
 }
 
-type Crews = {
+interface Crews {
 	readonly agents: readonly Agent[];
 	readonly cells: readonly Cell[];
 	readonly links: readonly Link[];
-};
+}
 
 /** Whom agent `id` leads: those it spawned, and for an operator the agents nobody spawned that an uplink joins to it. */
 export function crewOf(board: Crews, id: string): Agent[] {
 	const me = board.agents.find((agent) => agent.id === id);
-	if (me === undefined) return [];
+	if (me === undefined) {
+		return [];
+	}
 	const there = new Set<string>(board.agents.map((agent) => agent.id));
 	return board.agents.filter((other) => {
-		if (other.id === id) return false;
-		if (other.spawner !== null && there.has(other.spawner)) return other.spawner === id;
+		if (other.id === id) {
+			return false;
+		}
+		if (other.spawner !== null && there.has(other.spawner)) {
+			return other.spawner === id;
+		}
 		return me.operator && !other.operator && joined(board as unknown as Board, id, other.id);
 	});
 }
@@ -194,11 +214,12 @@ export function crewsOf(board: Crews): ReadonlyMap<string, readonly string[]> {
 		}),
 	);
 	const below = (id: string, seen: Set<string>): Set<string> => {
-		for (const each of direct.get(id) ?? [])
+		for (const each of direct.get(id) ?? []) {
 			if (!seen.has(each)) {
 				seen.add(each);
 				below(each, seen);
 			}
+		}
 		return seen;
 	};
 	return new Map([...direct.keys()].map((id) => [id, [...below(id, new Set([id]))].filter((each) => each !== id)]));
@@ -208,24 +229,39 @@ export function crewsOf(board: Crews): ReadonlyMap<string, readonly string[]> {
  * Who is folded away while the crews of `folded` are: everyone all of whose leaders are folded, or away themselves, and
  * the cells they are all of.
  */
+
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function awayIn(board: Crews, folded: readonly string[]): ReadonlySet<string> {
-	if (folded.length === 0) return new Set();
+	if (folded.length === 0) {
+		return new Set();
+	}
 	const leaders = new Map<string, string[]>();
-	for (const { id } of board.agents)
-		for (const member of crewOf(board, id)) leaders.set(member.id, [...(leaders.get(member.id) ?? []), id]);
+	for (const { id } of board.agents) {
+		for (const member of crewOf(board, id)) {
+			leaders.set(member.id, [...(leaders.get(member.id) ?? []), id]);
+		}
+	}
 	const away = new Set<string>();
 	// Once more while it takes someone along: a folded operator's operator has a crew of its own.
 	for (let before = -1; before !== away.size; ) {
 		before = away.size;
-		for (const [id, over] of leaders)
-			if (over.every((leader) => folded.includes(leader) || away.has(leader))) away.add(id);
+		for (const [id, over] of leaders) {
+			if (over.every((leader) => folded.includes(leader) || away.has(leader))) {
+				away.add(id);
+			}
+		}
 	}
 	// A cell goes as one, or stays with all who are in it.
 	for (const cell of board.cells) {
 		const members = membersOf(board, cell.id);
 		const led = cell.spawner !== null && (folded.includes(cell.spawner) || away.has(cell.spawner));
-		if (members.length === 0 ? led : members.every((agent) => away.has(agent.id))) away.add(cell.id);
-		else for (const agent of members) away.delete(agent.id);
+		if (members.length === 0 ? led : members.every((agent) => away.has(agent.id))) {
+			away.add(cell.id);
+		} else {
+			for (const agent of members) {
+				away.delete(agent.id);
+			}
+		}
 	}
 	return away;
 }
@@ -258,8 +294,10 @@ export const pinsOf = (pins: readonly Pin[], globals: readonly ThingId[], known?
  */
 export function deskOf(board: Board, id: string, globals: readonly ThingId[] = [], known?: Known): Desk | null {
 	const me = agentOf(board, id);
-	if (me === undefined) return null;
-	const sector = sectorOf(board, me.sector) ?? board.sectors[0]!;
+	if (me === undefined) {
+		return null;
+	}
+	const sector = sectorOf(board, me.sector) ?? sure(board.sectors[0]);
 	const sectorName = (of: string) => sectorOf(board, of)?.name ?? "";
 	return {
 		me: {
@@ -343,27 +381,36 @@ export function deskOf(board: Board, id: string, globals: readonly ThingId[] = [
 
 /** Refuses `more` agents by an operator where a person set that they add none, or no more than so many in all. */
 export function checkRoom({ agents, settings }: Board, more: number): void {
-	if (!settings.operatorsSpawn)
+	if (!settings.operatorsSpawn) {
 		throw forbidden("kurowire: adding agents is the person's here. Tell them whom the work needs, and what for");
-	if (settings.maxAgents > 0 && agents.length + more > settings.maxAgents)
+	}
+	if (settings.maxAgents > 0 && agents.length + more > settings.maxAgents) {
 		throw forbidden(
 			`kurowire: this grid may have ${settings.maxAgents} agents and has ${agents.length}. Give the work to one that is there, dismiss one whose work is done, or tell the person`,
 		);
+	}
 }
 
 const folded = (name: string) => name.trim().toLowerCase();
 
 /** Refuses `name` for an agent other than `but`: agents address each other by name, so each is there once. */
 export function checkName(board: Board, name: string, but?: string): void {
-	if (board.agents.some((agent) => agent.id !== but && folded(agent.name) === folded(name)))
+	if (board.agents.some((agent) => agent.id !== but && folded(agent.name) === folded(name))) {
 		throw invalid("args", `kurowire: there is an agent named ${name} on this grid already; pick another name`);
+	}
 }
 
 /** `name`, or `name 2`, `name 3`…: the first no agent has. */
 export function freeName(taken: readonly string[], name: string): string {
 	const names = new Set(taken.map(folded));
-	if (!names.has(folded(name))) return name;
-	for (let n = 2; ; n++) if (!names.has(folded(`${name} ${n}`))) return `${name} ${n}`;
+	if (!names.has(folded(name))) {
+		return name;
+	}
+	for (let n = 2; ; n++) {
+		if (!names.has(folded(`${name} ${n}`))) {
+			return `${name} ${n}`;
+		}
+	}
 }
 
 /** What agents are called when nobody says: a name of their own, as the role stands beside it on their card. */
@@ -406,13 +453,15 @@ export function calledFor(taken: readonly string[], role: string): string {
 	const from =
 		// Who leads is Nova wherever nobody is yet.
 		((folded(role) === "operator" ? 0 : 1) *
-			[...folded(role)].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9_973, 7)) %
+			[...folded(role)].reduce((sum, letter) => (sum * 31 + sure(letter.codePointAt(0))) % 9973, 7)) %
 		CALLED.length;
 	for (let n = 0; n < CALLED.length; n++) {
-		const name = CALLED[(from + n) % CALLED.length]!;
-		if (!names.has(folded(name))) return name;
+		const name = sure(CALLED[(from + n) % CALLED.length]);
+		if (!names.has(folded(name))) {
+			return name;
+		}
 	}
-	return freeName(taken, CALLED[from]!);
+	return freeName(taken, sure(CALLED[from]));
 }
 
 /** `name`, or where it is taken another: one of Kurowire's own names gives way to the next of them, not to "Nova 2". */
@@ -434,21 +483,27 @@ export function recalled(text: string, from: string, to: string): string {
 export function voiceOf(board: Board, id: string, free: (agent: Agent) => boolean): Agent {
 	const members = membersOf(board, id);
 	const voice = members.find(free) ?? members[0];
-	if (voice === undefined)
+	if (voice === undefined) {
 		throw invalid("args", `kurowire: nobody is in ${cellOf(board, id)?.name ?? "that cell"} yet`);
+	}
 	return voice;
 }
 
 /** Agent `from` reaching `to`; else the refusal, in words it can act on. */
 export function reached(board: Board, from: string, to: string): { me: Agent; target: Agent } {
 	const me = agentOf(board, from);
-	if (me === undefined) throw forbidden("kurowire: you are not on this grid any more");
-	if (board.settings.frozen)
+	if (me === undefined) {
+		throw forbidden("kurowire: you are not on this grid any more");
+	}
+	if (board.settings.frozen) {
 		throw forbidden(
 			"kurowire: a person froze this grid. Stop here: nothing goes out until they unfreeze it, and they will tell you what is next.",
 		);
+	}
 	const target = agentOf(board, to);
-	if (target === undefined) throw invalid("args", "kurowire: that agent is not on the grid any more");
+	if (target === undefined) {
+		throw invalid("args", "kurowire: that agent is not on the grid any more");
+	}
 	if (!reachOf(board, from).some((peer) => peer.id === to)) {
 		const names = reachOf(board, from).map((peer) => peer.name);
 		throw forbidden(
@@ -462,11 +517,16 @@ export function reached(board: Board, from: string, to: string): { me: Agent; ta
 export function withLink(board: Board, a: string, b: string, by: "person" | "operator"): Board {
 	const there = (id: string) =>
 		agentOf(board, id) !== undefined || cellOf(board, id) !== undefined || board.pins.some((pin) => pin.id === id);
-	if (a === b || !there(a) || !there(b)) return board;
+	if (a === b || !there(a) || !there(b)) {
+		return board;
+	}
 	const isPin = (id: string) => board.pins.some((pin) => pin.id === id);
-	if (isPin(a) && isPin(b)) return board;
-	if (by === "operator" && board.severed.some((pair) => sameLink(pair, a, b)))
+	if (isPin(a) && isPin(b)) {
+		return board;
+	}
+	if (by === "operator" && board.severed.some((pair) => sameLink(pair, a, b))) {
 		throw forbidden("kurowire: a person cut that uplink; only a person restores it");
+	}
 	const severed = board.severed.filter((pair) => !sameLink(pair, a, b));
 	// The first operator uplinked to a cell nobody leads leads it.
 	const cells = board.cells.map((cell) => {
@@ -480,7 +540,9 @@ export function withLink(board: Board, a: string, b: string, by: "person" | "ope
 
 export function withoutLink(board: Board, a: string, b: string, by: "person" | "operator"): Board {
 	const links = board.links.filter((link) => !sameLink(link, a, b));
-	if (links.length === board.links.length) return board;
+	if (links.length === board.links.length) {
+		return board;
+	}
 	const cells = board.cells.map((cell) =>
 		cell.spawner !== null && sameLink({ a, b }, cell.id, cell.spawner) ? { ...cell, spawner: null } : cell,
 	);
@@ -490,9 +552,12 @@ export function withoutLink(board: Board, a: string, b: string, by: "person" | "
 /** `board` with cell `id` led by operator `spawner` alone, `null`: by nobody. */
 export function ledBy(board: Board, id: string, spawner: string | null, by: "person" | "operator"): Board {
 	const was = cellOf(board, id)?.spawner ?? null;
-	if (cellOf(board, id) === undefined || was === spawner) return board;
-	if (spawner !== null && agentOf(board, spawner)?.operator !== true)
+	if (cellOf(board, id) === undefined || was === spawner) {
+		return board;
+	}
+	if (spawner !== null && agentOf(board, spawner)?.operator !== true) {
 		throw invalid("args", "kurowire: only an operator leads a cell");
+	}
 	const left = was === null ? board : withoutLink(board, was, id, by);
 	return spawner === null ? left : withLink(left, spawner, id, by);
 }
@@ -503,7 +568,9 @@ export function without(board: Board, ids: readonly string[]): Board {
 	const agents = board.agents.filter((agent) => !gone.has(agent.id));
 	const left = new Set([...agents.map(({ id }) => id as string), ...board.cells.map(({ id }) => id)]);
 	const pins = board.pins.filter((pin) => !gone.has(pin.id));
-	for (const pin of pins) left.add(pin.id);
+	for (const pin of pins) {
+		left.add(pin.id);
+	}
 	const kept = (link: Link) => left.has(link.a) && left.has(link.b);
 	return {
 		...board,
@@ -520,7 +587,9 @@ export function without(board: Board, ids: readonly string[]): Board {
 
 /** `board` without the cells `ids` and their links; who was in one is in none. */
 export function withoutCells(board: Board, ids: readonly string[]): Board {
-	if (!board.cells.some((cell) => ids.includes(cell.id))) return board;
+	if (!board.cells.some((cell) => ids.includes(cell.id))) {
+		return board;
+	}
 	const kept = (link: Link) => !ids.includes(link.a) && !ids.includes(link.b);
 	return {
 		...board,
@@ -533,12 +602,12 @@ export function withoutCells(board: Board, ids: readonly string[]): Board {
 	};
 }
 
-type Parts = {
+interface Parts {
 	readonly agents: readonly Agent[];
 	readonly pins: readonly Pin[];
 	readonly cells: readonly Cell[];
 	readonly links: readonly Link[];
-};
+}
 export const membersOf = (board: Pick<Parts, "agents">, cell: string) =>
 	board.agents.filter((agent) => agent.cell === cell);
 /** The notes a cell reads. */
@@ -557,7 +626,9 @@ export const cellBox = (board: Parts, { id, x, y, goal }: Cell): Box => ({
  * its own there; one that left its cell where it was put, else beside it.
  */
 export function settled(before: Board, after: Board): Board {
-	if (before.agents === after.agents) return after;
+	if (before.agents === after.agents) {
+		return after;
+	}
 	let next = after;
 	const put = (id: string, spot: { readonly x: number; readonly y: number }) => {
 		next = {
@@ -568,10 +639,16 @@ export function settled(before: Board, after: Board): Board {
 	for (const agent of after.agents) {
 		const was = agentOf(before, agent.id);
 		const into = cellOf(after, agent.cell);
-		if (into !== undefined && was?.cell !== into.id) put(agent.id, into);
+		if (into !== undefined && was?.cell !== into.id) {
+			put(agent.id, into);
+		}
 		const left = cellOf(before, was?.cell ?? null);
-		if (was === undefined || left === undefined || agent.cell !== null || agent.sector !== was.sector) continue;
-		if (agent.x !== was.x || agent.y !== was.y) continue;
+		if (was === undefined || left === undefined || agent.cell !== null || agent.sector !== was.sector) {
+			continue;
+		}
+		if (agent.x !== was.x || agent.y !== was.y) {
+			continue;
+		}
 		const others = { ...next, agents: next.agents.filter((each) => each.id !== agent.id) };
 		put(agent.id, freeSpot(others, agent.sector, agent, cellBox(before, left)));
 	}
@@ -585,6 +662,7 @@ export type NewCell = Omit<Cell, "x" | "y"> & {
 };
 
 /** `board` with a new cell: who is chosen in it, the operators among them linked to it, its notes too. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function withCell(board: Board, wanted: NewCell, by: "person" | "operator"): Board {
 	const { members, notes, at, ...cell } = wanted;
 	const chosen = board.agents.filter((agent) => members.includes(agent.id) && agent.sector === cell.sector);
@@ -595,8 +673,9 @@ export function withCell(board: Board, wanted: NewCell, by: "person" | "operator
 	const kept = new Set(agents.map((agent) => agent.cell));
 	const regrouped = joins.flatMap((agent) => (agent.cell !== null && !kept.has(agent.cell) ? [agent.cell] : []));
 	let next = withoutCells({ ...board, agents, cells: [...board.cells, { ...cell, spawner, x: 0, y: 0 }] }, regrouped);
-	for (const end of new Set([...(spawner === null ? [] : [spawner]), ...leads.map(({ id }) => id), ...notes]))
+	for (const end of new Set([...(spawner === null ? [] : [spawner]), ...leads.map(({ id }) => id), ...notes])) {
 		next = withLink(next, end, cell.id, by);
+	}
 	const size = cellBox(next, { ...cell, spawner, x: 0, y: 0 });
 	const others = { ...next, cells: next.cells.filter((each) => each.id !== cell.id) };
 	const from =
@@ -619,11 +698,12 @@ export function withCell(board: Board, wanted: NewCell, by: "person" | "operator
 
 /** Refuses an operator in a cell: it leads one. */
 export function checkInCell(agent: Pick<Agent, "name" | "operator" | "cell">): void {
-	if (agent.operator && agent.cell !== null)
+	if (agent.operator && agent.cell !== null) {
 		throw invalid(
 			"args",
 			`kurowire: ${agent.name} can't be an operator in a cell: nobody in one spawns agents. An operator leads a cell over an uplink to it`,
 		);
+	}
 }
 
 /** `board` with agents `ids` in sector `to`: a cell that moves whole stays one, others leave theirs. */
@@ -644,7 +724,9 @@ export function movedTo(board: Board, ids: readonly string[], to: string): Board
 	}
 	for (const id of ids) {
 		const agent = agentOf(next, id);
-		if (agent === undefined || agent.sector === to) continue;
+		if (agent === undefined || agent.sector === to) {
+			continue;
+		}
 		const others = { ...next, agents: next.agents.filter((each) => each.id !== id) };
 		const spot = freeSpot(others, to, agent);
 		next = { ...others, agents: [...others.agents, { ...agent, ...spot, sector: to, cell: null }] };
@@ -705,7 +787,11 @@ export function grown(old: Static<typeof BoardV1> | Static<typeof BoardV2>): Sta
 		const spot = clear ? at : freeSpot(board, cell.sector, cellBox(board, next), { ...cellBox(board, next), ...at });
 		board = { ...board, cells: [...board.cells, { ...next, ...spot }] };
 	}
-	for (const agent of leads) if (agent.cell !== null) board = withLink(board, agent.id, agent.cell, "person");
+	for (const agent of leads) {
+		if (agent.cell !== null) {
+			board = withLink(board, agent.id, agent.cell, "person");
+		}
+	}
 	return { ...board, pins: old.pins, settings: old.settings };
 }
 
@@ -724,7 +810,9 @@ const onUnit = (value: number) => Math.round(value / UNIT) * UNIT;
 /** A free spot of `size` in sector `sector`: beside `near` where given, else after what is there. */
 export function freeSpot(board: Board, sector: string, size: { w: number; h: number }, near?: Box) {
 	const boxes = boxesOn(board, sector);
-	if (boxes.length === 0) return { x: 0, y: 0 };
+	if (boxes.length === 0) {
+		return { x: 0, y: 0 };
+	}
 	const from = near ?? boxes.reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a));
 	// Right of it, then down that column, then the next column.
 	for (let column = 0; ; column++) {
@@ -735,7 +823,9 @@ export function freeSpot(board: Board, sector: string, size: { w: number; h: num
 			const y = onUnit(from.y + step * (size.h + GAP / 2));
 			// `size` may be a whole card, with a place of its own: the one looked at counts.
 			const spot = { ...size, x, y };
-			if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
+			if (!boxes.some((box) => overlaps(box, spot, UNIT))) {
+				return { x, y };
+			}
 		}
 	}
 }
@@ -744,6 +834,8 @@ export function freeSpot(board: Board, sector: string, size: { w: number; h: num
  * A free spot of `size` in the crew around `lead`: right of it, then left, three to a side before it grows up and down
  * and outward, so each is as near as it can be and its uplink has no card to go round.
  */
+
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function crewSpot(board: Board, lead: Box & { readonly sector: string }, size: { w: number; h: number }) {
 	const boxes = boxesOn(board, lead.sector);
 	const level = onUnit(lead.y + (lead.h - size.h) / 2);
@@ -751,14 +843,17 @@ export function crewSpot(board: Board, lead: Box & { readonly sector: string }, 
 	for (let ring = 0; ring < 40; ring++) {
 		const column = Math.max(0, ring - 1);
 		const rows = ring === 0 ? [0, 1, -1] : ring === 1 ? [2, -2] : [0, 1, -1, 2, -2];
-		for (const right of [true, false])
+		for (const right of [true, false]) {
 			for (const row of rows) {
 				const out = GAP + column * (size.w + GAP);
 				const x = onUnit(right ? lead.x + lead.w + out : lead.x - size.w - out);
 				const y = level + row * step;
 				const spot = { ...size, x, y };
-				if (!boxes.some((box) => overlaps(box, spot, UNIT))) return { x, y };
+				if (!boxes.some((box) => overlaps(box, spot, UNIT))) {
+					return { x, y };
+				}
 			}
+		}
 	}
 	return freeSpot(board, lead.sector, size, lead);
 }
@@ -769,10 +864,18 @@ export function waitsOn(open: readonly Pick<Task, "id" | "from" | "to">[], sessi
 		const seen = new Set<string>();
 		const next = [from];
 		for (let at = next.pop(); at !== undefined; at = next.pop()) {
-			if (at === to) return true;
-			if (seen.has(at)) continue;
+			if (at === to) {
+				return true;
+			}
+			if (seen.has(at)) {
+				continue;
+			}
 			seen.add(at);
-			for (const task of open) if (task.from === at) next.push(task.to);
+			for (const task of open) {
+				if (task.from === at) {
+					next.push(task.to);
+				}
+			}
 		}
 		return false;
 	};
@@ -789,7 +892,10 @@ export type Said =
 export const markOf = (id: string) => `[Task ${id}]`;
 
 /** What a taker said to a task; `heard`: when it heard from a helper after that, if it has said nothing since. */
-export type Answer = { readonly words: string; readonly heard: number | null };
+export interface Answer {
+	readonly words: string;
+	readonly heard: number | null;
+}
 
 /**
  * The answer to task `id` in `said`: the first final answer after its input, or, while the taker had others work
@@ -797,14 +903,21 @@ export type Answer = { readonly words: string; readonly heard: number | null };
  */
 export function answerTo(said: readonly Said[], id: string, helpers: ReadonlySet<string>): Answer | null | undefined {
 	const start = said.findIndex((one) => one.kind === "input" && one.text.includes(markOf(id)));
-	if (start < 0) return undefined;
+	if (start < 0) {
+		return undefined;
+	}
 	let words: string | null = null;
 	let heard: number | null = null;
 	for (const one of said.slice(start + 1)) {
-		if (one.kind === "answer") [words, heard] = [one.text, null];
+		if (one.kind === "answer") {
+			[words, heard] = [one.text, null];
+		}
 		// Something else to do once it had answered: what follows isn't about this task.
-		else if (words !== null && !(one.from !== null && helpers.has(one.from))) break;
-		else heard = one.at;
+		else if (words !== null && !(one.from !== null && helpers.has(one.from))) {
+			break;
+		} else {
+			heard = one.at;
+		}
 	}
 	return words === null ? null : { words, heard };
 }
@@ -822,7 +935,9 @@ export function nextTime(rule: DaemonRule, from: number): number | null {
 				const at = new Date(from);
 				at.setDate(at.getDate() + day);
 				at.setHours(hours, minutes, 0, 0);
-				if (at.getTime() > from && rule.days.includes(at.getDay())) return at.getTime();
+				if (at.getTime() > from && rule.days.includes(at.getDay())) {
+					return at.getTime();
+				}
 			}
 			return null;
 		}

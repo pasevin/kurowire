@@ -79,12 +79,12 @@ const Ended = plugin("pasevin.kurowire").pageSlot<{
 });
 
 /** The model an agent runs on, as a card names it, and whose it is. */
-type Runs = {
+interface Runs {
 	readonly name: string;
 	readonly effort: string;
 	readonly window: number;
 	readonly maker: Maker | undefined;
-};
+}
 
 const NOTHING: Glimpse = { job: "", startedAt: 0, endedAt: 0, using: [], now: "", tokens: 0, cost: 0 };
 
@@ -95,10 +95,13 @@ export function useGlimpse(id: SessionId): Glimpse {
 	const live = useSyncExternalStore(glimpses.subscribe, () => glimpses.of(id));
 	return useMemo(() => {
 		const before: Glimpse = ended === null ? NOTHING : { ...ended, now: "" };
-		if (live === undefined) return before;
+		if (live === undefined) {
+			return before;
+		}
 		// Asked further back than what was read: the job stays the one known.
-		if (live.job === "")
+		if (live.job === "") {
 			return { ...before, now: live.now, using: live.using, cost: Math.max(live.cost, before.cost) };
+		}
 		return live;
 	}, [live, ended]);
 }
@@ -120,7 +123,9 @@ export const GlanceFeed = memo(function GlanceFeed({ id }: { readonly id: Sessio
 	const end = endOf(status);
 	const unread = end !== "" && ended?.of !== end;
 	const turn = useTurn(turns, id, status.main !== undefined && unread && !working);
-	if (status.main === undefined || !(working || turn)) return null;
+	if (status.main === undefined || !(working || turn)) {
+		return null;
+	}
 	return <Follow end={working ? "" : end} id={id} main={status.main as ConversationKey} />;
 });
 
@@ -150,14 +155,22 @@ const Follow = memo(function Follow({
 	const latest = useRef(view);
 	latest.current = view;
 	useEffect(() => {
-		if (refused && end !== "") setEnded((before) => ({ ...NOTHING, ...before, now: undefined as never, of: end }));
-		if (view === undefined) return;
+		if (refused && end !== "") {
+			setEnded((before) => ({ ...NOTHING, ...before, now: undefined as never, of: end }));
+		}
+		if (view === undefined) {
+			return;
+		}
 		const look = () => {
 			due.current = undefined;
-			if (latest.current === undefined) return;
+			if (latest.current === undefined) {
+				return;
+			}
 			const glimpse = glimpseOf(latest.current);
 			glimpses.set(id, glimpse);
-			if (end === "" || latest.current.docs["pi.live"]?.run !== undefined) return;
+			if (end === "" || latest.current.docs["pi.live"]?.run !== undefined) {
+				return;
+			}
 			const { now: _now, ...rest } = glimpse;
 			setEnded((before) =>
 				// Asked further back than what was read.
@@ -166,8 +179,11 @@ const Follow = memo(function Follow({
 					: { ...rest, of: end },
 			);
 		};
-		if (end !== "") look();
-		else due.current ??= setTimeout(look, EVERY);
+		if (end !== "") {
+			look();
+		} else {
+			due.current ??= setTimeout(look, EVERY);
+		}
 	}, [view, refused, end, id, glimpses, setEnded]);
 	useEffect(
 		() => () => {
@@ -208,11 +224,13 @@ function runsOf(choice: ModelChoice, models: readonly ProviderRows[] | undefined
 
 /** Whose model an agent runs on: their mark, beside its name. Nothing where nobody known makes it. */
 const MakerMark = memo(function MakerMark({ runs }: { readonly runs: Runs | undefined }) {
-	if (runs?.maker === undefined) return null;
+	if (runs?.maker === undefined) {
+		return null;
+	}
 	const { mark, name } = runs.maker;
 	return (
 		<span className={styles.maker} data-kurowire-maker={mark} title={`${runs.name}, by ${name}`}>
-			<ProviderMark kind={`pi.providers.${mark}` as KindName} labelled name={name} size="1em" />
+			<ProviderMark kind={`pi.providers.${mark}` as KindName} labelled={true} name={name} size="1em" />
 		</span>
 	);
 });
@@ -226,7 +244,11 @@ export const FaceOf = memo(function FaceOf({ id, tone }: { readonly id: SessionI
 	return <Kuro mood={moodOf(tone, useStatus(statuses, id).answeredAt > 0)} />;
 });
 
-type Pill = { readonly word: string; readonly look: string; readonly Icon: ComponentType | undefined };
+interface Pill {
+	readonly word: string;
+	readonly look: string;
+	readonly Icon: ComponentType | undefined;
+}
 /** How an agent does, in one word. */
 export const pillOf = (tone: Doing["tone"], answered: boolean): Pill => {
 	switch (tone) {
@@ -419,7 +441,7 @@ export const JobTime = memo(function JobTime({ id, tone }: { readonly id: Sessio
 			{tone === "working" || (tone === "waiting" && startedAt > 0) ? (
 				<Since since={startedAt || since} />
 			) : startedAt > 0 && endedAt >= startedAt ? (
-				lasted(Math.max(1_000, endedAt - startedAt))
+				lasted(Math.max(1000, endedAt - startedAt))
 			) : null}
 		</span>
 	);
@@ -442,7 +464,9 @@ export function useSpent(ids: readonly SessionId[], running: readonly SessionId[
 		(listener: () => void) => {
 			const stops = [glimpses.subscribe(listener), ...slots.map(({ slot }) => slot.subscribe(listener))];
 			return () => {
-				for (const stop of stops) stop();
+				for (const stop of stops) {
+					stop();
+				}
 			};
 		},
 		[glimpses, slots],
@@ -460,7 +484,9 @@ export function useSpent(ids: readonly SessionId[], running: readonly SessionId[
 		});
 		const cost = all.reduce((sum, each) => sum + each.cost, 0);
 		const busy = all.filter(({ id, startedAt }) => startedAt > 0 && running.includes(id as SessionId));
-		if (busy.length > 0) return `${cost} ${Math.min(...busy.map(({ startedAt }) => startedAt))} 0`;
+		if (busy.length > 0) {
+			return `${cost} ${Math.min(...busy.map(({ startedAt }) => startedAt))} 0`;
+		}
 		// The last piece of work: those who were at it together.
 		const last = Math.max(0, ...all.map(({ startedAt }) => startedAt));
 		const together = all.filter(({ startedAt, endedAt }) => startedAt > 0 && endedAt >= last - 60_000);
@@ -497,11 +523,15 @@ export const CrewFold = memo(function CrewFold({ id }: { readonly id: SessionId 
 	const crew = useNow(now, ({ crews }) => crews.get(id)?.join() ?? "");
 	const folded = useSyncExternalStore(onCollapse, () => foldedCrews().includes(id));
 	const tone = useSyncExternalStore(statuses.subscribe, () => {
-		if (!folded || crew === "") return "";
+		if (!folded || crew === "") {
+			return "";
+		}
 		const all = crew.split(",").map((each) => statuses.of(each).activity);
 		return ["failed", "needs-you", "working"].find((each) => all.includes(each as never)) ?? "";
 	});
-	if (crew === "") return null;
+	if (crew === "") {
+		return null;
+	}
 	const count = crew.split(",").length;
 	const words = `${count === 1 ? "agent" : `${count} agents`} it leads`;
 	return (

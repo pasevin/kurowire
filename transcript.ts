@@ -13,16 +13,18 @@ import { AgentConversation, type SessionSummary } from "@earendil-works/pi-roam/
 import type { Said } from "./board.ts";
 
 /** A session's run as its row says it. */
-export type Run = {
+export interface Run {
 	readonly state: "working" | "failed" | "stopped" | "idle" | "new";
 	readonly reason: string;
 	readonly touchedAt: number;
-};
+}
 
 export function runOf(activity: { attention: string; touchedAt: number; summary: unknown } | undefined): Run {
 	const summary = (activity?.summary ?? null) as SessionSummary | null;
 	const touchedAt = activity?.touchedAt ?? 0;
-	if (summary === null) return { state: "new", reason: "", touchedAt };
+	if (summary === null) {
+		return { state: "new", reason: "", touchedAt };
+	}
 	const state = summary.run === "busy" || activity?.attention === "working" ? "working" : summary.run;
 	return { state, reason: summary.reason ?? "", touchedAt };
 }
@@ -30,7 +32,9 @@ export function runOf(activity: { attention: string; touchedAt: number; summary:
 export async function runNow(session: SessionId, root: Ctx<PiRoamPrincipal>): Promise<Run> {
 	const place = await root.get(Workspace, { workspace: session });
 	const present = withTicks(place, "present");
-	if (present === undefined) return runOf(undefined);
+	if (present === undefined) {
+		return runOf(undefined);
+	}
 	return runOf(await until(present.activity, () => true, root));
 }
 
@@ -38,7 +42,7 @@ const PAGE = 100;
 /** How far back a task's input is looked for. */
 const PAGES = 6;
 
-type Entry = {
+interface Entry {
 	readonly id: number;
 	readonly kind: string;
 	readonly model?: readonly {
@@ -46,7 +50,7 @@ type Entry = {
 		readonly content: string | readonly { readonly type: string; readonly text?: string }[];
 		readonly timestamp: number;
 	}[];
-};
+}
 
 /** What session `session`'s main conversation said, oldest first, back to an input `found` takes (or a bound). */
 export async function saidIn(
@@ -56,7 +60,9 @@ export async function saidIn(
 	root: Ctx<PiRoamPrincipal>,
 ): Promise<Said[]> {
 	const feed = withTicks(await root.get(AgentConversation, { session, conversation }), "read");
-	if (feed === undefined) return [];
+	if (feed === undefined) {
+		return [];
+	}
 	let said: Said[] = [];
 	let before: number | undefined;
 	for (let page = 0; page < PAGES; page++) {
@@ -69,15 +75,21 @@ export async function saidIn(
 		const earlier = entries.map(saidBy).filter((one) => one !== undefined);
 		said = [...earlier, ...said];
 		before = entries[0]?.id;
-		if (!more || before === undefined || before <= 1) break;
-		if (earlier.some((one) => one.kind === "input" && found(one.text))) break;
+		if (!more || before === undefined || before <= 1) {
+			break;
+		}
+		if (earlier.some((one) => one.kind === "input" && found(one.text))) {
+			break;
+		}
 	}
 	return said;
 }
 
 function saidBy(entry: Entry): Said | undefined {
 	const message = entry.model?.[0];
-	if (message === undefined) return undefined;
+	if (message === undefined) {
+		return undefined;
+	}
 	const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
 	const text = parts.map((part) => (part.type === "text" ? (part.text ?? "") : "")).join("");
 	if (message.role === "user") {

@@ -19,8 +19,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 	let w: World;
 	/** The grid with `names` on it, side by side, seen whole. */
 	const crew = async (...names: string[]) => {
-		for (const [index, name] of names.entries())
+		for (const [index, name] of names.entries()) {
 			await w.add(name, ["Done."], { x: index * 520, y: 0, ...(index === 0 ? { operator: true } : {}) });
+		}
 		await h.see(
 			`document.querySelectorAll("[data-kurowire-card] [data-composer-field]").length >= ${Math.min(3, names.length)}`,
 		);
@@ -92,7 +93,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.count("[data-kurowire-dialog]"), 0);
 		});
 		it("does the same zoomed out, where it is drawn smaller", async () => {
-			for (let n = 0; n < 2; n++) await h.gridKey("-");
+			for (let n = 0; n < 2; n++) {
+				await h.gridKey("-");
+			}
 			await h.nap(300);
 			await pointed();
 			await h.click(model);
@@ -113,7 +116,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		it("keeps the grid's keys out of an open menu and of its search", async () => {
 			await h.click(`${card("Ann")} [data-kurowire-menu]`);
 			await h.there(item("Open large"));
-			for (const letter of ["a", "n", "t", "b"]) await h.key(letter);
+			for (const letter of ["a", "n", "t", "b"]) {
+				await h.key(letter);
+			}
 			assert.equal(await h.count("[data-kurowire-dialog]"), 0, "a letter typed in a menu opened something");
 			await h.key("Escape");
 			await h.gone(item("Open large"));
@@ -371,8 +376,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				);
 			const opened = async (name: string, words: string) => {
 				await calm();
-				if ((await h.count(`[data-kurowire-reader][data-kurowire-name="${name}"]`)) === 0)
+				if ((await h.count(`[data-kurowire-reader][data-kurowire-name="${name}"]`)) === 0) {
 					await h.click(`${frame} [data-kurowire-member="${name}"] button`);
+				}
 				await h.there(`[data-kurowire-reader][data-kurowire-name="${name}"] [data-composer-field]`);
 				await h.see(
 					`document.querySelector("[data-kurowire-reader]").textContent.includes(${JSON.stringify(words)})`,
@@ -395,8 +401,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.write("Hello both");
 			await h.click(submit("write"));
 			await h.gone(dialog("write"));
-			for (const name of ["Bob", "Dee"])
+			for (const name of ["Bob", "Dee"]) {
 				assert.doesNotMatch(await opened(name, "Hello both"), /both.*answer for all/);
+			}
 			await h.gridKey("c");
 			await h.gone("[data-kurowire-reader]");
 		});
@@ -436,16 +443,18 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			const mouse = (type: string, at: { x: number; y: number }, more: object = modifiers) =>
 				h.page.browser.call("Input.dispatchMouseEvent", { type, ...at, ...more });
 			await mouse("mousePressed", port, { button: "left", buttons: 1, clickCount: 1 });
-			for (let n = 1; n <= 8; n++)
+			for (let n = 1; n <= 8; n++) {
 				await mouse("mouseMoved", {
 					x: port.x + ((row.x - port.x) * n) / 8,
 					y: port.y + ((row.y - port.y) * n) / 8,
 				});
+			}
 			await h.there(card("Cy"));
 			await h.nap(400);
 			const to = await h.at(head("Cy"));
-			for (let n = 1; n <= 8; n++)
+			for (let n = 1; n <= 8; n++) {
 				await mouse("mouseMoved", { x: row.x + ((to.x - row.x) * n) / 8, y: row.y + ((to.y - row.y) * n) / 8 });
+			}
 			await mouse("mouseReleased", to, { button: "left", buttons: 0, clickCount: 1 });
 			const [ann, cy] = [(await w.agent("Ann")).id, (await w.agent("Cy")).id];
 			await settled(w, "links", (links) => links.some(({ a, b }) => [a, b].includes(ann) && [a, b].includes(cy)));
@@ -472,7 +481,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.menuOn(`${frame} header button`);
 			await h.choose("Dissolve it");
 			await settled(w, "cells", (cells) => cells.length === 0);
-			for (const name of ["Bob", "Dee"]) await h.there(card(name));
+			for (const name of ["Bob", "Dee"]) {
+				await h.there(card(name));
+			}
 			await h.gridKey("z", { meta: true });
 			const [now] = await settled(w, "cells", (cells) => cells.length === 1);
 			assert.deepEqual(now, was);
@@ -547,7 +558,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			);
 			await h.write("Written by hand");
 			await h.see(`${source.slice(3)}.shadowRoot.textContent.includes("Written by hand")`);
-			for (const letter of ["a", "t"]) await h.key(letter);
+			for (const letter of ["a", "t"]) {
+				await h.key(letter);
+			}
 			assert.equal(await h.count("[data-kurowire-dialog]"), 0);
 		});
 		it("finds an agent by its name", async () => {
@@ -891,8 +904,8 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				y: 0,
 			});
 			await w.add("Bob", [call("bash", { command: "sleep 4 && echo built" }), "Built it."], { x: 520, y: 0 });
-			await w.add("Cy", [call("bash", { command: "sleep 30" }), "ok"], { x: 1_040, y: 0, brief: "Reads the web." });
-			await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "Friday.", x: 1_560, y: 0 }, ctx));
+			await w.add("Cy", [call("bash", { command: "sleep 30" }), "ok"], { x: 1040, y: 0, brief: "Reads the web." });
+			await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "Friday.", x: 1560, y: 0 }, ctx));
 			await h.there(card("Plan"));
 			await calm();
 		});
@@ -1034,9 +1047,11 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.click(text("[data-kurowire-toast] button", "Tidy up"));
 			await h.nap(800);
 			const agents = await w.agents();
-			for (const a of agents)
-				for (const b of agents)
+			for (const a of agents) {
+				for (const b of agents) {
 					assert.ok(a.id === b.id || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+				}
+			}
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});
@@ -1078,7 +1093,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await h.shot("kuro-waits");
 			// As if nobody had moved for a while.
 			await h.js(
-				`void ((now) => { window.setTimeout = (run, ms, ...more) => now(run, ms === 25_000 ? 80 : ms, ...more); })(window.setTimeout)`,
+				"void ((now) => { window.setTimeout = (run, ms, ...more) => now(run, ms === 25_000 ? 80 : ms, ...more); })(window.setTimeout)",
 			);
 			await point({ x: x - 200, y });
 			await h.there(`${kuro} [data-kurowire-mood="asleep"]`);
@@ -1096,7 +1111,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				const at = await h.at("[data-kurowire-goal]");
 				await h.shot("kuro-small");
 				await h.page.browser.call("Input.dispatchMouseEvent", {
-					...{ type: "mouseWheel", ...at, deltaX: 0, deltaY: 3_000 },
+					...{ type: "mouseWheel", ...at, deltaX: 0, deltaY: 3000 },
 				});
 				await h.at(`js:document.querySelector("[data-kurowire-welcome]").lastElementChild.lastElementChild`);
 			} finally {
@@ -1112,7 +1127,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				{ x: 0, y: 0, operator: true },
 			);
 			const ann = await w.add("Ann", [call("bash", { command: "sleep 4" }), "Looked."], { x: 520, y: 0 });
-			const cy = await w.add("Cy", [call("bash", { command: "sleep 60" }), "ok"], { x: 1_040, y: 0 }, "claude-demo");
+			const cy = await w.add("Cy", [call("bash", { command: "sleep 60" }), "ok"], { x: 1040, y: 0 }, "claude-demo");
 			await w.as(({ edit }, ctx) => edit.link({ a: boss, b: ann }, ctx));
 			await h.there(face("Cy", "awake"));
 			await calm();
@@ -1149,12 +1164,14 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await h.js(`document.querySelector(${JSON.stringify(mark)}).dataset.kurowireMaker`), "anthropic");
 			assert.equal(await h.js(`document.querySelector(${JSON.stringify(mark)}).title`), "Demo, by Anthropic");
 			assert.ok(await h.js(`document.querySelector(${JSON.stringify(`${mark} svg`)}).checkVisibility()`));
-			for (let n = 0; n < 8; n++) await h.gridKey("-");
+			for (let n = 0; n < 8; n++) {
+				await h.gridKey("-");
+			}
 			await h.there(`${card("Cy")}[data-far] [data-kurowire-maker="anthropic"]`);
 			await h.shot("kuro-far");
 			await calm();
 			const cy = await w.agent("Cy");
-			await w.as(({ edit }, ctx) => edit.makeCell({ name: "Team", members: [cy.id], x: 1_040, y: 700 }, ctx));
+			await w.as(({ edit }, ctx) => edit.makeCell({ name: "Team", members: [cy.id], x: 1040, y: 700 }, ctx));
 			await h.there('[data-kurowire-member="Cy"] [data-kurowire-maker="anthropic"]');
 			await h.there('[data-kurowire-member="Cy"] [data-kurowire-mood="asleep"]');
 		});
@@ -1179,7 +1196,7 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				const id = await w.add(name, [call("bash", { command: "sleep 3" }), "Done."], { x: 520, y: at * 600 });
 				await w.as(({ edit }, ctx) => edit.link({ a: boss, b: id }, ctx));
 			}
-			await w.add("Cy", ["Done."], { x: 1_040, y: 0 });
+			await w.add("Cy", ["Done."], { x: 1040, y: 0 });
 			await h.there(card("Cy"));
 			await h.gridKey("c", { shift: true });
 			await calm();
@@ -1438,7 +1455,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			)
 				.filter((each) => each.role === "Tester")
 				.map(({ name }) => name);
-			for (const name of testers) await h.there(`[data-kurowire-member="${name}"]`);
+			for (const name of testers) {
+				await h.there(`[data-kurowire-member="${name}"]`);
+			}
 			assert.ok(new Set(testers).size === 2 && !testers.some((name) => /tester/i.test(name)));
 			const crewed = (await settled(w, "cells", (all) => all.length === 2)).find((each) => each.name === "Crew")!;
 			assert.equal(crewed.spawner, (await w.agent("Ann")).id);
@@ -1477,15 +1496,16 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			const near = await papers();
 			assert.equal(new Set(Object.values(near)).size, 3, "an operator, an agent and a note each have their own");
 			await h.gridKey("!", { shift: true });
-			for (let n = 0; n < 4; n++)
+			for (let n = 0; n < 4; n++) {
 				await h.page.browser.call("Input.dispatchMouseEvent", {
 					type: "mouseWheel",
-					x: 1_000,
+					x: 1000,
 					y: 450,
 					deltaX: 0,
 					deltaY: 40,
 					modifiers: 2,
 				});
+			}
 			await h.there(`${cells}[data-far]`);
 			await h.there(`${card("Ann")}[data-far]`);
 			assert.deepEqual(await papers(), near);

@@ -1,0 +1,120 @@
+// Every stable rule is on, and those still in the nursery that find real mistakes. What is off says why.
+{
+	"root": true,
+	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
+	"files": {
+		"includes": [
+			"**",
+			"!site/*.html",
+			"!site/*.css",
+			"!site/app.js",
+			"!site/promo/film.js",
+			"!site/promo/out",
+			"!site/press",
+			"!site/assets",
+			"!site/fonts",
+			"!site/footage"
+		]
+	},
+	"linter": {
+		"domains": { "project": "all", "react": "all", "test": "all" },
+		"rules": {
+			"a11y": "error",
+			"complexity": "error",
+			"correctness": "error",
+			"performance": "error",
+			"security": "error",
+			"style": "error",
+			"suspicious": "error",
+			"nursery": {
+				"noFloatingPromises": "error",
+				"noImportCycles": "error",
+				"noMisusedPromises": "error",
+				"noUnusedExpressions": "error",
+				"useArraySortCompare": "error",
+				"useExhaustiveSwitchCases": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						// A component is as long as what it shows; how tangled it is, is what counts (noExcessiveCognitiveComplexity).
+						"noExcessiveLinesPerFunction": "off",
+						// "Not this and not that" is how one says it.
+						"useSimplifiedLogicExpression": "off",
+						// "void" is how a promise nobody waits for is marked, for noFloatingPromises.
+						"noVoid": "off"
+					},
+					"correctness": {
+						// For Solid.
+						"noSolidDestructuredProps": "off",
+						// Pi gives a plugin its React and its components; they are not to be declared.
+						"noUndeclaredDependencies": "off"
+					},
+					"performance": {
+						// What happens in a loop here has an order: git, messages, clicks.
+						"noAwaitInLoops": "off",
+						// An engine compiles a pattern once wherever it stands, and beside its use it is easier to read.
+						"useTopLevelRegex": "off",
+						// For Solid.
+						"useSolidForComponent": "off"
+					},
+					"security": {
+						// Takes long words and class names for secrets. GitHub looks for real ones.
+						"noSecrets": "off"
+					},
+					"style": {
+						// Geometry and drawing are numbers.
+						"noMagicNumbers": "off",
+						// A chain of them, one per line, reads as a table.
+						"noNestedTernary": "off",
+						// For hot reloading, which Pi does its own way.
+						"useComponentExportOnlyModules": "off",
+						// A default would hide a case that is missing (useExhaustiveSwitchCases).
+						"useDefaultSwitchClause": "off",
+						// What belongs together stands together.
+						"useExportsLast": "off",
+						// Names of others (HTTP headers, git, CSS) are theirs.
+						"useNamingConvention": "off"
+					},
+					"suspicious": {
+						// Halving and packing two numbers into one, in the router. The others stay forbidden.
+						"noBitwiseOperators": { "level": "error", "options": { "allow": ["<<", ">>", "&"] } },
+						// Takes the grid's fit() for a test. On for the tests, below.
+						"noFocusedTests": "off",
+						// For Solid. This is React.
+						"noReactSpecificProps": "off",
+						// Where Pi wants a promise, an async function is the simplest one.
+						"useAwait": "off"
+					}
+				}
+			}
+		},
+		{
+			// These run in a terminal, not in Pi: they may print and use Node. A value missing there ends them, which is right.
+			"includes": ["test/**", "site/**", "scripts/**", ".agents/**"],
+			"linter": {
+				"rules": {
+					"complexity": { "noExcessiveCognitiveComplexity": "off" },
+					"correctness": { "noNodejsModules": "off", "noProcessGlobal": "off" },
+					"nursery": { "useArraySortCompare": "off" },
+					"style": { "noDoneCallback": "off", "noNonNullAssertion": "off", "noProcessEnv": "off" },
+					"suspicious": { "noConsole": "off", "noMisplacedAssertion": "off" }
+				}
+			}
+		},
+		{
+			"includes": ["test/**"],
+			"linter": { "rules": { "suspicious": { "noFocusedTests": "error" } } }
+		},
+		{
+			// Pi loads a plugin's parts by their default export, and changesets what writes the changelog.
+			"includes": ["server.ts", "worker.ts", "web.tsx", ".changeset/changelog.mjs"],
+			"linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+		}
+	]
+}

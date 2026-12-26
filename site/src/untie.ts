@@ -11,14 +11,18 @@ const out = (k: number) => 1 - (1 - k) ** 3;
 
 type Kind = "lead" | "agent" | "busy" | "note" | "green" | "amber" | "violet";
 /** What becomes of a message: who or what it is on the grid, and where; `slim`: where on a narrow screen. */
-type Place = {
+interface Place {
 	readonly name: string;
 	readonly under: string;
 	readonly kind: Kind;
 	readonly at: readonly [number, number, number, number];
 	readonly slim?: readonly [number, number, number, number];
-};
-type Row = { readonly me: boolean; readonly words: string; readonly place?: Place };
+}
+interface Row {
+	readonly me: boolean;
+	readonly words: string;
+	readonly place?: Place;
+}
 const me = (words: string, place?: Place): Row => ({ me: true, words, ...(place === undefined ? {} : { place }) });
 const it = (words: string, place?: Place): Row => ({ me: false, words, ...(place === undefined ? {} : { place }) });
 const as = (name: string, under: string, kind: Kind, at: Place["at"], slim?: Place["at"]): Place => ({
@@ -37,30 +41,30 @@ const ROWS: readonly Row[] = [
 	),
 	it("On it. Postgres, a seat map, and Stripe at the checkout."),
 	me("Start with the seat map."),
-	it("Here it is. 340 lines.", as("Kaito", "Builder", "busy", [-1_020, -890, 420, 320], [-600, -620, 400, 270])),
-	me("Hold a seat for ten minutes.", as("Context", "", "note", [-1_560, -960, 420, 290], [-600, -1_010, 400, 270])),
+	it("Here it is. 340 lines.", as("Kaito", "Builder", "busy", [-1020, -890, 420, 320], [-600, -620, 400, 270])),
+	me("Hold a seat for ten minutes.", as("Context", "", "note", [-1560, -960, 420, 290], [-600, -1010, 400, 270])),
 	it("Race condition in holdSeat(). Fixed."),
-	it("One finding: a hold never expired.", as("Iris", "Reviewer", "agent", [-1_560, -560, 380, 280])),
-	me("How does it look on a phone?", as("Mika", "Designer", "agent", [-1_060, -440, 380, 280])),
-	me("Now the orders.", as("Orders", "4 agents", "green", [-1_600, 20, 350, 330], [-600, 330, 400, 270])),
+	it("One finding: a hold never expired.", as("Iris", "Reviewer", "agent", [-1560, -560, 380, 280])),
+	me("How does it look on a phone?", as("Mika", "Designer", "agent", [-1060, -440, 380, 280])),
+	me("Now the orders.", as("Orders", "4 agents", "green", [-1600, 20, 350, 330], [-600, 330, 400, 270])),
 	it("Done. 212 lines."),
 	me("CI is red."),
 	it("Stripe sends the webhook twice."),
-	me("What is still open?", as("Tasks", "", "note", [-1_090, 130, 430, 320], [-600, 730, 400, 270])),
-	it("The front rows sell first.", as("Ash", "Analyst", "agent", [-1_500, 560, 380, 280])),
+	me("What is still open?", as("Tasks", "", "note", [-1090, 130, 430, 320], [-600, 730, 400, 270])),
+	it("The front rows sell first.", as("Ash", "Analyst", "agent", [-1500, 560, 380, 280])),
 	me("Can you do both at the same time?"),
 	it("One after the other."),
 	me("How long do we hold a seat? We decided that on day 3."),
 	it("I can’t see that in this thread."),
 	it("Payments work.", as("Juno", "Builder", "busy", [720, -930, 420, 320], [200, -620, 400, 270])),
-	me("Do we store any card number?", as("Vera", "Security", "agent", [1_280, -980, 390, 290])),
-	me("What about tickets as a present?", as("Ideas", "", "note", [1_330, -560, 390, 280], [200, -1_010, 400, 270])),
+	me("Do we store any card number?", as("Vera", "Security", "agent", [1280, -980, 390, 290])),
+	me("What about tickets as a present?", as("Ideas", "", "note", [1330, -560, 390, 280], [200, -1010, 400, 270])),
 	me("Say it in nine words.", as("Quill", "Writer", "agent", [700, -450, 390, 280])),
 	me("Try it with 40,000 buyers.", as("Rehearsal", "5 agents", "amber", [620, 0, 350, 340], [200, 330, 400, 270])),
 	it("I can’t do anything else until then."),
-	me("Look at it every night.", as("Wren", "Watch", "agent", [1_160, -130, 390, 280])),
+	me("Look at it every night.", as("Wren", "Watch", "agent", [1160, -130, 390, 280])),
 	me("Rebase it onto main first."),
-	me("We need a launch page.", as("Launch page", "3 agents", "violet", [1_100, 330, 350, 300])),
+	me("We need a launch page.", as("Launch page", "3 agents", "violet", [1100, 330, 350, 300])),
 	it("This thread is getting long."),
 	me("What is left before opening day?", as("Roadmap", "", "note", [-190, 480, 460, 300], [200, 730, 400, 270])),
 ];
@@ -117,13 +121,20 @@ const FACE: Partial<Record<Kind, readonly [Mood, string]>> = {
 	busy: ["works", "#35dcff"],
 	agent: ["asleep", "#8ba0b3"],
 };
-type Box = { x: number; y: number; w: number; h: number };
+interface Box {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
 
 export function untie(): void {
 	const section = document.querySelector<HTMLElement>("[data-why]");
 	const canvas = section?.querySelector("canvas");
 	const pen = canvas?.getContext("2d");
-	if (section == null || canvas == null || pen == null) return;
+	if (section == null || canvas == null || pen == null) {
+		return;
+	}
 	const steps = [...section.querySelectorAll<HTMLElement>("[data-step]")];
 	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	let [W, H, slim] = [0, 0, false];
@@ -137,7 +148,9 @@ export function untie(): void {
 	};
 	const letters = (words: string, x: number, y: number, most: number) => {
 		let short = words;
-		while (short.length > 3 && pen.measureText(short).width > most) short = `${short.slice(0, -2).trimEnd()}…`;
+		while (short.length > 3 && pen.measureText(short).width > most) {
+			short = `${short.slice(0, -2).trimEnd()}…`;
+		}
 		pen.fillText(short, x, y);
 	};
 
@@ -166,7 +179,9 @@ export function untie(): void {
 				if (pen.measureText(longer).width > most && line !== "") {
 					lines.push(line);
 					line = word;
-				} else line = longer;
+				} else {
+					line = longer;
+				}
 			}
 			lines.push(line);
 			const w = Math.max(...lines.map((each) => pen.measureText(each).width)) + 30;
@@ -181,8 +196,10 @@ export function untie(): void {
 	/** Where a place is on the picture. */
 	const boxOf = ({ at, slim: narrow }: Place): Box | undefined => {
 		const spot = slim ? narrow : at;
-		if (spot === undefined) return undefined;
-		const [w, h, x0, y0] = slim ? [1_360, 2_200, 0, 0] : [3_440, 2_060, 60, -70];
+		if (spot === undefined) {
+			return undefined;
+		}
+		const [w, h, x0, y0] = slim ? [1360, 2200, 0, 0] : [3440, 2060, 60, -70];
 		const k = Math.min(W / w, H / h);
 		// Where the picture is taller than the grid, that has more room between its rows.
 		const down = Math.min(H / h, k * 1.3);
@@ -209,8 +226,9 @@ export function untie(): void {
 			const words = name.split(" ");
 			const half = pen.measureText(name).width > w * 0.84 ? Math.ceil(words.length / 2) : words.length;
 			const two = [words.slice(0, half).join(" "), words.slice(half).join(" ")].filter((each) => each !== "");
-			for (const [n, line] of two.entries())
+			for (const [n, line] of two.entries()) {
 				letters(line, x + w * 0.09, y + h / 2 + (n - (two.length - 1) / 2) * text * 1.35 + text * 0.38, w * 0.86);
+			}
 			pen.globalAlpha = 1;
 			return;
 		}
@@ -229,7 +247,9 @@ export function untie(): void {
 			pen.fillStyle = "#40566d";
 			pen.fill(kuro);
 			// It reads while it works.
-			if (mood === "works" && !still) pen.translate(1.3 * Math.sin(time * 2.4 + x), 0);
+			if (mood === "works" && !still) {
+				pen.translate(1.3 * Math.sin(time * 2.4 + x), 0);
+			}
 			pen.fillStyle = colour;
 			pen.fill(new Path2D(SMALL_EYES[mood]));
 			pen.restore();
@@ -335,15 +355,18 @@ export function untie(): void {
 		// It goes on above and below: that is the trouble with it.
 		if (away > 0 && opens < 1) {
 			pen.globalAlpha = away * 0.8;
-			for (const side of [-1, 1])
+			for (const side of [-1, 1]) {
 				for (let n = 0; n < 60; n++) {
 					const one = column[(n * 5) % column.length]!;
 					const y = side < 0 ? from - (n + 1) * long * 0.036 * z : from + long * z + n * long * 0.036 * z;
-					if (y < -20 || y > H) break;
+					if (y < -20 || y > H) {
+						break;
+					}
 					pen.fillStyle = one.row.me ? "#c4c8ce" : "#d6d9de";
 					round(middle + one.x * z, y, one.w * z, 11 * z, 4);
 					pen.fill();
 				}
+			}
 			pen.globalAlpha = 1;
 		}
 
@@ -394,7 +417,9 @@ export function untie(): void {
 				part(p, 0.65 + 0.0035 * ((n * 11) % column.length), 0.82 + 0.0035 * ((n * 11) % column.length)),
 			);
 			const start = place(n);
-			if (home === undefined) return { row, box: start, k, home };
+			if (home === undefined) {
+				return { row, box: start, k, home };
+			}
 			// In an arc, as something that is thrown.
 			const lift = Math.sin(k * Math.PI) * H * 0.06;
 			const box = {
@@ -407,18 +432,25 @@ export function untie(): void {
 			return { row, box, k, home };
 		});
 		const drawn = part(p, 0.88, 0.98);
-		if (drawn > 0)
+		if (drawn > 0) {
 			for (const [n, [a, b, live, only]] of LINES.entries()) {
-				if (only !== undefined && (only === "slim") !== slim) continue;
+				if (only !== undefined && (only === "slim") !== slim) {
+					continue;
+				}
 				const [one, two] = [boxes.get(a), boxes.get(b)];
-				if (one === undefined || two === undefined) continue;
+				if (one === undefined || two === undefined) {
+					continue;
+				}
 				drawLine(one, two, soft(part(drawn, (n % 6) * 0.08, 0.6 + (n % 6) * 0.08)), live === true, time);
 			}
+		}
 		for (const [n, { row, box, k, home }] of flights.entries()) {
 			const { lines } = column[n]!;
 			// What has no place of its own was only ever there because it had to be typed.
 			const gone = home === undefined ? 1 - part(p, 0.63, 0.74) : 1;
-			if (gone <= 0 || box.y > H + 40 || box.y + box.h < -40) continue;
+			if (gone <= 0 || box.y > H + 40 || box.y + box.h < -40) {
+				continue;
+			}
 			const look = row.place === undefined ? undefined : LOOK[row.place.kind];
 			const read = part(z, 0.42, 0.62) * (1 - part(k, 0, 0.25));
 			pen.globalAlpha = gone;
@@ -441,8 +473,9 @@ export function untie(): void {
 				pen.globalAlpha = gone * read;
 				font(500, size * z);
 				pen.fillStyle = row.me ? "#26282c" : "#4a4e55";
-				for (const [m, line] of lines.entries())
+				for (const [m, line] of lines.entries()) {
 					pen.fillText(line, box.x + (row.me ? 15 : 4) * z, box.y + (size * 1.28 + m * size * 1.3) * z);
+				}
 			}
 			// Too small to be read: grey where words were.
 			if (read < 1 && k < 0.5) {
@@ -459,8 +492,9 @@ export function untie(): void {
 					pen.fill();
 				}
 			}
-			if (row.place !== undefined && home !== undefined && k > 0.5)
+			if (row.place !== undefined && home !== undefined && k > 0.5) {
 				face(row.place, box, soft(part(k, 0.55, 1)), time);
+			}
 		}
 		if (asks > 0) {
 			const { x, y, w } = place(ASKED);
@@ -477,7 +511,7 @@ export function untie(): void {
 		const there = part(away, 0.15, 0.75);
 		const bar = Math.max(1.6, size * 0.55 * z);
 		let said: { readonly x: number; readonly y: number } | undefined;
-		for (let side = 1; side <= Math.ceil((W / 2 + across) / (across + gap)); side++)
+		for (let side = 1; side <= Math.ceil((W / 2 + across) / (across + gap)); side++) {
 			for (const way of [-1, 1]) {
 				const n = side * 2 + (way > 0 ? 1 : 0);
 				// They come in from where they were: beside it, out of sight.
@@ -501,17 +535,22 @@ export function untie(): void {
 						);
 						pen.fill();
 					}
-					if (found) said = { x: x + (off + w / 2) * z, y: y + size * 0.8 * z };
+					if (found) {
+						said = { x: x + (off + w / 2) * z, y: y + size * 0.8 * z };
+					}
 					y += (h + size * 0.72) * z;
 				}
 			}
+		}
 		pen.globalAlpha = 1;
 		return said;
 	};
 
 	/** What a line of grey was: `words` above it, in the colour of that line. */
 	const label = (words: string, x: number, y: number, colour: string, much: number) => {
-		if (much <= 0) return;
+		if (much <= 0) {
+			return;
+		}
 		pen.globalAlpha = much;
 		const [text, high, stem] = [slim ? 12 : 15, slim ? 24 : 30, slim ? 9 : 13];
 		font(700, text);
@@ -529,7 +568,9 @@ export function untie(): void {
 	/** The list beside the chat, which gets a new one again and again; on a phone it comes in over it. */
 	const threads = (p: number, away: number) => {
 		const drawer = slim ? soft(part(p, 0.2, 0.25)) * (1 - soft(part(p, 0.38, 0.43))) : 1 - soft(part(away, 0, 0.5));
-		if (drawer <= 0) return;
+		if (drawer <= 0) {
+			return;
+		}
 		const w = slim ? W * 0.68 : list;
 		const x = (drawer - 1) * w;
 		if (slim) {
@@ -549,7 +590,9 @@ export function untie(): void {
 		for (let n = 0; n < count; n++) {
 			const name = n === count - 1 ? "Build a ticket shop" : THREADS[THREADS.length - (count - 1) + n]!;
 			const y = top + n * high;
-			if (y > H - 10) break;
+			if (y > H - 10) {
+				break;
+			}
 			// The one that is open: the first there was, until it is asked in another.
 			const open = n === Math.max(0, count - 2) || count === 1;
 			if (open) {
@@ -565,7 +608,9 @@ export function untie(): void {
 
 	/** What every chat has: its name above, and below the field one writes in. */
 	const tool = (much: number, middle: number) => {
-		if (much <= 0) return;
+		if (much <= 0) {
+			return;
+		}
 		const beside = slim ? 0 : list;
 		const [left, head, foot] = [middle - wide / 2, slim ? 42 : 54, slim ? 54 : 72];
 		pen.globalAlpha = much;
@@ -592,7 +637,9 @@ export function untie(): void {
 
 	/** How far the reader is: each step has its part of the picture as it is in the middle of the window. */
 	const wanted = () => {
-		if (still) return 1;
+		if (still) {
+			return 1;
+		}
 		const middles = steps.map((step) => {
 			const { top, height } = step.getBoundingClientRect();
 			return (top + height / 2 - innerHeight / 2) / innerHeight;
@@ -614,8 +661,12 @@ export function untie(): void {
 		let p = 0;
 		for (const [n, [step, at, value]] of marks.entries()) {
 			const next = marks[n + 1];
-			if (step > at) break;
-			if (next === undefined) return 1;
+			if (step > at) {
+				break;
+			}
+			if (next === undefined) {
+				return 1;
+			}
 			// From this mark to the next, by how far the page still has to go to it.
 			const gone = at - step;
 			const left = next[0] - next[1];
@@ -629,12 +680,16 @@ export function untie(): void {
 		frame = 0;
 		const to = wanted();
 		now = Math.abs(to - now) < 0.0006 ? to : now + (to - now) * 0.2;
-		draw(now, time / 1_000);
+		draw(now, time / 1000);
 		// Once it stands there, its lines go on: there is work on them.
-		if (seen && !still && (now !== to || now > 0.95)) go();
+		if (seen && !still && (now !== to || now > 0.95)) {
+			go();
+		}
 	};
 	const go = () => {
-		if (frame === 0 && seen) frame = requestAnimationFrame(tick);
+		if (frame === 0 && seen) {
+			frame = requestAnimationFrame(tick);
+		}
 	};
 	new IntersectionObserver(([entry]) => {
 		seen = entry?.isIntersecting === true;

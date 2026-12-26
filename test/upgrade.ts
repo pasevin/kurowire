@@ -53,7 +53,9 @@ const said = async (server: TestServer, session: SessionId) =>
 		.join("\n");
 const heard = async (server: TestServer, session: SessionId, words: RegExp) => {
 	for (let tries = 0; tries < 300; tries++) {
-		if (words.test(await said(server, session).catch(() => ""))) return;
+		if (words.test(await said(server, session).catch(() => ""))) {
+			return;
+		}
 		await new Promise((next) => setTimeout(next, 100));
 	}
 	throw new Error(`never heard ${words}: ${await said(server, session)}`);
@@ -181,7 +183,7 @@ await grid(async (read, _edit, ctx) => until(read.agents, (all) => all.length ==
 await server.host.root(async (root) => (await root.get(Things, {})).remove({ thing: moved!.thing }, root), context);
 await grids(0);
 server = await server.restart(context);
-await new Promise((next) => setTimeout(next, 1_500));
+await new Promise((next) => setTimeout(next, 1500));
 await grids(0);
 
 console.log(was === is ? "All of it is there" : `All of it came over from ${was}`);

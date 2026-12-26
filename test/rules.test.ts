@@ -176,7 +176,7 @@ describe("an id", () => {
 		const chance = Math.random;
 		Math.random = () => 0.5;
 		try {
-			assert.equal(new Set(Array.from({ length: 5_000 }, () => newId())).size, 5_000);
+			assert.equal(new Set(Array.from({ length: 5000 }, () => newId())).size, 5000);
 		} finally {
 			Math.random = chance;
 		}
@@ -286,7 +286,7 @@ describe("a note", () => {
 describe("a cell", () => {
 	const cell = { id: "cell", name: "Web", hue: "blue" as const, sector: CORE, x: 0, y: 0, goal: "", spawner: null };
 	const boss = agent("Boss", { operator: true, x: -600 });
-	const [ann, bob] = [agent("Ann", { x: 600, y: 200 }), agent("Bob", { x: 1_120, y: 260 })];
+	const [ann, bob] = [agent("Ann", { x: 600, y: 200 }), agent("Bob", { x: 1120, y: 260 })];
 	const made = (more: Partial<NewCell> = {}, on = board(boss, ann, bob)) =>
 		withCell(
 			on,
@@ -347,7 +347,7 @@ describe("a cell", () => {
 		assert.equal(agentOf(dropped, id("Ann"))!.x, 40, "where it was put it stays");
 		// In a cell it has the cell's place, so the one it had before it joined is one it can be given back.
 		const alone = board(boss, ann, bob);
-		const inside = settled(alone, made({ members: [id("Ann")], at: { x: 0, y: 2_000 } }, alone));
+		const inside = settled(alone, made({ members: [id("Ann")], at: { x: 0, y: 2000 } }, alone));
 		const back = settled(inside, {
 			...inside,
 			agents: inside.agents.map((each) => (each.name === "Ann" ? { ...each, cell: null, x: 600, y: 200 } : each)),
@@ -389,10 +389,10 @@ describe("a cell", () => {
 				agent("Boss", { operator: true, x: -600 }),
 				agent("Ann", { cell: "cell", x: 600, y: 200 }),
 				agent("Bob", { cell: "cell", x: 600, y: 780 }),
-				agent("Lead", { cell: "two", operator: true, x: 2_000 }),
-				agent("Cy", { cell: "two", x: 2_460 }),
+				agent("Lead", { cell: "two", operator: true, x: 2000 }),
+				agent("Cy", { cell: "two", x: 2460 }),
 			],
-			cells: [framed, { ...framed, id: "two" }, { ...framed, id: "none", x: 5_000, y: 40 }],
+			cells: [framed, { ...framed, id: "two" }, { ...framed, id: "none", x: 5000, y: 40 }],
 			links: [{ a: id("Boss"), b: "cell" }],
 		};
 		const now = locked(scoped(guarded(grown(old))));
@@ -401,7 +401,7 @@ describe("a cell", () => {
 			[
 				[576, 132, id("Boss")],
 				[now.cells[1]!.x, now.cells[1]!.y, id("Lead")],
-				[5_000, 40, null],
+				[5000, 40, null],
 			],
 		);
 		assert.deepEqual([agentOf(now, id("Lead"))!.cell, agentOf(now, id("Cy"))!.cell], [null, "two"]);
@@ -499,7 +499,7 @@ it("gathers a crew around its operator, never on top of anything, the first ones
 		],
 	);
 	const wide = Math.max(...on.agents.map(({ x }) => Math.abs(x)));
-	assert.ok(wide < 2_200, `it is as wide as ${wide}`);
+	assert.ok(wide < 2200, `it is as wide as ${wide}`);
 });
 
 describe("a daemon's next time", () => {
@@ -576,9 +576,11 @@ describe("a crew described by names", () => {
 	];
 	const clear = (of: ReturnType<typeof planOf>) => {
 		const boxes = units(of);
-		for (const [index, one] of boxes.entries())
-			for (const other of boxes.slice(index + 1))
+		for (const [index, one] of boxes.entries()) {
+			for (const other of boxes.slice(index + 1)) {
 				assert.ok(!overlapping(one, other), `${one.name} and ${other.name}`);
+			}
+		}
 		return boxes;
 	};
 	it("is laid out with no card on another, each cell as one", () => {
@@ -658,8 +660,9 @@ describe("what comes with it", () => {
 		assert.match(boss, /That is an ability, not a job/);
 		assert.doesNotMatch(boss, /Your brief/);
 		// Nobody is told how to work: that is a role's, a brief's and the person's.
-		for (const name of ["Boss", "Ann"])
+		for (const name of ["Boss", "Ann"]) {
 			assert.match(briefing(deskOf(on, id(name))!, "grid"), /not how you are to work: that comes from your role/);
+		}
 		assert.doesNotMatch(briefing(deskOf(on, id("Ann"))!, "grid"), /You are an operator|spawn_agent/);
 	});
 	it("has protocols that each put the parts together in another way, with no card on another", () => {
@@ -667,7 +670,9 @@ describe("what comes with it", () => {
 		for (const plan of PROTOCOLS) {
 			const keys = [...plan.agents, ...plan.cells, ...plan.notes].map(({ key }) => key);
 			assert.equal(new Set(keys).size, keys.length, plan.name);
-			for (const { a, b } of plan.links) assert.ok(keys.includes(a) && keys.includes(b), `${plan.name}: ${a}, ${b}`);
+			for (const { a, b } of plan.links) {
+				assert.ok(keys.includes(a) && keys.includes(b), `${plan.name}: ${a}, ${b}`);
+			}
 			for (const { cell, operator } of plan.agents) {
 				assert.ok(cell === null || plan.cells.some(({ key }) => key === cell), plan.name);
 				assert.ok(cell === null || !operator, `${plan.name}: an operator in a cell`);
@@ -681,8 +686,8 @@ describe("what comes with it", () => {
 					...cellSize(plan.agents.filter((each) => each.cell === cell.key).length, (cell.goal ?? "") !== ""),
 				})),
 			];
-			for (const [n, one] of boxes.entries())
-				for (const other of boxes.slice(n + 1))
+			for (const [n, one] of boxes.entries()) {
+				for (const other of boxes.slice(n + 1)) {
 					assert.ok(
 						one.x + one.w <= other.x ||
 							other.x + other.w <= one.x ||
@@ -690,6 +695,8 @@ describe("what comes with it", () => {
 							other.y + other.h <= one.y,
 						`${plan.name}: a card on another`,
 					);
+				}
+			}
 			shapes.add(
 				JSON.stringify([
 					plan.agents.length,
@@ -701,7 +708,9 @@ describe("what comes with it", () => {
 		}
 		assert.ok(shapes.size >= 6, "they are all alike");
 		assert.ok(PROTOCOLS.some(({ agents }) => !agents.some(({ operator }) => operator)));
-		for (const each of OPENS_SECTORS) assert.ok(PROTOCOLS.some((plan) => plan.id === each));
+		for (const each of OPENS_SECTORS) {
+			assert.ok(PROTOCOLS.some((plan) => plan.id === each));
+		}
 	});
 });
 

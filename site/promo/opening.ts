@@ -3,7 +3,7 @@
 import { clamp, dice, held, inOut, mix, out, part, soft, thousands } from "./easing.ts";
 import { COLUMNS, DOT_OF, HALL, LINES, PAGE, SEATS, shop } from "./shop.ts";
 
-type Beats = {
+interface Beats {
 	readonly tests: number;
 	/** When one of them fails, and when it passes, too. */
 	readonly fails: number;
@@ -12,13 +12,13 @@ type Beats = {
 	readonly stages: readonly number[];
 	readonly live: number;
 	readonly thanks: number;
-};
-const CELL = 1_920 / COLUMNS;
+}
+const CELL = 1920 / COLUMNS;
 const GREEN = "#37f5a0";
 const RED = "#ff3a1d";
 const STAGES = ["Build", "Tests", "Staging", "Production"] as const;
 /** The way it goes out: along the foot of the picture. */
-const ROAD = { from: 116, to: 1_790, y: 866 } as const;
+const ROAD = { from: 116, to: 1790, y: 866 } as const;
 const stageAt = (n: number) => mix(ROAD.from, ROAD.to, n / (STAGES.length - 1));
 /** The shop's page on the red. */
 const PAGE_AT = { x: 948, y: 146, em: 9 } as const;
@@ -50,8 +50,8 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 	frame.style.cssText = `left:${PAGE_AT.x}px;top:${PAGE_AT.y}px;width:${PAGE.w * PAGE_AT.em}px;height:${PAGE.h * PAGE_AT.em}px`;
 	const canvas = $<HTMLCanvasElement>(":scope > canvas");
 	const sharp = window.devicePixelRatio;
-	canvas.width = 1_920 * sharp;
-	canvas.height = 1_080 * sharp;
+	canvas.width = 1920 * sharp;
+	canvas.height = 1080 * sharp;
 	const pen = canvas.getContext("2d")!;
 
 	const dots = Array.from({ length: SEATS }, (_, n) => {
@@ -62,14 +62,16 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 			y: (line + 0.5) * CELL,
 			passes: n === STUBBORN ? beats.fails : beats.tests - 0.07 + 1.27 * (wave * 0.86 + 0.14 * dice(n)),
 			// Where it rides in the swarm that goes out.
-			back: dice(n + 5_000) ** 1.7,
-			off: (dice(n + 9_000) + dice(n + 12_000) + dice(n + 15_000)) / 1.5 - 1,
+			back: dice(n + 5000) ** 1.7,
+			off: (dice(n + 9000) + dice(n + 12_000) + dice(n + 15_000)) / 1.5 - 1,
 			settled: 0.42 + 0.4 * dice(n + 20_000),
 		};
 	});
 	const order = dots.map(({ passes }) => passes).sort((a, b) => a - b);
 	const seatOf = new Array<number>(SEATS);
-	for (const [seat, dot] of DOT_OF.entries()) seatOf[dot] = seat;
+	for (const [seat, dot] of DOT_OF.entries()) {
+		seatOf[dot] = seat;
+	}
 	/** How far it has gone out: a stretch for each stage, a breath at each. */
 	const head = (t: number) => {
 		const [, tests, staging, production] = beats.stages as [number, number, number, number];
@@ -82,10 +84,10 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		return mix(ROAD.from, ROAD.to, k);
 	};
 	/** How fast it goes just then, 0 to 1: it is long on its way, and gathers at every stage. */
-	const rush = (t: number) => clamp((head(t + 0.02) - head(t - 0.02)) / 0.04 / 4_200);
+	const rush = (t: number) => clamp((head(t + 0.02) - head(t - 0.02)) / 0.04 / 4200);
 	/** Beneath the words they are faint. */
 	const shade = (x: number, y: number) => {
-		const inside = Math.min(part(x, 20, 130), 1 - part(x, 1_500, 1_760), part(y, 170, 290), 1 - part(y, 800, 900));
+		const inside = Math.min(part(x, 20, 130), 1 - part(x, 1500, 1760), part(y, 170, 290), 1 - part(y, 800, 900));
 		return 1 - 0.86 * soft(clamp(inside));
 	};
 	const spots = HALL.map((_, n) => {
@@ -94,7 +96,7 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 	});
 	/** When seat `n` is there: those far from production last. */
 	const lands = spots.map(({ x, y }, n) => {
-		const far = Math.hypot(ROAD.to - x, ROAD.y - y) / 1_100;
+		const far = Math.hypot(ROAD.to - x, ROAD.y - y) / 1100;
 		return beats.live + 0.2 + 0.26 * far + 0.1 * dice(n + 30_000);
 	});
 
@@ -106,15 +108,18 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 		frame.style.display = live.style.display = open ? "block" : "none";
 		thanks.style.display = t >= beats.thanks ? "block" : "none";
 		pen.setTransform(sharp, 0, 0, sharp, 0, 0);
-		pen.clearRect(0, 0, 1_920, 1_080);
+		pen.clearRect(0, 0, 1920, 1080);
 
 		if (testing) {
 			const now = held(t);
 			let [low, high] = [0, order.length];
 			while (low < high) {
 				const mid = (low + high) >> 1;
-				if (order[mid]! <= now) low = mid + 1;
-				else high = mid;
+				if (order[mid]! <= now) {
+					low = mid + 1;
+				} else {
+					high = mid;
+				}
 			}
 			const all = t >= beats.last;
 			count.textContent = thousands(all ? SEATS : Math.min(low, SEATS - 1));
@@ -184,7 +189,9 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 			} else {
 				const seat = seatOf[n]!;
 				const [to, lands_] = [spots[seat]!, lands[seat]!];
-				if (t >= lands_ + 0.05) continue;
+				if (t >= lands_ + 0.05) {
+					continue;
+				}
 				const starts = beats.live + 0.12 * dot.back;
 				const k = soft(part(t, starts, lands_));
 				const from = { x: ROAD.to - dot.back * 120, y: ROAD.y + dot.off * 44 };
@@ -196,7 +203,9 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 				size = mix(4.6, 3.3, k);
 				alpha = 1;
 			}
-			if (alpha <= 0.01) continue;
+			if (alpha <= 0.01) {
+				continue;
+			}
 			pen.globalAlpha = alpha;
 			pen.fillStyle = colour;
 			pen.beginPath();
@@ -218,7 +227,9 @@ export function opening(into: HTMLElement, beats: Beats): (t: number) => void {
 			// A ring at every stage, as it gets there.
 			for (const [n, when] of beats.stages.entries()) {
 				const k = part(t, when, when + 0.5);
-				if (t < when || k >= 1) continue;
+				if (t < when || k >= 1) {
+					continue;
+				}
 				pen.globalAlpha = (1 - k) ** 1.5;
 				pen.strokeStyle = GREEN;
 				pen.lineWidth = 7 * (1 - k) + 1;

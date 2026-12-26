@@ -6,11 +6,12 @@ import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import type { AssistantMessage, ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useSyncExternalStore } from "react";
 import { askedOf } from "./briefing.ts";
+import { sure } from "./sure.ts";
 
 /** What a tool is for: a card shows one icon for each. */
 export type Using = "run" | "read" | "edit" | "script" | "crew" | "web" | "note" | "plug" | "tool";
 
-export type Glimpse = {
+export interface Glimpse {
 	/** What it was asked last, by a person or in a task; `""`: nothing among what was read. */
 	readonly job: string;
 	/** When that was, and when it last answered or stopped since; 0: not known, or not yet. */
@@ -24,7 +25,7 @@ export type Glimpse = {
 	readonly tokens: number;
 	/** What the conversation cost so far, in dollars. */
 	readonly cost: number;
-};
+}
 
 const JOB = 200;
 const NOW = 160;
@@ -33,6 +34,7 @@ const TOOLS = 4;
 
 type Spent = Readonly<Record<string, { readonly cost?: { readonly total?: number } }>>;
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function glimpseOf(view: ConversationView): Glimpse {
 	const live = view.docs["pi.live"] as LiveState | undefined;
 	const usage = view.docs["pi.usage"] as { readonly models?: Spent; readonly tools?: Spent } | undefined;
@@ -44,7 +46,7 @@ export function glimpseOf(view: ConversationView): Glimpse {
 	const used: Using[] = nested === undefined ? [] : [usingOf(nested.name)].filter((each) => each !== undefined);
 	let [job, startedAt, endedAt, tokens] = ["", 0, 0, 0];
 	for (let at = view.entries.length - 1; at >= 0; at--) {
-		const entry = view.entries[at]!;
+		const entry = sure(view.entries[at]);
 		const asked = jobIn(entry);
 		if (asked !== undefined) {
 			job = asked.job;
@@ -52,12 +54,20 @@ export function glimpseOf(view: ConversationView): Glimpse {
 			break;
 		}
 		const answer = answerIn(entry);
-		if (answer === undefined) continue;
-		if (tokens === 0) tokens = tokensOf(answer);
-		if (endedAt === 0 && live?.run === undefined) endedAt = answer.timestamp;
+		if (answer === undefined) {
+			continue;
+		}
+		if (tokens === 0) {
+			tokens = tokensOf(answer);
+		}
+		if (endedAt === 0 && live?.run === undefined) {
+			endedAt = answer.timestamp;
+		}
 		for (const part of [...answer.content].reverse()) {
 			const using = part.type === "toolCall" ? usingOf(part.name) : undefined;
-			if (using !== undefined && !used.includes(using)) used.push(using);
+			if (using !== undefined && !used.includes(using)) {
+				used.push(using);
+			}
 		}
 	}
 	return {
@@ -77,21 +87,26 @@ export function glimpseOf(view: ConversationView): Glimpse {
  */
 function jobIn(entry: EntryRecord): { readonly job: string; readonly at: number } | undefined {
 	const message = entry.model?.find((each) => each.role === "user");
-	if (message === undefined) return undefined;
+	if (message === undefined) {
+		return undefined;
+	}
 	const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
 	const text = parts
 		.map((part) => ("text" in part && !part.text.startsWith("<sender ") ? part.text : ""))
 		.join("")
 		.trim();
 	const task = /^\[Task [^\]]+\] (.*)/.exec(text)?.[1];
-	if (task !== undefined) return { job: shortened(task, JOB), at: message.timestamp };
+	if (task !== undefined) {
+		return { job: shortened(task, JOB), at: message.timestamp };
+	}
 	const by = inputAuthor(entry as never)?.kind;
 	if (
 		text === "" ||
 		by === "agent" ||
 		/^(\[(Answer to|No answer to|Cancelled:) |All \d+ tasks of this batch)/.test(text)
-	)
+	) {
 		return undefined;
+	}
 	return { job: shortened(plainWords(askedOf(text)), JOB), at: message.timestamp };
 }
 
@@ -103,31 +118,58 @@ const tokensOf = ({ usage }: AssistantMessage): number =>
 
 /** What a tool is for; `undefined`: nothing worth an icon. */
 export function usingOf(tool: string): Using | undefined {
-	if (tool === "report_status") return undefined;
-	if (tool === "bash") return "run";
-	if (/^(read|ls|grep|find|glob)$/.test(tool)) return "read";
-	if (/^(edit|write)$/.test(tool)) return "edit";
-	if (tool === "codemode") return "script";
-	if (/^(assign_task|message_agent|spawn_agent|open_sector)$/.test(tool)) return "crew";
+	if (tool === "report_status") {
+		return undefined;
+	}
+	if (tool === "bash") {
+		return "run";
+	}
+	if (/^(read|ls|grep|find|glob)$/.test(tool)) {
+		return "read";
+	}
+	if (/^(edit|write)$/.test(tool)) {
+		return "edit";
+	}
+	if (tool === "codemode") {
+		return "script";
+	}
+	if (/^(assign_task|message_agent|spawn_agent|open_sector)$/.test(tool)) {
+		return "crew";
+	}
 	const name = tool.split("__").at(-1) ?? tool;
-	if (/web|search|fetch|browse|url/i.test(name)) return "web";
-	if (/document|note/i.test(tool)) return "note";
+	if (/web|search|fetch|browse|url/i.test(name)) {
+		return "web";
+	}
+	if (/document|note/i.test(tool)) {
+		return "note";
+	}
 	return tool.startsWith("mcp__") ? "plug" : "tool";
 }
 
 /** What runs now: the innermost tool, else the answer being written, else thinking; `""` while nothing does. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function nowOf(live: LiveState | undefined, entries: readonly EntryRecord[]): string {
-	if (live?.run === undefined) return "";
+	if (live?.run === undefined) {
+		return "";
+	}
 	const nested = live.nestedTools?.findLast((slot) => slot.status !== "done");
-	if (nested !== undefined) return toolWords(nested.name, nested.arguments);
+	if (nested !== undefined) {
+		return toolWords(nested.name, nested.arguments);
+	}
 	const slot = live.tools?.findLast((each) => each.status !== "done");
 	if (slot !== undefined) {
-		for (let at = entries.length - 1; at >= 0; at--)
-			for (const part of answerIn(entries[at]!)?.content ?? [])
-				if (part.type === "toolCall" && part.id === slot.callId) return toolWords(part.name, part.arguments);
+		for (let at = entries.length - 1; at >= 0; at--) {
+			for (const part of answerIn(sure(entries[at]))?.content ?? []) {
+				if (part.type === "toolCall" && part.id === slot.callId) {
+					return toolWords(part.name, part.arguments);
+				}
+			}
+		}
 		return toolWords(slot.name, {});
 	}
-	if (live.generation?.retry !== undefined) return "Waiting to ask its model again";
+	if (live.generation?.retry !== undefined) {
+		return "Waiting to ask its model again";
+	}
 	return live.generation?.message?.content.at(-1)?.type === "text" ? "Writing its answer" : "Thinking";
 }
 
@@ -149,8 +191,8 @@ export function toolWords(tool: string, args: Readonly<Record<string, unknown>>)
 		case "assign_task": {
 			const tasks = (Array.isArray(args.tasks) ? args.tasks : []) as { to?: string; title?: string }[];
 			return tasks.length === 1
-				? shortened(`Assigning ${tasks[0]!.to ?? "a task"}: ${tasks[0]!.title ?? ""}`, NOW)
-				: `Assigning ${tasks.length || "some"} tasks`;
+				? shortened(`Assigning ${sure(tasks[0]).to ?? "a task"}: ${sure(tasks[0]).title ?? ""}`, NOW)
+				: `Assigning ${tasks.length > 0 || "some"} tasks`;
 		}
 		case "message_agent":
 			return `Writing to ${text("to") || "another agent"}`;
@@ -163,7 +205,7 @@ export function toolWords(tool: string, args: Readonly<Record<string, unknown>>)
 		default: {
 			// `mcp__github__create_issue`: Create issue.
 			const words = (tool.split("__").at(-1) ?? tool).replaceAll(/[_-]+/g, " ").trim();
-			return words === "" ? "Working" : words[0]!.toUpperCase() + words.slice(1);
+			return words === "" ? "Working" : sure(words[0]).toUpperCase() + words.slice(1);
 		}
 	}
 }
@@ -188,11 +230,15 @@ const shortened = (words: string, most: number): string =>
 
 /** `ms` in short: `45s`, `1m 18s`, `2h 4m`, `3d`. */
 export function lasted(ms: number): string {
-	const seconds = Math.max(0, Math.round(ms / 1_000));
-	if (seconds < 60) return `${seconds}s`;
-	if (seconds < 3_600) return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
-	const hours = Math.floor(seconds / 3_600);
-	return hours < 24 ? `${hours}h ${Math.floor((seconds % 3_600) / 60)}m` : `${Math.floor(hours / 24)}d`;
+	const seconds = Math.max(0, Math.round(ms / 1000));
+	if (seconds < 60) {
+		return `${seconds}s`;
+	}
+	if (seconds < 3600) {
+		return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+	}
+	const hours = Math.floor(seconds / 3600);
+	return hours < 24 ? `${hours}h ${Math.floor((seconds % 3600) / 60)}m` : `${Math.floor(hours / 24)}d`;
 }
 
 /** `$0.02`; next to nothing says so, and nothing is `""`. */
@@ -203,11 +249,14 @@ export const costWords = (dollars: number): string =>
 export const modelWords = (name: string): string => {
 	const words = name.includes(" ") ? name : name.replaceAll(/(\d)-(?=\d\b)/g, "$1.").replaceAll(/[-_/]+/g, " ");
 	const short = words.replace(/^claude /i, "");
-	return short === "" ? name : short[0]!.toUpperCase() + short.slice(1);
+	return short === "" ? name : sure(short[0]).toUpperCase() + short.slice(1);
 };
 
 /** Who makes a model: the mark Pi has of them, and their name. */
-export type Maker = { readonly mark: string; readonly name: string };
+export interface Maker {
+	readonly mark: string;
+	readonly name: string;
+}
 /** What an id of theirs has in it, whichever account or router the model comes through. */
 const MAKERS: readonly (readonly [RegExp, mark: string, name: string])[] = [
 	[/claude/, "anthropic", "Anthropic"],
@@ -254,7 +303,9 @@ export class Turns {
 		return this.#line.slice(0, AT_ONCE).includes(id);
 	}
 	#tell(): void {
-		for (const listener of [...this.#listeners]) listener();
+		for (const listener of [...this.#listeners]) {
+			listener();
+		}
 	}
 }
 

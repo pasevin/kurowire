@@ -4,6 +4,7 @@
 import { type CSSProperties, memo, useEffect, useRef, useState } from "react";
 import styles from "./kuro.module.css";
 import { type Mood, SMALL_BODY, SMALL_EYES, SMALL_PUPILS, SMALL_VIEW } from "./kuro.ts";
+import { sure } from "./sure.ts";
 
 /**
  * Its face, as large as the letters beside it ask for. What it says is said in words too, so it is not read out.
@@ -11,7 +12,7 @@ import { type Mood, SMALL_BODY, SMALL_EYES, SMALL_PUPILS, SMALL_VIEW } from "./k
  */
 export const Kuro = memo(function Kuro({ mood, looks = false }: { readonly mood: Mood; readonly looks?: boolean }) {
 	// Each blinks in its own time.
-	const [since] = useState(() => `${-Math.round(Math.random() * 6_000)}ms`);
+	const [since] = useState(() => `${-Math.round(Math.random() * 6000)}ms`);
 	return (
 		<span className={styles.kuro} data-kurowire-mood={mood} style={{ "--since": since } as CSSProperties}>
 			<svg aria-hidden="true" viewBox={SMALL_VIEW}>
@@ -52,12 +53,14 @@ export function KuroWaiting({
 		const look = ({ clientX, clientY }: PointerEvent) => {
 			stir();
 			const box = here.current?.getBoundingClientRect();
-			if (box === undefined) return;
+			if (box === undefined) {
+				return;
+			}
 			const [x, y] = [clientX - box.x - box.width / 2, clientY - box.y - box.height * 0.3];
 			// The further away, the further to the side it looks, up to the edge of its eyes.
 			const far = Math.max(150, Math.hypot(x, y));
-			here.current!.style.setProperty("--x", (x / far).toFixed(3));
-			here.current!.style.setProperty("--y", (y / far).toFixed(3));
+			sure(here.current).style.setProperty("--x", (x / far).toFixed(3));
+			sure(here.current).style.setProperty("--y", (y / far).toFixed(3));
 		};
 		stir();
 		addEventListener("pointermove", look, { passive: true });

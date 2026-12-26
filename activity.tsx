@@ -104,7 +104,9 @@ function Row({ task }: { readonly task: Task }) {
 
 function Everything() {
 	const { data } = useKurowire();
-	if (data.traffic.length === 0) return <p className={styles.muted}>Nothing went between the agents yet.</p>;
+	if (data.traffic.length === 0) {
+		return <p className={styles.muted}>Nothing went between the agents yet.</p>;
+	}
 	return (
 		<ol className={styles.feed}>
 			{[...data.traffic].reverse().map((one) => (
@@ -127,7 +129,9 @@ function Everything() {
 function Who({ id }: { readonly id: string }) {
 	const { data, acts } = useKurowire();
 	const agent = data.agents.find((each) => each.id === id);
-	if (agent === undefined) return <span className={styles.muted}>a removed agent</span>;
+	if (agent === undefined) {
+		return <span className={styles.muted}>a removed agent</span>;
+	}
 	return (
 		<button className={styles.whoLink} onClick={() => acts.show(agent.sector, agent.id)} type="button">
 			{agent.name}

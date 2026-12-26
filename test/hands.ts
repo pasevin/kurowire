@@ -17,8 +17,15 @@ import {
 import { closePage, type GridRef, modelsNamed, pluginCopy, type World, world } from "./kit.ts";
 import { proven } from "./proof.ts";
 
-export type Point = { readonly x: number; readonly y: number };
-type Keys = { readonly shift?: boolean; readonly meta?: boolean; readonly alt?: boolean };
+export interface Point {
+	readonly x: number;
+	readonly y: number;
+}
+interface Keys {
+	readonly shift?: boolean;
+	readonly meta?: boolean;
+	readonly alt?: boolean;
+}
 /** An element: a selector, or an expression that answers it when it starts with "js:". */
 export type What = string;
 
@@ -92,8 +99,14 @@ export class Hands {
 		let before: (Point & { over: string }) | null = null;
 		for (let tries = 0; tries < 60; tries++) {
 			const now = await this.js<(Point & { over: string }) | null>(find);
-			if (now !== null && now.over === "" && before !== null && Math.hypot(now.x - before.x, now.y - before.y) < 0.6)
+			if (
+				now !== null &&
+				now.over === "" &&
+				before !== null &&
+				Math.hypot(now.x - before.x, now.y - before.y) < 0.6
+			) {
 				return { x: now.x, y: now.y };
+			}
 			before = now;
 			await this.nap(40);
 		}
@@ -151,12 +164,13 @@ export class Hands {
 		await this.#mouse("mousePressed", from, { button: "left", buttons: 1, clickCount: 1, modifiers });
 		let at = from;
 		for (const to of through) {
-			for (let step = 1; step <= 10; step++)
+			for (let step = 1; step <= 10; step++) {
 				await this.#mouse(
 					"mouseMoved",
 					{ x: at.x + ((to.x - at.x) * step) / 10, y: at.y + ((to.y - at.y) * step) / 10 },
 					{ button: "left", buttons: 1, modifiers },
 				);
+			}
 			at = to;
 			await this.nap(hold);
 		}
@@ -200,7 +214,7 @@ export class Hands {
 	};
 	/** Types over all the focused field holds. */
 	async over(words: string): Promise<void> {
-		await this.js(`document.activeElement.select()`);
+		await this.js("document.activeElement.select()");
 		await this.write(words);
 	}
 	/** Replaces what a field holds. */
@@ -210,7 +224,11 @@ export class Hands {
 	}
 }
 
-export type Desk = { readonly h: Hands; readonly w: World; readonly close: () => Promise<void> };
+export interface Desk {
+	readonly h: Hands;
+	readonly w: World;
+	readonly close: () => Promise<void>;
+}
 
 /** A page on a grid of its own. */
 export async function desk({
@@ -237,11 +255,12 @@ export async function desk({
 		context,
 	);
 	const w = await world(page.server);
-	if (looksOnly)
+	if (looksOnly) {
 		await w.link.root(async (ctx) => {
 			const share = withTicks(await ctx.get(Workspace, { workspace: w.home }), "share")!;
 			await share.setRole({ party: { kind: "person", person: page.as.person }, role: "viewer" }, ctx);
 		}, context);
+	}
 	const h = new Hands(page);
 	await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
 	await h.there("[data-kurowire-stage]");
@@ -252,7 +271,9 @@ export async function desk({
 			await closePage(page);
 			await w.close();
 			await rm(plugin, { recursive: true, force: true });
-			if (provider !== undefined) await rm(provider, { recursive: true, force: true });
+			if (provider !== undefined) {
+				await rm(provider, { recursive: true, force: true });
+			}
 		},
 	};
 }

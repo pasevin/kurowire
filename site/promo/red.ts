@@ -4,12 +4,12 @@ import { EYE, EYES } from "../src/character.ts";
 import { inOut, mix, out, part, soft } from "./easing.ts";
 import { $, type Run } from "./stage.ts";
 
-type Beats = {
+interface Beats {
 	readonly end: number;
 	readonly wire: readonly number[];
 	readonly strokes: readonly number[];
 	readonly home: number;
-};
+}
 const brand: { name: string; url: string } = await (await fetch("../brand.json")).json();
 const KURO =
 	"M856 196 896 146Q946 85 982 35Q886 22 777 -4Q757 38 734 82Q712 127 686 170Q786 184 844 196H38V304H397V321H80V403H397V420H68V743H934V420H605V403H922V321H605V304H964V196ZM397 641H274V622H397ZM605 622H728V641H605ZM274 545V526H397V545ZM605 526H728V545H605ZM656 185Q676 152 698 104Q719 55 733 6Q644 7 535 -5Q526 41 513 94Q500 147 491 172Q600 178 656 185ZM108 182Q167 177 255 177Q266 176 287 176Q283 118 275 78Q267 39 251 -7Q129 11 14 21Q54 63 73 98Q92 133 108 182ZM467 180 478 128Q495 56 503 6Q404 6 302 -5Q308 121 307 173Q359 172 467 180Z";
@@ -106,7 +106,9 @@ export function red(into: HTMLElement, beats: Beats): Run {
 	};
 	return (t) => {
 		into.style.display = t >= beats.end ? "block" : "none";
-		if (t < beats.end) return;
+		if (t < beats.end) {
+			return;
+		}
 		const since = t - beats.end;
 		const shake = Math.exp(-since * 7) * Math.sin(since * 58);
 		const kuro = $<SVGGElement>("#kuro", into);

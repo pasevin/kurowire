@@ -35,7 +35,7 @@ const orNull = <S extends Parameters<typeof union>[0][number]>(schema: S) => uni
 export const CORE = "core";
 
 export const Name = str({ min: 1, max: 60 });
-export const Brief = str({ max: 8_000 });
+export const Brief = str({ max: 8000 });
 export const Words = str({ min: 1, max: 50_000 });
 export const Coordinate = num({ min: -1_000_000, max: 1_000_000 });
 const Extent = num({ min: 40, max: 10_000 });
@@ -160,7 +160,7 @@ export const Sector = obj({
 	workdir: str(),
 	state: oneOf("preparing", "ready", "failed", "closing"),
 	/** Why it failed, or what couldn't be brought along; `""`: nothing. */
-	problem: str({ max: 2_000 }),
+	problem: str({ max: 2000 }),
 	report: orNull(Report),
 	at: EpochMs,
 });
@@ -312,7 +312,7 @@ export const Protocol = obj({
 		}),
 		{ max: 100 },
 	),
-	links: arr(Link, { max: 2_000 }),
+	links: arr(Link, { max: 2000 }),
 });
 export type Protocol = Static<typeof Protocol>;
 
@@ -453,7 +453,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		/** Moves agents to another sector: their sessions work in its folder from their next step. */
 		moveAgents: method(obj({ ids: arr(SessionId, { min: 1, max: 500 }), sector: Id })),
 		/** Takes agents and pins off the grid; `archive` puts the agents' sessions away too. */
-		remove: method(obj({ ids: arr(str(), { min: 1, max: 1_000 }), archive: bool() })),
+		remove: method(obj({ ids: arr(str(), { min: 1, max: 1000 }), archive: bool() })),
 		link: method(obj({ a: str(), b: str() })),
 		unlink: method(obj({ a: str(), b: str() })),
 		/**
@@ -520,10 +520,10 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({ recovery: str() }),
 		),
 		mergeSector: method(
-			obj({ id: Id, message: opt(str({ max: 5_000 })), squash: opt(bool()), close: opt(bool()) }),
+			obj({ id: Id, message: opt(str({ max: 5000 })), squash: opt(bool()), close: opt(bool()) }),
 			obj({ commit: str(), into: str(), closed: bool() }),
 		),
-		commitSector: method(obj({ id: Id, message: str({ min: 1, max: 5_000 }) }), obj({ commit: str() })),
+		commitSector: method(obj({ id: Id, message: str({ min: 1, max: 5000 }) }), obj({ commit: str() })),
 		/** How the sectors stand (`sectors`: only these). */
 		inspect: method(obj({ sectors: opt(arr(Id)) }), arr(GitState)),
 		applyProtocol: method(
@@ -532,7 +532,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		),
 		/** Saves cards as a protocol for every grid; `ids` left out, for an operator: all of its sector. */
 		saveProtocol: method(
-			obj({ name: Name, description: str({ max: 400 }), ids: opt(arr(str(), { min: 1, max: 1_000 })) }),
+			obj({ name: Name, description: str({ max: 400 }), ids: opt(arr(str(), { min: 1, max: 1000 })) }),
 			obj({ id: Id }),
 		),
 		putDaemon: method(
@@ -572,7 +572,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({
 				boxes: arr(obj({ id: str(), x: Coordinate, y: Coordinate, w: opt(Extent), h: opt(Extent) }), {
 					min: 1,
-					max: 1_000,
+					max: 1000,
 				}),
 			}),
 		),
@@ -581,12 +581,12 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			obj({
 				agents: arr(Agent, { max: 500 }),
 				pins: arr(Pin, { max: 500 }),
-				links: arr(Link, { max: 5_000 }),
+				links: arr(Link, { max: 5000 }),
 				/** Cells dissolved, each with who was in it and is on the grid still. */
 				cells: opt(arr(obj({ cell: Cell, members: arr(SessionId, { max: 500 }) }), { max: 100 })),
 			}),
 		),
-		stop: method(obj({ ids: arr(SessionId, { max: 1_000 }) }), obj({ stopped: int({ min: 0 }) })),
+		stop: method(obj({ ids: arr(SessionId, { max: 1000 }) }), obj({ stopped: int({ min: 0 }) })),
 		setSettings: method(
 			obj({
 				frozen: opt(bool()),

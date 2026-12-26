@@ -40,7 +40,9 @@ export default defineFacet((_host, self) => {
 			},
 		],
 	});
-	for (const each of Object.values(COMMANDS)) command(self, each);
+	for (const each of Object.values(COMMANDS)) {
+		command(self, each);
+	}
 	self.contribute(Recommended, [{ place: Project, kinds: [GridKind] }]);
 	self.contribute(CodingRailRows, RAIL_ROWS);
 	self.contribute(CodingRailSections, RAIL_SECTIONS);

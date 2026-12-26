@@ -8,7 +8,7 @@ export const LONG = 10;
 const [GOES, THERE] = [3.55, 8.35];
 /** Off softly, soon at its fastest, and a long way to a stand. */
 const WAY = (() => {
-	const steps = 4_000;
+	const steps = 4000;
 	const sums = new Float64Array(steps + 1);
 	for (let n = 1; n <= steps; n++) {
 		const k = (n - 0.5) / steps;
@@ -27,7 +27,11 @@ const WAY = (() => {
 export const outBy = (t: number) =>
 	0.875 * WAY(part(t, GOES, THERE)) + 0.11 * soft(part(t, -2.4, 6.4)) + 0.03 * soft(part(t, 4, LONG + 6));
 
-export type Camera = { readonly x: number; readonly y: number; readonly zoom: number };
+export interface Camera {
+	readonly x: number;
+	readonly y: number;
+	readonly zoom: number;
+}
 /** The view from `from` to `to`, `k` of the way: a zoom and nothing else, so there is a point that stays where it is. */
 export function between(from: Camera, to: Camera, k: number): Camera {
 	const zoom = Math.exp(mix(Math.log(from.zoom), Math.log(to.zoom), k));
@@ -49,18 +53,21 @@ const TURNS = [5.96, 6.34] as const;
 /** How much of what it says from afar is there at `t`. */
 export const farBy = (t: number) => soft(part(t, ...TURNS));
 
-export type Shot = { readonly t: number };
+export interface Shot {
+	readonly t: number;
+}
 const LAYERS = { near: [0, FAR[1] + 0.05], far: [FAR[0] - 0.05, LONG] } as const;
 export type Layer = keyof typeof LAYERS;
 const numbered = (layer: Layer) => {
 	const [first, last] = LAYERS[layer];
 	const shots: Shot[] = [];
 	const at = new Map<string, number>();
-	for (let frame = Math.floor(first * RATE); frame < Math.ceil(last * RATE); frame++)
+	for (let frame = Math.floor(first * RATE); frame < Math.ceil(last * RATE); frame++) {
 		for (let moment = 0; moment < (moves(frame) ? MOMENTS : 1); moment++) {
 			at.set(`${frame}-${moment}`, shots.length);
 			shots.push({ t: (frame + moment / MOMENTS / 2) / RATE });
 		}
+	}
 	return { shots, at };
 };
 const ALL = { near: numbered("near"), far: numbered("far") } as const;

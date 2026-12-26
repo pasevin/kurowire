@@ -70,7 +70,9 @@ describe("a link's line", () => {
 			for (let tries = 0; cards.length < 14 && tries < 400; tries++) {
 				const next = card(`c${cards.length}`, Math.round(random() * 160) * 20, Math.round(random() * 140) * 20);
 				const roomy = { x: next.x - 60, y: next.y - 60, w: next.w + 120, h: next.h + 120 };
-				if (!cards.some((box) => overlapping(box, roomy))) cards.push(next);
+				if (!cards.some((box) => overlapping(box, roomy))) {
+					cards.push(next);
+				}
 			}
 			const wires = cards.flatMap((from, index) =>
 				cards.slice(index + 1, index + 4).map((to) => wire(from.id, to.id)),
@@ -105,11 +107,11 @@ describe("snapping", () => {
 
 it("moves the view as far as it must to show a card whole, and no further", () => {
 	const insets = { top: 10, right: 20, bottom: 30, left: 40 };
-	const view = { x: 0, y: 0, w: 1_000, h: 600 };
+	const view = { x: 0, y: 0, w: 1000, h: 600 };
 	assert.deepEqual(toShow({ x: 100, y: 100, w: 200, h: 200 }, view, 1, insets), { x: 0, y: 0 });
 	assert.deepEqual(toShow({ x: 900, y: 500, w: 200, h: 200 }, view, 1, insets), { x: 120, y: 130 });
 	assert.deepEqual(toShow({ x: -50, y: 0, w: 200, h: 200 }, view, 2, insets), { x: -70, y: -5 });
-	assert.deepEqual(toShow({ x: 500, y: 100, w: 2_000, h: 200 }, view, 1, insets), { x: 460, y: 0 }, "its start");
+	assert.deepEqual(toShow({ x: 500, y: 100, w: 2000, h: 200 }, view, 1, insets), { x: 460, y: 0 }, "its start");
 });
 it("zooms about the pointer, and fits clear of the controls", () => {
 	const zoomed = zoomedTo({ x: 10, y: 20, zoom: 1 }, 0.5, { x: 100, y: 80 });
@@ -128,8 +130,11 @@ it("tidies into columns from the operator, nothing overlapping", () => {
 		new Set(["operator"]),
 	);
 	const placed = cards.map((each) => ({ ...each, ...at.get(each.id)! }));
-	for (const [index, one] of placed.entries())
-		for (const two of placed.slice(index + 1)) assert.ok(!overlapping(one, two), `${one.id} over ${two.id}`);
+	for (const [index, one] of placed.entries()) {
+		for (const two of placed.slice(index + 1)) {
+			assert.ok(!overlapping(one, two), `${one.id} over ${two.id}`);
+		}
+	}
 	const x = (id: string) => centreOf(placed.find((each) => each.id === id)!).x;
 	assert.ok(x("operator") < x("a") && x("a") === x("b") && x("a") < x("c"));
 });

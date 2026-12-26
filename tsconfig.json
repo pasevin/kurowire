@@ -1,5 +1,18 @@
 {
 	"extends": "@earendil-works/pi-roam/tsconfig.plugin.json",
+	// Two are missing on purpose: Pi's own types don't hold under exactOptionalPropertyTypes, and
+	// noPropertyAccessFromIndexSignature asks for what Biome's useLiteralKeys forbids.
+	"compilerOptions": {
+		"allowUnreachableCode": false,
+		"allowUnusedLabels": false,
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
+		"noImplicitReturns": true,
+		"noUncheckedIndexedAccess": true,
+		"noUncheckedSideEffectImports": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true
+	},
 	"include": [
 		"*.ts",
 		"*.tsx",

@@ -29,6 +29,7 @@ import { doing, type Tool, useKurowire } from "./kurowire.ts";
 import { setNeon, useNeon } from "./look.ts";
 import { KeyItem } from "./menus.tsx";
 import { useBoxes, useCamera, useStatuses } from "./stores.ts";
+import { sure } from "./sure.ts";
 
 /** A control with its name and keys on hover. */
 export function Hint({
@@ -334,11 +335,14 @@ export function TopControls({
 }
 
 /** Top left, in a sector with a branch of its own: how it stands, and its merging. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function SectorBar() {
 	const { data, sector: shown, git, acts, mayEdit } = useKurowire();
 	const sector = data.sectors.find((each) => each.id === shown);
 	const state = git.get(shown);
-	if (sector === undefined || sector.kind !== "worktree" || sector.state !== "ready") return null;
+	if (sector === undefined || sector.kind !== "worktree" || sector.state !== "ready") {
+		return null;
+	}
 	const facts =
 		state === undefined
 			? []
@@ -457,9 +461,11 @@ function Minimap() {
 	useCamera(camera, ({ size }) => size);
 	const map = useRef<SVGSVGElement>(null);
 	const all = boxes.all();
-	if (all.length < 2) return null;
+	if (all.length < 2) {
+		return null;
+	}
 	const view = camera.view();
-	const bounds = boundsOf([...all, view])!;
+	const bounds = sure(boundsOf([...all, view]));
 	const scale = Math.min(MAP.w / bounds.w, MAP.h / bounds.h);
 	const [left, top] = [(MAP.w - bounds.w * scale) / 2, (MAP.h - bounds.h * scale) / 2];
 	const at = (box: { x: number; y: number; w: number; h: number }) => ({
@@ -469,7 +475,7 @@ function Minimap() {
 		height: box.h * scale,
 	});
 	const go = (event: PointerEvent<SVGSVGElement>) => {
-		const box = map.current!.getBoundingClientRect();
+		const box = sure(map.current).getBoundingClientRect();
 		const x = (event.clientX - box.left - left) / scale + bounds.x;
 		const y = (event.clientY - box.top - top) / scale + bounds.y;
 		const middle = centreOf(camera.view());

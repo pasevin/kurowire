@@ -6,21 +6,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenedPage } from "@earendil-works/pi-roam/v1/testing";
 
-type Session = {
+interface Session {
 	call(method: string, params: object): Promise<unknown>;
 	onEvent(listener: (message: { readonly method?: string; readonly params?: unknown }) => void): void;
 	close(): void;
-};
-type Point = { readonly x: number; readonly y: number };
+}
+interface Point {
+	readonly x: number;
+	readonly y: number;
+}
 
 /** What is seen of the page, and how wide its film is where that isn't as wide as all: Pi's own bar and list are left out. */
-export type Frame = {
+export interface Frame {
 	readonly width: number;
 	readonly height: number;
 	readonly top: number;
 	readonly left: number;
 	readonly wide?: number;
-};
+}
 
 /** How wide a film is, and how many pictures a second it has. */
 const WIDE = Number(process.env.STUDIO_WIDTH ?? 1920);
@@ -31,7 +34,7 @@ export const later = (ms: number) => new Promise<void>((done) => setTimeout(done
 const run = (...argv: string[]) =>
 	new Promise<void>((done, failed) =>
 		execFile(argv[0]!, argv.slice(1), { maxBuffer: 1 << 26 }, (error, _out, err) =>
-			error === null ? done() : failed(new Error(`${argv[0]}: ${err.slice(-1_500)}`)),
+			error === null ? done() : failed(new Error(`${argv[0]}: ${err.slice(-1500)}`)),
 		),
 	);
 
@@ -39,7 +42,9 @@ const run = (...argv: string[]) =>
 function widthOf(jpeg: Buffer): number {
 	for (let at = 2; at < jpeg.length; at += 2 + jpeg.readUInt16BE(at + 2)) {
 		const marker = jpeg[at + 1]!;
-		if (marker >= 0xc0 && marker <= 0xc2) return jpeg.readUInt16BE(at + 7);
+		if (marker >= 0xc0 && marker <= 0xc2) {
+			return jpeg.readUInt16BE(at + 7);
+		}
 	}
 	return 0;
 }
@@ -116,17 +121,21 @@ export class Film {
 				{ x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased },
 				more,
 			);
-			if (part === 1) return;
+			if (part === 1) {
+				return;
+			}
 			await later(8);
 		}
 	}
 
 	/** Leaves out of the film the time `wait` takes, but for its first `but` seconds: nothing is to be seen in it. */
 	async skipping(wait: () => Promise<unknown>, but = 0.35): Promise<void> {
-		const from = Date.now() / 1_000 + but;
+		const from = Date.now() / 1000 + but;
 		await wait();
-		const to = Date.now() / 1_000 - 0.05;
-		if (to > from) this.#skipped.push({ from, to });
+		const to = Date.now() / 1000 - 0.05;
+		if (to > from) {
+			this.#skipped.push({ from, to });
+		}
 	}
 
 	async middle(selector: string): Promise<Point> {
@@ -167,7 +176,7 @@ export class Film {
 	 * Zooms at the cursor, `by` in all (above 1: closer). The page does it by its own camera, as far with each picture it
 	 * paints as it should be by then: turns of a wheel sent from here came late and in heaps, and the zoom stuttered.
 	 */
-	async zoom(by: number, ms = 1_400): Promise<void> {
+	async zoom(by: number, ms = 1400): Promise<void> {
 		await this.#page.browser.evaluate(`(async () => {
 			const camera = studioKept((one) => typeof one.zoomBy === "function");
 			const view = document.querySelector("[data-kurowire-stage]").getBoundingClientRect();
@@ -199,7 +208,9 @@ export class Film {
 		const frames: { readonly file: string; readonly at: number }[] = [];
 		const writes: Promise<void>[] = [];
 		this.#session.onEvent((message) => {
-			if (message.method !== "Page.screencastFrame") return;
+			if (message.method !== "Page.screencastFrame") {
+				return;
+			}
 			const { data, metadata, sessionId } = message.params as {
 				data: string;
 				metadata: { timestamp: number };
@@ -208,7 +219,9 @@ export class Film {
 			void this.#session.call("Page.screencastFrameAck", { sessionId });
 			const bytes = Buffer.from(data, "base64");
 			// The first may be of before the page had its size.
-			if (widthOf(bytes) !== this.#pageWide * this.#scale) return;
+			if (widthOf(bytes) !== this.#pageWide * this.#scale) {
+				return;
+			}
 			const file = join(folder, `${String(frames.length).padStart(5, "0")}.jpg`);
 			frames.push({ file, at: metadata.timestamp });
 			writes.push(writeFile(file, bytes));
@@ -219,13 +232,15 @@ export class Film {
 			quality: 94,
 			everyNthFrame: RATE > 30 ? 1 : 2,
 		});
-		const began = Date.now() / 1_000;
+		const began = Date.now() / 1000;
 		await act();
-		const ended = Date.now() / 1_000;
+		const ended = Date.now() / 1000;
 		// The pictures come later than they were painted: the film isn't over until its last ones are here.
 		for (let tries = 0, had = -1; tries < 60; tries++) {
 			const last = frames.at(-1)?.at ?? 0;
-			if (last >= ended || (frames.length === had && tries > 6)) break;
+			if (last >= ended || (frames.length === had && tries > 6)) {
+				break;
+			}
 			had = frames.length;
 			await later(250);
 		}
@@ -290,7 +305,7 @@ export class Film {
 		})()`);
 		// What it says about time is written once a second.
 		await this.#page.browser.evaluate(`studioAt(${shots[0]})`);
-		await later(2_200);
+		await later(2200);
 		const writes: Promise<void>[] = [];
 		for (const [n, at] of shots.entries()) {
 			await this.#page.browser.evaluate(`${place(n)}; studioAt(${at})`);
@@ -300,8 +315,9 @@ export class Film {
 				clip: { x: left, y: top, width, height, scale: 1 },
 			})) as { data: string };
 			writes.push(writeFile(join(folder, `${String(n).padStart(5, "0")}.png`), Buffer.from(data, "base64")));
-			if (n % 100 === 99)
-				console.log(`${name}: ${n + 1} of ${shots.length}, ${((Date.now() - began) / 1_000).toFixed(0)} s`);
+			if (n % 100 === 99) {
+				console.log(`${name}: ${n + 1} of ${shots.length}, ${((Date.now() - began) / 1000).toFixed(0)} s`);
+			}
 		}
 		await Promise.all(writes);
 		await run(
@@ -309,7 +325,7 @@ export class Film {
 			...["-c:v", "libx264rgb", "-preset", "medium", "-crf", "5", join(this.#out, `${name}.mkv`)],
 		);
 		await rm(folder, { recursive: true, force: true });
-		console.log(`${name}: ${shots.length} frames in ${((Date.now() - began) / 1_000).toFixed(0)} s`);
+		console.log(`${name}: ${shots.length} frames in ${((Date.now() - began) / 1000).toFixed(0)} s`);
 	}
 
 	/** A still of what the camera sees, as `<name>.png`. */

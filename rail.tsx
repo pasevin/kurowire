@@ -87,6 +87,7 @@ const KIND: Record<Sector["kind"], string> = {
 	shared: "Works in the project's folder, without a worktree",
 };
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function SectorRow({
 	sector,
 	folded,
@@ -111,8 +112,9 @@ function SectorRow({
 	const old = report?.state === "working" && !tones.some(({ tone }) => tone === "working" || tone === "waiting");
 	const rename = (name: string) => {
 		setNaming(false);
-		if (name !== "" && name !== sector.name)
+		if (name !== "" && name !== sector.name) {
 			void acts.run((edit, ctx) => edit.updateSector({ id: sector.id, name }, ctx));
+		}
 	};
 	return (
 		<li
@@ -194,15 +196,19 @@ function SectorRow({
 			{naming ? (
 				<input
 					// biome-ignore lint/a11y/noAutofocus: the person asked to rename it.
-					autoFocus
+					autoFocus={true}
 					className={styles.renameSector}
 					defaultValue={sector.name}
 					maxLength={60}
 					onBlur={(event) => rename(event.target.value.trim())}
 					onKeyDown={(event) => {
 						event.stopPropagation();
-						if (event.key === "Enter") event.currentTarget.blur();
-						if (event.key === "Escape") setNaming(false);
+						if (event.key === "Enter") {
+							event.currentTarget.blur();
+						}
+						if (event.key === "Escape") {
+							setNaming(false);
+						}
 					}}
 				/>
 			) : null}
@@ -248,7 +254,9 @@ function SectorRow({
 }
 
 function GitLine({ state, sector }: { readonly state: GitState | undefined; readonly sector: Sector }) {
-	if (state === undefined || !state.repo) return null;
+	if (state === undefined || !state.repo) {
+		return null;
+	}
 	const parts = [
 		state.ahead > 0 ? { text: `↑${state.ahead}`, title: `${state.ahead} commits to merge` } : undefined,
 		state.behind > 0

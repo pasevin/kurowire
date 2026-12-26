@@ -35,6 +35,7 @@ import { GridKind, LibraryKind, Protocol, Role, Traffic } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { GivenTask, KurowireStore, tablesOf, whole } from "./store.ts";
+import { sure } from "./sure.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
 
@@ -155,14 +156,20 @@ export function serveFormer(host: FacetHost<PiRoamPrincipal>): void {
 			try {
 				for (;;) {
 					const left = await runAsServer(runtime.value.host, bringOver, ctx).catch((error) => {
-						if (!stopped()) reportError("kurowire: bringing grids over from ghost.kurowire", error, ctx);
+						if (!stopped()) {
+							reportError("kurowire: bringing grids over from ghost.kurowire", error, ctx);
+						}
 						return 1;
 					});
-					if (left === 0) return;
+					if (left === 0) {
+						return;
+					}
 					await sleep(AGAIN_MS, ctx);
 				}
 			} catch (error) {
-				if (!stopped()) throw error;
+				if (!stopped()) {
+					throw error;
+				}
 			}
 		});
 	});
@@ -179,7 +186,9 @@ async function bringOver(root: Root): Promise<number> {
 	for (const { grid } of grids) {
 		const row = await from.board({ grid }, root);
 		const name = await things.nameOf({ thing: grid }, root);
-		if (row === null) continue;
+		if (row === null) {
+			continue;
+		}
 		if (name === null) {
 			// Deleted while no plugin of that name ran.
 			await from.drop({ grid }, root);
@@ -206,7 +215,9 @@ async function bringOver(root: Root): Promise<number> {
 			left++;
 			// An archived project takes nothing: its grids come over once it is back.
 			const [place] = await things.archivedOf({ workspaces: [row.place] }, root);
-			if (place?.archived !== true) reportError(`kurowire: bringing over the grid ${name}`, error, root);
+			if (place?.archived !== true) {
+				reportError(`kurowire: bringing over the grid ${name}`, error, root);
+			}
 		}
 	}
 	return left;
@@ -218,16 +229,21 @@ async function bringLibrary(root: Root): Promise<void> {
 	const pi = await things.pi({}, root);
 	const { list } = await root.get(ThingsList, { workspace: pi, kind: FormerLibrary.name, from: "" });
 	const was = (await until(list, () => true, root)).rows[0];
-	if (was === undefined || was.name === EMPTIED) return;
-	const from = withTicks(
-		await root.get(FormerLibrary.contract, { workspace: pi, thing: was.thing as never }),
-		"edit",
-	)!;
+	if (was === undefined || was.name === EMPTIED) {
+		return;
+	}
+	const from = sure(
+		withTicks(await root.get(FormerLibrary.contract, { workspace: pi, thing: was.thing as never }), "edit"),
+	);
 	const { roles, protocols } = await until(from.saved, () => true, root);
 	const now = await until((await root.get(OneThing, { kind: LibraryKind.name })).thing, (id) => id !== "", root);
-	const to = withTicks(await root.get(LibraryKind.contract, { workspace: pi, thing: now as never }), "edit")!;
-	for (const role of roles) await to.putRole(role, root);
-	for (const protocol of protocols) await to.putProtocol(protocol, root);
+	const to = sure(withTicks(await root.get(LibraryKind.contract, { workspace: pi, thing: now as never }), "edit"));
+	for (const role of roles) {
+		await to.putRole(role, root);
+	}
+	for (const protocol of protocols) {
+		await to.putProtocol(protocol, root);
+	}
 	await from.clear({}, root);
 	await things.rename({ thing: was.thing, name: EMPTIED }, root);
 }

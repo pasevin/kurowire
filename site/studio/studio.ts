@@ -189,7 +189,9 @@ const mapped =
 			const [called, as] = cast[name] ?? [name, role];
 			const id = await put(stage, called, script, { role: as, operator: role === "Lead", x, y, w: wide, h: high });
 			ids.set(name, id);
-			if (asked !== "") await prompt(w, id, asked);
+			if (asked !== "") {
+				await prompt(w, id, asked);
+			}
 		};
 		const cell = async (
 			name: string,
@@ -227,12 +229,12 @@ const mapped =
 		await note(
 			"Context",
 			"- A seat is held for ten minutes\n- A payment may arrive twice\n- The database decides who gets a seat",
-			[-1_560, -960, 420, 290],
+			[-1560, -960, 420, 290],
 		);
 		await one(
 			"Kaito",
 			"Builder",
-			[-1_020, -890, 420, 340],
+			[-1020, -890, 420, 340],
 			"Build the seat map.",
 			"Done. A seat is held for ten minutes, then it is free again.",
 			busy("Seats", lasts),
@@ -241,18 +243,18 @@ const mapped =
 		await one(
 			"Iris",
 			"Reviewer",
-			[-1_560, -560],
+			[-1560, -560],
 			"Review src/seats.",
 			"One finding. A hold never expired. Kaito fixed it.",
 		);
 		await one(
 			"Mika",
 			"Designer",
-			[-1_060, -420, 380, 290],
+			[-1060, -420, 380, 290],
 			"Draw the seat map for a phone.",
 			"Two fingers zoom, one tap takes a seat.",
 		);
-		await cell("Orders", "green", [-1_600, 20], "Every order is written once.", [
+		await cell("Orders", "green", [-1600, 20], "Every order is written once.", [
 			["Suki", "Data"],
 			["Rook", "Builder"],
 			["Sable", "Reviewer"],
@@ -261,12 +263,12 @@ const mapped =
 		await note(
 			"Tasks",
 			"- [x] Seat map\n- [x] Checkout\n- [ ] Refunds\n- [ ] Seven languages",
-			[-1_090, 130, 430, 330],
+			[-1090, 130, 430, 330],
 		);
 		await one(
 			"Ash",
 			"Analyst",
-			[-1_500, 560, 380, 280],
+			[-1500, 560, 380, 280],
 			"What sells first?",
 			"The front rows, and row 14. Nobody knows why row 14.",
 		);
@@ -284,14 +286,14 @@ const mapped =
 		await one(
 			"Vera",
 			"Security",
-			[1_280, -980, 390, 300],
+			[1280, -980, 390, 300],
 			"Read whatever touches card data.",
 			"No card number is ever stored.",
 		);
 		await note(
 			"Ideas",
 			"- Refund the whole order in one press\n- A waitlist for nights that are sold out\n- Tickets as a present",
-			[1_330, -560, 390, 280],
+			[1330, -560, 390, 280],
 			true,
 		);
 		await one(
@@ -311,11 +313,11 @@ const mapped =
 		await one(
 			"Wren",
 			"Watch",
-			[1_160, -130, 390, 300],
+			[1160, -130, 390, 300],
 			"Look at the shop every night.",
 			"42 nights without a double sale.",
 		);
-		await cell("Launch page", "violet", [1_100, 330], "Make somebody want to go to a concert.", [
+		await cell("Launch page", "violet", [1100, 330], "Make somebody want to go to a concert.", [
 			["Lyra", "Designer"],
 			["Onyx", "Writer"],
 			["Milo", "Builder"],
@@ -346,9 +348,11 @@ const mapped =
 		// What was answered before is no news any more: the grid keeps what one has seen by agent.
 		const answered = new Set([...ANSWERED].map((name) => of(name)));
 		for (const { id } of await w.agents()) {
-			for (let tries = 0; tries < 100 && answered.has(id) && (await w.said(id)).length < 2; tries++) await later(80);
+			for (let tries = 0; tries < 100 && answered.has(id) && (await w.said(id)).length < 2; tries++) {
+				await later(80);
+			}
 			await stage.page.browser.evaluate(
-				`localStorage.setItem("pasevin.kurowire.seen.${id}", "${Date.now() + 5_000}")`,
+				`localStorage.setItem("pasevin.kurowire.seen.${id}", "${Date.now() + 5000}")`,
 			);
 		}
 		await prompt(w, of("Nova") as SessionId, "Get the shop ready for opening day.");
@@ -395,19 +399,19 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await film.skipping(() => see(stage, `${many("[data-kurowire-card]")} >= 2`));
 			await see(stage, `${many("[data-kurowire-card]")} === 4`);
 			await taught;
-			await later(1_300);
+			await later(1300);
 			await film.skipping(() => see(stage, `${many("svg g[data-flowing]")} >= 1`));
 			await later(900);
 			await see(stage, `${many("svg g[data-flowing]")} >= 3`);
 			await later(900);
 			await film.still("still-build");
 			await says(await idOf(w, "Nova"), /ready to merge/, w);
-			await later(1_700);
+			await later(1700);
 			// In on what came of it.
 			await film.move(await film.middle(`${card("Nova")}`), 700);
-			await film.zoom(1.75, 1_500);
+			await film.zoom(1.75, 1500);
 			await film.hideCursor();
-			await later(1_800);
+			await later(1800);
 		});
 	},
 
@@ -447,7 +451,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await send("Which crew would you put on the billing rewrite?");
 			await film.skipping(() => working(stage));
 			await says(nova, /Shall I spawn them/, w);
-			await later(2_600);
+			await later(2600);
 			await send("Yes. Add someone for security.");
 			await film.move({ x: 240, y: 660 }, 500);
 			await film.hideCursor();
@@ -455,7 +459,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await see(stage, `${many("[data-kurowire-card]")} === 6`);
 			await key(stage, "!", "Digit1", 8, 49);
 			await says(nova, /All five are here/, w);
-			await later(2_300);
+			await later(2300);
 			await film.still("still-shape");
 			// Back in on Nova, to write to it again.
 			await film.click(`${card("Nova")} strong`, 600);
@@ -465,12 +469,12 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await send("Save this crew.");
 			await film.hideCursor();
 			await says(nova, /Every grid offers it now/, w);
-			await later(1_500);
+			await later(1500);
 			await film.click("[data-kurowire-protocols]", 800);
 			await see(stage, `${many("[data-kurowire-protocol]")} === 9`);
 			await later(500);
 			await film.move(await film.middle('[data-kurowire-protocol="Billing crew"]'), 800);
-			await later(2_200);
+			await later(2200);
 		});
 	},
 
@@ -518,7 +522,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await film.move({ x: 420, y: 700 }, 800);
 			await film.hideCursor();
 			await says(operator, /matches checkout/, w);
-			await later(2_400);
+			await later(2400);
 		});
 	},
 
@@ -543,7 +547,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(900);
 			await film.still("still-crew");
 			await says(operator, /ready to merge/, w);
-			await later(3_400);
+			await later(3400);
 		});
 	},
 
@@ -606,7 +610,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await see(stage, `${many("[data-kurowire-show-sector]")} === 4`);
 			const sectors = await w.as(async ({ read }) => {
 				for (let tries = 0; tries < 200; tries++) {
-					if (read.sectors.value.length === 4 && read.sectors.value.every((each) => each.state === "ready")) break;
+					if (read.sectors.value.length === 4 && read.sectors.value.every((each) => each.state === "ready")) {
+						break;
+					}
 					await later(50);
 				}
 				return read.sectors.value;
@@ -629,12 +635,12 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				}),
 			);
 			await see(stage, `${many("[data-kurowire-stub][data-open]")} === 3`);
-			await later(1_200);
+			await later(1200);
 			await film.still("still-sectors");
 			await says(operator, /ready to merge/, w);
-			await later(1_300);
+			await later(1300);
 			await film.click('[data-kurowire-show-sector="Search"]', 900);
-			await later(2_400);
+			await later(2400);
 		});
 	},
 
@@ -674,10 +680,10 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await see(stage, `${many("[data-kurowire-card]")} === 3`);
 			const tester = (await w.agents()).find(({ role }) => role === "Tester")!;
 			await w.scripted(tester.id, ["Ready when you are."]);
-			await film.move({ x: 1_120, y: 700 }, 900);
+			await film.move({ x: 1120, y: 700 }, 900);
 			await film.hideCursor();
 			await opened(stage, 3);
-			await later(2_000);
+			await later(2000);
 		});
 	},
 
@@ -743,7 +749,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(900);
 			await film.still("still-draw");
 			await says(kaito, /10,000 buyers/, w);
-			await later(1_900);
+			await later(1900);
 		});
 	},
 
@@ -796,7 +802,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(700);
 			await film.click("[data-kurowire-merge]", 800);
 			await see(stage, `${many('[data-kurowire-dialog="merge"]')} === 1`);
-			await later(1_500);
+			await later(1500);
 			await film.still("still-merge");
 			await film.click('[data-kurowire-dialog="merge"] [data-kurowire-submit]', 900);
 			await film.skipping(() => see(stage, `${many('[data-kurowire-show-sector="Passwordless login"]')} === 0`));
@@ -806,9 +812,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 					`/ready to merge/.test(document.querySelector('${card("Nova")} [data-kurowire-scrolls]')?.textContent ?? "")`,
 				),
 			);
-			await film.move({ x: 1_000, y: 560 }, 700);
+			await film.move({ x: 1000, y: 560 }, 700);
 			await film.hideCursor();
-			await later(2_300);
+			await later(2300);
 		});
 	},
 
@@ -822,11 +828,13 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await later(500);
 			await film.click('[data-kurowire-start="Research desk"]', 800);
 			await see(stage, `${many("[data-kurowire-card]")} === 2 && ${many("[data-kurowire-member]")} === 3`);
-			for (const { id } of await stage.w.agents()) await stage.w.scripted(id, ["Ready when you are."]);
-			await film.move({ x: 1_180, y: 420 }, 700);
+			for (const { id } of await stage.w.agents()) {
+				await stage.w.scripted(id, ["Ready when you are."]);
+			}
+			await film.move({ x: 1180, y: 420 }, 700);
 			await film.hideCursor();
 			await opened(stage, 2);
-			await later(2_600);
+			await later(2600);
 		});
 		await key(stage, "b", "KeyB", 0, 66);
 		await see(stage, `${many("[data-kurowire-protocol]")} === 8`);
@@ -842,9 +850,9 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		});
 		const cells = [
 			{ name: "Checkout", hue: "green", x: 0, y: -40, goal: "Nobody waits, nobody gives up at the till." },
-			{ name: "Search", hue: "violet", x: 1_340, y: -40, goal: "Find it, however badly you spell it." },
+			{ name: "Search", hue: "violet", x: 1340, y: -40, goal: "Find it, however badly you spell it." },
 			{ name: "Payments", hue: "amber", x: 0, y: 460, goal: "Every payment goes through exactly once." },
-			{ name: "Support", hue: "teal", x: 1_340, y: 460, goal: "An answer before anybody gets angry." },
+			{ name: "Support", hue: "teal", x: 1340, y: 460, goal: "An answer before anybody gets angry." },
 		] as const;
 		const crew = [
 			["Kaito", "Builder", "Cart totals"],
@@ -908,25 +916,25 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			`document.querySelector(${JSON.stringify(`${card("Nova")} header`)}).textContent.includes("Waiting on")`,
 		);
 		await film.record("scale", async () => {
-			await later(1_000);
-			await film.zoom(0.66, 2_600);
+			await later(1000);
+			await film.zoom(0.66, 2600);
 			await film.hideCursor();
-			await later(4_200);
+			await later(4200);
 			await film.still("still-scale");
-			await film.move({ x: 1_130, y: 250 }, 700);
+			await film.move({ x: 1130, y: 250 }, 700);
 			await film.hideCursor();
-			await film.zoom(1.5, 2_000);
-			await later(3_200);
+			await film.zoom(1.5, 2000);
+			await later(3200);
 		});
 	},
 
 	/** A project as somebody laid it out: from one message to all of it, and a note moved to where it belongs. For the site. */
 	map: mapped(({ film }) =>
 		film.record("map", async () => {
-			await later(1_100);
-			await film.zoom(0.2, 3_000);
+			await later(1100);
+			await film.zoom(0.2, 3000);
 			await film.hideCursor();
-			await later(2_700);
+			await later(2700);
 			await film.still("still-map");
 			// The ideas go to who is working on one of them, and their line comes along.
 			const [from, juno] = [await film.middle(card("Ideas")), await film.middle(card("Juno"))];
@@ -941,7 +949,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				90,
 			);
 			await film.hideCursor();
-			await later(1_900);
+			await later(1900);
 		}),
 	),
 	/** The same for the film (promo/reel.ts): from close by and from afar, so that the one can become the other. */
@@ -953,13 +961,15 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await holdsView(stage);
 			// All of it, a little to the left: the map of it in the corner covers nothing.
 			const [zoom, across, down] = [0.3, 626, 350];
-			const from = (await page.browser.evaluate(`studioView.now()`)) as Camera;
+			const from = (await page.browser.evaluate("studioView.now()")) as Camera;
 			const to: Camera = { x: 60 - across / zoom, y: -70 - down / zoom, zoom };
 			for (const layer of ["near", "far"] as const satisfies readonly Layer[]) {
 				const shots = shotsOf(layer).filter((_, n) => n % only === 0);
 				await page.browser.evaluate(`studioView.at(${JSON.stringify(to)}, "${layer}")`);
-				if (layer === "near") await see(stage, `studioView.shown()`);
-				await later(2_500);
+				if (layer === "near") {
+					await see(stage, "studioView.shown()");
+				}
+				await later(2500);
 				await film.exactly(
 					`launch-zoom-${layer}`,
 					shots.map(({ t }) => t),
@@ -969,7 +979,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		},
 		{
 			// As long as it takes to picture it.
-			lasts: 7_200,
+			lasts: 7200,
 			// Who the film has told what they are for.
 			cast: {
 				Kaito: ["Kaito", "Booking engineer"],
@@ -1048,14 +1058,14 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await film.hideCursor();
 			await film.skipping(() => see(stage, `${many('[data-kurowire-member][data-tone="working"]')} >= 1`));
 			await see(stage, `${many('[data-kurowire-member][data-tone="working"]')} >= 2`);
-			await later(1_300);
+			await later(1300);
 			await film.still("still-cell");
 			await says(await idOf(w, "Dex"), /fast again/, w);
 			await later(500);
 			await film.click('[data-kurowire-member="Dex"] button', 800);
-			await film.move({ x: 1_010, y: 690 }, 900);
+			await film.move({ x: 1010, y: 690 }, 900);
 			await film.hideCursor();
-			await later(2_600);
+			await later(2600);
 			void page;
 		});
 	},
@@ -1134,18 +1144,20 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			const plan = async () => {
 				for (let tries = 0; tries < 600; tries++) {
 					const [note] = await w.as(async ({ read }) => read.pins.value);
-					if (note !== undefined)
+					if (note !== undefined) {
 						return edits(stage, (edit, ctx) =>
 							edit.place({ boxes: [{ id: note.id, x: 0, y: 215, w: 420, h: 330 }] }, ctx),
 						);
+					}
 					await later(40);
 				}
+				return;
 			};
 			void plan();
 			await says(nova, /are in the note/, w);
 			await later(900);
 			await film.still("still-research");
-			await later(3_000);
+			await later(3000);
 		});
 	},
 
@@ -1218,7 +1230,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await says(iris, /with the phone/, w);
 			await later(500);
 			await film.still("still-memory");
-			await later(2_600);
+			await later(2600);
 		});
 	},
 
@@ -1277,12 +1289,12 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				await later(700);
 				await film.click(tag, 800);
 				await see(stage, `${many("[data-kurowire-scope-of]")} === 3`);
-				await later(1_300);
+				await later(1300);
 				await film.click('[data-kurowire-scope-of="global"]', 450);
 				await see(stage, `document.querySelector('${tag}').dataset.kurowireScope === "global"`);
 				await later(500);
 				await film.still("still-notes");
-				await later(1_300);
+				await later(1300);
 				await film.hideCursor();
 				await film.skipping(async () => {
 					await page.open(
@@ -1290,7 +1302,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 					);
 					await see(there, `document.querySelector("[data-kurowire-card] [data-composer-field]") !== null`);
 					await film.cursor();
-					await later(1_200);
+					await later(1200);
 				});
 				await later(900);
 				await film.click(composer("Quill"), 700);
@@ -1300,7 +1312,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 				await film.move({ x: 420, y: 640 }, 800);
 				await film.hideCursor();
 				await says(quill, /exclamation mark/, other);
-				await later(3_600);
+				await later(3600);
 			});
 		} finally {
 			await other.close();
@@ -1318,7 +1330,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await w.scripted(await idOf(w, "Mika"), [sh("npm test -- screen:22"), "Done."]);
 		await prompt(w, operator, "Ship passwordless login. Keep passwords working.");
 		await see(stage, `${many("[data-kurowire-flow]")} === 3`);
-		await later(1_300);
+		await later(1300);
 		await film.still("still-light");
 		await film.record("neon", async () => {
 			await later(900);
@@ -1327,7 +1339,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			await film.click("[data-kurowire-neon-toggle]", 500);
 			await film.move({ x: 420, y: 700 }, 700);
 			await film.hideCursor();
-			await later(2_600);
+			await later(2600);
 		});
 		await film.still("still-neon");
 	},
@@ -1340,7 +1352,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 			const { id } = await edit.addNote(
 				{
 					name: "What login must do",
-					x: 1_140,
+					x: 1140,
 					y: 390,
 					text: "# What login must do\n\n- One email field, no password\n- A link works once, for ten minutes\n- Only in the browser that asked\n- Passwords keep working\n\nOpen: what do we show when mail is slow?\n",
 				},
@@ -1381,7 +1393,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		await film.still("still-kill");
 		await page.browser.escape();
 		await says(operator, /ready to merge/, w);
-		await later(3_200);
+		await later(3200);
 		await film.still("still-note");
 		await key(stage, "i", "KeyI", 0, 73);
 		await later(900);
@@ -1410,7 +1422,9 @@ async function main(): Promise<void> {
 	// The words come at a pace one can read.
 	const model = await modelsNamed(MODELS, { named: "demo", pace: 85 });
 	try {
-		for (const name of names) await scene(name, plugin, model);
+		for (const name of names) {
+			await scene(name, plugin, model);
+		}
 	} finally {
 		await rm(plugin, { recursive: true, force: true });
 		await rm(model, { recursive: true, force: true });
@@ -1452,7 +1466,7 @@ async function scene(name: string, plugin: string, model: string): Promise<void>
 		await film.cursor();
 		await act({ w, film, page });
 	} catch (error) {
-		await page.browser.screenshot(join(OUT, `failed-${name}.png`)).catch(() => {});
+		await page.browser.screenshot(join(OUT, `failed-${name}.png`)).catch(() => undefined);
 		throw error;
 	} finally {
 		await page.close(context);

@@ -37,7 +37,9 @@ const spoken = async (id: string) => (await w.said(id as never)).map((one) => on
 const heard = async (id: string, words: RegExp) => {
 	for (let tries = 0; tries < 200; tries++) {
 		const all = await spoken(id);
-		if (words.test(all)) return all;
+		if (words.test(all)) {
+			return all;
+		}
 		await new Promise((next) => setTimeout(next, 100));
 	}
 	throw new Error(`never heard ${words}: ${await spoken(id)}`);
@@ -52,7 +54,7 @@ const STEPS = Array.from({ length: 12 }, (_, n) => [
 		const grid = new Proxy({}, { get: (_, verb) => (args = {}) => tools["pasevin__kurowire__grid__" + verb](args) });
 		const why = (error) => ({ refused: String(error?.message ?? error) });
 		const { output } = await tools.bash({ command: "cat step.js" });
-		const step = new (async () => {}).constructor("tools", "grid", "why", output);
+		const step = new (async () => undefined).constructor("tools", "grid", "why", output);
 		const out = await step(tools, grid, why).catch(why);
 		await tools.bash({ command: "cat > out.json <<'END'\\n" + JSON.stringify(out ?? null) + "\\nEND" });`),
 	`Step ${n + 1} is done.`,
@@ -216,8 +218,9 @@ describe("an operator's tools", () => {
 		assert.equal(said.all.length, 8);
 		assert.equal(said.run.agents.length, 2);
 		const links = (await now("links")) as { a: string; b: string }[];
-		for (const agent of (await w.agents()).filter((each) => each.id !== id))
+		for (const agent of (await w.agents()).filter((each) => each.id !== id)) {
 			assert.ok(links.some((link) => [link.a, link.b].includes(id) && [link.a, link.b].includes(agent.id)));
+		}
 		assert.match(
 			(await runs<{ refused: string }>(id, `return grid.run_protocol({ protocol: "nope" });`)).refused,
 			/that protocol is gone/,
@@ -370,13 +373,13 @@ describe("the guardrails hold", () => {
 		await w.as(async ({ edit }, ctx) => {
 			await edit.setSettings({ frozen: true }, ctx);
 			await edit.putDaemon(
-				{ name: "Soon", prompt: "Now.", to: ann, rule: { kind: "once", at: (Date.now() + 1_000) as never } },
+				{ name: "Soon", prompt: "Now.", to: ann, rule: { kind: "once", at: (Date.now() + 1000) as never } },
 				ctx,
 			);
 		});
 		const said = await runs<{ refused: string }>(id, `return grid.add_uplink({ a: "Boss", b: "Ann" });`);
 		assert.match(said.refused, /froze this grid/);
-		await new Promise((next) => setTimeout(next, 3_500));
+		await new Promise((next) => setTimeout(next, 3500));
 		assert.equal(await spoken(ann), "");
 	});
 
@@ -406,7 +409,7 @@ describe("the guardrails hold", () => {
 		assert.match(JSON.stringify(seen), /Asked Bob\./);
 		assert.match(JSON.stringify(seen), /"Bob"/);
 		await w.as(({ edit }, ctx) => edit.stop({ ids: [bob] }, ctx));
-		const long = `Look at every file of the project and say which ones nobody needs any more, one by one. Then stop.`;
+		const long = "Look at every file of the project and say which ones nobody needs any more, one by one. Then stop.";
 		const spawned = await runs<{ name?: string }>(
 			id,
 			`return tools.spawn_agent({ name: "Zed", role: "Reviewer", task: ${JSON.stringify(long)} });`,
@@ -442,7 +445,7 @@ describe("the guardrails hold", () => {
 	it("are told so when a person takes them off the grid while they work", async () => {
 		const id = await boss();
 		const going = runs<{ refused: string }>(id, `await tools.bash({ command: "sleep 3" }); return grid.inspect();`);
-		await new Promise((next) => setTimeout(next, 1_500));
+		await new Promise((next) => setTimeout(next, 1500));
 		await w.as(({ edit }, ctx) => edit.remove({ ids: [id], archive: false }, ctx));
 		assert.match((await going).refused, /not on this grid any more|is not available/);
 	});
@@ -494,7 +497,9 @@ describe("a global note", () => {
 		);
 		const write = `tools.${DOCUMENT}__write({ document: "${thing}", markdown: "Mine now." })`;
 		const refused = await tries(ann, edits(thing, "short", "at length"), write);
-		for (const why of refused) assert.match(why ?? "", /a global note.*the person's.*under Guardrails/);
+		for (const why of refused) {
+			assert.match(why ?? "", /a global note.*the person's.*under Guardrails/);
+		}
 		assert.equal(await textOf(thing), "Say it short.\n");
 		// One for its grid alone is anybody's there, as before.
 		const { thing: plan } = await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "One\n" }, ctx));
@@ -523,7 +528,9 @@ describe("a global note", () => {
 		await prompt(ann, "Have it changed");
 		await heard(ann, /Tried it/);
 		assert.equal((await tries()).length, 2);
-		for (const why of await tries()) assert.match(why, /a global note/);
+		for (const why of await tries()) {
+			assert.match(why, /a global note/);
+		}
 
 		await w.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: true }, ctx));
 		const { workspace } = await w.asServer(async (ctx) =>
@@ -578,9 +585,13 @@ describe("a global note", () => {
 			`${widget.tools}change_state({ widget: "${made.widget}", ops: [["s", ["a"], 1]] })`,
 		];
 		assert.deepEqual(await tries(ann, draw), [null]);
-		for (const id of ids) await w.as(({ edit }, ctx) => edit.setScope({ id, scope: "global" }, ctx));
+		for (const id of ids) {
+			await w.as(({ edit }, ctx) => edit.setScope({ id, scope: "global" }, ctx));
+		}
 		assert.deepEqual(await tries(ann, ...looks), [null, null, null]);
-		for (const why of await tries(ann, ...changes)) assert.match(why ?? "", /a global note/);
+		for (const why of await tries(ann, ...changes)) {
+			assert.match(why ?? "", /a global note/);
+		}
 		await w.as(({ edit }, ctx) => edit.setSettings({ agentsEditGlobals: true }, ctx));
 		assert.deepEqual(await tries(ann, ...changes), [null, null, null]);
 	});
@@ -589,8 +600,9 @@ describe("a global note", () => {
 		const thing = "01a2a8db-44e2-71e9-8ac6-64d6eb815ebb";
 		assert.equal(changedBy(`${DOCUMENT}__edit`, { document: thing, edits: [] }), thing);
 		assert.equal(changedBy(`${DOCUMENT}__append`, { document: thing }), thing, "a tool Pi adds one day");
-		for (const verb of ["rename", "move", "remove"])
+		for (const verb of ["rename", "move", "remove"]) {
 			assert.equal(changedBy(`pi__things__workspace__${verb}`, { thing }), thing);
+		}
 		for (const [tool, args] of [
 			[`${DOCUMENT}__read`, { document: thing }],
 			[`${DOCUMENT}__make`, { name: "New" }],
@@ -598,8 +610,9 @@ describe("a global note", () => {
 			["pi__things__workspace__remove", { workspace: thing }],
 			["pasevin__kurowire__grid__change_note", { note: "Style" }],
 			["bash", { command: "ls" }],
-		] as const)
+		] as const) {
 			assert.equal(changedBy(tool, args as never), undefined, tool);
+		}
 	});
 });
 

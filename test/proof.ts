@@ -20,18 +20,21 @@ export const slug = (name: string) =>
 		.replace(/^-|-$/g, "")
 		.slice(0, 90);
 
-if (FOLDER !== undefined)
+if (FOLDER !== undefined) {
 	afterEach(async (test) => {
 		const passed = "passed" in test && test.passed === true;
 		await mkdir(FOLDER, { recursive: true });
 		await appendFile(join(FOLDER, "tests.txt"), `${passed ? "pass" : "FAIL"} ${test.name}\n`);
-		if (shown === undefined) return;
+		if (shown === undefined) {
+			return;
+		}
 		const { browser, trace } = shown;
 		const steps = trace.splice(0);
 		const name = join(FOLDER, slug(test.name));
 		const [where, words] = await browser
-			.evaluate<[string, string]>(`[location.pathname, document.body.innerText]`)
+			.evaluate<[string, string]>("[location.pathname, document.body.innerText]")
 			.catch(() => ["the page is closed", ""]);
 		await writeFile(`${name}.txt`, [test.name, "", ...steps, "", `at ${where}, the page reads:`, words].join("\n"));
-		await browser.screenshot(`${name}.png`).catch(() => {});
+		await browser.screenshot(`${name}.png`).catch(() => undefined);
 	});
+}

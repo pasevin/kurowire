@@ -48,6 +48,7 @@ import { AgentIcon, CellIcon, NoteIcon, NotesIcon, OperatorIcon } from "./icons.
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import styles from "./sidebar.module.css";
+import { sure } from "./sure.ts";
 
 const web = plugin("pasevin.kurowire");
 
@@ -81,7 +82,9 @@ function GridIcon({ row }: { readonly row: RailRow }) {
 	useLayoutEffect(() => {
 		// The icon is drawn in the row's sheet on a phone too, where nothing folds.
 		const item = here.current?.closest<HTMLElement>("[data-coding-item]");
-		if (!item || item.closest("[data-coding-places]") === null || !isFolder(row)) return;
+		if (!item || item.closest("[data-coding-places]") === null || !isFolder(row)) {
+			return;
+		}
 		setInTree(true);
 		return folders.put(item, row);
 	}, [row]);
@@ -95,7 +98,9 @@ function GridIcon({ row }: { readonly row: RailRow }) {
 function Fold({ row }: { readonly row: GridRow }) {
 	const [open, setOpen] = useFolder(row.thing);
 	const facts = useFacts(row.thing);
-	if (facts === undefined) return <LanIcon />;
+	if (facts === undefined) {
+		return <LanIcon />;
+	}
 	return <FoldButton Icon={LanIcon} data-kurowire-folder={row.name} name={row.name} onFold={setOpen} open={open} />;
 }
 
@@ -140,14 +145,16 @@ function GridEnd({ row }: { readonly row: RailRow }) {
 function End({ grid }: { readonly grid: ThingId }) {
 	const [open] = useFolder(grid);
 	const facts = useFacts(grid);
-	if (facts === undefined || facts.agents.size === 0) return null;
+	if (facts === undefined || facts.agents.size === 0) {
+		return null;
+	}
 	const { status } = facts;
 	const count = facts.agents.size;
 	return (
 		<span className={styles.end} data-kurowire-folder-status={open ? "idle" : status}>
 			{open || status === "idle" ? null : status === "working" ? (
 				<span aria-label="Working" className={styles.working} role="img">
-					<WorkingMark working />
+					<WorkingMark working={true} />
 				</span>
 			) : (
 				<SessionMark reason={undefined} status={status} />
@@ -170,14 +177,16 @@ function Folders({ model }: { readonly model: RailModel }) {
 }
 
 /** How long a place that is open may take to list a grid it had. */
-const PATIENCE = 2_000;
+const PATIENCE = 2000;
 
 /** Waits for the grids remembered at `workspace` while it is open, and forgets those that don't come; draws nothing. */
 function Awaited({ workspace, model }: { readonly workspace: WorkspaceId; readonly model: RailModel }) {
 	const opening = model.state.useOpening(workspace);
 	const open = workspace === model.root || opening !== "folded";
 	useEffect(() => {
-		if (!open) return;
+		if (!open) {
+			return;
+		}
 		const wait = setTimeout(() => folders.forget(workspace), PATIENCE);
 		return () => clearTimeout(wait);
 	}, [open, workspace]);
@@ -242,7 +251,9 @@ function Folder({ row, model }: { readonly row: GridRow; readonly model: RailMod
 
 	const facts = useMemo((): Facts | undefined => {
 		// All of it at once: with only some of it there, what it lists would seem to be less.
-		if (agents === undefined || sessions === undefined || content === undefined) return undefined;
+		if (agents === undefined || sessions === undefined || content === undefined) {
+			return undefined;
+		}
 		return {
 			agents: new Set(agents.map((agent) => agent.id)),
 			pins: new Map(pins?.map((pin) => [pin.thing as string, pin.id])),
@@ -254,15 +265,20 @@ function Folder({ row, model }: { readonly row: GridRow; readonly model: RailMod
 		};
 	}, [agents, pins, sessions, content, rows, notes]);
 	useLayoutEffect(() => {
-		if (facts !== undefined) folders.tellFacts(row, facts);
+		if (facts !== undefined) {
+			folders.tellFacts(row, facts);
+		}
 	}, [row, facts]);
 	useLayoutEffect(() => () => folders.leave(thing), [thing]);
 
-	if (hold.kind !== "ready" || data === undefined || facts === undefined) return null;
-	if (!open)
+	if (hold.kind !== "ready" || data === undefined || facts === undefined) {
+		return null;
+	}
+	if (!open) {
 		return [...notes, ...rows.values()].map((each) => (
 			<Reach key={each.kind === "thing" ? each.thing : each.workspace} model={model} onReach={reach} row={each} />
 		));
+	}
 	return (
 		<Contents
 			agents={data.agents}
@@ -301,7 +317,9 @@ function Contents({
 	const cards = useMemo(() => onGrid(model, row, new Set(operators.split(","))), [model, row, operators]);
 	const onPage = model.state.useSelected(row);
 	const chosen = useSyncExternalStore(folders.subscribe, () => folders.chosen);
-	if (hold.kind !== "ready") return null;
+	if (hold.kind !== "ready") {
+		return null;
+	}
 	const { cells, sectors } = hold.held.data;
 	const there = arranged(
 		agents.filter((agent) => rows.has(agent.id)),
@@ -322,7 +340,7 @@ function Contents({
 			grid={thing}
 			key={agent.id}
 			model={cards}
-			row={rows.get(agent.id)!}
+			row={sure(rows.get(agent.id))}
 		/>
 	);
 	return (
@@ -396,7 +414,9 @@ function onGrid(model: RailModel, grid: GridRow, operators: ReadonlySet<string>)
 		look: (row) => {
 			const look = model.look(row);
 			// A note's in the colour of its card.
-			if (!isAgent(row)) return { ...look, icon: { kind: "kind", component: NoteIcon } };
+			if (!isAgent(row)) {
+				return { ...look, icon: { kind: "kind", component: NoteIcon } };
+			}
 			const component = operators.has(row.workspace) ? OperatorIcon : AgentIcon;
 			return { ...look, lead: look.lead === "none" ? "icon" : "fold", icon: { kind: "kind", component } };
 		},
@@ -406,7 +426,9 @@ function onGrid(model: RailModel, grid: GridRow, operators: ReadonlySet<string>)
 			...model.menus,
 			menu: (row, levels) => {
 				const menu = model.menus.menu(row, levels);
-				if (menu.kind !== "ready" || !isAgent(row)) return menu;
+				if (menu.kind !== "ready" || !isAgent(row)) {
+					return menu;
+				}
 				return {
 					...menu,
 					items: [
@@ -445,7 +467,9 @@ function Reach({
 	// Told once as it is shown: `onReach` is another function at every render of the folder.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: see above.
 	useEffect(() => {
-		if (shown) onReach();
+		if (shown) {
+			onReach();
+		}
 	}, [shown]);
 	return null;
 }
@@ -478,8 +502,9 @@ const AgentItem = memo(function AgentItem({
 	const onPress = (event: MouseEvent) => {
 		const plain = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 		// The row's link opens the grid; which card is told beside it, as it may be the grid's page already.
-		if (plain && (event.target as Element).closest("a[data-coding-row]") !== null)
+		if (plain && (event.target as Element).closest("a[data-coding-row]") !== null) {
 			folders.ask({ grid, card: row.workspace });
+		}
 	};
 	return (
 		<SideNavigation.Item
@@ -506,14 +531,17 @@ function AgentThings({ row, model }: { readonly row: SessionRow; readonly model:
 		model.source.useThings(row.workspace),
 		model.source.useGrouping(),
 	);
-	if (things.kind !== "ready") return null;
+	if (things.kind !== "ready") {
+		return null;
+	}
 	const all = [...things.content, ...things.here.flatMap((group) => group.rows)];
-	if (all.length === 0)
+	if (all.length === 0) {
 		return (
 			<SideNavigation.Item>
 				<span className={styles.quiet}>No things</span>
 			</SideNavigation.Item>
 		);
+	}
 	return all.map((each) => (
 		<SideNavigation.Item key={each.thing}>
 			<RailRowView model={model} row={each} />
@@ -597,7 +625,9 @@ const SHOW_ON_GRID: RailAction = {
 	appliesTo: (row) => folders.cardOf(idOf(row)) !== undefined,
 	run: async (row, _ctx, links) => {
 		const on = folders.cardOf(idOf(row));
-		if (on === undefined) return;
+		if (on === undefined) {
+			return;
+		}
 		folders.ask({ grid: on.grid.thing, card: on.card });
 		links.open({ kind: "thing", workspace: on.grid.workspace, thing: on.grid.thing });
 	},

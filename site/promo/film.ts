@@ -83,30 +83,30 @@ const GOLD = "#ffc93d";
 /** The night's grid: 26 weeks, Monday first. */
 const NIGHTS = { x: 12_500, y: -560, step: 69 } as const;
 /** What the project knows: above the way, for everybody to see. */
-const KNOWS = { x: 10_300, y: -1_800 } as const;
+const KNOWS = { x: 10_300, y: -1800 } as const;
 /** Where they are at work as everything stops, and where they go on from. */
 const AGAIN = 14_700;
 /** The end of `main`, where the road to the shop begins, and the shop. */
 const [LAST, SHOP] = [23_220, 33_600];
 
 /** `main` ends here as everything stops; now is there when it goes on. A day each is as far as from one tick to the next. */
-const [ENDS, GOES_ON] = [AGAIN + 640, AGAIN + 2_110];
+const [ENDS, GOES_ON] = [AGAIN + 640, AGAIN + 2110];
 const DAYS_OFF = 21;
 /** How far `main` has come at each second. */
 const TIP: readonly Pair[] = [
 	[34.4, 0],
 	[36, 440],
-	[43.4, 1_500],
-	[44, 2_960],
-	[45, 3_700],
-	[47.8, 5_600],
-	[48, 5_760],
-	[48.5, 6_230],
-	[49, 6_760],
-	[50, 7_700],
-	[50.5, 8_180],
-	[54, 8_760],
-	[55, 9_100],
+	[43.4, 1500],
+	[44, 2960],
+	[45, 3700],
+	[47.8, 5600],
+	[48, 5760],
+	[48.5, 6230],
+	[49, 6760],
+	[50, 7700],
+	[50.5, 8180],
+	[54, 8760],
+	[55, 9100],
 	[64, NIGHTS.x],
 	[69.4, NIGHTS.x + 17.4 * 69],
 	[70.5, ENDS - 90],
@@ -130,11 +130,14 @@ const alongMain = (x: number) => (main.long - (LAST - x)) / main.long;
 const [CATCHES, CAUGHT] = [BEATS.resume, BEATS.resume + 0.5];
 const tipAt = (t: number) => {
 	// The first of it comes out of Nova and turns right.
-	if (t < 36) return inOut(part(t, 34.4, 36)) * alongMain(440);
-	if (t >= CATCHES && t < BEATS.stamps[0]!)
+	if (t < 36) {
+		return inOut(part(t, 34.4, 36)) * alongMain(440);
+	}
+	if (t >= CATCHES && t < BEATS.stamps[0]!) {
 		return alongMain(
 			mix(mix(ENDS, GOES_ON, inOut(part(t, CATCHES, CAUGHT))), GOES_ON + 380, soft(part(t, CAUGHT + 0.6, 80))),
 		);
+	}
 	return alongMain(along(TIP, t));
 };
 /** Now, the red dot: where `main` ends, but when nobody works. Then it goes on alone, a day at a time. */
@@ -178,16 +181,16 @@ const VIEWS: readonly View[] = [
 	{ t: 42.4, x: 920, y: -400, s: 0.95, rx: 11, rz: 1.4 },
 	{ t: 43.5, x: 935, y: -372, s: 0.93, rx: 13, rz: 2 },
 	// Three branches.
-	{ t: 44.9, x: 3_560, y: -104, s: 0.79, rx: 33, rz: -6 },
-	{ t: 46.5, x: 4_400, y: -110, s: 0.76, rx: 34, rz: -4 },
-	{ t: 47.6, x: 5_180, y: -106, s: 0.79, rx: 31, rz: 1 },
-	{ t: 48.6, x: 6_020, y: -140, s: 0.92, rx: 25, rz: 3 },
-	{ t: 49.5, x: 6_420, y: -150, s: 0.94, rx: 20, rz: 2 },
+	{ t: 44.9, x: 3560, y: -104, s: 0.79, rx: 33, rz: -6 },
+	{ t: 46.5, x: 4400, y: -110, s: 0.76, rx: 34, rz: -4 },
+	{ t: 47.6, x: 5180, y: -106, s: 0.79, rx: 31, rz: 1 },
+	{ t: 48.6, x: 6020, y: -140, s: 0.92, rx: 25, rz: 3 },
+	{ t: 49.5, x: 6420, y: -150, s: 0.94, rx: 20, rz: 2 },
 	// One hard bug.
-	{ t: 50.45, x: 7_720, y: -90, s: 1.06, rx: 8, ry: 6 },
-	{ t: 53.4, x: 7_800, y: -92, s: 1.1, rx: 4, ry: -2 },
-	{ t: 54.2, x: 7_770, y: -300, s: 1.24, rx: 5, ry: -3 },
-	{ t: 54.9, x: 7_860, y: -312, s: 1.22, rx: 6, ry: -4 },
+	{ t: 50.45, x: 7720, y: -90, s: 1.06, rx: 8, ry: 6 },
+	{ t: 53.4, x: 7800, y: -92, s: 1.1, rx: 4, ry: -2 },
+	{ t: 54.2, x: 7770, y: -300, s: 1.24, rx: 5, ry: -3 },
+	{ t: 54.9, x: 7860, y: -312, s: 1.22, rx: 6, ry: -4 },
 	// What the project knows.
 	{ t: 56.3, x: KNOWS.x, y: KNOWS.y + 238, s: 0.68, rx: 6, ry: 3 },
 	{ t: 61.2, x: KNOWS.x + 10, y: KNOWS.y + 236, s: 0.7, rx: 4, ry: 0 },
@@ -196,13 +199,13 @@ const VIEWS: readonly View[] = [
 	// Night after night, and on to where they are at work.
 	{ t: 64.8, x: NIGHTS.x + 890, y: -210, s: 0.88, rx: 8, ry: 5 },
 	{ t: 68.4, x: NIGHTS.x + 890, y: -212, s: 0.91, rx: 6, ry: -1 },
-	{ t: 69.3, x: NIGHTS.x + 1_010, y: -226, s: 0.93, rx: 6, ry: -2 },
+	{ t: 69.3, x: NIGHTS.x + 1010, y: -226, s: 0.93, rx: 6, ry: -2 },
 	{ t: 70.5, x: AGAIN + 990, y: -216, s: 0.835, rx: 9, ry: 3 },
 	// It stands still as everything stops: when the light is back, all of it is where it was.
-	{ t: 72, x: AGAIN + 1_030, y: -214, s: 0.85, rx: 8, ry: 1 },
-	{ t: 76.4, x: AGAIN + 1_040, y: -212, s: 0.856, rx: 8, ry: 0.6 },
-	{ t: 78.2, x: AGAIN + 1_050, y: -212, s: 0.87, rx: 7, ry: -1 },
-	{ t: 80, x: AGAIN + 1_060, y: -214, s: 0.89, rx: 7, ry: -3 },
+	{ t: 72, x: AGAIN + 1030, y: -214, s: 0.85, rx: 8, ry: 1 },
+	{ t: 76.4, x: AGAIN + 1040, y: -212, s: 0.856, rx: 8, ry: 0.6 },
+	{ t: 78.2, x: AGAIN + 1050, y: -212, s: 0.87, rx: 7, ry: -1 },
+	{ t: 80, x: AGAIN + 1060, y: -214, s: 0.89, rx: 7, ry: -3 },
 	// Twelve branches.
 	{ t: 90, x: 16_950, y: -60, s: 0.64, rx: 47, rz: -14, cut: true },
 	{ t: 91.6, x: 18_400, y: -40, s: 0.52, rx: 51, rz: -8 },
@@ -215,7 +218,7 @@ const VIEWS: readonly View[] = [
 	onRoad(95.98, 26_100, 600, 890, 78),
 	onRoad(97.5, 25_500, 620, 912, 78),
 	onRoad(99.4, 16_600, 960, 486, 72),
-	onRoad(102, 15_000, 1_060, 452, 71),
+	onRoad(102, 15_000, 1060, 452, 71),
 ];
 /** How much of the way back is behind it at `t`: score.py goes by the same line. */
 const backBy = (t: number) => soft(part(t, BEATS.count[0]!, BEATS.count[1]!)) ** 1.1;
@@ -267,7 +270,9 @@ each((t) =>
 );
 /** From afar it is a beacon: on each beat a ring runs out from it over the empty grid. */
 const BEACON = [31, 31.5, 32, 32.5, 33, 33.5];
-for (const at of BEACON) flashes.push({ ...HOME, at, colour: "#ff4fd2", size: 1_100 });
+for (const at of BEACON) {
+	flashes.push({ ...HOME, at, colour: "#ff4fd2", size: 1100 });
+}
 flashes.push({ ...HOME, at: BEATS.operator, colour: "#ff4fd2", size: 900 });
 
 // ---- The crew: who joins, what the operator has each of them for, what each is given, and the answers
@@ -306,7 +311,7 @@ const CREW = [
 	{
 		card: agent(
 			"Iris",
-			[1_340, -910, 420, 390],
+			[1340, -910, 420, 390],
 			[
 				{ at: BEATS.tasks[3]! + 0.35, kind: "asks", lines: [0.6] },
 				{ at: BEATS.tasks[3]! + 0.6, kind: "says", lines: [0.94, 0.8] },
@@ -314,8 +319,8 @@ const CREW = [
 			{ role: ROLES[1] },
 		),
 		line: line([
-			[1_180, -715],
-			[1_340, -715],
+			[1180, -715],
+			[1340, -715],
 		]),
 		at: BEATS.crew[1]!,
 		given: BEATS.tasks[3]!,
@@ -345,7 +350,7 @@ const CREW = [
 	{
 		card: agent(
 			"Dex",
-			[1_340, -460, 420, 390],
+			[1340, -460, 420, 390],
 			[
 				{ at: BEATS.tasks[2]! + 0.35, kind: "asks", lines: [0.7] },
 				{ at: BEATS.tasks[2]! + 0.65, kind: "says", lines: [0.6] },
@@ -354,8 +359,8 @@ const CREW = [
 			{ role: ROLES[3] },
 		),
 		line: line([
-			[1_180, -265],
-			[1_340, -265],
+			[1180, -265],
+			[1340, -265],
 		]),
 		at: BEATS.crew[3]!,
 		given: BEATS.tasks[2]!,
@@ -385,12 +390,13 @@ for (const [n, { card, line: of, at, given, done }] of CREW.entries()) {
 for (const [n, y] of [
 	[1, -580],
 	[3, -400],
-] as const)
+] as const) {
 	flashes.push({ x: 440, y, at: BEATS.answers[n]! + 0.45, colour: GREEN, size: 340 });
+}
 
 // ---- Worktrees: a branch each, and home
 
-type Branch = {
+interface Branch {
 	readonly of: Line;
 	readonly hue: string;
 	readonly at: number;
@@ -399,12 +405,12 @@ type Branch = {
 	readonly beads: readonly { readonly when: number; readonly x: number; readonly y: number }[];
 	/** When the light that goes home at the end has reached who worked on it. */
 	readonly gold?: number;
-};
+}
 const branches: Branch[] = [];
 for (const [n, { y, hue, from, to, who }] of [
-	{ y: -850, hue: GREEN, from: 2_950, to: 6_620, who: "Kaito" },
-	{ y: -575, hue: VIOLET, from: 3_250, to: 6_160, who: "Suki" },
-	{ y: -300, hue: AMBER, from: 3_550, to: 5_700, who: "Juno" },
+	{ y: -850, hue: GREEN, from: 2950, to: 6620, who: "Kaito" },
+	{ y: -575, hue: VIOLET, from: 3250, to: 6160, who: "Suki" },
+	{ y: -300, hue: AMBER, from: 3550, to: 5700, who: "Juno" },
 ].entries()) {
 	// The one nearest to main comes home first: none crosses another.
 	const [at, home] = [BEATS.branches[n]!, BEATS.merges[2 - n]!];
@@ -431,7 +437,7 @@ for (const [n, { y, hue, from, to, who }] of [
 
 const issue = put(
 	`<span class="sign"></span><i style="width:58%"></i><i style="width:44%"></i><u style="width:74%"></u><u style="width:62%"></u>`,
-	7_180,
+	7180,
 	-520,
 	470,
 	290,
@@ -447,7 +453,7 @@ const cell = put(
 	`<header><span class="tile">${HIVE}</span><i style="width:44%"></i><span class="sign"></span></header><div class="spine"></div>${TEAM.map(
 		([name]) => `<div class="member">${KURO}<b class="name">${name}</b><i></i></div>`,
 	).join("")}`,
-	7_800,
+	7800,
 	-566,
 	520,
 	468,
@@ -462,14 +468,14 @@ const HOPS = [
 	[0, 1],
 	[1, 3],
 ] as const;
-const memberAt = (n: number) => ({ x: 7_800 + 47, y: -566 + 154 + n * 76 });
+const memberAt = (n: number) => ({ x: 7800 + 47, y: -566 + 154 + n * 76 });
 const toCell = line([
-	[7_650, -375],
-	[7_800, -375],
+	[7650, -375],
+	[7800, -375],
 ]);
 const fromMain = line([
-	[8_060, 0],
-	[8_060, -98],
+	[8060, 0],
+	[8060, -98],
 ]);
 {
 	const [wrong, state] = [$(".sign", issue.el), $("header .sign", cell.el)];
@@ -503,23 +509,27 @@ const fromMain = line([
 		}
 	});
 	flashes.push(
-		{ x: 7_415, y: -375, at: BEATS.issue, colour: "#ff3a1d", size: 720 },
-		{ x: 8_060, y: -332, at: BEATS.cell, colour: VIOLET, size: 560 },
-		{ x: 8_060, y: -332, at: BEATS.found, colour: GREEN, size: 1_300 },
+		{ x: 7415, y: -375, at: BEATS.issue, colour: "#ff3a1d", size: 720 },
+		{ x: 8060, y: -332, at: BEATS.cell, colour: VIOLET, size: 560 },
+		{ x: 8060, y: -332, at: BEATS.found, colour: GREEN, size: 1300 },
 	);
 }
 /** The light that goes round in the cell. */
 function drawHops(t: number): void {
 	for (const [hop, [from, to]] of HOPS.entries()) {
 		const at = BEATS.hops[hop]!;
-		if (t < at || t > at + 0.45) continue;
+		if (t < at || t > at + 0.45) {
+			continue;
+		}
 		for (let tail = 0; tail < 12; tail++) {
 			const k = inOut(clamp(part(t, at, at + 0.32) - tail * 0.028));
 			const [a, b] = [memberAt(from), memberAt(to)];
 			const on = seen(a.x, mix(a.y, b.y, k), 12);
 			const left = (1 - tail / 12) ** 2 * (1 - part(t, at + 0.32, at + 0.45));
 			glow(on.x, on.y, 34 * on.k * (1 - tail / 18), "#cdb4ff", left);
-			if (tail < 2) glow(on.x, on.y, 12 * on.k, "#ffffff", left);
+			if (tail < 2) {
+				glow(on.x, on.y, 12 * on.k, "#ffffff", left);
+			}
 		}
 	}
 }
@@ -558,7 +568,7 @@ const READERS = [
 	{ name: "Juno", left: false, row: 2, comes: BEATS.joins },
 ].map(({ name, left, row, comes }) => {
 	const y = KNOWS.y - 398 + row * 280;
-	const card = mini(name, KNOWS.x + (left ? -1_190 : 860), y, name === "Nova");
+	const card = mini(name, KNOWS.x + (left ? -1190 : 860), y, name === "Nova");
 	const fresh = comes === BEATS.joins;
 	const [edge, foot] = [KNOWS.x + (left ? -540 : 540), KNOWS.x + (left ? -860 : 860)];
 	const into = KNOWS.y + [-230, -170, 220][row]!;
@@ -582,8 +592,12 @@ for (const { card, comes, fresh, of } of READERS) {
 		card.set(t, fresh && t > BEATS.joins + 1.3 ? "run" : "idle", lands(t, comes));
 		card.el.classList.toggle("told", fresh && t > BEATS.joins + 1.25);
 	});
-	if (!fresh) continue;
-	for (const when of TOLD) lights.push({ of, a: when, b: when + 0.45, colour: AMBER, size: 1.8, back: true });
+	if (!fresh) {
+		continue;
+	}
+	for (const when of TOLD) {
+		lights.push({ of, a: when, b: when + 0.45, colour: AMBER, size: 1.8, back: true });
+	}
 	flashes.push(
 		{ x: card.x + 165, y: card.y + 74, at: comes, colour: CYAN, size: 420 },
 		{ x: card.x + 165, y: card.y + 74, at: BEATS.joins + 1.25, colour: AMBER, size: 720 },
@@ -592,14 +606,15 @@ for (const { card, comes, fresh, of } of READERS) {
 // Whatever is added comes from somebody: a light for each.
 for (const [n, when] of [...BEATS.roadmap, ...BEATS.todo, ...BEATS.context].entries()) {
 	const from = READERS[n < 6 ? n % 3 : n < 12 ? 3 + (n % 2) : (n * 2) % 5]!;
-	if (when > from.comes + 0.9)
+	if (when > from.comes + 0.9) {
 		lights.push({ of: from.of, a: when - 0.5, b: when - 0.05, colour: "#ffd98a", size: 0.8 });
+	}
 }
 /** From the cell that solved it up to where it is kept. */
 const learned = line([
-	[8_320, -332],
-	[8_760, -332],
-	[8_760, KNOWS.y - 200],
+	[8320, -332],
+	[8760, -332],
+	[8760, KNOWS.y - 200],
 	[KNOWS.x - 860 - 330 - 170, KNOWS.y - 200],
 	[KNOWS.x - 860 - 330 - 170, KNOWS.y + 505],
 	[KNOWS.x - 280, KNOWS.y + 505],
@@ -608,8 +623,8 @@ const learned = line([
 lights.push({ of: learned, a: BEATS.learned[0]!, b: BEATS.learned[1]!, colour: "#ffd27d", size: 2.4, ease: inOut });
 /** And from there on into every night. */
 const onwards = line([
-	[KNOWS.x + 1_025, KNOWS.y + 310],
-	[KNOWS.x + 1_025, NIGHTS.y - 190],
+	[KNOWS.x + 1025, KNOWS.y + 310],
+	[KNOWS.x + 1025, NIGHTS.y - 190],
 	[NIGHTS.x + 29, NIGHTS.y - 190],
 	[NIGHTS.x + 29, NIGHTS.y],
 ]);
@@ -663,7 +678,9 @@ const nightAt = (day: number) => {
 			const wrong = day >= 45 && day <= 47;
 			const k = part(t, when, when + 0.55);
 			const is = t < when ? "" : `${wrong ? "w" : "g"}${k.toFixed(2)}`;
-			if (square.dataset.is === is) continue;
+			if (square.dataset.is === is) {
+				continue;
+			}
 			square.dataset.is = is;
 			if (is === "") {
 				square.style.cssText = "";
@@ -687,8 +704,12 @@ const work = (t: number) => (t < BEATS.stop ? t : Math.max(BEATS.stop, t - (BEAT
 const ASLEEP = 0.075;
 /** How much light there is at `t`: it flickers, and is gone, `late` after the first; from `back` on it is there again. */
 const power = (t: number, late: number, back: number, least = ASLEEP) => {
-	if (t < BEATS.stop) return 1;
-	if (t >= back) return Math.max(least, flicker(t, back));
+	if (t < BEATS.stop) {
+		return 1;
+	}
+	if (t >= back) {
+		return Math.max(least, flicker(t, back));
+	}
 	const since = t - BEATS.stop;
 	const falters = since < 0.05 ? 0.3 : since < 0.1 ? 0.95 : since < 0.15 ? 0.22 : 0.8;
 	return Math.max(least, since < 0.21 ? falters : 0.8 * (1 - part(since, 0.21 + late, 0.4 + late)) ** 1.6);
@@ -715,7 +736,7 @@ const crew = {
 	),
 	dex: agent(
 		"Dex",
-		[AGAIN + 1_110, -560, 420, 410],
+		[AGAIN + 1110, -560, 420, 410],
 		[
 			{ at: 0, kind: "asks", lines: [0.66] },
 			{ at: 0, kind: "adds", lines: [0.8, 0.55] },
@@ -724,8 +745,8 @@ const crew = {
 		],
 		{ role: { ...ROLES[3]!, at: -1 } },
 	),
-	suki: mini("Suki", AGAIN + 1_730, -772),
-	juno: mini("Juno", AGAIN + 1_730, -318),
+	suki: mini("Suki", AGAIN + 1730, -772),
+	juno: mini("Juno", AGAIN + 1730, -318),
 } as const;
 const wires = {
 	knows: line([
@@ -734,19 +755,19 @@ const wires = {
 	]),
 	dex: line([
 		[AGAIN + 920, -350],
-		[AGAIN + 1_110, -350],
+		[AGAIN + 1110, -350],
 	]),
 	suki: line([
 		[AGAIN + 710, -560],
 		[AGAIN + 710, -698],
-		[AGAIN + 1_730, -698],
+		[AGAIN + 1730, -698],
 	]),
 	juno: line([
 		[AGAIN + 710, -80],
 		[AGAIN + 710, -44],
-		[AGAIN + 1_625, -44],
-		[AGAIN + 1_625, -244],
-		[AGAIN + 1_730, -244],
+		[AGAIN + 1625, -44],
+		[AGAIN + 1625, -244],
+		[AGAIN + 1730, -244],
 	]),
 } as const;
 /** An answer that is halfway as everything stops, and arrives when it is back; then the next tasks go out. */
@@ -806,7 +827,9 @@ function drawCrew(t: number): void {
 }
 /** The days nobody works: a mark each, and now goes from one to the next. */
 function drawDaysOff(t: number): void {
-	if (t < BEATS.stop + 0.4 || t >= BEATS.app) return;
+	if (t < BEATS.stop + 0.4 || t >= BEATS.app) {
+		return;
+	}
 	const there = part(t, BEATS.stop + 0.5, ALONE) * (1 - part(t, CAUGHT, CAUGHT + 1.2));
 	const today = dayAt(t);
 	for (let day = 0; day <= DAYS_OFF; day++) {
@@ -828,7 +851,9 @@ function drawDaysOff(t: number): void {
 			pen.stroke();
 		};
 		mark("#5f7488", passed ? 0.75 : 0.32, 3.4);
-		if (fresh > 0.02) mark("#ff5a3d", fresh, 4.6);
+		if (fresh > 0.02) {
+			mark("#ff5a3d", fresh, 4.6);
+		}
 	}
 }
 
@@ -840,7 +865,7 @@ const HUES = [GREEN, VIOLET, AMBER, CYAN, "#2ae8dc", "#ff8a5c"];
 const dozen = PEOPLE.map((name, order) => {
 	const [n, below] = [Math.floor(order / 2), order % 2];
 	const [at, home] = [BEATS.stamps[order]!, BEATS.late_merges[11 - order]!];
-	const y = (below === 1 ? 1 : -1) * (1_240 - n * 196);
+	const y = (below === 1 ? 1 : -1) * (1240 - n * 196);
 	const [from, to] = [16_900 + order * 190, 22_500 - order * 170];
 	const hue = HUES[(n + below * 3) % HUES.length]!;
 	const of = branchOf(from, to, y, 160);
@@ -882,18 +907,22 @@ const WAY: readonly Pair[] = [
 const outAt = (t: number) => (t <= leaves ? 0 : along(WAY, t));
 {
 	const page = shop(26, window.devicePixelRatio);
-	const house = put("", 0, 0, 2_600, 1_638, "house");
+	const house = put("", 0, 0, 2600, 1638, "house");
 	house.el.append(page.el);
 	stand(house, SHOP + 100, 2.7);
 	each((t) => {
 		fade(house.el, part(t, DOWN, DOWN + 0.4));
-		if (t < DOWN) return;
+		if (t < DOWN) {
+			return;
+		}
 		house.el.style.setProperty("--dark", `${t < live ? 0.95 : 0}`);
 		const flash = 1 - out(part(t, live, live + 0.6));
 		house.el.style.filter = t >= live && flash > 0.01 ? `brightness(${1 + 1.8 * flash})` : "";
 		page.draw(part(t, live + 0.2, live + 4.6) ** 0.9);
 	});
-	for (const { x, at } of gates) flashes.push({ x, y: 0, at, colour: GREEN, size: 620 });
+	for (const { x, at } of gates) {
+		flashes.push({ x, y: 0, at, colour: GREEN, size: 620 });
+	}
 	lights.push({
 		of: road,
 		a: leaves,
@@ -902,7 +931,7 @@ const outAt = (t: number) => (t <= leaves ? 0 : along(WAY, t));
 		size: 3.4,
 		ease: (k) => outAt(leaves + k * (live - leaves)),
 	});
-	flashes.push({ x: SHOP, y: 0, at: live, colour: GOLD, size: 8_000 });
+	flashes.push({ x: SHOP, y: 0, at: live, colour: GOLD, size: 8000 });
 	// Back along every branch, to whoever worked on it.
 	const first = BEATS.gold[0]!;
 	lights.push({ of: road, a: first - 0.85, b: first - 0.5, colour: GOLD, size: 4, back: true });
@@ -925,18 +954,24 @@ const FRAMES = Array.from({ length: 15 }, (_, n) => 23_770 + n * 640).map((x) =>
 	return { x, at, large: gates.some((gate) => gate.x === x) };
 });
 function drawFrames(t: number): void {
-	if (t < DOWN || t > live + 0.6) return;
+	if (t < DOWN || t > live + 0.6) {
+		return;
+	}
 	const { pen } = over;
 	const there = part(t, DOWN, DOWN + 0.5) * (1 - part(t, live, live + 0.3));
 	for (const { x, at, large } of FRAMES) {
-		const [half, high] = large ? [980, 1_180] : [880, 1_040];
+		const [half, high] = large ? [980, 1180] : [880, 1040];
 		const corners = [seen(x, -half, 0), seen(x, -half, high), seen(x, half, high), seen(x, half, 0)];
-		if (corners.some(({ k }) => k <= 0)) continue;
+		if (corners.some(({ k }) => k <= 0)) {
+			continue;
+		}
 		const { k } = corners[1]!;
 		const lit = t >= at;
 		const flash = lit ? 1 - part(t, at, at + 0.35) : 0;
 		pen.beginPath();
-		for (const [n, on] of corners.entries()) n === 0 ? pen.moveTo(on.x, on.y) : pen.lineTo(on.x, on.y);
+		for (const [n, on] of corners.entries()) {
+			pen[n === 0 ? "moveTo" : "lineTo"](on.x, on.y);
+		}
 		pen.lineJoin = "round";
 		const draw = (colour: string, width: number, alpha: number, spread = 0) => {
 			pen.strokeStyle = pen.shadowColor = colour;
@@ -948,13 +983,15 @@ function drawFrames(t: number): void {
 		const colour = lit ? GREEN : "#7482ff";
 		draw(colour, 20, lit ? 0.6 + 0.4 * flash : 0.32, 300 + 260 * flash);
 		draw(colour, large ? 26 : 17, lit ? 0.95 : 0.6, 70);
-		if (lit) draw("#ffffff", 9, 0.4 + 0.6 * flash);
+		if (lit) {
+			draw("#ffffff", 9, 0.4 + 0.6 * flash);
+		}
 	}
 	pen.shadowBlur = 0;
 }
 /** An opening night has searchlights: they stand behind the shop and look for the sky. */
 const BEAMS = Array.from({ length: 7 }, (_, n) => ({
-	from: (n - 3) * 1_150,
+	from: (n - 3) * 1150,
 	lean: (n - 3) * 0.15,
 	swing: 0.2 + 0.1 * dice(n + 60),
 	pace: 0.55 + 0.35 * dice(n + 70),
@@ -962,15 +999,19 @@ const BEAMS = Array.from({ length: 7 }, (_, n) => ({
 	colour: n % 2 === 0 ? "141 108 255" : "255 201 61",
 }));
 function drawBeams(t: number): void {
-	if (t < live) return;
+	if (t < live) {
+		return;
+	}
 	const { pen } = under;
 	pen.globalCompositeOperation = "lighter";
 	pen.filter = `blur(${11 * window.devicePixelRatio}px)`;
 	for (const { from, lean, swing, pace, starts, colour } of BEAMS) {
 		const on = seen(SHOP + 900, from, 0);
-		if (on.k <= 0) continue;
+		if (on.k <= 0) {
+			continue;
+		}
 		const turn = lean + swing * Math.sin(starts + (t - live) * pace);
-		const long = 1_500 * part(t, live, live + 0.5);
+		const long = 1500 * part(t, live, live + 0.5);
 		const [dx, dy] = [Math.sin(turn), -Math.cos(turn)];
 		const wide = 0.085;
 		const light = pen.createLinearGradient(on.x, on.y, on.x + dx * long, on.y + dy * long);
@@ -1001,31 +1042,41 @@ const EMBERS = Array.from({ length: 260 }, (_, n) => {
 		...pointOn(of, k),
 		at: gold - 0.45 * k + 0.9 * dice(n + 600),
 		sways: dice(n + 900) * 6,
-		high: 500 + 900 * dice(n + 1_200),
+		high: 500 + 900 * dice(n + 1200),
 	};
 });
 function drawEmbers(t: number): void {
-	if (t < BEATS.gold[0]! - 0.6) return;
+	if (t < BEATS.gold[0]! - 0.6) {
+		return;
+	}
 	for (const { x, y, at, sways, high } of EMBERS) {
 		const k = part(t, at, at + 2.8);
-		if (k <= 0 || k >= 1) continue;
+		if (k <= 0 || k >= 1) {
+			continue;
+		}
 		const on = seen(x + 30 * Math.sin(sways + k * 5), y + 40 * Math.cos(sways + k * 4), high * out(k));
-		if (on.k <= 0) continue;
+		if (on.k <= 0) {
+			continue;
+		}
 		const much = Math.min(1, k * 9) * (1 - k) ** 1.3;
 		glow(on.x, on.y, 34 * on.k, "#ffb02e", 0.5 * much);
 		glow(on.x, on.y, 9 * on.k, "#fff3cf", much);
 	}
 }
 function drawRoad(t: number): void {
-	if (t < DOWN) return;
+	if (t < DOWN) {
+		return;
+	}
 	stroke(road, "#24506a", 5, part(t, DOWN, DOWN + 0.3));
 	const to = outAt(t);
 	if (to > 0) {
 		stroke(road, "#dcecf7", 24, 0.12, 0, to);
 		stroke(road, "#e8f2f9", 8, 1, 0, to);
 	}
-	for (const { x, at } of gates) ring(x, 0, t, at, GREEN, 900);
-	ring(SHOP - 100, 0, t, live, GOLD, 6_000);
+	for (const { x, at } of gates) {
+		ring(x, 0, t, at, GREEN, 900);
+	}
+	ring(SHOP - 100, 0, t, live, GOLD, 6000);
 }
 
 // ---- All the lines
@@ -1051,18 +1102,26 @@ function drawMain(t: number): void {
 	}
 	const far = alongMain(AGAIN - 700);
 	stroke(main, "#5b6f82", 6.5, 0.32, 0, alongMain(ENDS));
-	if (t < BEATS.stop + 1)
+	if (t < BEATS.stop + 1) {
 		wire(power(t, 0.5, 999, 0), mix(far, tip, inOut(part(t, BEATS.stop + 0.1, BEATS.stop + 0.75))), tip);
-	else if (t >= WAKES) wire(1, far, mix(far, tip, inOut(part(t, WAKES, CATCHES + 0.12))));
+	} else if (t >= WAKES) {
+		wire(1, far, mix(far, tip, inOut(part(t, WAKES, CATCHES + 0.12))));
+	}
 }
 function drawLines(t: number, goes = true): void {
-	if (goes) drawMain(t);
-	if (goes && tipAt(t) > 0 && (t < BEATS.stop || t >= CAUGHT)) drawNow(t, nowAt(t));
+	if (goes) {
+		drawMain(t);
+	}
+	if (goes && tipAt(t) > 0 && (t < BEATS.stop || t >= CAUGHT)) {
+		drawNow(t, nowAt(t));
+	}
 	for (const one of merged) {
 		ring(one.x, 0, t, one.at, one.colour, 420);
 		commit(one.x, 0, t, one.at, one.colour, 17);
 	}
-	for (const at of BEACON) ring(HOME.x, HOME.y, t, at, "#ff6bd8", 1_500, 0.7);
+	for (const at of BEACON) {
+		ring(HOME.x, HOME.y, t, at, "#ff6bd8", 1500, 0.7);
+	}
 	drawRoad(t);
 	for (const { card, line: of, at, given, done } of CREW) {
 		ring(card.x + 210, card.y + 195, t, at, CYAN, 520, 0.5);
@@ -1072,7 +1131,9 @@ function drawLines(t: number, goes = true): void {
 		uplink(of, t, drawn, live_, back ? GREEN : CYAN, back);
 	}
 	for (const { of, hue, at, home, head, beads, gold = 999 } of branches) {
-		if (t < at) continue;
+		if (t < at) {
+			continue;
+		}
 		const to = head(t);
 		// Where the light went home, some of it stays.
 		const lit = part(t, gold - 0.5, gold);
@@ -1080,7 +1141,9 @@ function drawLines(t: number, goes = true): void {
 		stroke(of, GOLD, 13, 0.55 * lit, 1 - soft(lit), 1);
 		stroke(of, hue, 18, 0.15, 0, to);
 		stroke(of, hue, 5.4, 0.98, 0, to);
-		for (const bead of beads) commit(bead.x, bead.y, t, bead.when, hue);
+		for (const bead of beads) {
+			commit(bead.x, bead.y, t, bead.when, hue);
+		}
 		if (t < home) {
 			const on = pointOn(of, to);
 			disc(on.x, on.y, 14, "#f4f8fb");
@@ -1100,23 +1163,26 @@ function drawLines(t: number, goes = true): void {
 		const drawn = out(part(t, comes + 0.05, comes + 0.45));
 		uplink(of, t, drawn, (fresh ? 1 : 0.62) * part(t, comes + 0.3, comes + 0.7), AMBER, fresh);
 	}
-	if (t > BEATS.nights + 2) drawCrew(t);
+	if (t > BEATS.nights + 2) {
+		drawCrew(t);
+	}
 	drawDaysOff(t);
 }
 /** The way back: now runs along `main` to where it began, and nothing is left of what came after it. */
 function drawBack(t: number, last: number): void {
 	const now = backAt(t);
 	const { pen } = under;
-	const [high, low] = [seen(now.x, -2_600), seen(now.x, 1_600)];
+	const [high, low] = [seen(now.x, -2600), seen(now.x, 1600)];
 	pen.save();
 	pen.beginPath();
 	for (const [x, y] of [
 		[high.x, high.y],
 		[low.x, low.y],
-		[-400, 1_800],
+		[-400, 1800],
 		[-400, -700],
-	] as const)
+	] as const) {
 		pen.lineTo(x, y);
+	}
 	pen.clip();
 	drawLines(last, false);
 	pen.restore();
@@ -1146,7 +1212,9 @@ const opens = (t: number) => out(part(t, BEATS.tool, BEATS.tool + 0.55));
 overlays.push(
 	(t) => {
 		$("#opening").style.display = t < BACK_FROM ? "block" : "none";
-		if (t < BACK_FROM) starts(t);
+		if (t < BACK_FROM) {
+			starts(t);
+		}
 		const { back } = world(t);
 		// While nobody works the days are counted as well, but by no light.
 		const alone = t >= ALONE - 0.3 && t < REMEMBERS + 0.12;
@@ -1155,8 +1223,12 @@ overlays.push(
 		days.style.opacity = back
 			? "1"
 			: `${0.36 * part(t, ALONE - 0.3, ALONE) * (1 - part(t, REMEMBERS, REMEMBERS + 0.12))}`;
-		if (back) show($("b", days), `Day ${Math.max(1, Math.round(mix(184, 1, backBy(held(t)))))}.`);
-		if (alone) show($("b", days), `Day ${STOPS + Math.floor(part(held(t), ALONE, WAITS) * DAYS_OFF + 1e-6)}.`);
+		if (back) {
+			show($("b", days), `Day ${Math.max(1, Math.round(mix(184, 1, backBy(held(t)))))}.`);
+		}
+		if (alone) {
+			show($("b", days), `Day ${STOPS + Math.floor(part(held(t), ALONE, WAITS) * DAYS_OFF + 1e-6)}.`);
+		}
 	},
 	(t) => {
 		chats(t);
@@ -1180,7 +1252,9 @@ const waits: Promise<unknown>[] = [];
 overlays.push((t) => {
 	const { reeling } = world(t);
 	reel.style.display = reeling ? "block" : "none";
-	if (!reeling) return;
+	if (!reeling) {
+		return;
+	}
 	const s = t - BEATS.app;
 	const far = farBy(s);
 	for (const { layer, picture } of layers) {
@@ -1188,9 +1262,11 @@ overlays.push((t) => {
 		const shot = much > 0 ? shotAt(layer, s) : undefined;
 		picture.style.opacity = `${shot === undefined ? 0 : much}`;
 		const src = `/reel/${layer}/${String((shot ?? 0) + 1).padStart(5, "0")}.jpg`;
-		if (shot === undefined || picture.src.endsWith(src)) continue;
+		if (shot === undefined || picture.src.endsWith(src)) {
+			continue;
+		}
 		picture.src = src;
-		waits.push(picture.decode().catch(() => {}));
+		waits.push(picture.decode().catch(() => undefined));
 	}
 	// Dim behind the title; as the view goes out, the light comes up.
 	reel.style.filter = `brightness(${mix(0.34, 1.2, soft(part(t, BEATS.zoom - 0.45, BEATS.zoom + 0.75)))})`;
@@ -1201,7 +1277,9 @@ function drawAlone(t: number): void {
 	const on = t >= BEATS.stop && t < CAUGHT;
 	const spot = $("#now");
 	spot.style.display = on ? "block" : "none";
-	if (!on) return;
+	if (!on) {
+		return;
+	}
 	const { x, y } = seen(nowAt(t).x, nowAt(t).y);
 	const breath = 0.86 + 0.14 * Math.cos((t - BEATS.stop) * Math.PI * 2);
 	const large =
@@ -1273,7 +1351,9 @@ function seek(t: number): Promise<unknown> {
 						0,
 					),
 		);
-		for (const run of runs) run(now);
+		for (const run of runs) {
+			run(now);
+		}
 		// On the way back what lies ahead of now isn't there any more.
 		const spot = backAt(t);
 		cull(view.rz, back ? spot.x - 760 * part(spot.y, 0, HOME.y) + 30 : undefined);
@@ -1281,25 +1361,38 @@ function seek(t: number): Promise<unknown> {
 		room.light = dark ? power(t, 0.12, ALL, 0) : 1;
 		[unmarked[0], unmarked[1]] = t >= BEATS.stop && t < BEATS.app ? [ENDS - 50, GOES_ON + 50] : [0, 0];
 		drawGround(view, t, opened, room.light);
-		if (back) drawBack(t, now);
-		else {
+		if (back) {
+			drawBack(t, now);
+		} else {
 			drawBeams(t);
 			drawLines(now);
 		}
 		drawLights(now, t);
-		for (const [x, y, wide, colour, much] of glows.splice(0)) glow(x, y, wide, colour, much);
-		if (!back) drawHops(t);
+		for (const [x, y, wide, colour, much] of glows.splice(0)) {
+			glow(x, y, wide, colour, much);
+		}
+		if (!back) {
+			drawHops(t);
+		}
 		drawFrames(t);
 		drawEmbers(t);
 		if (t >= live) {
 			// What the page throws on the ground before it.
 			const on = seen(SHOP - 200, 0);
-			if (on.k > 0) glow(on.x, on.y, 4_600 * on.k, "#8d6cff", 0.42);
+			if (on.k > 0) {
+				glow(on.x, on.y, 4600 * on.k, "#8d6cff", 0.42);
+			}
 		}
 	}
 	drawAlone(t);
-	if (there) for (const canvas of [under, over]) grain(canvas, t);
-	for (const run of overlays) run(t);
+	if (there) {
+		for (const canvas of [under, over]) {
+			grain(canvas, t);
+		}
+	}
+	for (const run of overlays) {
+		run(t);
+	}
 	const dark = words.draw(t);
 	$("#scrim").style.opacity = `${back ? 1 : dark}`;
 	$("#flash").style.opacity = `${dies(CUTS, t, 0.4)}`;
@@ -1312,17 +1405,33 @@ function seek(t: number): Promise<unknown> {
  */
 function pace(t: number): number {
 	const { tool, send, notice, asks, away, string, snap: snaps, app } = BEATS;
-	if (t >= tool && t < tool + 0.6) return 3_600;
-	if (t > send && t < send + 0.5) return 2_000;
-	if (t > notice && t < asks[0]! + 0.2) return 2_400;
-	if (t > away && t < string + 0.2) return 3_000;
+	if (t >= tool && t < tool + 0.6) {
+		return 3600;
+	}
+	if (t > send && t < send + 0.5) {
+		return 2000;
+	}
+	if (t > notice && t < asks[0]! + 0.2) {
+		return 2400;
+	}
+	if (t > away && t < string + 0.2) {
+		return 3000;
+	}
 	// The strings tremble faster than a picture lasts.
-	if (t >= string && t < snaps) return 3_000;
-	if (t >= snaps && t < snaps + GONE) return 4_000;
+	if (t >= string && t < snaps) {
+		return 3000;
+	}
+	if (t >= snaps && t < snaps + GONE) {
+		return 4000;
+	}
 	// As many moments as the studio took (reel.ts).
-	if (t >= app && t < BEATS.stamps[0]!) return 0;
+	if (t >= app && t < BEATS.stamps[0]!) {
+		return 0;
+	}
 	const { back, there } = world(t);
-	if (!there) return 0;
+	if (!there) {
+		return 0;
+	}
 	const at = (when: number) => (back ? rewinding(when) : cameraAt(VIEWS, when));
 	const [now, soon] = [at(t), at(t + 1 / 240)];
 	const spots = [-1, 0, 1].flatMap((h) =>
@@ -1336,13 +1445,13 @@ function pace(t: number): number {
 	return Math.max(
 		...here.map((a, n) => {
 			const b = then[n]!;
-			const outside = a.k <= 0 || b.k <= 0 || a.x < -200 || a.x > 2_120 || a.y < -200 || a.y > 1_280;
+			const outside = a.k <= 0 || b.k <= 0 || a.x < -200 || a.x > 2120 || a.y < -200 || a.y > 1280;
 			return outside ? 0 : Math.hypot(b.x - a.x, b.y - a.y) * 240;
 		}),
 	);
 }
 await Promise.all(
-	[...document.images].filter((image) => image.src !== "").map((image) => image.decode().catch(() => {})),
+	[...document.images].filter((image) => image.src !== "").map((image) => image.decode().catch(() => undefined)),
 );
 await seek(0);
 Object.assign(window, { seek, pace, ready: true });
@@ -1350,7 +1459,7 @@ Object.assign(window, { seek, pace, ready: true });
 if (!location.search.includes("still")) {
 	const began = performance.now();
 	const play = () => {
-		void seek(((performance.now() - began) / 1_000) % BEATS.length);
+		void seek(((performance.now() - began) / 1000) % BEATS.length);
 		requestAnimationFrame(play);
 	};
 	play();

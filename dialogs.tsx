@@ -32,6 +32,7 @@ import { OPENS_SECTORS, ownFirst } from "./library.ts";
 import { setNeon, useNeon } from "./look.ts";
 import { SCOPE_ORDER, SCOPES, writersOf } from "./scope.tsx";
 import { useStatuses } from "./stores.ts";
+import { sure } from "./sure.ts";
 
 type Context = Parameters<Edit["link"]>[1];
 
@@ -44,7 +45,9 @@ function useCalls(onDone: () => void) {
 		call: (edit: Edit, context: Context) => Promise<unknown>,
 		more: { readonly stay?: boolean; readonly say?: string } = {},
 	) => {
-		if (pending) return false;
+		if (pending) {
+			return false;
+		}
 		setPending(true);
 		setError(undefined);
 		let refusal: string | undefined;
@@ -57,8 +60,11 @@ function useCalls(onDone: () => void) {
 			}
 		}, more.say);
 		setPending(false);
-		if (!done) setError(worded(refusal));
-		else if (more.stay !== true) onDone();
+		if (!done) {
+			setError(worded(refusal));
+		} else if (more.stay !== true) {
+			onDone();
+		}
 		return done;
 	};
 	return { pending, error, run };
@@ -84,7 +90,7 @@ function Frame({
 	readonly name: string;
 }) {
 	return (
-		<Modal.Root onOpenChange={(open) => !open && onClose()} open>
+		<Modal.Root onOpenChange={(open) => !open && onClose()} open={true}>
 			<Modal.Portal>
 				<Modal.Backdrop />
 				<Modal.Viewport>
@@ -217,6 +223,7 @@ export function Dialogs({
 
 // Agents
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function AgentDialog({
 	dialog,
 	onClose,
@@ -256,7 +263,9 @@ function AgentDialog({
 		setRole(to.name);
 		setBrief(to.brief);
 		setOperator(to.operator);
-		if (!named) setName(calledFor(taken, to.name));
+		if (!named) {
+			setName(calledFor(taken, to.name));
+		}
 	};
 	const save = async () => {
 		if (agent !== undefined) {
@@ -282,9 +291,13 @@ function AgentDialog({
 				ctx,
 			));
 		});
-		if (!done || made === undefined) return;
+		if (!done || made === undefined) {
+			return;
+		}
 		acts.show(sector, made);
-		if (first.trim() !== "") await write([made], first.trim());
+		if (first.trim() !== "") {
+			await write([made], first.trim());
+		}
 	};
 	return (
 		<Frame
@@ -302,7 +315,9 @@ function AgentDialog({
 				className={styles.form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (name.trim() !== "") void save();
+					if (name.trim() !== "") {
+						void save();
+					}
 				}}
 			>
 				<fieldset aria-label="Role" className={styles.chips}>
@@ -323,7 +338,7 @@ function AgentDialog({
 					<Field.Root>
 						<Field.Label>Name</Field.Label>
 						<Input
-							autoFocus
+							autoFocus={true}
 							data-kurowire-field="name"
 							maxLength={60}
 							onFocus={(event) => event.target.select()}
@@ -343,7 +358,7 @@ function AgentDialog({
 					<Field.Label>Brief</Field.Label>
 					<TextArea
 						data-kurowire-field="brief"
-						maxLength={8_000}
+						maxLength={8000}
 						onValueChange={setBrief}
 						placeholder="How it goes about things, in your words. It can stay empty."
 						rows={5}
@@ -370,8 +385,9 @@ function AgentDialog({
 							<TextArea
 								data-kurowire-field="first"
 								onKeyDown={(event) => {
-									if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+									if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
 										event.currentTarget.form?.requestSubmit();
+									}
 								}}
 								onValueChange={setFirst}
 								placeholder="What should it start on?"
@@ -453,9 +469,13 @@ function NoteDialog({
 		let made: string | undefined;
 		const done = await run(async (edit, ctx) => {
 			({ id: made } = await add(edit, ctx));
-			if (dialog.linkTo !== undefined) await edit.link({ a: made, b: dialog.linkTo }, ctx);
+			if (dialog.linkTo !== undefined) {
+				await edit.link({ a: made, b: dialog.linkTo }, ctx);
+			}
 		});
-		if (done && made !== undefined) acts.show(sector, made);
+		if (done && made !== undefined) {
+			acts.show(sector, made);
+		}
 	};
 	const save = () =>
 		put((edit, ctx) =>
@@ -471,7 +491,9 @@ function NoteDialog({
 				className={styles.form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (name.trim() !== "") void save();
+					if (name.trim() !== "") {
+						void save();
+					}
 				}}
 			>
 				<p className={styles.muted}>
@@ -481,7 +503,7 @@ function NoteDialog({
 				<Field.Root>
 					<Field.Label>Name</Field.Label>
 					<Input
-						autoFocus
+						autoFocus={true}
 						maxLength={60}
 						onFocus={(event) => event.target.select()}
 						onValueChange={setName}
@@ -601,7 +623,9 @@ function WriteDialog({
 	const send = () => {
 		const words = text.trim();
 		const voice = agents.find(({ id }) => statuses.of(id).activity !== "working") ?? agents[0];
-		if (voice === undefined) return;
+		if (voice === undefined) {
+			return;
+		}
 		if (alone) {
 			const mates = agents.filter((agent) => agent !== voice).map(({ name }) => name);
 			void write([voice.id], mates.length === 0 ? words : `${asOne(cell.name, mates)}\n\n${words}`);
@@ -622,7 +646,9 @@ function WriteDialog({
 				className={styles.form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (text.trim() !== "") send();
+					if (text.trim() !== "") {
+						send();
+					}
 				}}
 			>
 				{cell === undefined || agents.length < 2 ? null : (
@@ -642,11 +668,12 @@ function WriteDialog({
 				</p>
 				<TextArea
 					aria-label="Message"
-					autoFocus
+					autoFocus={true}
 					data-kurowire-field="write"
 					onKeyDown={(event) => {
-						if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+						if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
 							event.currentTarget.form?.requestSubmit();
+						}
 					}}
 					onValueChange={setText}
 					rows={5}
@@ -665,6 +692,7 @@ function WriteDialog({
 const HUES = ["blue", "violet", "green", "amber", "teal", "red"] as const;
 
 /** A cell to make, with who is in it from the start, or one there is: what it is for, who leads it, what it reads. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function CellDialog({
 	dialog,
 	onClose,
@@ -686,7 +714,7 @@ function CellDialog({
 			),
 	);
 	const [goal, setGoal] = useState(cell?.goal ?? "");
-	const [hue, setHue] = useState<Hue>(cell?.hue ?? HUES[(data.cells.length + 1) % HUES.length]!);
+	const [hue, setHue] = useState<Hue>(cell?.hue ?? sure(HUES[(data.cells.length + 1) % HUES.length]));
 	const operators = data.agents.filter((agent) => agent.operator);
 	const [lead, setLead] = useState<string>(
 		cell === undefined ? (operators.find((agent) => agent.sector === sector)?.id ?? "") : (cell.spawner ?? ""),
@@ -703,12 +731,17 @@ function CellDialog({
 	const save = async () => {
 		const said = { name: name.trim(), hue, goal: goal.trim() };
 		if (cell !== undefined) {
+			// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 			await run(async (edit, ctx) => {
 				await edit.updateCell({ id: cell.id, ...said, ...(spawner === cell.spawner ? {} : { spawner }) }, ctx);
 				for (const { id } of pins) {
 					const [was, is] = [had.includes(id), notes.includes(id)];
-					if (is && !was) await edit.link({ a: id, b: cell.id }, ctx);
-					if (was && !is) await edit.unlink({ a: id, b: cell.id }, ctx);
+					if (is && !was) {
+						await edit.link({ a: id, b: cell.id }, ctx);
+					}
+					if (was && !is) {
+						await edit.unlink({ a: id, b: cell.id }, ctx);
+					}
 				}
 			});
 			return;
@@ -727,14 +760,17 @@ function CellDialog({
 				ctx,
 			));
 			const taken = data.agents.map((agent) => agent.name);
-			for (const role of roles)
+			for (const role of roles) {
 				for (let left = spawned[role.id] ?? 0; left > 0; left--) {
 					const called = calledFor(taken, role.name);
 					taken.push(called);
 					await edit.addAgent({ name: called, role: role.name, brief: role.brief, sector, cell: made }, ctx);
 				}
+			}
 		});
-		if (done && made !== undefined) acts.show(sector, made);
+		if (done && made !== undefined) {
+			acts.show(sector, made);
+		}
 	};
 	const count = joins.length + Object.values(spawned).reduce((sum, each) => sum + each, 0);
 	return (
@@ -743,7 +779,9 @@ function CellDialog({
 				className={styles.form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (name.trim() !== "") void save();
+					if (name.trim() !== "") {
+						void save();
+					}
 				}}
 			>
 				{cell === undefined ? (
@@ -756,7 +794,7 @@ function CellDialog({
 					<Field.Root>
 						<Field.Label>Name</Field.Label>
 						<Input
-							autoFocus
+							autoFocus={true}
 							data-kurowire-field="cell"
 							maxLength={60}
 							onFocus={(event) => event.target.select()}
@@ -928,7 +966,7 @@ function ExistingDialog({
 		<Frame name="existing" onClose={onClose} title="Add something already here">
 			<Input
 				aria-label="Search"
-				autoFocus
+				autoFocus={true}
 				onValueChange={setQuery}
 				placeholder="Search this project"
 				value={query}
@@ -1012,7 +1050,9 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 	const found = data.agents.filter((agent) => `${agent.name} ${agent.role}`.toLowerCase().includes(words));
 	const go = (index: number) => {
 		const agent = found[index];
-		if (agent === undefined) return;
+		if (agent === undefined) {
+			return;
+		}
 		onClose();
 		acts.show(agent.sector, agent.id);
 	};
@@ -1020,12 +1060,17 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 		<Frame name="find" onClose={onClose} title="Find an agent">
 			<Input
 				aria-label="Agent"
-				autoFocus
+				autoFocus={true}
 				onKeyDown={(event) => {
-					if (event.key === "ArrowDown") setAt((now) => Math.min(now + 1, found.length - 1));
-					else if (event.key === "ArrowUp") setAt((now) => Math.max(now - 1, 0));
-					else if (event.key === "Enter") go(at);
-					else return;
+					if (event.key === "ArrowDown") {
+						setAt((now) => Math.min(now + 1, found.length - 1));
+					} else if (event.key === "ArrowUp") {
+						setAt((now) => Math.max(now - 1, 0));
+					} else if (event.key === "Enter") {
+						go(at);
+					} else {
+						return;
+					}
 					event.preventDefault();
 				}}
 				onValueChange={(value) => {
@@ -1062,6 +1107,7 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 
 // Sectors
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function SectorDialog({
 	protocols,
 	onClose,
@@ -1095,11 +1141,17 @@ function SectorDialog({
 				ctx,
 			);
 			made = sector.id;
-			if (plan !== "") await edit.applyProtocol({ protocol: plan, sector: sector.id }, ctx);
+			if (plan !== "") {
+				await edit.applyProtocol({ protocol: plan, sector: sector.id }, ctx);
+			}
 		});
-		if (!done || made === undefined) return;
+		if (!done || made === undefined) {
+			return;
+		}
 		acts.show(made);
-		if (plan !== "") acts.fit();
+		if (plan !== "") {
+			acts.fit();
+		}
 	};
 	return (
 		<Frame name="sector" onClose={onClose} title="New sector">
@@ -1107,13 +1159,15 @@ function SectorDialog({
 				className={styles.form}
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (name.trim() !== "") void open();
+					if (name.trim() !== "") {
+						void open();
+					}
 				}}
 			>
 				<Field.Root>
 					<Field.Label>What is it for?</Field.Label>
 					<Input
-						autoFocus
+						autoFocus={true}
 						data-kurowire-field="sector"
 						maxLength={60}
 						onValueChange={setName}
@@ -1162,7 +1216,7 @@ function SectorDialog({
 						{(core?.dirty ?? 0) > 0 ? (
 							<Toggle
 								checked={carry}
-								hint={`${core!.dirty} file${core!.dirty === 1 ? "" : "s"} in the project ${core!.dirty === 1 ? "is" : "are"} not committed`}
+								hint={`${sure(core).dirty} file${sure(core).dirty === 1 ? "" : "s"} in the project ${sure(core).dirty === 1 ? "is" : "are"} not committed`}
 								label="Copy uncommitted changes too"
 								onChange={setCarry}
 							/>
@@ -1269,11 +1323,12 @@ function useFreshGit() {
 	const { acts } = useKurowire();
 	useEffect(() => {
 		acts.look();
-		const timer = setInterval(acts.look, 3_000);
+		const timer = setInterval(acts.look, 3000);
 		return () => clearInterval(timer);
 	}, [acts]);
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonly onClose: () => void }) {
 	const { data, git, acts, statuses } = useKurowire();
 	useFreshGit();
@@ -1285,7 +1340,9 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 	const [message, setMessage] = useState("");
 	const [squash, setSquash] = useState(false);
 	const [close, setClose] = useState(true);
-	if (sector === undefined) return null;
+	if (sector === undefined) {
+		return null;
+	}
 	const busy = data.agents.filter((agent) => agent.sector === id && statuses.of(agent.id).activity === "working");
 	const into = state?.base ?? "the project's branch";
 	const ready = state !== undefined && state.ahead > 0 && state.dirty === 0 && state.conflicts.length === 0;
@@ -1359,8 +1416,8 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 				) : null}
 				{(core?.dirty ?? 0) > 0 ? (
 					<p className={styles.muted}>
-						The project itself has {core!.dirty} uncommitted file{core!.dirty === 1 ? "" : "s"}. Merging is
-						refused if they are changes to files git knows.
+						The project itself has {sure(core).dirty} uncommitted file{sure(core).dirty === 1 ? "" : "s"}. Merging
+						is refused if they are changes to files git knows.
 					</p>
 				) : null}
 				<Field.Root>
@@ -1387,7 +1444,9 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 										{ id, squash, close, ...(message.trim() === "" ? {} : { message: message.trim() }) },
 										ctx,
 									);
-									if (merged.closed) acts.show(CORE);
+									if (merged.closed) {
+										acts.show(CORE);
+									}
 								},
 								{ say: `${sector.name} merged into ${into}` },
 							)
@@ -1402,13 +1461,16 @@ function MergeDialog({ sector: id, onClose }: { readonly sector: string; readonl
 	);
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function CloseDialog({ sector: id, onClose }: { readonly sector: string; readonly onClose: () => void }) {
 	const { data, git, acts } = useKurowire();
 	useFreshGit();
 	const { pending, error, run } = useCalls(onClose);
 	const sector = data.sectors.find((each) => each.id === id);
 	const state = git.get(id);
-	if (sector === undefined) return null;
+	if (sector === undefined) {
+		return null;
+	}
 	const agents = data.agents.filter((agent) => agent.sector === id).length;
 	const unmerged = sector.kind === "worktree" && ((state?.ahead ?? 0) > 0 || (state?.dirty ?? 0) > 0);
 	return (
@@ -1489,18 +1551,23 @@ function ProtocolsDialog({
 			first = agents[0]?.id;
 		});
 		setApplying(undefined);
-		if (!done) return;
-		if (here.length === 0) acts.fit();
-		else acts.show(sector, first);
+		if (!done) {
+			return;
+		}
+		if (here.length === 0) {
+			acts.fit();
+		} else {
+			acts.show(sector, first);
+		}
 	};
-	if (save)
+	if (save) {
 		return (
 			<Frame name="save-protocol" onClose={onClose} title="Save as protocol">
 				<form
 					className={styles.form}
 					onSubmit={(event) => {
 						event.preventDefault();
-						if (name.trim() !== "")
+						if (name.trim() !== "") {
 							void run(
 								(edit, ctx) =>
 									edit.saveProtocol({ name: name.trim(), description: description.trim(), ids }, ctx),
@@ -1508,6 +1575,7 @@ function ProtocolsDialog({
 									say: `${name.trim()} saved for every grid`,
 								},
 							);
+						}
 					}}
 				>
 					<p className={styles.muted}>
@@ -1516,7 +1584,7 @@ function ProtocolsDialog({
 					</p>
 					<Field.Root>
 						<Field.Label>Name</Field.Label>
-						<Input autoFocus maxLength={60} onValueChange={setName} value={name} />
+						<Input autoFocus={true} maxLength={60} onValueChange={setName} value={name} />
 					</Field.Root>
 					<Field.Root>
 						<Field.Label>What it is for (optional)</Field.Label>
@@ -1536,8 +1604,9 @@ function ProtocolsDialog({
 				</form>
 			</Frame>
 		);
+	}
 	return (
-		<Frame name="protocols" onClose={onClose} title="Protocols" wide>
+		<Frame name="protocols" onClose={onClose} title="Protocols" wide={true}>
 			<div className={styles.gallery}>
 				{ownFirst(protocols).map((plan) => (
 					<article className={styles.plan} key={plan.id}>
@@ -1586,7 +1655,9 @@ export function Sketch({ plan }: { readonly plan: Protocol }) {
 		...plan.notes.map((note) => ({ ...note, operator: false, note: true, cell: null, members: 0, hue: undefined })),
 		...cells,
 	];
-	if (boxes.length === 0) return null;
+	if (boxes.length === 0) {
+		return null;
+	}
 	const [left, top] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
 	const [w, h] = [
 		Math.max(...boxes.map((box) => box.x + box.w)) - left,
@@ -1595,7 +1666,9 @@ export function Sketch({ plan }: { readonly plan: Protocol }) {
 	const middle = (key: string) => {
 		const inside = plan.agents.find((agent) => agent.key === key)?.cell;
 		const ends = boxes.filter((box) => box.key === key || box.key === inside);
-		if (ends.length === 0) return undefined;
+		if (ends.length === 0) {
+			return undefined;
+		}
 		return {
 			x: ends.reduce((sum, box) => sum + box.x + box.w / 2, 0) / ends.length - left,
 			y: ends.reduce((sum, box) => sum + box.y + box.h / 2, 0) / ends.length - top,
@@ -1643,11 +1716,12 @@ export function Sketch({ plan }: { readonly plan: Protocol }) {
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 /** A daemon's rule in words. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function ruleWords(rule: DaemonRule): string {
 	switch (rule.kind) {
 		case "every":
-			return rule.minutes % 1_440 === 0
-				? `Every ${rule.minutes === 1_440 ? "day" : `${rule.minutes / 1_440} days`}`
+			return rule.minutes % 1440 === 0
+				? `Every ${rule.minutes === 1440 ? "day" : `${rule.minutes / 1440} days`}`
 				: rule.minutes % 60 === 0
 					? `Every ${rule.minutes === 60 ? "hour" : `${rule.minutes / 60} hours`}`
 					: `Every ${rule.minutes} minutes`;
@@ -1684,8 +1758,9 @@ function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; readonly
 			const minutes = Math.round(Number(every));
 			return minutes >= 1 && minutes <= 10_080 ? { kind, minutes } : undefined;
 		}
-		if (kind === "weekly")
+		if (kind === "weekly") {
 			return days.length > 0 && /^\d\d:\d\d$/.test(at) ? { kind, days: [...days], at } : undefined;
+		}
 		const time = new Date(once).getTime();
 		return Number.isFinite(time) ? { kind, at: time as EpochMs } : undefined;
 	}, [kind, every, days, at, once]);
@@ -1747,133 +1822,143 @@ function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; readonly
 					))}
 				</ul>
 			)}
-			{!making ? (
+			{making ? (
+				data.agents.length === 0 ? (
+					<>
+						<p className={styles.muted}>A daemon sends an agent a prompt by the clock. Spawn an agent first.</p>
+						<Actions error={error} onClose={onClose}>
+							{null}
+						</Actions>
+					</>
+				) : (
+					<form
+						className={styles.form}
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (rule === undefined || prompt.trim() === "") {
+								return;
+							}
+							const called = name.trim() === "" ? prompt.trim().slice(0, 40) : name.trim();
+							void run(
+								(edit, ctx) =>
+									edit.putDaemon({ name: called, prompt: prompt.trim(), to: agent as SessionId, rule }, ctx),
+								{
+									stay: true,
+									say: "Daemon started",
+								},
+							).then((done) => {
+								if (!done) {
+									return;
+								}
+								setMaking(false);
+								setPrompt("");
+								setName("");
+								acts.look();
+							});
+						}}
+					>
+						<div className={styles.pair}>
+							<label className={styles.inline}>
+								Agent
+								<select
+									className={styles.select}
+									onChange={(event) => setAgent(event.target.value)}
+									value={agent}
+								>
+									{data.agents.map((each) => (
+										<option key={each.id} value={each.id}>
+											{each.name}
+										</option>
+									))}
+								</select>
+							</label>
+							<Input
+								aria-label="Name"
+								maxLength={60}
+								onValueChange={setName}
+								placeholder="Name (optional)"
+								value={name}
+							/>
+						</div>
+						<TextArea
+							aria-label="Prompt"
+							autoFocus={true}
+							onValueChange={setPrompt}
+							placeholder="Summarize what changed since yesterday"
+							rows={3}
+							value={prompt}
+						/>
+						<SegmentedControl.Root
+							aria-label="When"
+							onValueChange={(value) => value[0] !== undefined && setKind(value[0] as typeof kind)}
+							value={[kind]}
+						>
+							<SegmentedControl.Item value="weekly">On days</SegmentedControl.Item>
+							<SegmentedControl.Item value="every">Every so often</SegmentedControl.Item>
+							<SegmentedControl.Item value="once">Once</SegmentedControl.Item>
+						</SegmentedControl.Root>
+						{kind === "every" ? (
+							<div className={styles.inline}>
+								Every
+								<Input aria-label="Minutes" onValueChange={setEvery} value={every} />
+								minutes
+							</div>
+						) : kind === "weekly" ? (
+							<div className={styles.inline}>
+								<span className={styles.chips}>
+									{[1, 2, 3, 4, 5, 6, 0].map((day) => (
+										<button
+											aria-pressed={days.includes(day)}
+											className={styles.chip}
+											key={day}
+											onClick={() =>
+												setDays((now) =>
+													now.includes(day) ? now.filter((each) => each !== day) : [...now, day],
+												)
+											}
+											type="button"
+										>
+											{DAYS[day]}
+										</button>
+									))}
+								</span>
+								<input
+									aria-label="Time"
+									className={styles.select}
+									onChange={(event) => setAt(event.target.value)}
+									type="time"
+									value={at}
+								/>
+							</div>
+						) : (
+							<input
+								aria-label="Day and time"
+								className={styles.select}
+								onChange={(event) => setOnce(event.target.value)}
+								type="datetime-local"
+								value={once}
+							/>
+						)}
+						<p className={styles.muted}>Runs while Pi does, and skips a turn while its agent is busy.</p>
+						<Actions error={error} onClose={onClose}>
+							<Button
+								data-kurowire-submit=""
+								disabled={rule === undefined || prompt.trim() === ""}
+								hierarchy="primary"
+								pending={pending}
+								type="submit"
+							>
+								Start daemon
+							</Button>
+						</Actions>
+					</form>
+				)
+			) : (
 				<Actions error={error} onClose={onClose}>
 					<Button disabled={data.agents.length === 0} hierarchy="secondary" onClick={() => setMaking(true)}>
 						New daemon
 					</Button>
 				</Actions>
-			) : data.agents.length === 0 ? (
-				<>
-					<p className={styles.muted}>A daemon sends an agent a prompt by the clock. Spawn an agent first.</p>
-					<Actions error={error} onClose={onClose}>
-						{null}
-					</Actions>
-				</>
-			) : (
-				<form
-					className={styles.form}
-					onSubmit={(event) => {
-						event.preventDefault();
-						if (rule === undefined || prompt.trim() === "") return;
-						const called = name.trim() === "" ? prompt.trim().slice(0, 40) : name.trim();
-						void run(
-							(edit, ctx) =>
-								edit.putDaemon({ name: called, prompt: prompt.trim(), to: agent as SessionId, rule }, ctx),
-							{
-								stay: true,
-								say: "Daemon started",
-							},
-						).then((done) => {
-							if (!done) return;
-							setMaking(false);
-							setPrompt("");
-							setName("");
-							acts.look();
-						});
-					}}
-				>
-					<div className={styles.pair}>
-						<label className={styles.inline}>
-							Agent
-							<select className={styles.select} onChange={(event) => setAgent(event.target.value)} value={agent}>
-								{data.agents.map((each) => (
-									<option key={each.id} value={each.id}>
-										{each.name}
-									</option>
-								))}
-							</select>
-						</label>
-						<Input
-							aria-label="Name"
-							maxLength={60}
-							onValueChange={setName}
-							placeholder="Name (optional)"
-							value={name}
-						/>
-					</div>
-					<TextArea
-						aria-label="Prompt"
-						autoFocus
-						onValueChange={setPrompt}
-						placeholder="Summarize what changed since yesterday"
-						rows={3}
-						value={prompt}
-					/>
-					<SegmentedControl.Root
-						aria-label="When"
-						onValueChange={(value) => value[0] !== undefined && setKind(value[0] as typeof kind)}
-						value={[kind]}
-					>
-						<SegmentedControl.Item value="weekly">On days</SegmentedControl.Item>
-						<SegmentedControl.Item value="every">Every so often</SegmentedControl.Item>
-						<SegmentedControl.Item value="once">Once</SegmentedControl.Item>
-					</SegmentedControl.Root>
-					{kind === "every" ? (
-						<div className={styles.inline}>
-							Every
-							<Input aria-label="Minutes" onValueChange={setEvery} value={every} />
-							minutes
-						</div>
-					) : kind === "weekly" ? (
-						<div className={styles.inline}>
-							<span className={styles.chips}>
-								{[1, 2, 3, 4, 5, 6, 0].map((day) => (
-									<button
-										aria-pressed={days.includes(day)}
-										className={styles.chip}
-										key={day}
-										onClick={() =>
-											setDays((now) =>
-												now.includes(day) ? now.filter((each) => each !== day) : [...now, day],
-											)
-										}
-										type="button"
-									>
-										{DAYS[day]}
-									</button>
-								))}
-							</span>
-							<input
-								aria-label="Time"
-								className={styles.select}
-								onChange={(event) => setAt(event.target.value)}
-								type="time"
-								value={at}
-							/>
-						</div>
-					) : (
-						<input
-							aria-label="Day and time"
-							className={styles.select}
-							onChange={(event) => setOnce(event.target.value)}
-							type="datetime-local"
-							value={once}
-						/>
-					)}
-					<p className={styles.muted}>Runs while Pi does, and skips a turn while its agent is busy.</p>
-					<Actions error={error} onClose={onClose}>
-						<Button
-							data-kurowire-submit=""
-							disabled={rule === undefined || prompt.trim() === ""}
-							hierarchy="primary"
-							pending={pending}
-							type="submit"
-						>
-							Start daemon
-						</Button>
-					</Actions>
-				</form>
 			)}
 		</Frame>
 	);
@@ -1906,9 +1991,13 @@ function Limit({
 				inputMode="numeric"
 				onBlur={() => {
 					const next = text.trim() === "" ? 0 : Math.max(0, Math.round(Number(text)));
-					if (!Number.isFinite(next)) return setText(value === 0 ? "" : String(value));
+					if (!Number.isFinite(next)) {
+						return setText(value === 0 ? "" : String(value));
+					}
 					setText(next === 0 ? "" : String(next));
-					if (next !== value) onChange(next);
+					if (next !== value) {
+						onChange(next);
+					}
 				}}
 				onValueChange={setText}
 				placeholder="No limit"

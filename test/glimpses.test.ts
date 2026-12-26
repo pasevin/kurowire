@@ -47,12 +47,12 @@ describe("a glimpse", () => {
 		const seen = glimpseOf(
 			view(
 				[
-					input("Before this.", GHOST, 1_000),
-					answer([text("Old.")], { at: 2_000 }),
+					input("Before this.", GHOST, 1000),
+					answer([text("Old.")], { at: 2000 }),
 					input("## Launch the **pricing** page\n\nBy Friday.", GHOST, 10_000),
 					answer([call("1", "read")], { at: 11_000 }),
 					answer([call("2", "bash"), call("3", "bash")], { at: 12_000 }),
-					answer([text("**Done.** See the page.")], { tokens: 1_200, at: 25_000 }),
+					answer([text("**Done.** See the page.")], { tokens: 1200, at: 25_000 }),
 				],
 				{ "pi.usage": { models: { a: { cost: { total: 0.02 } } }, tools: { b: { cost: { total: 0.01 } } } } },
 			),
@@ -65,7 +65,7 @@ describe("a glimpse", () => {
 				endedAt: 25_000,
 				using: ["read", "run"],
 				now: "",
-				tokens: 1_200,
+				tokens: 1200,
 				cost: 3,
 			},
 		);
@@ -74,19 +74,19 @@ describe("a glimpse", () => {
 	it("takes a task by its title, and keeps the job while answers and other agents' words come in", () => {
 		const seen = glimpseOf(
 			view([
-				input("[Task z1] Fix the date bug\n\nLook at src/date.ts.", BOSS, 5_000),
-				input("By the way, it is urgent.", BOSS, 6_000),
-				input("[Answer to task z2: Read the logs]\n\nRead.", BOSS, 7_000),
-				input("All 3 tasks of this batch are back.\n\n## [Answer to task z3: x]", KUROWIRE, 8_000),
-				answer([text("Fixed.")], { at: 9_000 }),
+				input("[Task z1] Fix the date bug\n\nLook at src/date.ts.", BOSS, 5000),
+				input("By the way, it is urgent.", BOSS, 6000),
+				input("[Answer to task z2: Read the logs]\n\nRead.", BOSS, 7000),
+				input("All 3 tasks of this batch are back.\n\n## [Answer to task z3: x]", KUROWIRE, 8000),
+				answer([text("Fixed.")], { at: 9000 }),
 			]),
 		);
-		assert.deepEqual([seen.job, seen.startedAt, seen.endedAt], ["Fix the date bug", 5_000, 9_000]);
+		assert.deepEqual([seen.job, seen.startedAt, seen.endedAt], ["Fix the date bug", 5000, 9000]);
 	});
 	it("has not ended while it runs, and says what runs now", () => {
 		const entries = [
-			input("Go", GHOST, 1_000),
-			answer([call("c1", "bash", { command: "npm test\necho ok" })], { at: 2_000 }),
+			input("Go", GHOST, 1000),
+			answer([call("c1", "bash", { command: "npm test\necho ok" })], { at: 2000 }),
 		];
 		const seen = (live: object) => glimpseOf(view(entries, { "pi.live": live }));
 		const running = seen({ run: {}, tools: [{ callId: "c1", name: "bash", status: "running" }] });
@@ -104,7 +104,7 @@ describe("a glimpse", () => {
 		assert.equal(seen({}).now, "");
 	});
 	it("knows no job where it was asked further back than what was read", () => {
-		const seen = glimpseOf(view([answer([text("Still at it.")], { at: 3_000 })]));
+		const seen = glimpseOf(view([answer([text("Still at it.")], { at: 3000 })]));
 		assert.deepEqual([seen.job, seen.startedAt], ["", 0]);
 	});
 });

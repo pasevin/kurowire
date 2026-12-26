@@ -12,14 +12,18 @@ export const spring = (k: number) =>
 	k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2 ** (-10 * k) * Math.sin((k * 8 - 0.75) * ((2 * Math.PI) / 3));
 /** The same "random" number for the same `n`. */
 export const dice = (n: number) => {
-	const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+	const x = Math.sin(n * 127.1 + 311.7) * 43_758.5453;
 	return x - Math.floor(x);
 };
 /** What stands at `at` between the points of `line`, straight from one to the next. */
 export const along = (line: readonly (readonly [number, number])[], at: number): number => {
 	const next = line.findIndex(([x]) => x > at);
-	if (next === 0) return line[0]![1];
-	if (next < 0) return line.at(-1)![1];
+	if (next === 0) {
+		return line[0]![1];
+	}
+	if (next < 0) {
+		return line.at(-1)![1];
+	}
 	const [a, b] = [line[next - 1]!, line[next]!];
 	return mix(a[1], b[1], (at - a[0]) / (b[0] - a[0]));
 };

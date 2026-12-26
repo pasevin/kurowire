@@ -70,7 +70,9 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 	};
 	const comes = async (done: () => Promise<boolean>) => {
 		for (let tries = 0; tries < 100; tries++) {
-			if (await done()) return;
+			if (await done()) {
+				return;
+			}
 			await new Promise((next) => setTimeout(next, 100));
 		}
 		throw new Error("it never came to that");
@@ -99,7 +101,9 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
 	});
 	after(async () => {
-		if (page !== undefined) await closePage(page);
+		if (page !== undefined) {
+			await closePage(page);
+		}
 		await w?.close();
 		await rm(plugin, { recursive: true, force: true });
 	});
@@ -115,7 +119,9 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await comes(async () => (await w.said(operator!.id)).some((one) => /Ship passwordless login/.test(one.text)));
 		// Its crew comes: every card of it is on the screen, though nobody moved the view.
 		await w.as(async ({ edit }, ctx) => {
-			for (const name of ["Ada", "Bea", "Cid"]) await edit.addAgent({ name, linkTo: [operator!.id] }, ctx);
+			for (const name of ["Ada", "Bea", "Cid"]) {
+				await edit.addAgent({ name, linkTo: [operator!.id] }, ctx);
+			}
 		});
 		await see(`${count("[data-kurowire-card]")} === 4`);
 		await see(`(() => {
@@ -276,7 +282,9 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await key("T", "KeyT", 8, 84);
 		await new Promise((next) => setTimeout(next, 600));
 		await shot("13-tidy");
-		for (let n = 0; n < 5; n++) await key("-", "Minus", 0, 189);
+		for (let n = 0; n < 5; n++) {
+			await key("-", "Minus", 0, 189);
+		}
 		await see(`${count("[data-kurowire-card][data-far]")} === 3`);
 		await new Promise((next) => setTimeout(next, 300));
 		await shot("14-far");
@@ -369,14 +377,15 @@ describe("the grid", { skip: BROWSER_SKIP }, () => {
 		await new Promise((next) => setTimeout(next, 900));
 		const operator = await w.agent("Nova");
 		await w.as(async ({ edit }, ctx) => {
-			for (let n = 0; n < 12; n++)
+			for (let n = 0; n < 12; n++) {
 				await edit.addAgent(
 					{ name: `Extra ${n}`, x: operator.x + (n % 4) * 460, y: operator.y + 560 + Math.floor(n / 4) * 560 },
 					ctx,
 				);
+			}
 		});
 		await see(`${count("[data-kurowire-card]")} >= 15`);
-		await new Promise((next) => setTimeout(next, 1_500));
+		await new Promise((next) => setTimeout(next, 1500));
 		assert.ok(await page.browser.evaluate(writing), "the caret left the field");
 		await page.browser.call("Input.insertText", { text: "ence" });
 		assert.equal((await text(field)).trim(), "Half a sentence");

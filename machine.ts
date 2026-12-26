@@ -20,7 +20,11 @@ import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import type { Shell } from "./git.ts";
 
 /** A project's own folder, its machine, and commands there. */
-export type Project = { readonly machine: MachineId; readonly folder: FolderPath; readonly shell: Shell };
+export interface Project {
+	readonly machine: MachineId;
+	readonly folder: FolderPath;
+	readonly shell: Shell;
+}
 
 /**
  * The project at `place`, for `caller`, who must be let work on its machine (`from`: where they are let in, an agent's
@@ -34,14 +38,19 @@ export async function projectAt(
 	root: Ctx<PiRoamPrincipal>,
 ): Promise<Project | undefined> {
 	const { location } = await nearestDefaults(place, root);
-	if (location === null || location.kind !== "folder") return undefined;
+	if (location === null || location.kind !== "folder") {
+		return undefined;
+	}
 	const { machine, folder } = location.location;
 	const things = await root.get(Things, {});
 	checkMachine(machine, caller, await machineAnswer(things, from, machine, caller, root));
 	const host = await reachMachine(things, keep, place, machine, root);
-	if (host === undefined) throw forbidden("kurowire: the project's machine can't be reached");
-	if (host.platform !== "posix")
+	if (host === undefined) {
+		throw forbidden("kurowire: the project's machine can't be reached");
+	}
+	if (host.platform !== "posix") {
 		return { machine, folder, shell: async () => ({ code: 1, out: "", err: "Sectors need macOS or Linux" }) };
+	}
 	const shell: Shell = async (argv, cwd, options) => {
 		let [out, err] = ["", ""];
 		const done = await host.env.exec(
@@ -58,13 +67,18 @@ export async function projectAt(
 					LC_ALL: "C",
 				},
 				onOutput: (text, _context, info) => {
-					if (info.stream === "stderr") err = (err + text).slice(-16_384);
-					else if (out.length < 32 * 1024 * 1024) out += text;
+					if (info.stream === "stderr") {
+						err = (err + text).slice(-16_384);
+					} else if (out.length < 32 * 1024 * 1024) {
+						out += text;
+					}
 				},
 			},
 			root,
 		);
-		if (done.ok) return { code: done.value.exitCode, out, err };
+		if (done.ok) {
+			return { code: done.value.exitCode, out, err };
+		}
 		return {
 			code: 127,
 			out,

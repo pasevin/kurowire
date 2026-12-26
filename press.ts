@@ -12,7 +12,9 @@ export function usePresses(): void {
 	useEffect(() => {
 		const onDown = (event: PointerEvent) => {
 			// Several grids may be on the page, one of them shown: each press counts once.
-			if (event === seen) return;
+			if (event === seen) {
+				return;
+			}
 			seen = event;
 			before = last;
 			last = event.target;

@@ -48,7 +48,9 @@ const spoken = async (id: string) => (await w.said(id as never)).map((one) => on
 const heard = async (id: string, words: RegExp) => {
 	for (let tries = 0; tries < 150; tries++) {
 		const all = await spoken(id);
-		if (words.test(all)) return all;
+		if (words.test(all)) {
+			return all;
+		}
 		await new Promise((next) => setTimeout(next, 100));
 	}
 	throw new Error(`never heard ${words}: ${await spoken(id)}`);
@@ -65,7 +67,9 @@ const authorsIn = (id: string) =>
 	});
 const linkAll = (...pairs: [string, string][]) =>
 	w.as(async ({ edit }, ctx) => {
-		for (const [a, b] of pairs) await edit.link({ a, b }, ctx);
+		for (const [a, b] of pairs) {
+			await edit.link({ a, b }, ctx);
+		}
 	});
 
 describe("a task", () => {
@@ -205,7 +209,7 @@ describe("a task", () => {
 		const bob = await w.add("Bob", [assign([{ to: "Cy", title: "Sub", details: "y" }]), "Waiting."], {
 			operator: true,
 		});
-		const cy = await w.add("Cy", [script("await new Promise(() => {})")]);
+		const cy = await w.add("Cy", [script("await new Promise(() => undefined)")]);
 		await prompt(operator, "Go");
 		await w.tasks((all) => all.length === 2);
 		await w.as(({ edit }, ctx) => edit.remove({ ids: [bob], archive: true }, ctx));
@@ -234,7 +238,7 @@ describe("a task", () => {
 		await heard(lead, /Asked\./);
 		await w.as(({ edit }, ctx) => edit.setSettings({ frozen: true }, ctx));
 		await heard(bob, /It is 42/);
-		await new Promise((next) => setTimeout(next, 1_500));
+		await new Promise((next) => setTimeout(next, 1500));
 		assert.doesNotMatch((await w.said(lead)).map(({ text }) => text).join(), /It is 42/, "it went out while frozen");
 		await w.as(({ read }) => Promise.resolve(assert.equal(read.settings.value.frozen, true)));
 		await w.as(({ edit }, ctx) => edit.setSettings({ frozen: false }, ctx));
@@ -602,7 +606,9 @@ describe("a person", () => {
 		await w.as(({ edit }, ctx) => edit.putBack({ ...before, pins: [] }, ctx));
 		await w.as(async ({ read }) => {
 			assert.equal(read.agents.value.length, 4);
-			for (const link of before.links) assert.ok(read.links.value.some(({ a, b }) => a === link.a && b === link.b));
+			for (const link of before.links) {
+				assert.ok(read.links.value.some(({ a, b }) => a === link.a && b === link.b));
+			}
 		});
 	});
 
@@ -626,8 +632,9 @@ describe("a person", () => {
 				assert.deepEqual([agents.length, cells.length, pins.length], [sum("agents"), sum("cells"), sum("notes")]);
 				assert.equal(new Set(agents.map(({ name }) => name)).size, agents.length);
 				// Whoever may spawn has a role that says what for.
-				for (const { operator, role, brief } of agents)
+				for (const { operator, role, brief } of agents) {
 					assert.ok(!operator || (role !== "Operator" && brief !== ""));
+				}
 			});
 		},
 	);
@@ -642,7 +649,7 @@ describe("a person", () => {
 		assert.match(await spoken(ann), /Daemon: Digest|Summarize\./);
 		await w.as(({ edit }, ctx) =>
 			edit.putDaemon(
-				{ name: "Soon", prompt: "Now.", to: ann, rule: { kind: "once", at: (Date.now() + 1_500) as never } },
+				{ name: "Soon", prompt: "Now.", to: ann, rule: { kind: "once", at: (Date.now() + 1500) as never } },
 				ctx,
 			),
 		);
@@ -853,7 +860,9 @@ it("goes on with an open task after a restart", { timeout: 90_000 }, async () =>
 		for (let tries = 0; ; tries++) {
 			const { saidIn } = await import("../transcript.ts");
 			const said = await again.host.root((root) => saidIn(operator, "1" as never, () => false, root), context);
-			if (said.some(({ text }) => text.includes("Heard back"))) break;
+			if (said.some(({ text }) => text.includes("Heard back"))) {
+				break;
+			}
 			assert.ok(tries < 300, JSON.stringify(said));
 			await new Promise((next) => setTimeout(next, 100));
 		}
@@ -869,11 +878,11 @@ describe("a cell", () => {
 
 	it("stays with nobody in it, takes new agents, and lets each go to a place of its own", async () => {
 		const { id: cell } = await w.as(({ edit }, ctx) =>
-			edit.makeCell({ name: "Waiting", members: [], x: 4_000, y: 4_000, goal: "Wait for it" }, ctx),
+			edit.makeCell({ name: "Waiting", members: [], x: 4000, y: 4000, goal: "Wait for it" }, ctx),
 		);
 		assert.deepEqual(
 			[(await cellOf(cell))?.sector, (await cellOf(cell))?.x, (await cellOf(cell))?.goal],
-			["core", 4_000, "Wait for it"],
+			["core", 4000, "Wait for it"],
 		);
 		const { id: one } = await w.as(({ edit }, ctx) => edit.addAgent({ name: "First in", cell }, ctx));
 		assert.equal((await w.agent("First in")).cell, cell);
@@ -887,10 +896,10 @@ describe("a cell", () => {
 		);
 		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell: null }, ctx));
 		const out = await w.agent("First in");
-		assert.ok(out.cell === null && out.x > 4_300, JSON.stringify(out));
+		assert.ok(out.cell === null && out.x > 4300, JSON.stringify(out));
 		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell }, ctx));
-		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell: null, x: 40, y: 7_000 }, ctx));
-		assert.deepEqual([(await w.agent("First in")).x, (await w.agent("First in")).y], [40, 7_000]);
+		await w.as(({ edit }, ctx) => edit.updateAgent({ id: one, cell: null, x: 40, y: 7000 }, ctx));
+		assert.deepEqual([(await w.agent("First in")).x, (await w.agent("First in")).y], [40, 7000]);
 		await w.as(({ edit }, ctx) => edit.remove({ ids: [one], archive: true }, ctx));
 		await w.as(({ edit }, ctx) => edit.dissolveCell({ id: cell }, ctx));
 		assert.equal(await cellOf(cell), undefined);

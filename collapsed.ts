@@ -6,19 +6,22 @@
 import { useSyncExternalStore } from "react";
 import { keyOf } from "./kept.ts";
 
-type Kept = {
+interface Kept {
 	readonly all: boolean;
 	readonly but: readonly string[];
 	readonly notes: readonly string[];
 	readonly crews: readonly string[];
 	readonly reads: Readonly<Record<string, string>>;
-};
+}
 export type Kind = "agent" | "pin";
-export type Which = { readonly id: string; readonly kind: Kind };
+export interface Which {
+	readonly id: string;
+	readonly kind: Kind;
+}
 
 const KEY = keyOf("collapsed");
 /** Those kept at most: the agents of grids long gone fall out. */
-const MOST = 2_000;
+const MOST = 2000;
 
 /** A collapsed card's size on the grid. */
 export const SMALL: Readonly<Record<Kind, { readonly w: number; readonly h: number }>> = {
@@ -61,7 +64,9 @@ function write(next: Kept): void {
 	} catch {
 		// It holds until the page is loaded again.
 	}
-	for (const listener of [...listeners]) listener();
+	for (const listener of [...listeners]) {
+		listener();
+	}
 }
 
 export const isCollapsed = ({ id, kind }: Which): boolean =>
@@ -73,7 +78,9 @@ export function collapse(which: readonly Which[], collapsed: boolean): void {
 	for (const { id, kind } of which) {
 		const [set, there] = kind === "pin" ? ([pins, collapsed] as const) : ([agents, collapsed !== kept.all] as const);
 		set.delete(id);
-		if (there) set.add(id);
+		if (there) {
+			set.add(id);
+		}
 	}
 	write({ ...kept, but: [...agents], notes: [...pins] });
 }

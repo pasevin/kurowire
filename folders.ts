@@ -11,10 +11,14 @@ import { keyOf } from "./kept.ts";
 export type GridRow = Extract<RailRow, { readonly kind: "thing" }>;
 
 /** A grid's row in the sidebar's tree: the list item it stands in, which its folder opens in. */
-export type Place = { readonly key: number; readonly item: HTMLElement; readonly row: GridRow };
+export interface Place {
+	readonly key: number;
+	readonly item: HTMLElement;
+	readonly row: GridRow;
+}
 
 /** What a grid's row says of its folder. */
-export type Facts = {
+export interface Facts {
 	readonly agents: ReadonlySet<string>;
 	/** Its notes, and the card each has. */
 	readonly pins: ReadonlyMap<string, string>;
@@ -22,17 +26,17 @@ export type Facts = {
 	readonly listed: ReadonlySet<string>;
 	/** What most needs a look among its agents. */
 	readonly status: SessionStatus;
-};
+}
 
 /** What the sidebar asks a grid for: a card or a cell shown, a sector, or a new agent or note there. */
-export type Ask = {
+export interface Ask {
 	readonly grid: ThingId;
 	readonly at: number;
 	readonly card?: string;
 	readonly sector?: string;
 	readonly cell?: string;
 	readonly add?: "agent" | "note";
-};
+}
 /** How long an ask stands while its grid is opened. */
 const ASKED_FOR = 10_000;
 
@@ -44,7 +48,10 @@ export const mostUrgent = (statuses: readonly SessionStatus[]): SessionStatus =>
 	URGENCY.find((each) => statuses.includes(each)) ?? "idle";
 
 /** What a folder listed when it was last drawn, at the place `at`. */
-type Kept = { readonly at: string; readonly ids: readonly string[] };
+interface Kept {
+	readonly at: string;
+	readonly ids: readonly string[];
+}
 
 const KEPT = keyOf("folders");
 
@@ -86,7 +93,9 @@ class Folders {
 			item.removeAttribute("data-kurowire-holds");
 			// The list is still there once the page is drawn, without the row: the grid is gone, not its place folded.
 			queueMicrotask(() => {
-				if (list?.isConnected !== true || this.places.some((each) => each.row.thing === row.thing)) return;
+				if (list?.isConnected !== true || this.places.some((each) => each.row.thing === row.thing)) {
+					return;
+				}
 				this.#facts.delete(row.thing);
 				this.#kept.delete(row.thing);
 				this.#told();
@@ -113,7 +122,11 @@ class Folders {
 
 	/** Lets go of the grids remembered at `workspace` that aren't there: what they held is listed as anything else. */
 	forget(workspace: string): void {
-		for (const [grid, { at }] of this.#kept) if (at === workspace && !this.#facts.has(grid)) this.#kept.delete(grid);
+		for (const [grid, { at }] of this.#kept) {
+			if (at === workspace && !this.#facts.has(grid)) {
+				this.#kept.delete(grid);
+			}
+		}
 		this.#told();
 	}
 
@@ -122,7 +135,9 @@ class Folders {
 		for (const { row } of this.places) {
 			const facts = this.#facts.get(row.thing);
 			const card = facts?.agents.has(id) === true ? id : facts?.pins.get(id);
-			if (card !== undefined) return { grid: row, card };
+			if (card !== undefined) {
+				return { grid: row, card };
+			}
 		}
 		return undefined;
 	}
@@ -147,9 +162,13 @@ class Folders {
 	#told(): void {
 		const kept = [...this.#kept];
 		const listed = [...new Set(kept.flatMap(([, { ids }]) => ids))].sort();
-		if (listed.join() !== this.listed.join()) this.listed = listed;
+		if (listed.join() !== this.listed.join()) {
+			this.listed = listed;
+		}
 		const awaited = [...new Set(kept.flatMap(([grid, { at }]) => (this.#facts.has(grid) ? [] : [at])))].sort();
-		if (awaited.join() !== this.awaited.join()) this.awaited = awaited;
+		if (awaited.join() !== this.awaited.join()) {
+			this.awaited = awaited;
+		}
 		try {
 			localStorage.setItem(KEPT, JSON.stringify(kept));
 		} catch {
@@ -164,7 +183,9 @@ class Folders {
 	}
 
 	#tell(): void {
-		for (const listener of [...this.#listeners]) listener();
+		for (const listener of [...this.#listeners]) {
+			listener();
+		}
 	}
 }
 
@@ -183,12 +204,15 @@ function remembered(): [string, Kept][] {
 export const folders = new Folders();
 
 /** A cell with who is in it, or a sector with its cells and who is in none of them. */
-export type CellGroup = { readonly cell: Cell; readonly agents: readonly Agent[] };
-export type SectorGroup = {
+export interface CellGroup {
+	readonly cell: Cell;
+	readonly agents: readonly Agent[];
+}
+export interface SectorGroup {
 	readonly sector: Sector;
 	readonly cells: readonly CellGroup[];
 	readonly agents: readonly Agent[];
-};
+}
 
 /**
  * How a folder lists a grid: every sector, in it every cell, and those in none; each with its operators first, the

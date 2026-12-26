@@ -36,7 +36,9 @@ export const ScopeMark = ({ scope }: { readonly scope: NoteScope }) => {
 export const ScopeTag = memo(function ScopeTag({ pin }: { readonly pin: Pin }) {
 	const { mayEdit } = useStill();
 	const { label, hint, Icon } = SCOPES[pin.scope];
-	if (!mayEdit) return <ScopeMark scope={pin.scope} />;
+	if (!mayEdit) {
+		return <ScopeMark scope={pin.scope} />;
+	}
 	return (
 		<Menu.Root>
 			<Menu.Trigger

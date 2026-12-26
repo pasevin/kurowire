@@ -5,7 +5,7 @@ import { clamp, dice, held, inOut, mix, out, part, soft } from "./easing.ts";
 
 /** Who says it, and what: the person, the assistant, its code, or what went wrong. */
 type Row = readonly ["me" | "ai" | "code" | "err", string];
-export type Beats = {
+export interface Beats {
 	/** The tool opens; the prompt is written, in two goes, and sent. */
 	readonly tool: number;
 	readonly typing: readonly number[];
@@ -21,7 +21,7 @@ export type Beats = {
 	/** What is left of each is a string, and it is plucked. */
 	readonly string: number;
 	readonly snap: number;
-};
+}
 const PROJECT = "ticket-shop";
 export const PROMPT = "Let’s build a ticket shop\nthat survives opening day.\n";
 export const TWIST = "No mistakes.";
@@ -76,7 +76,7 @@ const NOTICE = "This thread is getting long. Start a new one?";
 const LIST = { w: 440, row: 60, top: 292 } as const;
 const BESIDE = LIST.w / 2;
 /** Where one writes before there is anything: large, in the middle. */
-const FIELD = { x: 390, y: 312, w: 1_140, h: 392, size: 53, line: 74 } as const;
+const FIELD = { x: 390, y: 312, w: 1140, h: 392, size: 53, line: 74 } as const;
 /** The column: where it stands, how wide, and the middle of it, where the thread will be. */
 const COLUMN = { x: 490, w: 940 } as const;
 /** Where the first of them ends up as a string: on the right, so there is room for a word on the left. */
@@ -92,7 +92,7 @@ const HEAD = 92;
 const FOOT = 918;
 const FONT = "'Mona Sans', sans-serif";
 /** As many as it takes until it is one line from the top of the picture to its foot. */
-const MANY = 9_000;
+const MANY = 9000;
 /** How small it gets: four dots wide. */
 const LEAST = 0.0052;
 const [INK, DIM, FAINT, PAPER, WHITE] = ["#26282c", "#8a9099", "#dcdfe4", "#e6e8eb", "#fbfbfc"];
@@ -105,10 +105,12 @@ export const STRINGS = [...OTHERS, 0]
 /** How far string `k` is off its place at height `y`: it is plucked, then wound up until it can't be any more. */
 export const swing = (beats: Beats, s: number, y: number, k_: number) => {
 	const since = s - beats.string - Math.abs(k_) * PLUCKED;
-	if (since < 0) return 0;
+	if (since < 0) {
+		return 0;
+	}
 	const plucked = 34 * Math.exp(-since * 6.5) * Math.cos(since * 82);
 	const tight = 9 * part(s, beats.string + 0.12, beats.snap) ** 2 * Math.sin(s * 410 + k_ * 2);
-	const k = y / 1_080;
+	const k = y / 1080;
 	return (
 		(k_ % 2 === 0 ? 1 : -1) * plucked * Math.sin(Math.PI * k) +
 		tight * (Math.sin(Math.PI * k) + 0.4 * Math.sin(Math.PI * 3 * k))
@@ -118,8 +120,8 @@ export const swing = (beats: Beats, s: number, y: number, k_: number) => {
 /** Draws it until `until`, when snap.ts has it. */
 export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): (t: number) => void {
 	const sharp = window.devicePixelRatio;
-	canvas.width = 1_920 * sharp;
-	canvas.height = 1_080 * sharp;
+	canvas.width = 1920 * sharp;
+	canvas.height = 1080 * sharp;
 	const pen = canvas.getContext("2d")!;
 	const font = (weight: number, size: number) => {
 		pen.font = `${weight} ${size}px ${FONT}`;
@@ -133,7 +135,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 				if (pen.measureText(longer).width > wide && line !== "") {
 					lines.push(line);
 					line = word;
-				} else line = longer;
+				} else {
+					line = longer;
+				}
 			}
 			return [...lines, line];
 		});
@@ -166,14 +170,18 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 	const at = (n: number) =>
 		n < said.length ? said[n]! : n >= HALT && n < HALT + ASK.length ? asked[n - HALT]! : loop[(n * 7) % loop.length]!;
 	const tops = new Float64Array(MANY + 1);
-	for (let n = 0; n < MANY; n++) tops[n + 1] = tops[n]! + at(n).high;
+	for (let n = 0; n < MANY; n++) {
+		tops[n + 1] = tops[n]! + at(n).high;
+	}
 	/** What the other chats say: the same kind of thing, in another order. */
 	const others = OTHERS.map((k) => {
 		// None comes twice before all have.
 		const say = (n: number) =>
 			loop[(n * (k % 2 === 0 ? 7 : 8) + k * 4 + 60 + Math.floor(n / loop.length) * 4) % loop.length]!;
 		const tops = new Float64Array(MANY + 1);
-		for (let n = 0; n < MANY; n++) tops[n + 1] = tops[n]! + say(n).high;
+		for (let n = 0; n < MANY; n++) {
+			tops[n + 1] = tops[n]! + say(n).high;
+		}
 		return { k, say, tops };
 	});
 	const topOf = (n: number) => {
@@ -189,7 +197,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			return n + 1 + (n < 0 ? 0 : out(part(s, slow[n]!, slow[n]! + 0.13)));
 		}
 		// The last ones come so fast that they are a blur; then it stands still.
-		if (s < beats.notice) return mix(slow.length, HALT, inOut(part(s, slow.at(-1)!, beats.notice)));
+		if (s < beats.notice) {
+			return mix(slow.length, HALT, inOut(part(s, slow.at(-1)!, beats.notice)));
+		}
 		const n = beats.asks.findLastIndex((when) => s >= when);
 		return n < 0 ? HALT : HALT + n + out(part(s, beats.asks[n]!, beats.asks[n]! + 0.13));
 	};
@@ -209,7 +219,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		pen.lineWidth = width;
 		pen.lineCap = pen.lineJoin = "round";
 		pen.beginPath();
-		for (const [n, [x, y]] of points.entries()) n === 0 ? pen.moveTo(x, y) : pen.lineTo(x, y);
+		for (const [n, [x, y]] of points.entries()) {
+			pen[n === 0 ? "moveTo" : "lineTo"](x, y);
+		}
 		pen.stroke();
 	};
 	/** What sends it: a circle with an arrow up. */
@@ -231,9 +243,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		);
 		path(
 			[
-				[x - 10 * k, y - 1 * k],
+				[x - 10 * k, y - k],
 				[x, y - 11 * k],
-				[x + 10 * k, y - 1 * k],
+				[x + 10 * k, y - k],
 			],
 			WHITE,
 			4 * k,
@@ -273,13 +285,16 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			pen.fillStyle = "#e3e5e9";
 			round(COLUMN.x + COLUMN.w - 44 - w, y + 14, w, high - 26, 27);
 			pen.fillStyle = INK;
-			for (const [n, line] of lines.entries())
+			for (const [n, line] of lines.entries()) {
 				pen.fillText(line, COLUMN.x + COLUMN.w - 44 - w + 26, y + 63 + n * SIZE);
+			}
 			return;
 		}
 		dot(COLUMN.x + 58, y + 43, 15, "#c9cdd3");
 		pen.fillStyle = "#4a4e55";
-		for (const [n, line] of lines.entries()) pen.fillText(line, COLUMN.x + 92, y + 54 + n * SIZE);
+		for (const [n, line] of lines.entries()) {
+			pen.fillText(line, COLUMN.x + 92, y + 54 + n * SIZE);
+		}
 	};
 	/** A message from further away: its words are lines. */
 	const bars = ({ row: [who], lines, wide, high }: Laid, y: number, z: number) => {
@@ -312,13 +327,13 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		if (white > 0) {
 			pen.globalAlpha = white;
 			pen.fillStyle = WHITE;
-			pen.fillRect(MIDDLE - w / 2, -10, w, 1_100);
+			pen.fillRect(MIDDLE - w / 2, -10, w, 1100);
 			pen.globalAlpha = 1;
 		}
 		const toY = (y: number) => 540 + (y - down - 540) * z;
 		if (z <= 0.045) {
 			const grain = 1 - part(z, 0.02, LEAST);
-			for (let y = 0; y < 1_080 && grain > 0; y += 2) {
+			for (let y = 0; y < 1080 && grain > 0; y += 2) {
 				const one = Math.floor((y - 540 + down) / z / 90);
 				pen.globalAlpha = (0.35 + 0.3 * dice(one)) * grain;
 				pen.fillStyle = "#6c7178";
@@ -328,18 +343,24 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			return;
 		}
 		let first = 0;
-		while (first < MANY && toY(topOf(first + 1)) < 0) first++;
+		while (first < MANY && toY(topOf(first + 1)) < 0) {
+			first++;
+		}
 		if (z > 0.28) {
 			pen.save();
 			pen.translate(MIDDLE, 540);
 			pen.scale(z, z);
 			pen.translate(-MIDDLE, -540);
-			for (let one = first; one < MANY && toY(topOf(one)) < 1_080; one++) draw(say(one), topOf(one) - down, 1);
+			for (let one = first; one < MANY && toY(topOf(one)) < 1080; one++) {
+				draw(say(one), topOf(one) - down, 1);
+			}
 			pen.restore();
 			pen.globalAlpha = 1;
 			return;
 		}
-		for (let one = first; one < MANY && toY(topOf(one)) < 1_080; one++) bars(say(one), toY(topOf(one)), z);
+		for (let one = first; one < MANY && toY(topOf(one)) < 1080; one++) {
+			bars(say(one), toY(topOf(one)), z);
+		}
 	};
 
 	// ---- The tool around it
@@ -349,9 +370,13 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 	const newest = (s: number) => comes.findLastIndex((when) => s >= when);
 	const open = (s: number) => (s >= beats.asks[0]! - 0.06 ? ASKED_IN : Math.max(0, newest(s)));
 	const short = (words: string, wide: number) => {
-		if (pen.measureText(words).width <= wide) return words;
+		if (pen.measureText(words).width <= wide) {
+			return words;
+		}
 		let fits = words;
-		while (pen.measureText(`${fits}…`).width > wide) fits = fits.slice(0, -1);
+		while (pen.measureText(`${fits}…`).width > wide) {
+			fits = fits.slice(0, -1);
+		}
 		return `${fits.trimEnd()}…`;
 	};
 	/** The list on the left, `there` of it: as one steps back it goes off to its side. */
@@ -359,10 +384,12 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		pen.save();
 		pen.translate(-LIST.w * 1.2 * (1 - there), 0);
 		pen.fillStyle = "#eceef1";
-		pen.fillRect(-60, 0, LIST.w + 60, 1_080);
+		pen.fillRect(-60, 0, LIST.w + 60, 1080);
 		pen.fillStyle = FAINT;
-		pen.fillRect(LIST.w - 2, 0, 2, 1_080);
-		for (const n of [0, 1, 2]) dot(48 + n * 34, 48, 9.5, "#c8ccd3");
+		pen.fillRect(LIST.w - 2, 0, 2, 1080);
+		for (const n of [0, 1, 2]) {
+			dot(48 + n * 34, 48, 9.5, "#c8ccd3");
+		}
 		// To start a new one: pressed again and again.
 		const pressed = Math.max(0, ...beats.threads.map((when) => (s >= when ? 1 - part(s, when, when + 0.16) : 0)));
 		pen.globalAlpha = 0.55 + 0.45 * pressed;
@@ -409,11 +436,15 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		for (const [n, name] of THREADS.entries()) {
 			const own = comes[n]!;
 			const first = n === 0;
-			if (s < own && !first) continue;
+			if (s < own && !first) {
+				continue;
+			}
 			// Those that came after it push it down.
 			const below = comes.reduce((sum, when, one) => sum + (one > n ? out(part(s, when, when + 0.16)) : 0), 0);
 			const y = LIST.top + below * LIST.row;
-			if (y > 1_110) continue;
+			if (y > 1110) {
+				continue;
+			}
 			const k = first ? 1 : out(part(s, own, own + 0.16));
 			pen.globalAlpha = k;
 			if (n === now) {
@@ -433,7 +464,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 				pen.beginPath();
 				pen.arc(LIST.w - 56, y - 9, 9, turn, turn + 4.4);
 				pen.stroke();
-			} else if (n !== now) dot(LIST.w - 56, y - 9, 6.5, "#3f7df6");
+			} else if (n !== now) {
+				dot(LIST.w - 56, y - 9, 6.5, "#3f7df6");
+			}
 			pen.globalAlpha = 1;
 		}
 		pen.restore();
@@ -442,13 +475,15 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 	const bar = (name: string, there: number) => {
 		pen.globalAlpha = there;
 		pen.fillStyle = WHITE;
-		pen.fillRect(LIST.w, 0, 1_920 - LIST.w, HEAD);
+		pen.fillRect(LIST.w, 0, 1920 - LIST.w, HEAD);
 		pen.fillStyle = FAINT;
-		pen.fillRect(LIST.w, HEAD - 2, 1_920 - LIST.w, 2);
+		pen.fillRect(LIST.w, HEAD - 2, 1920 - LIST.w, 2);
 		font(650, 29);
 		pen.fillStyle = INK;
 		pen.fillText(name, LIST.w + 48, 57);
-		for (const spot of [0, 1, 2]) dot(1_834 + spot * 14, 47, 3.6, "#9aa0a8");
+		for (const spot of [0, 1, 2]) {
+			dot(1834 + spot * 14, 47, 3.6, "#9aa0a8");
+		}
 		pen.globalAlpha = 1;
 	};
 	/** What is written so far: a line each, and whether it is being written just then. */
@@ -473,7 +508,7 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		if (k > 0.9) {
 			// Nothing is seen below it.
 			pen.fillStyle = WHITE;
-			pen.fillRect(LIST.w, FOOT, 1_920 - LIST.w, 1_080 - FOOT);
+			pen.fillRect(LIST.w, FOOT, 1920 - LIST.w, 1080 - FOOT);
 		}
 		pen.save();
 		pen.shadowColor = `rgb(30 40 60 / ${11 * (1 - k)}%)`;
@@ -516,7 +551,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		font(500, 29);
 		pen.fillStyle = "#9aa0a8";
 		pen.fillText("Message", x + 36, y + 52);
-		if (k >= 1) return;
+		if (k >= 1) {
+			return;
+		}
 		// What was written: on its way it is a message.
 		const row = said[0]!;
 		const bubble = { w: row.wide + 52, y: HEAD + 10 };
@@ -541,7 +578,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			pen.fillText("Ask for anything", tx + 14, ty);
 		}
 		pen.fillStyle = INK;
-		for (const [n, words] of lines.entries()) pen.fillText(words, tx, ty + n * line);
+		for (const [n, words] of lines.entries()) {
+			pen.fillText(words, tx, ty + n * line);
+		}
 		if (s < beats.send && (busy || s % 0.5 < 0.27)) {
 			const last = lines.length - 1;
 			const right = pen.measureText(lines[last]!).width;
@@ -552,9 +591,11 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 	/** Whose tool it is: a pointer that goes to what the tool says, and then only to "New thread". */
 	const pointer = (s: number) => {
 		const [says, first, gone] = [beats.notice + 0.6, beats.threads[0]!, beats.asks[0]!];
-		if (s < beats.notice + 0.05 || s > gone + 0.2) return;
-		const start = [1_620, 1_010] as const;
-		const pill = [1_390, 838] as const;
+		if (s < beats.notice + 0.05 || s > gone + 0.2) {
+			return;
+		}
+		const start = [1620, 1010] as const;
+		const pill = [1390, 838] as const;
 		const fresh = [262, 146] as const;
 		const [a, b, c] = [
 			soft(part(s, beats.notice + 0.05, says - 0.06)),
@@ -580,8 +621,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			[12.2, 23.9],
 			[8.9, 16.4],
 			[16, 16],
-		] as const)
+		] as const) {
 			pen.lineTo(px, py);
+		}
 		pen.closePath();
 		pen.fillStyle = "#111317";
 		pen.fill();
@@ -595,13 +637,15 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 
 	return (s) => {
 		canvas.style.display = s < beats.tool || s >= until ? "none" : "block";
-		if (s < beats.tool || s >= until) return;
+		if (s < beats.tool || s >= until) {
+			return;
+		}
 		pen.setTransform(sharp, 0, 0, sharp, 0, 0);
 		pen.globalAlpha = 1;
-		pen.clearRect(0, 0, 1_920, 1_080);
+		pen.clearRect(0, 0, 1920, 1080);
 		pen.textBaseline = "alphabetic";
 		pen.fillStyle = PAPER;
-		pen.fillRect(0, 0, 1_920, 1_080);
+		pen.fillRect(0, 0, 1920, 1080);
 
 		// Evenly to the eye: as many times smaller in each moment as in the one before.
 		// In two moves: until there are many of them, and then until each is a string.
@@ -617,7 +661,7 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		if (frame > 0) {
 			pen.globalAlpha = frame;
 			pen.fillStyle = WHITE;
-			pen.fillRect(LIST.w - 300 * (1 - frame), 0, 1_920, 1_080);
+			pen.fillRect(LIST.w - 300 * (1 - frame), 0, 1920, 1080);
 			pen.globalAlpha = 1;
 		}
 		const n = count(s);
@@ -632,10 +676,12 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		const w = Math.max(5, COLUMN.w * z);
 		const white = 1 - part(z, 0.05, LEAST);
 		/** From one of them to the next: they come in from the sides as one steps back, and don't quite meet. */
-		const step = 1_060 * z + APART * (1 - z) + 1_500 * z ** 5;
+		const step = 1060 * z + APART * (1 - z) + 1500 * z ** 5;
 		for (const { k, say, tops: own } of z < 1 ? others : []) {
 			const x = MIDDLE + sideways + k * step;
-			if (x < -w || x > 1_920 + w) continue;
+			if (x < -w || x > 1920 + w) {
+				continue;
+			}
 			pen.save();
 			pen.translate(x - MIDDLE, 0);
 			column(
@@ -653,7 +699,7 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 		if (white > 0) {
 			pen.globalAlpha = white;
 			pen.fillStyle = WHITE;
-			pen.fillRect(MIDDLE - w / 2, -10, w, 1_100);
+			pen.fillRect(MIDDLE - w / 2, -10, w, 1100);
 			pen.globalAlpha = 1;
 		}
 		/** The new threads are looked at one after the other, each for a moment. */
@@ -662,11 +708,13 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			// Up close there are as many as were said; from further away it goes on below as well: there is no end to it.
 			const last = z < 1 ? MANY : Math.ceil(n);
 			let first = 0;
-			while (first < last && toY(tops[first + 1]!) < (z === 1 ? HEAD : 0)) first++;
+			while (first < last && toY(tops[first + 1]!) < (z === 1 ? HEAD : 0)) {
+				first++;
+			}
 			if (z > 0.28) {
 				pen.save();
 				pen.beginPath();
-				pen.rect(-900, z === 1 ? HEAD : 0, 3_720, z === 1 ? FOOT - HEAD : 1_080);
+				pen.rect(-900, z === 1 ? HEAD : 0, 3720, z === 1 ? FOOT - HEAD : 1080);
 				pen.clip();
 				pen.translate(MIDDLE, 540);
 				pen.scale(z, z);
@@ -674,7 +722,9 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 				const fast =
 					part(s, beats.rows.at(-1)!, beats.rows.at(-1)! + 0.2) * (1 - part(s, beats.notice - 0.06, beats.notice));
 				for (let one = first; one < last; one++) {
-					if (toY(tops[one]!) > 1_080) break;
+					if (toY(tops[one]!) > 1080) {
+						break;
+					}
 					const comes = z === 1 && one > 0 && one === Math.ceil(n) - 1 ? clamp(n - one) : 1;
 					draw(at(one), tops[one]! + shift, comes * (1 - 0.35 * fast));
 				}
@@ -694,12 +744,14 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			} else if (z > 0.045) {
 				for (let one = first; one < last; one++) {
 					const y = toY(tops[one]!);
-					if (y > 1_080) break;
+					if (y > 1080) {
+						break;
+					}
 					bars(at(one), y, z);
 				}
 			} else {
 				const grain = 1 - part(z, 0.02, LEAST);
-				for (let y = 0; y < 1_080 && grain > 0; y += 2) {
+				for (let y = 0; y < 1080 && grain > 0; y += 2) {
 					const one = Math.floor((y - 540) / z / 90);
 					pen.globalAlpha = (0.35 + 0.3 * dice(one)) * grain;
 					pen.fillStyle = "#6c7178";
@@ -713,7 +765,7 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			const k = out(part(s, comes[looks]!, comes[looks]! + 0.12));
 			pen.save();
 			pen.beginPath();
-			pen.rect(-900, HEAD, 3_720, FOOT - HEAD);
+			pen.rect(-900, HEAD, 3720, FOOT - HEAD);
 			pen.clip();
 			pen.globalAlpha = 1;
 			column(1, COLUMN.w, 0, say, (one) => own[one]!, own[30 + looks * 17]! - 150 - 90 * (1 - k));
@@ -727,7 +779,7 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			if (s > beats.rows[2]! && looks < 0) {
 				pen.globalAlpha = frame * part(s, beats.rows[2]!, beats.rows[2]! + 0.3);
 				pen.fillStyle = "#b9bec6";
-				round(1_898, FOOT - 6 - long, 9, long, 5);
+				round(1898, FOOT - 6 - long, 9, long, 5);
 			}
 			const now = open(s);
 			bar(s < comes[0]! ? "New thread" : THREADS[now]!, frame);
@@ -742,12 +794,16 @@ export function thread(canvas: HTMLCanvasElement, beats: Beats, until: number): 
 			pen.strokeStyle = "#0c0d10";
 			pen.lineWidth = 5;
 			pen.beginPath();
-			for (const k of [0, ...OTHERS])
-				for (let y = -10; y <= 1_090; y += 20) {
+			for (const k of [0, ...OTHERS]) {
+				for (let y = -10; y <= 1090; y += 20) {
 					const x = MIDDLE + sideways + k * step + swing(beats, s, y, k);
-					if (y < 0) pen.moveTo(x, y);
-					else pen.lineTo(x, y);
+					if (y < 0) {
+						pen.moveTo(x, y);
+					} else {
+						pen.lineTo(x, y);
+					}
 				}
+			}
 			pen.stroke();
 		}
 		pen.globalAlpha = 1;

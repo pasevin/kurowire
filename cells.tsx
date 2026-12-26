@@ -51,8 +51,13 @@ import { type Doing, doing, useDoing, useStill } from "./kurowire.ts";
 import { AgentItems, CellItems } from "./menus.tsx";
 import { twiceIn } from "./press.ts";
 import { useBox, useCamera, useLive, useNow } from "./stores.ts";
+import { sure } from "./sure.ts";
 
-export type CellView = { readonly cell: Cell; readonly members: readonly Agent[]; readonly notes: readonly Pin[] };
+export interface CellView {
+	readonly cell: Cell;
+	readonly members: readonly Agent[];
+	readonly notes: readonly Pin[];
+}
 
 const sameList = <T,>(a: readonly T[], b: readonly T[]) =>
 	a.length === b.length && a.every((each, at) => each === b[at]);
@@ -72,7 +77,9 @@ function useCellDoing(ids: readonly string[]): {
 		(listener: () => void) => {
 			const stops = [now.subscribe(listener), statuses.subscribe(listener)];
 			return () => {
-				for (const stop of stops) stop();
+				for (const stop of stops) {
+					stop();
+				}
 			};
 		},
 		[now, statuses],
@@ -93,7 +100,7 @@ function useCellDoing(ids: readonly string[]): {
 /** How many of its agents a cell shows from afar. */
 const FACES = 5;
 /** How long a word between two of them is seen to go. */
-const SPARK_MS = 1_500;
+const SPARK_MS = 1500;
 
 /** What goes between agents of the cell now, each for a moment. */
 function useSparks(ids: readonly string[]): readonly Traffic[] {
@@ -104,12 +111,16 @@ function useSparks(ids: readonly string[]): readonly Traffic[] {
 	seen.current ??= new Set(traffic.map(({ id }) => id));
 	const [sparks, setSparks] = useState<readonly Traffic[]>([]);
 	useEffect(() => {
-		const known = seen.current!;
+		const known = sure(seen.current);
 		const mine = new Set(key.split(","));
 		const fresh = traffic.filter(({ id }) => !known.has(id));
-		for (const { id } of fresh) known.add(id);
+		for (const { id } of fresh) {
+			known.add(id);
+		}
 		const within = fresh.filter(({ from, to }) => mine.has(from) && mine.has(to));
-		if (within.length === 0) return;
+		if (within.length === 0) {
+			return;
+		}
 		setSparks((all) => [...all, ...within]);
 		setTimeout(() => setSparks((all) => all.filter((spark) => !within.includes(spark))), SPARK_MS);
 	}, [traffic, key]);
@@ -117,6 +128,7 @@ function useSparks(ids: readonly string[]): readonly Traffic[] {
 }
 
 export const CellCard = memo(
+	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 	function CellCard({
 		cell,
 		members,
@@ -143,7 +155,9 @@ export const CellCard = memo(
 		const element = useRef<HTMLElement>(null);
 		const there = box !== undefined;
 		useEffect(() => {
-			if (element.current === null || !there) return;
+			if (element.current === null || !there) {
+				return;
+			}
 			const seen = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting === true), {
 				root: element.current.closest("[data-kurowire-stage]"),
 				rootMargin: "240px",
@@ -151,7 +165,9 @@ export const CellCard = memo(
 			seen.observe(element.current);
 			return () => seen.disconnect();
 		}, [there]);
-		if (box === undefined) return null;
+		if (box === undefined) {
+			return null;
+		}
 		const pill = {
 			...pillOf(tone, answered),
 			...(running.length > 0 && tone === "working" && members.length > 1
@@ -161,11 +177,15 @@ export const CellCard = memo(
 		const count = members.length === 1 ? "1 agent" : `${members.length} agents`;
 		const drags = { onPointerDown: (event: PointerEvent) => acts.grab({ kind: "move", id: cell.id }, event) };
 		const onDown = (event: PointerEvent) => {
-			if (!event.currentTarget.contains(event.target as Node) || event.button !== 0 || event.shiftKey) return;
+			if (!event.currentTarget.contains(event.target as Node) || event.button !== 0 || event.shiftKey) {
+				return;
+			}
 			const row = (event.target as Element).closest<HTMLElement>("[data-kurowire-member-id]")?.dataset
 				.kurowireMemberId;
 			const id = row ?? ((event.target as Element).closest("[data-kurowire-card]") === null ? cell.id : reading?.id);
-			if (id !== undefined && !now.value.selected.has(id)) acts.select([id]);
+			if (id !== undefined && !now.value.selected.has(id)) {
+				acts.select([id]);
+			}
 		};
 		return (
 			<section
@@ -294,7 +314,7 @@ export const CellCard = memo(
 								{began === 0 ? null : ended === 0 ? (
 									<Since since={began} />
 								) : (
-									lasted(Math.max(1_000, ended - began))
+									lasted(Math.max(1000, ended - began))
 								)}
 							</span>
 						</span>
@@ -426,7 +446,7 @@ const Row = memo(function Row({
 					</span>
 				</span>
 				<JobTime id={agent.id} tone={does.tone} />
-				<StatusPill brief does={does} id={agent.id} now={glimpse.now} />
+				<StatusPill brief={true} does={does} id={agent.id} now={glimpse.now} />
 			</button>
 			{mayEdit ? (
 				<div className={styles.acts} onPointerDown={(event) => event.stopPropagation()}>
@@ -571,20 +591,25 @@ function Rename({ cell, onDone }: { readonly cell: Cell; readonly onDone: () => 
 	return (
 		<input
 			// biome-ignore lint/a11y/noAutofocus: the person asked to rename it.
-			autoFocus
+			autoFocus={true}
 			className={styles.rename}
 			defaultValue={cell.name}
 			maxLength={60}
 			onBlur={(event) => {
 				onDone();
 				const name = event.target.value.trim();
-				if (name !== "" && name !== cell.name)
+				if (name !== "" && name !== cell.name) {
 					void acts.run((edit, ctx) => edit.updateCell({ id: cell.id, name }, ctx));
+				}
 			}}
 			onKeyDown={(event) => {
 				event.stopPropagation();
-				if (event.key === "Enter") event.currentTarget.blur();
-				if (event.key === "Escape") onDone();
+				if (event.key === "Enter") {
+					event.currentTarget.blur();
+				}
+				if (event.key === "Escape") {
+					onDone();
+				}
 			}}
 			onPointerDown={(event) => event.stopPropagation()}
 		/>

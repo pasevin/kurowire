@@ -56,16 +56,19 @@ export function Welcome({
 	const [idea] = useState(() => IDEAS[Math.floor(Math.random() * IDEAS.length)]);
 	const core = sector === CORE;
 	const here = data.sectors.find((each) => each.id === sector);
-	if (!mayEdit)
+	if (!mayEdit) {
 		return (
 			<div className={styles.welcome}>
 				<KuroWaiting />
 				<p>There is nothing in this sector yet.</p>
 			</div>
 		);
+	}
 	const start = async () => {
 		const words = goal.trim();
-		if (words === "" || applying !== undefined) return;
+		if (words === "" || applying !== undefined) {
+			return;
+		}
 		setApplying("goal");
 		let made: SessionId | undefined;
 		const done = await acts.run(async (edit, ctx) => {
@@ -76,7 +79,9 @@ export function Welcome({
 			({ id: made } = await edit.addAgent({ name, role: "Operator", sector }, ctx));
 		});
 		setApplying(undefined);
-		if (!done || made === undefined) return;
+		if (!done || made === undefined) {
+			return;
+		}
 		onFollow();
 		acts.show(sector, made);
 		await write([made], words);
@@ -109,7 +114,9 @@ export function Welcome({
 					data-kurowire-goal=""
 					onChange={(event) => setGoal(event.target.value)}
 					onKeyDown={(event) => {
-						if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+						if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+							return;
+						}
 						event.preventDefault();
 						void start();
 					}}

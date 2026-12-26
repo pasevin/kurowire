@@ -29,22 +29,26 @@ import { bringBack, ended, give, kurowireAuthor, say } from "./deliver.ts";
 import { FORMER_NAME } from "./former.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { boardOf, edit, KurowireStore } from "./store.ts";
+import { sure } from "./sure.ts";
 import { runNow, runOf, saidIn } from "./transcript.ts";
 
 /** How often everything open is looked at again, and the clock read. */
-const LOOK_MS = 5_000;
+const LOOK_MS = 5000;
 /** How long a run may have ended without an answer before a task counts as failed: its start may not show yet. */
-const GRACE_MS = 6_000;
+const GRACE_MS = 6000;
 /** How long an agent that heard from a helper may say nothing to it before what it said earlier is its answer after all. */
 const SILENT_MS = 60_000;
 /** How far back, in entries, a session is asked for its newest answer: enough to see that it gave another. */
 const NEWEST = 20;
 /** The most open tasks looked after at once. */
-const LIVE_MAX = 2_000;
+const LIVE_MAX = 2000;
 /** A turn missed by longer than this (the Pi was off) is left out. */
 const LATE_MS = 10 * 60_000;
 
-type Live = { readonly grid: ThingId; readonly task: Task };
+interface Live {
+	readonly grid: ThingId;
+	readonly task: Task;
+}
 
 export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 	contribute(host, kurowirePlugin.id("engine"), (self) => {
@@ -59,7 +63,9 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 				try {
 					await run();
 				} catch (error) {
-					if (!stopped()) reportError(`kurowire: ${what}`, error, ctx);
+					if (!stopped()) {
+						reportError(`kurowire: ${what}`, error, ctx);
+					}
 				}
 			};
 			// One look at a session at a time; one asked for meanwhile follows it.
@@ -89,13 +95,19 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 							runtime.value.host,
 							async (root) => {
 								const place = withTicks(await root.get(Workspace, { workspace: session }), "present");
-								if (place === undefined) return;
+								if (place === undefined) {
+									return;
+								}
 								const watch = await place.activity.watch(root);
 								let last = "";
 								watch.start(async (call) => {
-									if (call.kind !== "value") return;
+									if (call.kind !== "value") {
+										return;
+									}
 									const { state } = runOf(call.value);
-									if (state !== last && state !== "working") void look(session);
+									if (state !== last && state !== "working") {
+										void look(session);
+									}
 									last = state;
 								});
 								await untilAborted(root);
@@ -103,26 +115,38 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 							context,
 						);
 					} catch (error) {
-						if (context.abortSignal?.aborted !== true) throw error;
+						if (context.abortSignal?.aborted !== true) {
+							throw error;
+						}
 					}
 				});
 			};
+			// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 			const sync = (rows: readonly Live[]) => {
 				const sessions = new Set(rows.filter(({ task }) => task.state === "open").map(({ task }) => task.to));
-				for (const [session, stop] of followed)
+				for (const [session, stop] of followed) {
 					if (!sessions.has(session as SessionId)) {
 						stop();
 						followed.delete(session);
 					}
-				for (const session of sessions) if (!followed.has(session)) follow(session);
+				}
+				for (const session of sessions) {
+					if (!followed.has(session)) {
+						follow(session);
+					}
+				}
 				// A change of the open ones may let another go on: a taker waits for its own helpers.
-				for (const { task } of rows) void look(task.state === "open" ? task.to : task.from);
+				for (const { task } of rows) {
+					void look(task.state === "open" ? task.to : task.from);
+				}
 				void guarded("bringing answers back", () => asServer((root) => deliverEnded(rows, root)));
 			};
 			const watch = await live.watch(ctx);
 			sync(watch.value.rows);
 			watch.start(async (call) => {
-				if (call.kind === "value") sync(call.value.rows);
+				if (call.kind === "value") {
+					sync(call.value.rows);
+				}
 			});
 			try {
 				while (!stopped()) {
@@ -131,9 +155,13 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 					await guarded("running daemons", () => asServer((root) => runDaemons(root)));
 				}
 			} catch (error) {
-				if (!stopped()) throw error;
+				if (!stopped()) {
+					throw error;
+				}
 			} finally {
-				for (const stop of followed.values()) stop();
+				for (const stop of followed.values()) {
+					stop();
+				}
 				await watch.stop();
 			}
 		});
@@ -141,9 +169,12 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 }
 
 /** Ends the open tasks session `session` has answered, or won't. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoamPrincipal>): Promise<void> {
 	const mine = rows.filter(({ task }) => task.state === "open" && task.to === session);
-	if (mine.length === 0) return;
+	if (mine.length === 0) {
+		return;
+	}
 	const run = await runNow(session, root).catch(() => undefined);
 	const store = await root.get(KurowireStore, {});
 	const end = (live: Live, state: "done" | "failed" | "cancelled", result: string) =>
@@ -154,36 +185,52 @@ async function settle(session: SessionId, rows: readonly Live[], root: Ctx<PiRoa
 			await end(one, "failed", "The agent is no longer on the grid.");
 			continue;
 		}
-		if (board.settings.frozen || run.state === "working") continue;
-		if (waits(one, rows)) continue;
+		if (board.settings.frozen || run.state === "working") {
+			continue;
+		}
+		if (waits(one, rows)) {
+			continue;
+		}
 		const answer = await said(one, board, root);
 		// It heard from a helper after its last words and has said nothing since: they are no answer when its run failed,
 		// which shows a moment later.
 		const heard = answer ? answer.heard : null;
 		const over = heard !== null && (run.state === "failed" || run.state === "stopped");
-		if (heard !== null && !over && epochNow() - heard < SILENT_MS) continue;
-		if (answer && !over) {
-			const sure = await surely(one, board, root);
-			if (sure && sure.heard === heard) await end(one, "done", sure.words);
+		if (heard !== null && !over && epochNow() - heard < SILENT_MS) {
 			continue;
 		}
-		// Nothing yet: a run that is only starting shows idle a moment.
-		if (epochNow() - Math.max(one.task.at, run.touchedAt) < GRACE_MS) continue;
-		if (answer === undefined) {
-			// Its input isn't there and the agent does nothing: withdrawn by a person's Stop, or never placed (the Pi went
-			// down between writing it and giving it). Given again under its own request id, it is placed once at most.
-			if (run.state === "stopped")
-				await end(one, "cancelled", "A person stopped the agent before it started on it.");
-			else {
-				const from = agentOf(board, one.task.from);
-				if (from !== undefined) await give(one.grid, from, [one.task], root);
+		if (answer && !over) {
+			const sure = await surely(one, board, root);
+			if (sure && sure.heard === heard) {
+				await end(one, "done", sure.words);
 			}
 			continue;
 		}
-		if ((run.state !== "failed" && run.state !== "stopped") || (await newest(session, root)) === undefined) continue;
-		if (run.state === "failed")
+		// Nothing yet: a run that is only starting shows idle a moment.
+		if (epochNow() - Math.max(one.task.at, run.touchedAt) < GRACE_MS) {
+			continue;
+		}
+		if (answer === undefined) {
+			// Its input isn't there and the agent does nothing: withdrawn by a person's Stop, or never placed (the Pi went
+			// down between writing it and giving it). Given again under its own request id, it is placed once at most.
+			if (run.state === "stopped") {
+				await end(one, "cancelled", "A person stopped the agent before it started on it.");
+			} else {
+				const from = agentOf(board, one.task.from);
+				if (from !== undefined) {
+					await give(one.grid, from, [one.task], root);
+				}
+			}
+			continue;
+		}
+		if ((run.state !== "failed" && run.state !== "stopped") || (await newest(session, root)) === undefined) {
+			continue;
+		}
+		if (run.state === "failed") {
 			await end(one, "failed", `The agent's run failed${run.reason === "" ? "" : ` (${run.reason})`}.`);
-		else await end(one, "cancelled", "A person stopped the agent while it worked on it.");
+		} else {
+			await end(one, "cancelled", "A person stopped the agent while it worked on it.");
+		}
 	}
 }
 
@@ -200,7 +247,11 @@ function waits({ grid, task }: Live, rows: readonly Live[]): boolean {
 /** What the taker of `one` has answered to it so far. */
 async function said({ task }: Live, board: Board, root: Ctx<PiRoamPrincipal>): Promise<Answer | null | undefined> {
 	const helpers = new Set<string>([kurowirePlugin.name, FORMER_NAME]);
-	for (const agent of board.agents) if (agent.id !== task.from) helpers.add(agent.id);
+	for (const agent of board.agents) {
+		if (agent.id !== task.from) {
+			helpers.add(agent.id);
+		}
+	}
 	const conversation = await mainOf(task.to, root);
 	const mark = markOf(task.id);
 	return answerTo(await saidIn(task.to, conversation, (text) => text.includes(mark), root), task.id, helpers);
@@ -214,9 +265,13 @@ async function said({ task }: Live, board: Board, root: Ctx<PiRoamPrincipal>): P
  */
 async function surely(one: Live, board: Board, root: Ctx<PiRoamPrincipal>): Promise<Answer | null | undefined> {
 	const before = await newest(one.task.to, root);
-	if (before === undefined) return undefined;
+	if (before === undefined) {
+		return undefined;
+	}
 	const { items } = await (await root.get(KurowireStore, {})).tasks.live.page({}, LIVE_MAX, root);
-	if (waits(one, items)) return undefined;
+	if (waits(one, items)) {
+		return undefined;
+	}
 	const answer = await said(one, board, root);
 	return (await newest(one.task.to, root)) === before ? answer : undefined;
 }
@@ -231,7 +286,9 @@ async function newest(session: SessionId, root: Ctx<PiRoamPrincipal>): Promise<s
 
 async function mainOf(session: SessionId, root: Ctx<PiRoamPrincipal>): Promise<SessionSummary["main"]> {
 	const place = withTicks(await root.get(Workspace, { workspace: session }), "present");
-	if (place === undefined) return ROOT_MAIN;
+	if (place === undefined) {
+		return ROOT_MAIN;
+	}
 	// Sent only while followed: one look.
 	const { summary } = await until(place.activity, () => true, root);
 	return (summary as SessionSummary | null)?.main ?? ROOT_MAIN;
@@ -245,18 +302,24 @@ async function deliverEnded(rows: readonly Live[], root: Ctx<PiRoamPrincipal>): 
 		batches.set(key, [...(batches.get(key) ?? []), row]);
 	}
 	for (const batch of batches.values()) {
-		if (batch.some(({ task }) => task.state === "open")) continue;
-		const { grid } = batch[0]!;
+		if (batch.some(({ task }) => task.state === "open")) {
+			continue;
+		}
+		const { grid } = sure(batch[0]);
 		const store = await root.get(KurowireStore, {});
 		// Read again: another look may have brought it back meanwhile.
 		const now = await Promise.all(batch.map(({ task }) => store.task({ id: task.id }, root)));
-		if (now.some((row) => row === null || row.delivered)) continue;
+		if (now.some((row) => row === null || row.delivered)) {
+			continue;
+		}
 		const { board } = await boardOf(grid, root);
-		if (board.settings.frozen) continue;
+		if (board.settings.frozen) {
+			continue;
+		}
 		await bringBack(
 			grid,
 			board,
-			now.map((row) => row!.task),
+			now.map((row) => sure(row).task),
 			root,
 		);
 	}
@@ -266,11 +329,15 @@ async function deliverEnded(rows: readonly Live[], root: Ctx<PiRoamPrincipal>): 
 async function runDaemons(root: Ctx<PiRoamPrincipal>): Promise<void> {
 	const store = await root.get(KurowireStore, {});
 	const now = epochNow();
-	const { items } = await store.boards.all.page({}, 1_000, root);
+	const { items } = await store.boards.all.page({}, 1000, root);
 	for (const { grid, board } of items) {
-		if (board.settings.frozen) continue;
+		if (board.settings.frozen) {
+			continue;
+		}
 		for (const daemon of board.daemons) {
-			if (!daemon.on || daemon.next === null || daemon.next > now) continue;
+			if (!daemon.on || daemon.next === null || daemon.next > now) {
+				continue;
+			}
 			await fire(grid, daemon, { late: now - daemon.next > LATE_MS }, root);
 		}
 	}
@@ -298,9 +365,9 @@ export async function fire(
 		);
 	await write({ next, last: now, ...(next === null && !asked ? { on: false } : {}) });
 	try {
-		if (late || (daemon.skipBusy && !asked && (await runNow(daemon.to, root)).state === "working"))
+		if (late || (daemon.skipBusy && !asked && (await runNow(daemon.to, root)).state === "working")) {
 			outcome = "skipped";
-		else
+		} else {
 			await say(
 				daemon.to,
 				daemon.prompt,
@@ -309,6 +376,7 @@ export async function fire(
 				"followUp",
 				root,
 			);
+		}
 	} catch (error) {
 		outcome = "failed";
 		reportError(`kurowire: daemon ${daemon.name}`, error, root);

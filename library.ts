@@ -4,6 +4,7 @@
 // them.
 
 import type { Protocol, Role } from "./contract.ts";
+import { sure } from "./sure.ts";
 
 const role = (id: string, name: string, brief: string, operator = false): Role => ({
 	id: `kurowire:${id}`,
@@ -69,7 +70,7 @@ const part = (
 	y: number,
 	more: Partial<AgentPart> = {},
 ): AgentPart => {
-	const from = roleNamed(of)!;
+	const from = sure(roleNamed(of));
 	return {
 		key,
 		name,

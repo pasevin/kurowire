@@ -6,6 +6,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { type Box, type Camera, clampZoom, type Insets, type Placed, type Point, zoomedTo } from "./geometry.ts";
 import type { Glimpse } from "./glimpses.ts";
 import { keyOf } from "./kept.ts";
+import { sure } from "./sure.ts";
 
 /** Listeners to a value that changes as a whole. */
 class Signal {
@@ -15,7 +16,9 @@ class Signal {
 		return () => this.#listeners.delete(listener);
 	};
 	protected tell(): void {
-		for (const listener of [...this.#listeners]) listener();
+		for (const listener of [...this.#listeners]) {
+			listener();
+		}
 	}
 }
 
@@ -43,7 +46,9 @@ export class CameraStore extends Signal {
 		this.#key = key;
 		cancelAnimationFrame(this.#frame);
 		const kept = stored(key);
-		if (kept !== undefined) this.jump(kept);
+		if (kept !== undefined) {
+			this.jump(kept);
+		}
 		return kept !== undefined;
 	}
 
@@ -93,13 +98,17 @@ export class CameraStore extends Signal {
 				y: start.y + (end.y - start.y) * eased - height / 2 / zoom,
 				zoom,
 			});
-			if (part < 1) this.#frame = requestAnimationFrame(step);
+			if (part < 1) {
+				this.#frame = requestAnimationFrame(step);
+			}
 		};
 		this.#frame = requestAnimationFrame(step);
 	}
 
 	resize(width: number, height: number): void {
-		if (this.size.width === width && this.size.height === height) return;
+		if (this.size.width === width && this.size.height === height) {
+			return;
+		}
 		this.size = { width, height };
 		this.tell();
 	}
@@ -119,7 +128,9 @@ export class CameraStore extends Signal {
 	#settle(): void {
 		this.moving = false;
 		const far = this.value.zoom < FAR;
-		if (far === this.far) return;
+		if (far === this.far) {
+			return;
+		}
 		this.far = far;
 		this.tell();
 	}
@@ -174,7 +185,9 @@ export class BoxStore extends Signal {
 				before !== undefined && same(before, box) ? before : { id: box.id, x: box.x, y: box.y, w: box.w, h: box.h },
 			);
 		}
-		if (next.size === this.#base.size && [...next].every(([id, box]) => this.#base.get(id) === box)) return;
+		if (next.size === this.#base.size && [...next].every(([id, box]) => this.#base.get(id) === box)) {
+			return;
+		}
 		this.#base = next;
 		this.#changed();
 	}
@@ -186,7 +199,9 @@ export class BoxStore extends Signal {
 
 	/** Lets go of what was dragged: the grid has it now, or never will. */
 	drop(ids?: readonly string[]): void {
-		if (this.#over.size === 0) return;
+		if (this.#over.size === 0) {
+			return;
+		}
 		this.#over = ids === undefined ? new Map() : new Map([...this.#over].filter(([id]) => !ids.includes(id)));
 		this.#changed();
 	}
@@ -200,7 +215,7 @@ export class BoxStore extends Signal {
 	}
 
 	all(): Placed[] {
-		return [...this.#base.keys()].map((id) => this.of(id)!);
+		return [...this.#base.keys()].map((id) => sure(this.of(id)));
 	}
 
 	#changed(): void {
@@ -215,7 +230,7 @@ export const useBox = (store: BoxStore, id: string) => useSyncExternalStore(stor
 export const useBoxes = (store: BoxStore) => useSyncExternalStore(store.subscribe, () => store.version);
 
 export type Activity = "working" | "needs-you" | "failed" | "stopped" | "answered" | "idle" | "new";
-export type Status = {
+export interface Status {
 	readonly activity: Activity;
 	/** Why its last run failed, as its session says it. */
 	readonly reason: string;
@@ -224,7 +239,7 @@ export type Status = {
 	readonly answeredAt: number;
 	/** Its main conversation, once its session said. */
 	readonly main: string | undefined;
-};
+}
 
 const UNKNOWN: Status = { activity: "new", reason: "", since: 0, answeredAt: 0, main: undefined };
 
@@ -249,8 +264,9 @@ export class StatusStore extends Signal {
 			before.answeredAt === rest.answeredAt &&
 			before.main === rest.main &&
 			this.#statuses.has(id)
-		)
+		) {
 			return;
+		}
 		this.#statuses.set(id, { ...rest, activity, since });
 		this.#changed();
 	}
@@ -258,9 +274,13 @@ export class StatusStore extends Signal {
 	/** The person looks at agent `id`'s newest answer. */
 	seen(id: string): void {
 		const status = this.of(id);
-		if (status.answeredAt === 0) return;
+		if (status.answeredAt === 0) {
+			return;
+		}
 		remember(id, status.answeredAt);
-		if (status.activity !== "answered") return;
+		if (status.activity !== "answered") {
+			return;
+		}
 		this.#statuses.set(id, { ...status, activity: "idle" });
 		this.#changed();
 	}
@@ -277,7 +297,9 @@ const SEEN = keyOf("seen.");
 function seenAt(id: string, now: number): number {
 	try {
 		const kept = localStorage.getItem(SEEN + id);
-		if (kept !== null) return Number(kept);
+		if (kept !== null) {
+			return Number(kept);
+		}
 	} catch {
 		return now;
 	}
@@ -319,15 +341,18 @@ export class GlimpseStore extends Signal {
 			before.using.join() === next.using.join() &&
 			before.tokens === next.tokens &&
 			before.cost === next.cost
-		)
+		) {
 			return;
+		}
 		this.#glimpses.set(id, next);
 		this.tell();
 	}
 	/** Nobody follows agent `id` any more: what it did right then says nothing now. */
 	settle(id: string): void {
 		const before = this.#glimpses.get(id);
-		if (before !== undefined && before.now !== "") this.set(id, { ...before, now: "" });
+		if (before !== undefined && before.now !== "") {
+			this.set(id, { ...before, now: "" });
+		}
 	}
 }
 
@@ -375,8 +400,9 @@ export class LiveStore extends Signal {
 
 	/** Card `id`'s conversation can be read from here, or not. */
 	want(id: string, wanted: boolean): void {
-		if (wanted) this.#wanted.add(id);
-		else {
+		if (wanted) {
+			this.#wanted.add(id);
+		} else {
 			this.#wanted.delete(id);
 			if (this.#shown.has(id)) {
 				this.#shown = new Set([...this.#shown].filter((each) => each !== id));
@@ -389,7 +415,9 @@ export class LiveStore extends Signal {
 	/** Lets go of a conversation at once: its card shows none. */
 	drop(id: string): void {
 		this.#wanted.delete(id);
-		if (!this.#loaded.includes(id)) return;
+		if (!this.#loaded.includes(id)) {
+			return;
+		}
 		this.#loaded = this.#loaded.filter((each) => each !== id);
 		this.#shown = new Set([...this.#shown].filter((each) => each !== id));
 		this.tell();
@@ -405,7 +433,9 @@ export class LiveStore extends Signal {
 	}
 
 	#go(): void {
-		if (this.#frame === 0) this.#frame = requestAnimationFrame(this.#step);
+		if (this.#frame === 0) {
+			this.#frame = requestAnimationFrame(this.#step);
+		}
 	}
 
 	/** One conversation shown, or one too many let go. */
@@ -413,12 +443,15 @@ export class LiveStore extends Signal {
 		this.#frame = 0;
 		const waiting = [...this.#wanted].filter((id) => !this.#shown.has(id));
 		const idle = this.#loaded.filter((id) => !this.#wanted.has(id));
-		if (waiting.length === 0 && idle.length <= KEPT_MAX) return;
+		if (waiting.length === 0 && idle.length <= KEPT_MAX) {
+			return;
+		}
 		if (!this.#busy()) {
 			// Those loaded already first: they are there at once.
 			const next = waiting.find((id) => this.#loaded.includes(id)) ?? waiting[0];
-			if (next === undefined) this.#loaded = this.#loaded.filter((id) => id !== idle.at(-1));
-			else {
+			if (next === undefined) {
+				this.#loaded = this.#loaded.filter((id) => id !== idle.at(-1));
+			} else {
 				this.#loaded = [next, ...this.#loaded.filter((id) => id !== next)];
 				this.#shown = new Set([...this.#shown, next]);
 			}
@@ -431,11 +464,11 @@ export class LiveStore extends Signal {
 export const useLive = (store: LiveStore, id: string): Live =>
 	useSyncExternalStore(store.subscribe, () => store.of(id));
 
-export type Step = {
+export interface Step {
 	readonly label: string;
 	readonly undo: () => Promise<unknown>;
 	readonly redo: () => Promise<unknown>;
-};
+}
 
 /** What the person did last on the grid, to take back and do again. */
 export class UndoStack {
@@ -452,14 +485,20 @@ export class UndoStack {
 		this.#done = [...this.#done.slice(-99), kept];
 		this.#undone = [];
 		const done = await doing;
-		if (!done) this.#done = this.#done.filter((each) => each !== kept);
+		if (!done) {
+			this.#done = this.#done.filter((each) => each !== kept);
+		}
 		return done;
 	}
 
 	async undo(): Promise<string | undefined> {
 		const step = this.#done.pop();
-		if (step === undefined) return undefined;
-		if (!(await step.doing)) return this.undo();
+		if (step === undefined) {
+			return undefined;
+		}
+		if (!(await step.doing)) {
+			return this.undo();
+		}
 		// There to do again at once, too.
 		const undoing = Promise.resolve(step.undo());
 		this.#undone.push({ ...step, undoing });
@@ -469,7 +508,9 @@ export class UndoStack {
 
 	async redo(): Promise<string | undefined> {
 		const step = this.#undone.pop();
-		if (step === undefined) return undefined;
+		if (step === undefined) {
+			return undefined;
+		}
 		await step.undoing;
 		const doing = Promise.resolve(step.redo()).then(() => true);
 		this.#done.push({ ...step, doing });

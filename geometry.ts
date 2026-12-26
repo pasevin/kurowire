@@ -1,6 +1,10 @@
+import { sure } from "./sure.ts";
 // The grid's camera, snapping and alignment, in grid units: pure.
 
-export type Point = { readonly x: number; readonly y: number };
+export interface Point {
+	readonly x: number;
+	readonly y: number;
+}
 export type Box = Point & { readonly w: number; readonly h: number };
 export type Placed = Box & { readonly id: string };
 /** What shows: the grid point at the view's top left, and the zoom. */
@@ -25,7 +29,9 @@ export function zoomedTo(camera: Camera, zoom: number, at: Point): Camera {
 }
 
 export function boundsOf(boxes: readonly Box[]): Box | undefined {
-	if (boxes.length === 0) return undefined;
+	if (boxes.length === 0) {
+		return undefined;
+	}
 	const x = Math.min(...boxes.map((box) => box.x));
 	const y = Math.min(...boxes.map((box) => box.y));
 	return {
@@ -37,13 +43,20 @@ export function boundsOf(boxes: readonly Box[]): Box | undefined {
 }
 
 /** What the grid's own controls cover at each edge of the view, in screen pixels: a fit keeps clear of them. */
-export type Insets = { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+export interface Insets {
+	readonly top: number;
+	readonly right: number;
+	readonly bottom: number;
+	readonly left: number;
+}
 
 /** The camera showing `boxes` in a view of `width` by `height`, never closer than `closest`. */
 export function fitted(boxes: readonly Box[], width: number, height: number, insets: Insets, closest = 1): Camera {
 	const bounds = boundsOf(boxes);
 	const [w, h] = [width - insets.left - insets.right, height - insets.top - insets.bottom];
-	if (bounds === undefined || w <= 0 || h <= 0) return { x: -width / 2, y: -height / 3, zoom: 1 };
+	if (bounds === undefined || w <= 0 || h <= 0) {
+		return { x: -width / 2, y: -height / 3, zoom: 1 };
+	}
 	const zoom = clampZoom(Math.min(closest, w / bounds.w, h / bounds.h));
 	return {
 		x: bounds.x + bounds.w / 2 - (insets.left + w / 2) / zoom,
@@ -61,7 +74,9 @@ export const inside = (box: Box, at: Point) =>
 export function toShow(box: Box, view: Box, zoom: number, insets: Insets): Point {
 	const along = (from: number, long: number, start: number, room: number, before: number, after: number) => {
 		const [low, high] = [start + before / zoom, start + room - after / zoom];
-		if (from + long > high) return Math.min(from + long - high, from - low);
+		if (from + long > high) {
+			return Math.min(from + long - high, from - low);
+		}
 		return from < low ? from - low : 0;
 	};
 	return {
@@ -80,7 +95,12 @@ export const between = (a: Point, b: Point): Box => ({
 });
 
 /** A line that shows two boxes stand aligned: at `at`, from `from` to `to` along the other axis. */
-export type Guide = { readonly axis: "x" | "y"; readonly at: number; readonly from: number; readonly to: number };
+export interface Guide {
+	readonly axis: "x" | "y";
+	readonly at: number;
+	readonly from: number;
+	readonly to: number;
+}
 
 /**
  * How far a move of `box` goes on to align it: with an edge or the middle of one of `others` nearer than `reach`, else
@@ -93,6 +113,7 @@ export function snapped(
 	reach: number,
 ): { readonly dx: number; readonly dy: number; readonly guides: readonly Guide[] } {
 	const guides: Guide[] = [];
+	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 	const along = (axis: "x" | "y"): number => {
 		const [start, size, cross, crossSize] =
 			axis === "x" ? (["x", "w", "y", "h"] as const) : (["y", "h", "x", "w"] as const);
@@ -102,12 +123,15 @@ export function snapped(
 			for (const at of [other[start], other[start] + other[size] / 2, other[start] + other[size]]) {
 				for (const line of mine) {
 					const by = at - line;
-					if (Math.abs(by) <= reach && (best === undefined || Math.abs(by) < Math.abs(best.by)))
+					if (Math.abs(by) <= reach && (best === undefined || Math.abs(by) < Math.abs(best.by))) {
 						best = { by, at, other };
+					}
 				}
 			}
 		}
-		if (best === undefined) return Math.round(box[start] / grid) * grid - box[start];
+		if (best === undefined) {
+			return Math.round(box[start] / grid) * grid - box[start];
+		}
 		guides.push({
 			axis,
 			at: best.at,
@@ -124,6 +148,8 @@ export function snapped(
  * Where a tidy layout puts `boxes`: columns by how far along the links each stands from the first (the most linked, or
  * those of `roots`), each column centred on the others. What no link joins goes below, in rows.
  */
+
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function tidied(
 	boxes: readonly Placed[],
 	links: readonly { readonly a: string; readonly b: string }[],
@@ -131,20 +157,24 @@ export function tidied(
 	gap = { x: 140, y: 60 },
 ): Map<string, Point> {
 	const at = new Map<string, Point>();
-	if (boxes.length === 0) return at;
+	if (boxes.length === 0) {
+		return at;
+	}
 	const byId = new Map(boxes.map((box) => [box.id, box]));
 	const near = new Map<string, string[]>(boxes.map((box) => [box.id, []]));
 	for (const { a, b } of links) {
-		if (!byId.has(a) || !byId.has(b)) continue;
-		near.get(a)!.push(b);
-		near.get(b)!.push(a);
+		if (!byId.has(a) || !byId.has(b)) {
+			continue;
+		}
+		sure(near.get(a)).push(b);
+		sure(near.get(b)).push(a);
 	}
-	const origin = boundsOf(boxes)!;
-	const left = new Set(boxes.filter((box) => near.get(box.id)!.length > 0).map((box) => box.id));
+	const origin = sure(boundsOf(boxes));
+	const left = new Set(boxes.filter((box) => sure(near.get(box.id)).length > 0).map((box) => box.id));
 	let top = origin.y;
 	while (left.size > 0) {
 		const ids = [...left];
-		const rank = (id: string) => (roots.has(id) ? 1_000 : 0) + near.get(id)!.length;
+		const rank = (id: string) => (roots.has(id) ? 1000 : 0) + sure(near.get(id)).length;
 		const first = ids.reduce((a, b) => (rank(b) > rank(a) ? b : a));
 		const columns: string[][] = [];
 		const queue: [string, number][] = [[first, 0]];
@@ -153,29 +183,35 @@ export function tidied(
 			const [id, depth] = next;
 			columns[depth] ??= [];
 			columns[depth].push(id);
-			for (const other of near.get(id)!) if (left.delete(other)) queue.push([other, depth + 1]);
+			for (const other of sure(near.get(id))) {
+				if (left.delete(other)) {
+					queue.push([other, depth + 1]);
+				}
+			}
 		}
 		const heights = columns.map(
-			(column) => column.reduce((sum, id) => sum + byId.get(id)!.h, 0) + (column.length - 1) * gap.y,
+			(column) => column.reduce((sum, id) => sum + sure(byId.get(id)).h, 0) + (column.length - 1) * gap.y,
 		);
 		const height = Math.max(...heights);
 		let x = origin.x;
 		columns.forEach((column, index) => {
 			// In the order they stood, so a tidy keeps what was above what.
-			column.sort((a, b) => byId.get(a)!.y - byId.get(b)!.y);
-			let y = top + (height - heights[index]!) / 2;
+			column.sort((a, b) => sure(byId.get(a)).y - sure(byId.get(b)).y);
+			let y = top + (height - sure(heights[index])) / 2;
 			for (const id of column) {
 				at.set(id, { x, y });
-				y += byId.get(id)!.h + gap.y;
+				y += sure(byId.get(id)).h + gap.y;
 			}
-			x += Math.max(...column.map((id) => byId.get(id)!.w)) + gap.x;
+			x += Math.max(...column.map((id) => sure(byId.get(id)).w)) + gap.x;
 		});
 		top += height + gap.y * 2;
 	}
 	let [x, row] = [origin.x, 0];
-	const width = Math.max(origin.w, 1_600);
+	const width = Math.max(origin.w, 1600);
 	for (const box of boxes) {
-		if (at.has(box.id)) continue;
+		if (at.has(box.id)) {
+			continue;
+		}
 		if (x > origin.x && x + box.w > origin.x + width) {
 			x = origin.x;
 			top += row + gap.y;

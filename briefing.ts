@@ -25,6 +25,7 @@ export const askedOf = (text: string): string =>
 	text.replace(/^\s*\[For the whole cell [^\]]*\][^\n]*\n+/, "").replace(/^\s*\[To all of [^\]]*\] /, "");
 
 /** `space`: the namespace the other tools are in, as a script calls them. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export function briefing(desk: Desk, space: string): string {
 	const { me, sector, peers, sectors, notes, cells, may } = desk;
 	const parts: string[] = [];
@@ -32,7 +33,9 @@ export function briefing(desk: Desk, space: string): string {
 	parts.push(
 		`You are ${me.name}${title}, one of several agents a person runs side by side on a Kurowire grid. Each has its own session.`,
 	);
-	if (me.brief !== "") parts.push(`Your brief: ${me.brief}`);
+	if (me.brief !== "") {
+		parts.push(`Your brief: ${me.brief}`);
+	}
 	parts.push(
 		"What follows is how the grid works and what you can do on it, not how you are to work: that comes from your role, your brief and what you are asked.",
 	);
@@ -47,7 +50,7 @@ export function briefing(desk: Desk, space: string): string {
 				" What is given to the whole cell comes to one of you, who answers for all. Nobody in a cell spawns agents: if it needs another, say so.",
 		);
 	}
-	if (sector.kind === "worktree")
+	if (sector.kind === "worktree") {
 		parts.push(
 			`You work in the sector "${sector.name}", a git worktree: the branch ${sector.branch}, in a folder of its own at ${sector.folder}. ` +
 				"What you change there stays apart from the project's main folder and from other sectors, so keep to that folder. " +
@@ -56,37 +59,45 @@ export function briefing(desk: Desk, space: string): string {
 					? "You may push your branch to its remote and open a pull request. Never force-push, and leave the project's own branch alone. Merging and switching branches are for the person to ask for."
 					: "Merging, pushing and switching branches are for the person to ask for."),
 		);
-	else if (sectors.length > 1)
+	} else if (sectors.length > 1) {
 		parts.push(
 			`You work in the sector "${sector.name}", in the project's own folder. Other sectors may have folders of their own, for the agents there.`,
 		);
+	}
 	parts.push(peersText(desk));
-	if (peers.length > 0)
+	if (peers.length > 0) {
 		parts.push(
 			`With ${TOOLS.assign} you give an agent you reach a piece of work. Its final answer comes back to you by itself, as a later input: end your turn after it, there is nothing to wait for, poll or ask. ` +
 				`${TOOLS.message} tells one something now, and no answer comes of it.`,
 		);
+	}
 	parts.push(
 		'An input that starts with "[Task …]" is work another agent assigned to you. Your final answer goes back to it whole and by itself, and is all it sees of your work, so nothing has to follow it, not even thanks. ' +
 			"If you pass part of it on, end your turn: you are called again with the answer, and what you say then is what goes back.",
 	);
-	if (notes.length > 0) parts.push(notesText(desk));
+	if (notes.length > 0) {
+		parts.push(notesText(desk));
+	}
 	parts.push(
 		`${TOOLS.report} puts one short line by your sector's name, which the person reads at a glance: where things stand, that you need them, or that something is ready to look at.`,
 	);
-	if (me.operator) parts.push(operatorText(desk, space));
-	if (desk.frozen)
+	if (me.operator) {
+		parts.push(operatorText(desk, space));
+	}
+	if (desk.frozen) {
 		parts.push(
 			"A person froze the grid: nothing you send goes out until they unfreeze it. Finish what you can and stop.",
 		);
+	}
 	return parts.join("\n\n");
 }
 
 function peersText({ me, sector, peers, cells }: Desk): string {
-	if (peers.length === 0)
+	if (peers.length === 0) {
 		return me.operator
 			? "There is no other agent on the grid yet."
 			: "No uplink joins you to another agent now, so you reach none. A person or an operator adds uplinks.";
+	}
 	const line = (peer: Desk["peers"][number]) => {
 		const facts = [
 			peer.role,
@@ -118,11 +129,11 @@ function notesText({ notes, may }: Desk): string {
 	const others = notes.filter(({ linked }) => !linked);
 	return [
 		`Notes are shared memory, such as context, a roadmap, tasks or ideas. The person and every agent that sees one read and edit it; the pi__markdown_documents__document tools do that for a document.${
-			!notes.some(({ scope }) => scope === "global")
-				? ""
-				: may.globals
+			notes.some(({ scope }) => scope === "global")
+				? may.globals
 					? " What you change in a global one, agents in every project read."
 					: " Changing a global one is the person's: you read it, and can tell them what should change."
+				: ""
 		}`,
 		...group(
 			"With an uplink to you",

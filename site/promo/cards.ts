@@ -11,10 +11,14 @@ const SIGN: Record<State, string> = { idle: "", run: "<i></i>", wait: "<u></u><u
 export function sign(el: HTMLElement, is: State, t: number): void {
 	el.dataset.is = is;
 	show(el, SIGN[is]);
-	if (is === "run") $("i", el).style.transform = `rotate(${t * 420}deg)`;
-	if (is === "wait")
-		for (const [n, dot] of [...el.children].entries())
+	if (is === "run") {
+		$("i", el).style.transform = `rotate(${t * 420}deg)`;
+	}
+	if (is === "wait") {
+		for (const [n, dot] of [...el.children].entries()) {
 			(dot as HTMLElement).style.opacity = `${0.35 + 0.65 * Math.max(0, Math.sin(t * 7 - n * 0.9))}`;
+		}
+	}
 }
 /** Kuro, the face of every agent. In the app its eyes move by themselves, here by the film's time. */
 export const KURO = `<span class="kuro"><svg viewBox="${SMALL_VIEW}"><path d="${SMALL_BODY}"/></svg><svg viewBox="${SMALL_VIEW}"><path class="eyes"/></svg></span>`;
@@ -55,14 +59,18 @@ const head = (name: string, roled = false) =>
 	}</span><span class="sign"></span></header>`;
 
 /** What an agent is for, as its operator puts it: any words, in a tag below its name. `at`: when it is told. */
-export type Role = { readonly words: string; readonly at: number; readonly hue: string };
+export interface Role {
+	readonly words: string;
+	readonly at: number;
+	readonly hue: string;
+}
 /** What it is until then. */
 const ANY = "Agent";
 /** How long a role takes to be written. */
 const TOLD = 0.3;
 
 /** Something said on a card at second `at`: how wide each line of it is, 0 to 1. */
-export type Said = {
+export interface Said {
 	readonly at: number;
 	readonly kind: "asks" | "says" | "code" | "adds" | "drops";
 	readonly lines: readonly number[];
@@ -70,7 +78,7 @@ export type Said = {
 	readonly words?: string;
 	/** How long a line of it takes to be written. */
 	readonly long?: number;
-};
+}
 /** How long a line takes to be written. */
 const WRITES = 0.34;
 export type Agent = Item & {
@@ -101,30 +109,40 @@ export function agent(
 	const state = $(".sign", item.el);
 	const rows = [...item.el.querySelectorAll<HTMLElement>(".talk p")];
 	const tag = role === undefined ? undefined : $(".role", item.el);
-	if (role !== undefined) item.el.style.setProperty("--role", role.hue);
+	if (role !== undefined) {
+		item.el.style.setProperty("--role", role.hue);
+	}
 	return {
 		...item,
 		set(t, { is, on = false, pose = {}, since }) {
 			place(item, pose);
 			sign(state, is, t);
 			// It sleeps until it is told what it is for.
-			if (role !== undefined && t < role.at) looks(item.el, "asleep", t);
-			else looks(item.el, LOOKS[is], t, since ?? (role === undefined ? undefined : t - role.at));
+			if (role !== undefined && t < role.at) {
+				looks(item.el, "asleep", t);
+			} else {
+				looks(item.el, LOOKS[is], t, since ?? (role === undefined ? undefined : t - role.at));
+			}
 			item.el.classList.toggle("on", on);
 			for (const [n, { at, long = WRITES, words }] of said.entries()) {
 				const row = rows[n]!;
 				row.style.display = t < at ? "none" : "";
-				if (t < at) continue;
+				if (t < at) {
+					continue;
+				}
 				if (words !== undefined) {
 					const k = out(part(t, at, at + 0.4));
 					row.style.transform = `translateY(${(1 - k) * 26}px) scale(${0.94 + 0.06 * k})`;
 					row.style.opacity = `${part(t, at, at + 0.1)}`;
 					continue;
 				}
-				for (const [k, bar] of ([...row.children] as HTMLElement[]).entries())
+				for (const [k, bar] of ([...row.children] as HTMLElement[]).entries()) {
 					bar.style.transform = `scaleX(${out(part(t, at + k * long * 0.8, at + (k + 1) * long))})`;
+				}
 			}
-			if (role === undefined || tag === undefined) return;
+			if (role === undefined || tag === undefined) {
+				return;
+			}
 			// It is told what it is for: the word it had goes, and its own is written.
 			const told = t >= role.at;
 			const letters = Math.round(role.words.length * part(held(t), role.at, role.at + TOLD));
@@ -196,7 +214,9 @@ export function note(
 				row.style.opacity = `${part(t, there, there + 0.1)}`;
 				const bar = $("i", row);
 				bar.style.transform = `scaleX(${inOut(part(t, there, there + 0.45))})`;
-				if (kind === "context") continue;
+				if (kind === "context") {
+					continue;
+				}
 				row.classList.toggle("done", t >= when);
 				$("u", row).style.boxShadow = k > 0 && k < 1 ? `0 0 ${34 * (1 - k)}px currentColor` : "";
 			}

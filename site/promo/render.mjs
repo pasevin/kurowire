@@ -64,7 +64,9 @@ const TYPES = {
 const REEL = join(tmpdir(), "kurowire-reel");
 for (const layer of ["near", "far"]) {
 	const [source, folder] = [join(SITE, `footage/launch-zoom-${layer}.mkv`), join(REEL, layer)];
-	if (existsSync(folder) && statSync(folder).mtimeMs >= statSync(source).mtimeMs) continue;
+	if (existsSync(folder) && statSync(folder).mtimeMs >= statSync(source).mtimeMs) {
+		continue;
+	}
 	rmSync(folder, { recursive: true, force: true });
 	mkdirSync(folder, { recursive: true });
 	execFileSync("ffmpeg", ["-v", "error", "-i", source, "-pix_fmt", "yuvj444p", "-q:v", "1", join(folder, "%05d.jpg")]);
@@ -79,7 +81,9 @@ const server = createServer((request, response) => {
 			? [REEL, pathname.slice(6)]
 			: [SITE, pathname];
 	const file = normalize(join(root, path));
-	if (!file.startsWith(normalize(root)) || !existsSync(file)) return response.writeHead(404).end();
+	if (!file.startsWith(normalize(root)) || !existsSync(file)) {
+		return response.writeHead(404).end();
+	}
 	response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
 	createReadStream(file).pipe(response);
 }).listen(0);
@@ -106,7 +110,9 @@ async function open() {
 		chrome.stderr.on("data", (data) => {
 			said += data;
 			const found = /ws:\/\/\S+/.exec(said);
-			if (found) done(found[0]);
+			if (found) {
+				done(found[0]);
+			}
 		});
 		setTimeout(() => failed(new Error("no Chromium")), 20_000).unref();
 	});
@@ -118,8 +124,9 @@ async function open() {
 	const waiting = new Map();
 	socket.addEventListener("message", ({ data }) => {
 		const message = JSON.parse(data);
-		if (message.method === "Runtime.exceptionThrown")
+		if (message.method === "Runtime.exceptionThrown") {
 			console.error(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+		}
 		waiting.get(message.id)?.(message.result ?? message.error);
 		waiting.delete(message.id);
 	});
@@ -138,11 +145,14 @@ async function open() {
 	await call("Page.navigate", { url: `http://127.0.0.1:${port}/promo/film.html?still` });
 	const js = async (expression) => {
 		const answer = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-		if (answer.exceptionDetails) console.error(answer.exceptionDetails.exception?.description);
+		if (answer.exceptionDetails) {
+			console.error(answer.exceptionDetails.exception?.description);
+		}
 		return answer.result?.value;
 	};
-	for (let tries = 0; tries < 200 && (await js("window.ready === true")) !== true; tries++)
+	for (let tries = 0; tries < 200 && (await js("window.ready === true")) !== true; tries++) {
 		await new Promise((done) => setTimeout(done, 50));
+	}
 	return {
 		js,
 		async shoot(t, file) {
@@ -161,11 +171,13 @@ async function open() {
 
 mkdirSync(out, { recursive: true });
 const began = Date.now();
-const since = () => `${((Date.now() - began) / 1_000).toFixed(0)} s`;
+const since = () => `${((Date.now() - began) / 1000).toFixed(0)} s`;
 const ffmpeg = (...argv) => execFileSync("ffmpeg", ["-v", "error", "-y", ...argv], { stdio: "inherit" });
 if (stills !== undefined) {
 	const page = await open();
-	for (const t of stills) await page.shoot(t, join(out, `still-${t.toFixed(2).padStart(5, "0")}.jpg`));
+	for (const t of stills) {
+		await page.shoot(t, join(out, `still-${t.toFixed(2).padStart(5, "0")}.jpg`));
+	}
 	page.close();
 } else {
 	// Never in the repository: a running Pi reads the plugin's folder again at every change in it.
@@ -181,8 +193,11 @@ if (stills !== undefined) {
 		const moments = momentsOf(pace);
 		const run = runs_.at(-1);
 		// A run is no longer than four seconds: its moments are gone from the disk before the next one's are made.
-		if (run?.moments === moments && run.count < 4 * fps) run.count++;
-		else runs_.push({ from: first + n, count: 1, moments });
+		if (run?.moments === moments && run.count < 4 * fps) {
+			run.count++;
+		} else {
+			runs_.push({ from: first + n, count: 1, moments });
+		}
 	}
 	const all = runs_.reduce((sum, { count, moments }) => sum + count * moments, 0);
 	console.log(`${last - first} pictures of ${all} moments in ${runs_.length} runs`);
@@ -205,15 +220,19 @@ if (stills !== undefined) {
 		const film = join(work, `${String(part).padStart(4, "0")}.mkv`);
 		ffmpeg(
 			...["-framerate", String(fps * moments), "-i", join(folder, "%06d.jpg"), "-vf"],
-			`format=gbrp10le${moments > 1 ? `,tmix=frames=${moments}:weights='${Array(moments).fill(1).join(" ")}',select='eq(mod(n+1\\,${moments})\\,0)'` : ""},setpts=N/${fps}/TB`,
+			`format=gbrp10le${moments > 1 ? `,tmix=frames=${moments}:weights='${new Array(moments).fill(1).join(" ")}',select='eq(mod(n+1\\,${moments})\\,0)'` : ""},setpts=N/${fps}/TB`,
 			// Without a loss: x264 breaks the edges of large letters in this format.
 			...["-r", String(fps), "-c:v", "ffv1", "-level", "3", "-slices", "24", "-threads", "16", film],
 		);
 		parts.push(`file '${film}'`);
 		rmSync(folder, { recursive: true, force: true });
-		if (part % 10 === 0 || part === runs_.length - 1) console.log(`${done} of ${all}, ${since()}`);
+		if (part % 10 === 0 || part === runs_.length - 1) {
+			console.log(`${done} of ${all}, ${since()}`);
+		}
 	}
-	for (const page of pages) page.close();
+	for (const page of pages) {
+		page.close();
+	}
 	writeFileSync(join(work, "list.txt"), parts.join("\n"));
 	const music = join(out, "opening-day.wav");
 	const whole = from === 0 && to === LENGTH && existsSync(music);
@@ -238,8 +257,11 @@ if (stills !== undefined) {
 		...["-map", "[full]", ...(whole ? ["-map", "1:a"] : []), ...picture, "-crf", "19", ...colour, ...sound, large],
 		...["-map", "[hd]", ...(whole ? ["-map", "1:a"] : []), ...picture, "-crf", "15", ...colour, ...sound, hd],
 	);
-	if (args.includes("--keep")) console.log(work);
-	else rmSync(work, { recursive: true, force: true });
+	if (args.includes("--keep")) {
+		console.log(work);
+	} else {
+		rmSync(work, { recursive: true, force: true });
+	}
 	console.log(`${hd} and ${large}, ${since()}`);
 }
 server.close();

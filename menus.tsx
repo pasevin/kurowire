@@ -129,11 +129,11 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 					Group into a cell
 				</KeyItem>
 			) : null}
-			{!inCell ? null : (
+			{inCell ? (
 				<M.Item icon={<CloseIcon />} onClick={() => acts.letOut(ids)}>
 					Take out of its cell
 				</M.Item>
-			)}
+			) : null}
 			{others.length === 0 ? null : (
 				<M.Group>
 					<M.GroupLabel>Move to sector</M.GroupLabel>

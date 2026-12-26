@@ -54,7 +54,9 @@ export async function modelsNamed(
 	await cp(TEST_MODEL_PROVIDER, to, { recursive: true });
 	const edit = async (file: string, from: string, into: string) => {
 		const text = await readFile(join(to, file), "utf8");
-		if (!text.includes(from)) throw new Error(`the test model provider's ${file} changed`);
+		if (!text.includes(from)) {
+			throw new Error(`the test model provider's ${file} changed`);
+		}
 		await writeFile(join(to, file), text.replace(from, into));
 	};
 	const all = Object.entries({ "faux-1": named, "faux-thinking": named, ...models });
@@ -64,8 +66,9 @@ export async function modelsNamed(
 		`${JSON.stringify(all)}.map(([id, name]) => ({`,
 	);
 	await edit("contract.ts", "\tname: id,", "\tname,");
-	if (pace !== undefined)
+	if (pace !== undefined) {
 		await edit("worker.ts", "provider: FAUX_PROVIDER })", `provider: FAUX_PROVIDER, tokensPerSecond: ${pace} })`);
+	}
 	return to;
 }
 
@@ -74,11 +77,12 @@ const COUNT = process.env.KUROWIRE_COUNT;
 
 /** Closes `page`; while measuring, what ran on it is written down first. */
 export async function closePage(page: Pick<OpenedPage, "browser" | "close">): Promise<void> {
-	if (COUNT !== undefined)
+	if (COUNT !== undefined) {
 		await appendFile(
 			join(COUNT, `ran-page-${process.pid}.txt`),
 			await page.browser.evaluate<string>(`localStorage.getItem("kurowire-ran") ?? ""`).catch(() => ""),
 		);
+	}
 	await page.close(context);
 }
 
@@ -151,7 +155,9 @@ export async function world(
 	const agents = () => as(async ({ read }, ctx) => until(read.agents, () => true, ctx));
 	const agent = async (name: string): Promise<Agent> => {
 		const found = (await agents()).find((each) => each.name === name);
-		if (found === undefined) throw new Error(`no agent ${name}`);
+		if (found === undefined) {
+			throw new Error(`no agent ${name}`);
+		}
 		return found;
 	};
 	/** Waits until the grid's tasks say `done`; what it answered. */

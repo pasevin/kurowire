@@ -10,11 +10,17 @@ let timer: ReturnType<typeof setInterval> | undefined;
 function onTick(write: () => void): () => void {
 	ticks.add(write);
 	timer ??= setInterval(() => {
-		if (document.visibilityState === "visible") for (const tick of ticks) tick();
-	}, 1_000);
+		if (document.visibilityState === "visible") {
+			for (const tick of ticks) {
+				tick();
+			}
+		}
+	}, 1000);
 	return () => {
 		ticks.delete(write);
-		if (ticks.size > 0) return;
+		if (ticks.size > 0) {
+			return;
+		}
 		clearInterval(timer);
 		timer = undefined;
 	};
@@ -24,10 +30,14 @@ function onTick(write: () => void): () => void {
 export function Since({ since, className }: { readonly since: number; readonly className?: string | undefined }) {
 	const element = useRef<HTMLSpanElement>(null);
 	useLayoutEffect(() => {
-		if (since === 0) return;
+		if (since === 0) {
+			return;
+		}
 		const write = () => {
 			const words = lasted(Date.now() - since);
-			if (element.current !== null && element.current.textContent !== words) element.current.textContent = words;
+			if (element.current !== null && element.current.textContent !== words) {
+				element.current.textContent = words;
+			}
 		};
 		write();
 		return onTick(write);

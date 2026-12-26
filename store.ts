@@ -241,10 +241,16 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			take: ({ grid, whole }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(boards, { grid });
-					if (row === undefined || row.revision > 0) return null;
+					if (row === undefined || row.revision > 0) {
+						return null;
+					}
 					tx.update(boards, { grid }, { revision: whole.revision + 1, board: whole.board });
-					for (const { delivered, task } of whole.tasks) tx.put(tasks, taskRow(grid, task, delivered));
-					for (const traffic of whole.traffic) tx.put(traffics, trafficRow(grid, traffic));
+					for (const { delivered, task } of whole.tasks) {
+						tx.put(tasks, taskRow(grid, task, delivered));
+					}
+					for (const traffic of whole.traffic) {
+						tx.put(traffics, trafficRow(grid, traffic));
+					}
 					return null;
 				}, ctx),
 			read: ({ grid }, ctx) =>
@@ -257,13 +263,17 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			write: ({ grid, revision, board }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(boards, { grid });
-					if (row === undefined || row.revision !== revision) return false;
+					if (row === undefined || row.revision !== revision) {
+						return false;
+					}
 					tx.update(boards, { grid }, { revision: revision + 1, board });
 					return true;
 				}, ctx),
 			putTasks: ({ grid, tasks: rows, delivered }, ctx) =>
 				self.tx(async (tx) => {
-					for (const task of rows) tx.put(tasks, taskRow(grid, task, delivered));
+					for (const task of rows) {
+						tx.put(tasks, taskRow(grid, task, delivered));
+					}
 					return null;
 				}, ctx),
 			task: ({ id }, ctx) =>
@@ -279,8 +289,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			isGlobal: ({ thing }, ctx) => self.tx(async (tx) => (await tx.get(globals, { thing })) !== undefined, ctx),
 			setGlobal: ({ thing, global, at }, ctx) =>
 				self.tx(async (tx) => {
-					if (global) tx.put(globals, { thing, at });
-					else tx.delete(globals, { thing });
+					if (global) {
+						tx.put(globals, { thing, at });
+					} else {
+						tx.delete(globals, { thing });
+					}
 					return null;
 				}, ctx),
 			drop: ({ grid }, ctx) =>
@@ -311,7 +324,9 @@ export async function whole<T>(
 /** Grid `grid`'s row now; refused once it is gone. */
 export async function boardOf(grid: ThingId, root: Ctx<PiRoamPrincipal>) {
 	const row = await (await root.get(KurowireStore, {})).read({ grid }, root);
-	if (row === null) throw forbidden("kurowire: this grid is gone");
+	if (row === null) {
+		throw forbidden("kurowire: this grid is gone");
+	}
 	return row;
 }
 
@@ -324,6 +339,8 @@ export async function edit(grid: ThingId, change: (board: Board) => Board, root:
 	for (;;) {
 		const { board, revision } = await boardOf(grid, root);
 		const next = settled(board, change(board));
-		if (next === board || (await store.write({ grid, revision, board: next }, root))) return next;
+		if (next === board || (await store.write({ grid, revision, board: next }, root))) {
+			return next;
+		}
 	}
 }

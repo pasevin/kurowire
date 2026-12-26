@@ -55,6 +55,7 @@ import {
 import { Crew, planOf } from "./crew.ts";
 import { PROTOCOLS, ROLES } from "./library.ts";
 import { NOTE_LOCK } from "./lock.ts";
+import { sure } from "./sure.ts";
 
 type Held = HeldThing<typeof GridKind>;
 type Root = Ctx<PiRoamPrincipal>;
@@ -76,6 +77,7 @@ export default defineFacet((_host, self) => {
 		const uses = things.map(gridAt).filter((use) => use !== undefined);
 		const again = againWhen(
 			uses.map((use) => use.desk),
+			// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 			(desk) =>
 				desk === null
 					? "off"
@@ -85,8 +87,10 @@ export default defineFacet((_host, self) => {
 		);
 		// The nearest grid this session is on.
 		const held = things.findLast((each) => deskAt(each) !== null);
-		if (held === undefined) return { again };
-		const desk = deskAt(held)!;
+		if (held === undefined) {
+			return { again };
+		}
+		const desk = sure(deskAt(held));
 		return {
 			again,
 			tools: [...sharedTools(held), ...(desk.me.operator ? operatorTools(held, desk.may) : [])],
@@ -112,14 +116,16 @@ function onGrid<T>(
 	return chord(async (ctx) => {
 		const use = gridAt(held);
 		const desk = use?.desk.value ?? null;
-		if (use === undefined || desk === null) throw invalid("args", "kurowire: you are not on the grid any more");
+		if (use === undefined || desk === null) {
+			throw invalid("args", "kurowire: you are not on the grid any more");
+		}
 		return run(use, desk, ctx);
 	}, context);
 }
 
 /** The first words of a task, for one nobody gave a title. */
 const inShort = (task: string) => {
-	const line = task.trim().split(/\n|(?<=[.!?]) /)[0]!;
+	const line = sure(task.trim().split(/\n|(?<=[.!?]) /)[0]);
 	return line.length > 60 ? `${line.slice(0, 57).trimEnd()}…` : line;
 };
 const folded = (name: string) => name.trim().toLowerCase();
@@ -129,8 +135,12 @@ const names = (list: readonly { readonly name: string }[]) =>
 /** The agent named `name` the calling one reaches. */
 function peerNamed(desk: Desk, name: string): SessionId {
 	const peer = desk.peers.find((each) => folded(each.name) === folded(name));
-	if (peer !== undefined) return peer.id;
-	if (folded(name) === folded(desk.me.name)) throw invalid("args", "kurowire: that is you");
+	if (peer !== undefined) {
+		return peer.id;
+	}
+	if (folded(name) === folded(desk.me.name)) {
+		throw invalid("args", "kurowire: that is you");
+	}
 	throw invalid("args", `kurowire: you reach no agent named ${name}. You reach: ${names(desk.peers)}`);
 }
 
@@ -138,8 +148,9 @@ function sectorNamed(desk: Desk, name: string): string {
 	const sector = desk.sectors.find(
 		(each) => folded(each.name) === folded(name) || each.branch === name || each.id === name,
 	);
-	if (sector === undefined)
+	if (sector === undefined) {
 		throw invalid("args", `kurowire: there is no sector named ${name}. There are: ${names(desk.sectors)}`);
+	}
 	return sector.id;
 }
 
@@ -154,7 +165,9 @@ const agentNamed = (desk: Desk, name: string) =>
 
 /** An end of an uplink by its name: an agent, the calling one, a cell or a note. */
 function endNamed(desk: Desk, name: string): string {
-	if (folded(name) === folded(desk.me.name)) return desk.me.id;
+	if (folded(name) === folded(desk.me.name)) {
+		return desk.me.id;
+	}
 	return cellNamed(desk, name)?.id ?? noteNamed(desk, name)?.id ?? peerNamed(desk, name);
 }
 
@@ -162,30 +175,33 @@ function endNamed(desk: Desk, name: string): string {
 function noteNamed(desk: Desk, name: string) {
 	const notes = desk.notes.filter((each) => folded(each.name) === folded(name));
 	const here = notes.find(({ id }) => id !== "");
-	if (here === undefined && notes.length > 0)
+	if (here === undefined && notes.length > 0) {
 		throw invalid(
 			"args",
 			`kurowire: ${name} is a global note that isn't shown on this grid. Everyone here sees it already; a person can put it on the grid`,
 		);
+	}
 	return here;
 }
 
 /** As `noteNamed`; refused, with those there are. */
 function noteOf(desk: Desk, name: string): string {
 	const note = noteNamed(desk, name);
-	if (note === undefined)
+	if (note === undefined) {
 		throw invalid(
 			"args",
 			`kurowire: there is no note named ${name}. There are: ${names(desk.notes.filter(({ id }) => id !== ""))}`,
 		);
+	}
 	return note.id;
 }
 
 /** A cell by its name; refused, with those there are. */
 function cellOf(desk: Desk, name: string): string {
 	const cell = cellNamed(desk, name);
-	if (cell === undefined)
+	if (cell === undefined) {
 		throw invalid("args", `kurowire: there is no cell named ${name}. There are: ${names(desk.cells) || "none"}`);
+	}
 	return cell.id;
 }
 
@@ -403,6 +419,7 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 			structuredOutputSchema: obj({ name: str(), task: str() }),
 			execute: async ({ name, role, brief, sector, cell, operator, model, effort, task, title }, api, context) =>
 				answered(
+					// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 					await onGrid(held, context, async (use, desk, ctx) => {
 						const { id } = await use.addAgent(
 							{
@@ -416,7 +433,9 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 							},
 							ctx,
 						);
-						if (task === undefined) return { name, task: "" };
+						if (task === undefined) {
+							return { name, task: "" };
+						}
 						const { tasks } = await use.assign(
 							{
 								tasks: [{ to: id, title: title ?? inShort(task), details: task }],
@@ -425,7 +444,7 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 							},
 							ctx,
 						);
-						return { name, task: tasks[0]! };
+						return { name, task: sure(tasks[0]) };
 					}),
 				),
 		}),
@@ -688,7 +707,7 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 		defineTool({
 			...scripted("commit"),
 			description: "Commits everything uncommitted in a sector, for when its agents left work behind.",
-			parameters: obj({ sector: SectorName, message: str({ min: 1, max: 5_000 }) }),
+			parameters: obj({ sector: SectorName, message: str({ min: 1, max: 5000 }) }),
 			structuredOutputSchema: obj({ commit: str() }),
 			execute: async ({ sector, message }, _api, context) =>
 				answered(
@@ -723,7 +742,7 @@ function operatorTools(held: Held, may: Desk["may"]): HarnessTool[] {
 							"`squash`: as one commit; `close`: closes the sector after. Never pushes.",
 						parameters: obj({
 							sector: SectorName,
-							message: opt(str({ max: 5_000 })),
+							message: opt(str({ max: 5000 })),
 							squash: opt(bool()),
 							close: opt(bool()),
 						}),

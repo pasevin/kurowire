@@ -75,9 +75,11 @@ import { fire, serveEngine } from "./engine.ts";
 import { serveFormer } from "./former.ts";
 import { PROTOCOLS, ROLES, roleNamed } from "./library.ts";
 import { changeModel, modelForNew, modelOf } from "./models.ts";
+// biome-ignore lint/performance/noNamespaceImport: "ops.spawn" says whose spawn it is, and nothing here is bundled.
 import * as ops from "./ops.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { boardOf, edit, GLOBALS_MAX, KurowireStore, serveStore, TASKS_SHOWN, TRAFFIC_SHOWN } from "./store.ts";
+import { sure } from "./sure.ts";
 import { runNow, saidIn } from "./transcript.ts";
 
 /**
@@ -120,8 +122,9 @@ export default defineFacet((host) => {
 		implement: ({ thing, self }) => {
 			const saved = Saved.at(self, thing);
 			const mine = (id: string) => {
-				if (id.startsWith("kurowire:"))
+				if (id.startsWith("kurowire:")) {
 					throw invalid("args", "kurowire: the built-in ones stay as they are; save one under a new name");
+				}
 			};
 			const put = <T extends { id: string }>(list: readonly T[], one: T): T[] =>
 				list.some((each) => each.id === one.id)
@@ -181,14 +184,18 @@ export default defineFacet((host) => {
 				});
 			const planNamed = async (id: string, root: Root): Promise<Protocol> => {
 				const own = PROTOCOLS.find((each) => each.id === id);
-				if (own !== undefined) return own;
+				if (own !== undefined) {
+					return own;
+				}
 				const thing = library.thing.value;
 				const at =
 					thing === ""
 						? undefined
 						: await root.get(LibraryKind.contract, { workspace: await placeOfPi(root), thing: thing as never });
 				const saved = at?.protocols?.value.find((each: Protocol) => each.id === id);
-				if (saved === undefined) throw invalid("args", "kurowire: that protocol is gone");
+				if (saved === undefined) {
+					throw invalid("args", "kurowire: that protocol is gone");
+				}
 				return saved;
 			};
 			const spotOf = ({ x, y }: { x?: number | undefined; y?: number | undefined }) =>
@@ -212,7 +219,7 @@ export default defineFacet((host) => {
 					const short = (task: Task): Task => ({
 						...task,
 						details: task.details.slice(0, 600),
-						result: task.result.slice(0, 1_200),
+						result: task.result.slice(0, 1200),
 					});
 					return self.derive([rows], ([{ rows: found }]) => found.map(({ task }) => short(task)));
 				},
@@ -228,6 +235,7 @@ export default defineFacet((host) => {
 					),
 
 				addAgent: (args, ctx) =>
+					// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 					asked(ctx, async (desk, actor, board) => {
 						const known = args.role === undefined ? undefined : await roleOf(args.role, desk.root);
 						const cell = args.cell ?? null;
@@ -256,19 +264,26 @@ export default defineFacet((host) => {
 				updateAgent: ({ id, wish, x, y, ...change }, ctx) =>
 					asked(ctx, async ({ root }, actor, board) => {
 						// First: a model that isn't there refuses the whole change.
-						if (wish !== undefined && agentOf(board, id) !== undefined) await changeModel(wish, id, root);
+						if (wish !== undefined && agentOf(board, id) !== undefined) {
+							await changeModel(wish, id, root);
+						}
 						await edit(
 							grid,
+							// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 							(board) => {
 								const agent = agentOf(board, id);
-								if (agent === undefined)
+								if (agent === undefined) {
 									throw invalid("args", "kurowire: that agent is not on the grid any more");
-								if (change.name !== undefined) checkName(board, change.name, id);
+								}
+								if (change.name !== undefined) {
+									checkName(board, change.name, id);
+								}
 								if (
 									change.cell != null &&
 									board.cells.find((cell) => cell.id === change.cell)?.sector !== agent.sector
-								)
+								) {
 									throw invalid("args", "kurowire: that cell is in another sector");
+								}
 								const operator = change.operator ?? agent.operator;
 								checkInCell({
 									name: agent.name,
@@ -283,17 +298,22 @@ export default defineFacet((host) => {
 									sponsor: operator ? (agent.sponsor ?? actor.sponsor) : null,
 								};
 								// Whoever is told of it by its name, in a brief, is told the new one.
+								// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 								const agents = board.agents.map((each) => {
 									const said = each.id === id ? next : each;
-									if (next.name === agent.name || (each.id === id && change.brief !== undefined)) return said;
+									if (next.name === agent.name || (each.id === id && change.brief !== undefined)) {
+										return said;
+									}
 									const brief = recalled(said.brief, agent.name, next.name);
-									return brief === said.brief || brief.length > 8_000 ? said : { ...said, brief };
+									return brief === said.brief || brief.length > 8000 ? said : { ...said, brief };
 								});
 								return { ...board, agents };
 							},
 							root,
 						);
-						if (change.name !== undefined) await renamed(id, change.name, root);
+						if (change.name !== undefined) {
+							await renamed(id, change.name, root);
+						}
 						return null;
 					}),
 				moveAgents: ({ ids, sector }, ctx) =>
@@ -303,8 +323,9 @@ export default defineFacet((host) => {
 					}),
 				remove: ({ ids, archive }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						if (actor.operator !== null && ids.includes(actor.operator.id))
+						if (actor.operator !== null && ids.includes(actor.operator.id)) {
 							throw forbidden("kurowire: you can't take yourself off the grid");
+						}
 						await ops.remove(desk, ids, archive);
 						return null;
 					}),
@@ -315,13 +336,16 @@ export default defineFacet((host) => {
 						const id = `cell-${newId()}`;
 						await edit(
 							grid,
+							// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 							(board) => {
 								const first = members.map((each) => agentOf(board, each)).find((each) => each !== undefined);
-								if (members.length > 0 && first === undefined)
+								if (members.length > 0 && first === undefined) {
 									throw invalid("args", "kurowire: those agents are not on the grid any more");
+								}
 								const on = first?.sector ?? sector ?? actor.operator?.sector ?? CORE;
-								if (!board.sectors.some((each) => each.id === on))
+								if (!board.sectors.some((each) => each.id === on)) {
 									throw invalid("args", "kurowire: that sector is closed");
+								}
 								return withCell(
 									board,
 									{
@@ -383,18 +407,21 @@ export default defineFacet((host) => {
 					})),
 				closeSector: ({ id, discard }, ctx) =>
 					asked(ctx, async (desk, actor) => {
-						if (actor.operator?.sector === id)
+						if (actor.operator?.sector === id) {
 							throw forbidden("kurowire: you work in that sector yourself; close it from another");
+						}
 						return { recovery: await ops.closeSector(desk, actor, id, discard ?? false) };
 					}),
 				mergeSector: ({ id, message, squash, close }, ctx) =>
 					asked(ctx, (desk, actor, board) => {
-						if (actor.operator !== null && !board.settings.operatorsMerge)
+						if (actor.operator !== null && !board.settings.operatorsMerge) {
 							throw forbidden(
 								"kurowire: merging is the person's here. Report the sector as ready for review; they merge it",
 							);
-						if (actor.operator?.sector === id && close === true)
+						}
+						if (actor.operator?.sector === id && close === true) {
 							throw forbidden("kurowire: you work in that sector yourself; merge it without closing it");
+						}
 						return ops.mergeSector(desk, actor, { id, message, squash: squash ?? false, close: close ?? false });
 					}),
 				commitSector: ({ id, message }, ctx) =>
@@ -403,7 +430,9 @@ export default defineFacet((host) => {
 					asServer(ctx, async (root) => {
 						const { board, place } = await boardOf(grid, root);
 						const agent = caller.kind === "agent" ? agentOf(board, caller.session) : undefined;
-						if (caller.kind === "agent" && agent === undefined) throw notHere();
+						if (caller.kind === "agent" && agent === undefined) {
+							throw notHere();
+						}
 						// A look: any agent of the grid, any reader.
 						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), operator: null, from: workspace };
 						return ops.inspect({ grid, place, keep: connections.value, root }, actor, sectors);
@@ -433,13 +462,17 @@ export default defineFacet((host) => {
 						const id = args.id ?? `daemon-${newId()}`;
 						await edit(
 							grid,
+							// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 							(board) => {
-								if (agentOf(board, args.to) === undefined)
+								if (agentOf(board, args.to) === undefined) {
 									throw invalid("args", "kurowire: that agent is not on the grid");
+								}
 								const before = board.daemons.find((each) => each.id === id);
 								const on = args.on ?? before?.on ?? true;
 								const next = nextTime(args.rule, epochNow()) as EpochMs | null;
-								if (on && next === null) throw invalid("args", "kurowire: that time is past already");
+								if (on && next === null) {
+									throw invalid("args", "kurowire: that time is past already");
+								}
 								const daemon: Daemon = {
 									id,
 									name: args.name,
@@ -469,7 +502,9 @@ export default defineFacet((host) => {
 				runDaemon: ({ id }, ctx) =>
 					asked(ctx, async ({ root }, _actor, board) => {
 						const daemon = board.daemons.find((each) => each.id === id);
-						if (daemon === undefined) throw invalid("args", "kurowire: that daemon is gone");
+						if (daemon === undefined) {
+							throw invalid("args", "kurowire: that daemon is gone");
+						}
 						await fire(grid, daemon, { late: false, asked: true }, root);
 						return null;
 					}),
@@ -477,10 +512,13 @@ export default defineFacet((host) => {
 					asServer(ctx, async (root) => {
 						const { board } = await boardOf(grid, root);
 						const found = await store.task({ id }, root);
-						if (found === null || found.grid !== grid || found.task.state !== "open")
+						if (found === null || found.grid !== grid || found.task.state !== "open") {
 							throw invalid("args", "kurowire: that task is over already");
+						}
 						// Whoever gave it may take it back too.
-						if (caller.kind !== "agent" || found.task.from !== caller.session) actorOf(board, caller, workspace);
+						if (caller.kind !== "agent" || found.task.from !== caller.session) {
+							actorOf(board, caller, workspace);
+						}
 						const task = ended(found.task, "cancelled", "It was taken back before it was answered.");
 						await store.putTasks({ grid, tasks: [task], delivered: false }, root);
 						return null;
@@ -498,13 +536,15 @@ export default defineFacet((host) => {
 						const { pins } = await edit(
 							grid,
 							(board) => {
-								if (board.pins.some(isIt)) return board;
+								if (board.pins.some(isIt)) {
+									return board;
+								}
 								const spot = spotOf({ x, y }) ?? freeSpot(board, args.sector, args);
 								return { ...board, pins: [...board.pins, { ...args, ...spot, scope: scope ?? "grid", id }] };
 							},
 							root,
 						);
-						return { id: pins.find(isIt)!.id };
+						return { id: sure(pins.find(isIt)).id };
 					}),
 				place: ({ boxes }, ctx) =>
 					changed(ctx, (board) => {
@@ -533,13 +573,17 @@ export default defineFacet((host) => {
 				setSettings: (change, ctx) =>
 					changed(ctx, (board) => ({ ...board, settings: { ...board.settings, ...change } })),
 				saveProtocol: ({ name, description, ids }, ctx) =>
+					// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 					asked(ctx, async (desk, actor, board) => {
 						const by = actor.operator;
-						if (by === null && ids === undefined) throw invalid("args", "kurowire: say what to save");
+						if (by === null && ids === undefined) {
+							throw invalid("args", "kurowire: say what to save");
+						}
 						const here = [...board.agents, ...board.pins].filter((each) => each.sector === by?.sector);
 						const plan = await ops.protocolOf(desk, ids ?? here.map((each) => each.id), name, description);
-						if (plan.agents.length + plan.notes.length === 0)
+						if (plan.agents.length + plan.notes.length === 0) {
 							throw invalid("args", "kurowire: there is nothing there to save");
+						}
 						// As the person, through the library itself: who may save there is its own.
 						const thing = library.thing.value;
 						const pi = await asServer(ctx, placeOfPi);
@@ -547,13 +591,21 @@ export default defineFacet((host) => {
 							// The library is every grid's: whom the operator works for may add to it, or it may not either.
 							await mayKeep(actor.sponsor, pi, desk.root);
 							const saved = await desk.root.get(LibraryKind.contract, { workspace: pi, thing: thing as never });
-							if (saved.protocols?.value.some((each) => each.name.toLowerCase() === name.toLowerCase()) === true)
+							if (
+								saved.protocols?.value.some((each) => each.name.toLowerCase() === name.toLowerCase()) === true
+							) {
 								throw invalid("args", `kurowire: there is a protocol named ${name} already; pick another name`);
-							await saved.putProtocol!(plan, desk.root);
+							}
+							if (saved.putProtocol === undefined) {
+								throw forbidden("kurowire: only who may edit the library can save a protocol");
+							}
+							await saved.putProtocol(plan, desk.root);
 							return { id: plan.id };
 						}
 						const at = await ctx.get(LibraryKind.contract, { workspace: pi, thing: thing as never });
-						if (at.putProtocol === undefined) throw forbidden("kurowire: you may not save in the library");
+						if (at.putProtocol === undefined) {
+							throw forbidden("kurowire: you may not save in the library");
+						}
 						await at.putProtocol(plan, ctx);
 						return { id: plan.id };
 					}),
@@ -564,11 +616,12 @@ export default defineFacet((host) => {
 						await checkMakes(place, caller, root);
 						const wanted = names.map(({ agent, ...to }) => {
 							const found = board.agents.find((each) => each.name.toLowerCase() === agent.trim().toLowerCase());
-							if (found === undefined)
+							if (found === undefined) {
 								throw invalid(
 									"args",
 									`kurowire: nobody is named ${agent}. There are: ${board.agents.map((each) => each.name).join(", ") || "none"}`,
 								);
+							}
 							return { id: found.id, from: found.name, ...to };
 						});
 						for (const { id, from, name, role } of wanted) {
@@ -580,7 +633,7 @@ export default defineFacet((host) => {
 										...now,
 										agents: now.agents.map((each) => {
 											const brief = recalled(each.brief, from, name);
-											const said = brief.length > 8_000 ? each : { ...each, brief };
+											const said = brief.length > 8000 ? each : { ...each, brief };
 											return each.id === id ? { ...said, name, role: role ?? each.role } : said;
 										}),
 									};
@@ -596,17 +649,21 @@ export default defineFacet((host) => {
 						const session = sessionOfAgent(caller);
 						const { board, place } = await boardOf(grid, root);
 						await checkMakes(place, caller, root);
-						if (board.agents.length > 0)
+						if (board.agents.length > 0) {
 							throw invalid("args", "kurowire: that grid has agents already; begin is for an empty one");
+						}
 						const desk: ops.Desk = { grid, place, keep: connections.value, root };
 						const actor: ops.Actor = { caller, sponsor: sponsorOf(caller), operator: null, from: place };
-						if ((protocol === undefined) === (plan === undefined))
+						if ((protocol === undefined) === (plan === undefined)) {
 							throw invalid("args", "kurowire: give a protocol or a crew, one of them");
-						const wanted = plan ?? (await planNamed(protocol!, root));
+						}
+						const wanted = plan ?? (await planNamed(sure(protocol), root));
 						const agents = await ops.applyProtocol(desk, actor, wanted, CORE, undefined);
 						const { board: after } = await boardOf(grid, root);
 						const operator = after.agents.find((agent) => agent.operator) ?? after.agents[0];
-						if (task === undefined || operator === undefined) return { agents, told: "" };
+						if (task === undefined || operator === undefined) {
+							return { agents, told: "" };
+						}
 						const asker = await root.get(Workspace, { workspace: session });
 						const { name } = await until(asker.info, () => true, root);
 						await say(
@@ -620,6 +677,7 @@ export default defineFacet((host) => {
 						return { agents, told: operator.name };
 					}),
 				message: ({ to, text, call }, ctx) =>
+					// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 					asServer(ctx, async (root) => {
 						const { board } = await boardOf(grid, root);
 						const from = sessionOfAgent(caller);
@@ -629,7 +687,9 @@ export default defineFacet((host) => {
 						const targets = to_
 							.filter((id) => cell === undefined || id !== from)
 							.map((id) => reached(board, from, id));
-						if (targets.length === 0) throw invalid("args", "kurowire: nobody else is in that cell");
+						if (targets.length === 0) {
+							throw invalid("args", "kurowire: nobody else is in that cell");
+						}
 						await withinBound(board, targets.length, root);
 						for (const { me, target } of targets) {
 							const id = `${me.id}:${call}${cell === undefined ? "" : `:${target.id}`}`;
@@ -651,14 +711,16 @@ export default defineFacet((host) => {
 						const { board } = await boardOf(grid, root);
 						const from = sessionOfAgent(caller);
 						const open = new Set(
-							(await store.tasks.live.page({}, 1_000, root)).items.flatMap(({ task }) =>
+							(await store.tasks.live.page({}, 1000, root)).items.flatMap(({ task }) =>
 								task.state === "open" ? [task.to as string] : [],
 							),
 						);
 						// A cell takes a task as one: who has nothing to do answers for all of it.
 						const takers = tasks.map(({ to, title, details }) => {
 							const cell = cellOf(board, to);
-							if (cell === undefined) return { to, title, details };
+							if (cell === undefined) {
+								return { to, title, details };
+							}
 							const voice = voiceOf(board, cell.id, (agent) => agent.id !== from && !open.has(agent.id));
 							open.add(voice.id);
 							const mates = membersOf(board, cell.id).filter((agent) => agent !== voice);
@@ -673,14 +735,14 @@ export default defineFacet((host) => {
 						});
 						const targets = takers.map(({ to }) => reached(board, from, to));
 						await withinBound(board, tasks.length, root);
-						const { me } = targets[0]!;
+						const { me } = sure(targets[0]);
 						const batch = gather && tasks.length > 1 ? `batch-${newId()}` : null;
 						const at = epochNow();
 						const given = takers.map(
 							({ title, details }, index): Task => ({
 								id: newId(),
 								from: me.id,
-								to: targets[index]!.target.id,
+								to: sure(targets[index]).target.id,
 								title,
 								details,
 								state: "open",
@@ -691,7 +753,9 @@ export default defineFacet((host) => {
 								endedAt: null,
 							}),
 						);
-						for (const { target } of targets) await linkedNow(board, me, target.id, root);
+						for (const { target } of targets) {
+							await linkedNow(board, me, target.id, root);
+						}
 						void call;
 						await give(grid, me, given, root);
 						return { tasks: given.map(({ id }) => id) };
@@ -702,7 +766,9 @@ export default defineFacet((host) => {
 							grid,
 							(board) => {
 								const me = agentOf(board, sessionOfAgent(caller));
-								if (me === undefined) throw notHere();
+								if (me === undefined) {
+									throw notHere();
+								}
 								const report = { text, state, progress: progress ?? null, by: me.name, at: epochNow() };
 								return {
 									...board,
@@ -726,7 +792,7 @@ export default defineFacet((host) => {
 						const run = await runNow(target.id, root);
 						const said = await saidIn(target.id, ROOT_MAIN, () => true, root);
 						const answer = said.findLast((one) => one.kind === "answer")?.text ?? "";
-						const live = (await store.tasks.live.page({}, 1_000, root)).items.map(({ task }) => task);
+						const live = (await store.tasks.live.page({}, 1000, root)).items.map(({ task }) => task);
 						const waitingOn = waitsOn(
 							live.filter((task) => task.state === "open"),
 							target.id,
@@ -734,7 +800,7 @@ export default defineFacet((host) => {
 						const model = await modelOf(target.id, root);
 						return {
 							state: run.state,
-							answer: answer.slice(0, 8_000),
+							answer: answer.slice(0, 8000),
 							waitingOn,
 							model: model?.model ?? "",
 							effort: model?.thinking ?? "",
@@ -757,7 +823,9 @@ export default defineFacet((host) => {
 
 			async function roleOf(name: string, root: Root): Promise<Role | undefined> {
 				const thing = library.thing.value;
-				if (thing === "") return roleNamed(name);
+				if (thing === "") {
+					return roleNamed(name);
+				}
 				const at = await root.get(LibraryKind.contract, {
 					workspace: await placeOfPi(root),
 					thing: thing as never,
@@ -769,18 +837,23 @@ export default defineFacet((host) => {
 			/** Refuses `more` messages once the grid's own hourly bound is reached. */
 			async function withinBound(board: Board, more: number, root: Root): Promise<void> {
 				const { hourly } = board.settings;
-				if (hourly === 0) return;
-				const { items } = await store.traffic.of.page({ grid }, Math.min(hourly + 1, 1_000), root);
+				if (hourly === 0) {
+					return;
+				}
+				const { items } = await store.traffic.of.page({ grid }, Math.min(hourly + 1, 1000), root);
 				const since = epochNow() - 3_600_000;
 				const sent = items.filter(({ at, kind }) => at > since && (kind === "message" || kind === "task")).length;
-				if (sent + more > hourly)
+				if (sent + more > hourly) {
 					throw forbidden(
 						`kurowire: this grid's limit of ${hourly} messages an hour is reached. Stop here and tell the person.`,
 					);
+				}
 			}
 			/** Draws the link an operator makes by reaching someone it had none with. */
 			async function linkedNow(board: Board, me: Agent, to: SessionId, root: Root): Promise<void> {
-				if (!me.operator || deskOf(board, me.id)?.peers.find((peer) => peer.id === to)?.linked !== false) return;
+				if (!me.operator || deskOf(board, me.id)?.peers.find((peer) => peer.id === to)?.linked !== false) {
+					return;
+				}
 				await edit(grid, (now) => withLink(now, me.id, to, "operator"), root);
 			}
 		},
@@ -789,26 +862,36 @@ export default defineFacet((host) => {
 
 /** Who `caller` is on `board`: a person, or an operator for the person it was made one by; refused for any other agent. */
 function actorOf(board: Board, caller: Caller, from: WorkspaceId): ops.Actor {
-	if (caller.kind === "person") return { caller, sponsor: sponsorOf(caller), operator: null, from };
+	if (caller.kind === "person") {
+		return { caller, sponsor: sponsorOf(caller), operator: null, from };
+	}
 	const operator = agentOf(board, sessionOfAgent(caller));
-	if (operator === undefined) throw notHere();
-	if (!operator.operator || operator.sponsor === null)
+	if (operator === undefined) {
+		throw notHere();
+	}
+	if (!operator.operator || operator.sponsor === null) {
 		throw forbidden("kurowire: only an operator does this; a person makes an agent one on the grid");
-	if (board.settings.frozen)
+	}
+	if (board.settings.frozen) {
 		throw forbidden(
 			"kurowire: a person froze this grid. Stop here: nothing goes out until they unfreeze it, and they will tell you what is next.",
 		);
+	}
 	return { caller, sponsor: operator.sponsor, operator, from };
 }
 
 /** Whom `caller` makes things for: itself. */
 function sponsorOf(caller: Caller): Sponsor {
-	if (caller.kind === "person") return { kind: "person", person: caller.person };
+	if (caller.kind === "person") {
+		return { kind: "person", person: caller.person };
+	}
 	return { kind: "agent", session: sessionOfAgent(caller) };
 }
 
 function sessionOfAgent(caller: Caller): SessionId {
-	if (caller.kind !== "agent") throw forbidden("kurowire: only an agent on the grid does this");
+	if (caller.kind !== "agent") {
+		throw forbidden("kurowire: only an agent on the grid does this");
+	}
 	return caller.session;
 }
 
@@ -822,18 +905,20 @@ async function placeOfPi(root: Root): Promise<WorkspaceId> {
 async function checkMakes(place: WorkspaceId, caller: Caller, root: Root): Promise<void> {
 	const things = await root.get(Things, {});
 	const own = await things.answerOf({ workspace: place, thing: place, callerKey: callerKeyOf(caller) }, root);
-	if (own?.ticks.includes("make") !== true)
+	if (own?.ticks.includes("make") !== true) {
 		throw forbidden("kurowire: that needs Editor in the grid's project (a person may, on the grid itself)");
+	}
 }
 
 /** Refuses an operator that works for one who may not make things for the whole Pi. */
 async function mayKeep(sponsor: Sponsor, pi: WorkspaceId, root: Root): Promise<void> {
 	const things = await root.get(Things, {});
 	const answer = await things.answerOf({ workspace: pi, thing: pi, callerKey: callerKeyOf(sponsor) }, root);
-	if (answer?.ticks.includes("make") !== true)
+	if (answer?.ticks.includes("make") !== true) {
 		throw forbidden(
 			"kurowire: saving for every grid is the person's: they do it with Save as protocol, in the dock's menu",
 		);
+	}
 }
 
 /** Gives session `session` the name its card has. */

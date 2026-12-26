@@ -61,11 +61,17 @@ function doctor(): boolean {
 		wrong.length === 0,
 		`feature map: ${wrong.length === 0 ? `all ${tests().size} tests, every command and tool on it` : ""}`,
 	);
-	for (const each of wrong) console.log(`       ${each}`);
+	for (const each of wrong) {
+		console.log(`       ${each}`);
+	}
 	return good;
 }
 
-type Options = { readonly pi?: string | undefined; readonly counts?: string; readonly proof: string };
+interface Options {
+	readonly pi?: string | undefined;
+	readonly counts?: string;
+	readonly proof: string;
+}
 /** Runs the tests `names` (all: undefined) where they are, one file after another; whether all passed. */
 function suites(names: readonly string[] | undefined, { pi, counts, proof }: Options): boolean {
 	const there = tests();
@@ -125,16 +131,23 @@ function suites(names: readonly string[] | undefined, { pi, counts, proof }: Opt
 			failed.push(...bad.map((line) => `${file}: ${line.slice(5)}`));
 			// One asked for that never ran is no pass.
 			for (const name of mine ??
-				[...there].flatMap(([name, all]) => (all.some((test) => test.file === file) ? [name] : [])))
-				if (!ran.some((line) => line.slice(5) === name)) failed.push(`${file}: didn't run: ${name}`);
-			if (status !== 0 && bad.length === 0) failed.push(`${file}: ended with ${status}: ${join(to, "log.txt")}`);
+				[...there].flatMap(([name, all]) => (all.some((test) => test.file === file) ? [name] : []))) {
+				if (!ran.some((line) => line.slice(5) === name)) {
+					failed.push(`${file}: didn't run: ${name}`);
+				}
+			}
+			if (status !== 0 && bad.length === 0) {
+				failed.push(`${file}: ended with ${status}: ${join(to, "log.txt")}`);
+			}
 			console.log(`${file}: ${ran.length - bad.length} of ${ran.length} passed`);
 		}
 	} finally {
 		close();
 	}
 	appendFileSync(join(proof, "result.txt"), [`${passed} passed, ${failed.length} failed`, ...failed, ""].join("\n"));
-	for (const each of failed) console.log(`FAILED ${each}`);
+	for (const each of failed) {
+		console.log(`FAILED ${each}`);
+	}
 	console.log(`${passed} passed, ${failed.length} failed. Proof: ${proof}`);
 	return failed.length === 0;
 }
@@ -142,12 +155,18 @@ const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")
 
 /** What `prove` was asked for: features by their file's name, tests by theirs; `all`: every one. */
 function asked(names: readonly string[]): readonly string[] | undefined {
-	if (names.includes("all")) return undefined;
+	if (names.includes("all")) {
+		return undefined;
+	}
 	const mapped = features();
 	return names.flatMap((name) => {
 		const feature = mapped.find(({ id }) => id === name);
-		if (feature !== undefined) return feature.tests;
-		if (tests().has(name)) return [name];
+		if (feature !== undefined) {
+			return feature.tests;
+		}
+		if (tests().has(name)) {
+			return [name];
+		}
 		return fail(`Neither a feature nor a test: ${name}\nFeatures: ${mapped.map(({ id }) => id).join(", ")}, all`);
 	});
 }
@@ -173,7 +192,9 @@ function coverage(proof: string, pi: string | undefined): boolean {
 	console.log(
 		`${left.length - fresh.length} never ran for a reason that is written down; ${fresh.length} without one:`,
 	);
-	for (const line of fresh) console.log(line);
+	for (const line of fresh) {
+		console.log(line);
+	}
 	return good && fresh.length === 0;
 }
 
@@ -189,15 +210,21 @@ const tell = (said: readonly string[]) =>
 		});
 		to.on("end", () => {
 			const { ok, error } = JSON.parse(answer) as { ok?: unknown; error?: string };
-			if (error !== undefined) fail(error);
+			if (error !== undefined) {
+				fail(error);
+			}
 			console.log(typeof ok === "string" ? ok : JSON.stringify(ok, null, "\t"));
 			done();
 		});
 	});
 
 async function launch(): Promise<void> {
-	if (isLive()) fail("One is open already: verify stop first");
-	for (const left of ["socket", "pid"]) rmSync(join(LIVE, left), { force: true });
+	if (isLive()) {
+		fail("One is open already: verify stop first");
+	}
+	for (const left of ["socket", "pid"]) {
+		rmSync(join(LIVE, left), { force: true });
+	}
 	mkdirSync(LIVE, { recursive: true });
 	const log = join(LIVE, "log.txt");
 	writeFileSync(log, "");
@@ -218,11 +245,15 @@ async function launch(): Promise<void> {
 			console.log("Ready: an empty grid. verify do <step>, then verify stop");
 			return;
 		}
-		if (over) break;
+		if (over) {
+			break;
+		}
 		await new Promise((next) => setTimeout(next, 100));
 	}
-	if (!over) child.kill();
-	fail(`It didn't start: ${log}\n${readFileSync(log, "utf8").slice(-2_000)}`);
+	if (!over) {
+		child.kill();
+	}
+	fail(`It didn't start: ${log}\n${readFileSync(log, "utf8").slice(-2000)}`);
 }
 
 /** The stored grids of older versions, read by this one, on Pi Roam `pi`. */
@@ -264,11 +295,16 @@ const ends = (good: boolean) => process.exit(good ? 0 : 1);
 const RELEASES = () =>
 	git("log", "--reverse", "--format=%h", '-G"version":', "b909905~1..", "--", "package.json").split("\n");
 
-if (verb === "doctor") ends(doctor());
-else if (verb === "features")
-	for (const { id, title, tests: of } of features()) console.log(`${id}: ${title} (${of.length})`);
-else if (verb === "prove") {
-	if (words.length === 0) fail("verify prove <feature | test | all> [--installed]");
+if (verb === "doctor") {
+	ends(doctor());
+} else if (verb === "features") {
+	for (const { id, title, tests: of } of features()) {
+		console.log(`${id}: ${title} (${of.length})`);
+	}
+} else if (verb === "prove") {
+	if (words.length === 0) {
+		fail("verify prove <feature | test | all> [--installed]");
+	}
 	begin();
 	ends(suites(asked(words), { pi, proof }));
 } else if (verb === "coverage") {
@@ -283,17 +319,24 @@ else if (verb === "prove") {
 	});
 	console.log(`Look at the pictures: ${proof}`);
 	ends(status === 0);
-} else if (verb === "upgrade") ends(upgrade(words.length === 0 ? RELEASES() : words, { pi }));
-else if (verb === "launch") await launch();
-else if (verb === "do") await tell(words);
-else if (verb === "stop") await tell(["stop"]);
-else if (verb === "clean") {
+} else if (verb === "upgrade") {
+	ends(upgrade(words.length === 0 ? RELEASES() : words, { pi }));
+} else if (verb === "launch") {
+	await launch();
+} else if (verb === "do") {
+	await tell(words);
+} else if (verb === "stop") {
+	await tell(["stop"]);
+} else if (verb === "clean") {
 	// Only what a stopped run left in the temporary folder; proofs stay.
 	const left = globSync("verify-kurowire-*", { cwd: process.env.TMPDIR ?? "/tmp" });
-	for (const each of left) rmSync(join(process.env.TMPDIR ?? "/tmp", each), { recursive: true, force: true });
+	for (const each of left) {
+		rmSync(join(process.env.TMPDIR ?? "/tmp", each), { recursive: true, force: true });
+	}
 	console.log(
 		`${left.length} copies removed. Proofs, kept: ${PROOFS} (${existsSync(PROOFS) ? readdirSync(PROOFS).length : 0})`,
 	);
-} else
+} else {
 	console.log(`verify doctor | features | prove <feature | test | all> [--installed] | coverage [--installed] | webkit
        upgrade [commit…] | launch | do <step> [words…] | stop | clean`);
+}

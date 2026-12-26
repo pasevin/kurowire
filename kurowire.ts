@@ -26,7 +26,7 @@ import type { BoxStore, CameraStore, GlimpseStore, LiveStore, NowStore, StatusSt
 export type Edit = Access<typeof GridKind.contract, "edit">;
 export type Read = Access<typeof GridKind.contract, "read">;
 
-export type Data = {
+export interface Data {
 	readonly agents: readonly Agent[];
 	readonly pins: readonly Pin[];
 	readonly cells: readonly Cell[];
@@ -36,7 +36,7 @@ export type Data = {
 	readonly settings: Settings;
 	readonly tasks: readonly Task[];
 	readonly traffic: readonly Traffic[];
-};
+}
 
 export type Dialog =
 	| {
@@ -74,7 +74,7 @@ export type Grab =
 	| { readonly kind: "pull"; readonly id: SessionId };
 
 /** What the grid does: one object for its life, each reading what is there when it is called. */
-export type Acts = {
+export interface Acts {
 	readonly grab: (grab: Grab, event: PointerEvent) => void;
 	readonly select: (ids: readonly string[], add?: boolean) => void;
 	readonly open: (dialog: Dialog) => void;
@@ -115,9 +115,9 @@ export type Acts = {
 	readonly look: () => void;
 	/** Shows all of the sector, once what was just made is on it. */
 	readonly fit: () => void;
-};
+}
 
-export type Kurowire = {
+export interface Kurowire {
 	readonly workspace: WorkspaceId;
 	readonly grid: string;
 	readonly data: Data;
@@ -131,7 +131,7 @@ export type Kurowire = {
 	readonly camera: CameraStore;
 	readonly statuses: StatusStore;
 	readonly live: LiveStore;
-};
+}
 
 /** What stays the same while the grid is used: a card reads this and its own part of `now`, and renders for that alone. */
 export type Still = Pick<Kurowire, "workspace" | "mayEdit" | "acts" | "boxes" | "camera" | "statuses" | "live"> & {
@@ -154,7 +154,9 @@ export const StillContext = createContext<Still | undefined>(undefined);
 
 export function useStill(): Still {
 	const still = useContext(StillContext);
-	if (still === undefined) throw new Error("kurowire: outside a grid");
+	if (still === undefined) {
+		throw new Error("kurowire: outside a grid");
+	}
 	return still;
 }
 
@@ -162,14 +164,16 @@ export const KurowireContext = createContext<Kurowire | undefined>(undefined);
 
 export function useKurowire(): Kurowire {
 	const kurowire = useContext(KurowireContext);
-	if (kurowire === undefined) throw new Error("kurowire: outside a grid");
+	if (kurowire === undefined) {
+		throw new Error("kurowire: outside a grid");
+	}
 	return kurowire;
 }
 
-export type Doing = {
+export interface Doing {
 	readonly tone: "working" | "waiting" | "needs" | "failed" | "stopped" | "answered" | "idle";
 	readonly words: string;
-};
+}
 
 /** What agent `id` does now, for its card: rendered again only when that changes. */
 export function useDoing(id: string): Doing {
@@ -178,7 +182,9 @@ export function useDoing(id: string): Doing {
 		(listener: () => void) => {
 			const stops = [now.subscribe(listener), statuses.subscribe(listener)];
 			return () => {
-				for (const stop of stops) stop();
+				for (const stop of stops) {
+					stop();
+				}
 			};
 		},
 		[now, statuses],
@@ -219,20 +225,27 @@ export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string)
 		default:
 			break;
 	}
-	if (given.length > 0)
+	if (given.length > 0) {
 		return {
 			tone: "waiting",
 			words: `Waiting on ${given.length > 2 ? `${given.length} agents` : given.join(" and ")}`,
 		};
-	if (task !== undefined) return { tone: "waiting", words: `Next: ${task.title}` };
-	if (status.activity === "answered") return { tone: "answered", words: "New answer" };
+	}
+	if (task !== undefined) {
+		return { tone: "waiting", words: `Next: ${task.title}` };
+	}
+	if (status.activity === "answered") {
+		return { tone: "answered", words: "New answer" };
+	}
 	return { tone: "idle", words: status.answeredAt === 0 ? "Ready" : "Done" };
 }
 
 /** What agent `agent` is, as its card says beside its name: always there, so a name is never taken for it. */
 export function roleOf({ name, role, operator }: Pick<Agent, "name" | "role" | "operator">): string {
 	const said = role.trim();
-	if (!operator) return said || "Agent";
+	if (!operator) {
+		return said || "Agent";
+	}
 	const own = said !== "" && said.toLowerCase() !== name.toLowerCase() && !/\boperator\b/i.test(said);
 	return own ? `Operator · ${said}` : said !== "" && /\boperator\b/i.test(said) ? said : "Operator";
 }

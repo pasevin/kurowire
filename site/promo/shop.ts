@@ -1,7 +1,10 @@
 // What the crew builds in "Opening day": the ticket shop of a concert hall that doesn't exist. Its hall has as many seats
 // as the crew wrote tests, so that the film can turn the ones into the others.
 
-export type Spot = { readonly x: number; readonly y: number };
+export interface Spot {
+	readonly x: number;
+	readonly y: number;
+}
 
 /** The tests, as they fill the picture: a dot each 30 pixels of 1920 by 1080. */
 export const COLUMNS = 64;
@@ -9,7 +12,7 @@ export const LINES = 36;
 export const SEATS = COLUMNS * LINES;
 
 /** The plan of the hall, in its own units: how wide and how high it is. */
-export const PLAN = { w: 1_000, h: 700 } as const;
+export const PLAN = { w: 1000, h: 700 } as const;
 
 /** Every seat: rows that curve round the stage up to the side walls, with two aisles down and one across. */
 export const HALL: readonly (Spot & { readonly row: number })[] = (() => {
@@ -26,7 +29,9 @@ export const HALL: readonly (Spot & { readonly row: number })[] = (() => {
 			const count = Math.floor(reach / step);
 			for (let n = -count; n <= count; n++) {
 				const turn = n * step;
-				if (aisles.some((aisle) => Math.abs(turn - aisle) * radius < 12)) continue;
+				if (aisles.some((aisle) => Math.abs(turn - aisle) * radius < 12)) {
+					continue;
+				}
 				seats.push({ x: middle + Math.sin(turn) * radius, y: stage + Math.cos(turn) * radius, row });
 			}
 		}
@@ -34,7 +39,9 @@ export const HALL: readonly (Spot & { readonly row: number })[] = (() => {
 	};
 	// As close to each other as makes the number come out; the few too many leave the last row's ends.
 	let gap = 8;
-	while (plan(gap + 0.01).length >= SEATS) gap += 0.01;
+	while (plan(gap + 0.01).length >= SEATS) {
+		gap += 0.01;
+	}
 	const seats = plan(gap);
 	const last = seats
 		.filter(({ row }) => row === rows - 1)
@@ -49,7 +56,9 @@ export const DOT_OF: readonly number[] = (() => {
 	const dots = new Array<number>(SEATS);
 	for (let column = 0; column < COLUMNS; column++) {
 		const these = byX.slice(column * LINES, (column + 1) * LINES).sort((a, b) => HALL[a]!.y - HALL[b]!.y);
-		for (const [line, seat] of these.entries()) dots[seat] = line * COLUMNS + column;
+		for (const [line, seat] of these.entries()) {
+			dots[seat] = line * COLUMNS + column;
+		}
 	}
 	return dots;
 })();
@@ -71,21 +80,24 @@ export const soldBy = (k: number) => {
 	let [low, high] = [0, IN_ORDER.length];
 	while (low < high) {
 		const mid = (low + high) >> 1;
-		if (IN_ORDER[mid]! <= k) low = mid + 1;
-		else high = mid;
+		if (IN_ORDER[mid]! <= k) {
+			low = mid + 1;
+		} else {
+			high = mid;
+		}
 	}
 	return low;
 };
 
 const thousands = (n: number) => n.toLocaleString("en-US");
 
-export type Shop = {
+export interface Shop {
 	readonly el: HTMLElement;
 	/** Where seat `n` is in the page, in parts of its width and height. */
 	readonly spot: (n: number) => Spot;
 	/** The page at `k` of the sale; `there`: how much of each seat has arrived, all of it when left out. */
 	readonly draw: (k: number, there?: (n: number) => number) => void;
-};
+}
 
 /** The page is 100 by 63 of its own `em`: `em` says how large it is. */
 export const PAGE = { w: 100, h: 63 } as const;
@@ -129,7 +141,9 @@ export function shop(em: number, sharp = 2): Shop {
 			pen.fillText("Stage", PLAN.w / 2, 52);
 			for (const [n, seat] of HALL.entries()) {
 				const here = there === undefined ? 1 : there(n);
-				if (here <= 0) continue;
+				if (here <= 0) {
+					continue;
+				}
 				const since = k - SOLD_AT[n]!;
 				const fresh = since >= 0 ? Math.max(0, 1 - since / 0.045) : 0;
 				pen.globalAlpha = here;

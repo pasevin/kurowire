@@ -17,9 +17,15 @@ import { type ProviderRows, SessionModels } from "@earendil-works/pi-roam/v1/pro
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
 import type { ModelWish } from "./contract.ts";
+import { sure } from "./sure.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
-type Offer = { readonly provider: string; readonly model: string; readonly name: string; readonly reasoning: boolean };
+interface Offer {
+	readonly provider: string;
+	readonly model: string;
+	readonly name: string;
+	readonly reasoning: boolean;
+}
 
 /** What thinking an agent gets when nobody said and its model does think. */
 const EFFORT = "medium";
@@ -52,11 +58,13 @@ export function modelNamed(offers: readonly Offer[], words: string, near?: strin
 				});
 	const listed = (some: readonly Offer[]) =>
 		[...new Set(some.map(({ name, model }) => `${name} (${model})`))].slice(0, 12).join(", ");
-	if (found.length === 0)
+	if (found.length === 0) {
 		throw invalid("args", `kurowire: no model here is named ${words}. There are: ${listed(offers) || "none"}`);
-	if (new Set(found.map(({ model }) => model)).size > 1)
+	}
+	if (new Set(found.map(({ model }) => model)).size > 1) {
 		throw invalid("args", `kurowire: several models are named like ${words}: ${listed(found)}. Give one's id`);
-	return found.find(({ provider }) => provider === near) ?? found[0]!;
+	}
+	return found.find(({ provider }) => provider === near) ?? sure(found[0]);
 }
 
 /** The model `wish` comes to for the agents `agents` of `workspace`, over `now`, what they run on without it. */
@@ -67,11 +75,15 @@ async function settled(
 	root: Root,
 ): Promise<ModelChoice> {
 	if (wish.model === undefined) {
-		if (now === null) throw invalid("args", "kurowire: there is no model to set the effort of; name one too");
+		if (now === null) {
+			throw invalid("args", "kurowire: there is no model to set the effort of; name one too");
+		}
 		return { ...now, thinking: wish.effort ?? now.thinking };
 	}
 	const models = withTicks(await root.get(SessionModels, of), "worker");
-	if (models === undefined) throw invalid("args", "kurowire: the models can't be read here");
+	if (models === undefined) {
+		throw invalid("args", "kurowire: the models can't be read here");
+	}
 	await until(models.complete, (complete) => complete, root);
 	const { provider, model, reasoning } = modelNamed(offersOf(await models.list({}, root)), wish.model, now?.provider);
 	const thinking = reasoning ? (wish.effort ?? now?.thinking ?? EFFORT) : "off";
@@ -88,9 +100,11 @@ async function agentIn(session: SessionId, root: Root) {
 	const rows = (await until(listed.list, (list) => list.rows.length > 0, root)).rows;
 	const own = rows.find((row) => row.from === null);
 	const thing = own === undefined ? undefined : idOf(AgentKind, own);
-	if (thing === undefined) throw invalid("args", "kurowire: that agent's session can't be read");
+	if (thing === undefined) {
+		throw invalid("args", "kurowire: that agent's session can't be read");
+	}
 	const agent = await root.get(AgentKind.contract, { workspace: session, thing });
-	const main = (await until(agent.main, (key) => key !== null, root))!;
+	const main = sure(await until(agent.main, (key) => key !== null, root));
 	const settings = await until(agent.settings, () => true, root);
 	const chosen = settings.rows.find((setting) => setting.conversation === main)?.model;
 	const model = chosen === undefined ? await until(agent.model, () => true, root) : chosen;

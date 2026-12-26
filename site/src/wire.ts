@@ -30,7 +30,11 @@ export function wire(): void {
 	lines.setAttribute("aria-hidden", "true");
 	night.append(lines);
 
-	type Branch = { readonly y: number; readonly lit: SVGPathElement; readonly port: HTMLElement };
+	interface Branch {
+		readonly y: number;
+		readonly lit: SVGPathElement;
+		readonly port: HTMLElement;
+	}
 	let branches: Branch[] = [];
 	let trunk: { readonly lit: SVGPathElement; readonly top: number; readonly length: number } | undefined;
 
@@ -75,7 +79,9 @@ export function wire(): void {
 			{ x: last.x, y: last.y },
 		]);
 		const [base, lit] = [path("line"), path("line lit")];
-		for (const each of [base, lit]) each.setAttribute("d", spine);
+		for (const each of [base, lit]) {
+			each.setAttribute("d", spine);
+		}
 		lines.append(base);
 		branches = at.slice(0, -1).map(({ port, x: to, y }) => {
 			const [under, over] = [path("line"), path("line lit")];
@@ -102,7 +108,9 @@ export function wire(): void {
 	};
 
 	const light = () => {
-		if (trunk === undefined) return;
+		if (trunk === undefined) {
+			return;
+		}
 		const box = night.getBoundingClientRect();
 		// The light runs a little above the bottom of what is read.
 		const reached = still ? Number.POSITIVE_INFINITY : innerHeight * 0.72 - box.top;
@@ -110,7 +118,9 @@ export function wire(): void {
 		trunk.lit.style.strokeDashoffset = `${trunk.length - done}`;
 		for (const { y, lit, port } of branches) {
 			const on = reached >= y;
-			if (lit !== trunk.lit) lit.classList.toggle("on", on);
+			if (lit !== trunk.lit) {
+				lit.classList.toggle("on", on);
+			}
 			port.toggleAttribute("data-lit", on);
 		}
 	};

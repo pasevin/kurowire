@@ -15,13 +15,27 @@ const { h, w, close } = await desk();
 /** What to press, as one says it: `card:Ann`, `item:Merge`, `dialog:agent`, `button:Done`; or a selector. */
 function what(said: string): string {
 	const [, kind, name] = /^(card|head|write|item|dialog|button|submit):(.+)$/.exec(said) ?? [];
-	if (kind === undefined || name === undefined) return said;
-	if (kind === "card") return card(name);
-	if (kind === "head") return `${card(name)} header strong`;
-	if (kind === "write") return `${card(name)} [data-composer-field] [contenteditable]`;
-	if (kind === "item") return item(name);
-	if (kind === "dialog") return dialog(name);
-	if (kind === "submit") return `${dialog(name)} [data-kurowire-submit]`;
+	if (kind === undefined || name === undefined) {
+		return said;
+	}
+	if (kind === "card") {
+		return card(name);
+	}
+	if (kind === "head") {
+		return `${card(name)} header strong`;
+	}
+	if (kind === "write") {
+		return `${card(name)} [data-composer-field] [contenteditable]`;
+	}
+	if (kind === "item") {
+		return item(name);
+	}
+	if (kind === "dialog") {
+		return dialog(name);
+	}
+	if (kind === "submit") {
+		return `${dialog(name)} [data-kurowire-submit]`;
+	}
 	return text("button", name);
 }
 const keysOf = (said: string) => {
@@ -41,8 +55,10 @@ const steps: Record<string, (...args: string[]) => Promise<unknown>> = {
 	menu: async (on) => h.point(await at(on!), 1, {}, "right"),
 	choose: async (words) => h.choose(words!),
 	drag: async (from, ...to) => {
-		const through = [];
-		for (const each of to) through.push(await at(each));
+		const through: Awaited<ReturnType<typeof at>>[] = [];
+		for (const each of to) {
+			through.push(await at(each));
+		}
 		return h.drag(await at(from!), through, { hold: 120 });
 	},
 	type: async (words) => h.write(words!),
@@ -104,19 +120,22 @@ const end = async () => {
 const server = createServer((from) => {
 	from.setEncoding("utf8");
 	let said = "";
-	from.on("error", () => {});
+	from.on("error", () => undefined);
 	from.on("data", (part) => {
 		said += part;
-		if (!said.endsWith("\n")) return;
+		if (!said.endsWith("\n")) {
+			return;
+		}
 		const [step = "", ...args] = JSON.parse(said) as string[];
 		last = Date.now();
 		queue = queue.then(async () => {
 			let answer: { readonly ok?: unknown; readonly error?: string };
 			try {
-				if (step === "stop") answer = { ok: "stopped" };
-				else if (steps[step] === undefined)
+				if (step === "stop") {
+					answer = { ok: "stopped" };
+				} else if (steps[step] === undefined) {
 					throw new Error(`no such step; there are: ${Object.keys(steps).join(", ")}`);
-				else {
+				} else {
 					const did = await Promise.race([steps[step](...args), late(step, args)]);
 					answer = { ok: SEEN.has(step) ? did : "done" };
 				}
@@ -124,7 +143,9 @@ const server = createServer((from) => {
 				answer = { error: error instanceof Error ? error.message : String(error) };
 			}
 			from.end(`${JSON.stringify(answer)}\n`);
-			if (step === "stop") await end();
+			if (step === "stop") {
+				await end();
+			}
 		});
 	});
 });
@@ -133,6 +154,8 @@ server.listen(socket, () => {
 	console.log("ready");
 });
 setInterval(() => {
-	if (Date.now() - last > 30 * 60_000) void end();
+	if (Date.now() - last > 30 * 60_000) {
+		void end();
+	}
 }, 60_000);
 process.on("SIGTERM", () => void end());

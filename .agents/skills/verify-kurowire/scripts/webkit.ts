@@ -19,23 +19,26 @@ const boss = await w.add("Boss", [assign([{ to: "Ann", title: "Look", details: "
 	role: "Operator",
 });
 const { id: cell } = await w.as(({ edit }, ctx) =>
-	edit.makeCell({ name: "Team", members: [], x: 1_040, y: 0, goal: "Build", spawner: boss }, ctx),
+	edit.makeCell({ name: "Team", members: [], x: 1040, y: 0, goal: "Build", spawner: boss }, ctx),
 );
 await w.add("Ann", [call("bash", { command: "sleep 2" }), "Looked.", "ok"], { x: 520, y: 0, role: "Builder" });
 await w.add("Bob", ["ok"], { cell, role: "Tester" });
 await w.add("Cy", ["ok"], { cell });
-await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "# Plan\n\nBuild it.", x: 1_040, y: 420 }, ctx));
+await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "# Plan\n\nBuild it.", x: 1040, y: 420 }, ctx));
 await w.as(async ({ edit }, ctx) => edit.link({ a: boss, b: (await w.agent("Ann")).id }, ctx));
 
 const browser = await webkit.launch();
-const context = await browser.newContext({ viewport: { width: 1_680, height: 980 }, deviceScaleFactor: 2 });
+const context = await browser.newContext({ viewport: { width: 1680, height: 980 }, deviceScaleFactor: 2 });
 // Signed in as the page the suites drive.
 const { url, kept } = await h.js<{ url: string; kept: Record<string, string> }>(
-	`({ url: location.href, kept: { ...localStorage } })`,
+	"({ url: location.href, kept: { ...localStorage } })",
 );
 await context.addInitScript((all) => {
-	for (const [key, value] of Object.entries(all))
-		if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+	for (const [key, value] of Object.entries(all)) {
+		if (localStorage.getItem(key) === null) {
+			localStorage.setItem(key, value);
+		}
+	}
 }, kept);
 const page = await context.newPage();
 const errors: string[] = [];
@@ -73,7 +76,9 @@ const step = async (name: string, run: () => Promise<void>) => {
 const until = async <T>(read: () => Promise<T>, done: (value: T) => boolean) => {
 	for (let tries = 0; ; tries++) {
 		const value = await read();
-		if (done(value)) return value;
+		if (done(value)) {
+			return value;
+		}
 		assert.ok(tries < 100, `still ${JSON.stringify(value)}`);
 		await page.waitForTimeout(100);
 	}
@@ -167,7 +172,9 @@ await step("writes in a note, and goes on while agents arrive", async () => {
 await step("zooms and goes far", async () => {
 	await press("Shift+!");
 	await page.waitForTimeout(500);
-	for (let n = 0; n < 4; n++) await press("-");
+	for (let n = 0; n < 4; n++) {
+		await press("-");
+	}
 	await page.waitForTimeout(500);
 });
 await step("wears neon", async () => {

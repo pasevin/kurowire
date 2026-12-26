@@ -25,14 +25,21 @@ export function relay(box: HTMLElement, still: boolean): void {
 
 	const run = () => {
 		const { video } = turns[at]!;
-		if (seen && !held) void video.play().catch(() => {});
-		else video.pause();
+		if (seen && !held) {
+			void video.play().catch(() => undefined);
+		} else {
+			video.pause();
+		}
 	};
 	const go = (to: number) => {
 		clearTimeout(next);
-		if (to !== at) turns[at]!.video.pause();
+		if (to !== at) {
+			turns[at]!.video.pause();
+		}
 		at = to;
-		for (const [n, { turn }] of turns.entries()) turn.classList.toggle("on", n === at);
+		for (const [n, { turn }] of turns.entries()) {
+			turn.classList.toggle("on", n === at);
+		}
 		turns[at]!.video.currentTime = 0;
 		// The one after it is there when it is needed.
 		turns[(at + 1) % turns.length]!.video.preload = "auto";
@@ -57,10 +64,14 @@ export function relay(box: HTMLElement, still: boolean): void {
 		// Where one picture is larger than all the words, a pointer that rests on it holds nothing up.
 		const words = turn.querySelector<HTMLElement>(":scope > div") ?? turn;
 		words.addEventListener("pointerenter", ({ pointerType }) => {
-			if (pointerType !== "mouse") return;
+			if (pointerType !== "mouse") {
+				return;
+			}
 			over = n;
 			clearTimeout(meant);
-			if (n !== at && !held) meant = setTimeout(() => go(n), MEANT);
+			if (n !== at && !held) {
+				meant = setTimeout(() => go(n), MEANT);
+			}
 		});
 		words.addEventListener("pointerleave", () => {
 			over = -1;
@@ -70,8 +81,11 @@ export function relay(box: HTMLElement, still: boolean): void {
 	stop.addEventListener("click", () => {
 		held = !held;
 		show();
-		if (!held && turns[at]!.video.ended) go(at);
-		else run();
+		if (!held && turns[at]!.video.ended) {
+			go(at);
+		} else {
+			run();
+		}
 	});
 	let moved: ReturnType<typeof setTimeout> | undefined;
 	box.addEventListener(
@@ -82,7 +96,9 @@ export function relay(box: HTMLElement, still: boolean): void {
 				const from = box.getBoundingClientRect().left;
 				const away = turns.map(({ turn }) => Math.abs(turn.getBoundingClientRect().left - from));
 				const front = away.indexOf(Math.min(...away));
-				if (isRow() && front !== at) go(front);
+				if (isRow() && front !== at) {
+					go(front);
+				}
 			}, 140);
 		},
 		{ passive: true },
@@ -90,11 +106,16 @@ export function relay(box: HTMLElement, still: boolean): void {
 	new IntersectionObserver(
 		([entry]) => {
 			seen = entry?.isIntersecting === true;
-			if (seen && !held && turns[at]!.video.ended) go(at);
-			else run();
+			if (seen && !held && turns[at]!.video.ended) {
+				go(at);
+			} else {
+				run();
+			}
 		},
 		{ threshold: 0.3 },
 	).observe(box);
 	show();
-	for (const [n, { turn }] of turns.entries()) turn.classList.toggle("on", n === at);
+	for (const [n, { turn }] of turns.entries()) {
+		turn.classList.toggle("on", n === at);
+	}
 }

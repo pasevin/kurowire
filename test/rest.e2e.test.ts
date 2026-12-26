@@ -30,7 +30,7 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 		await h.gridKey("!", { shift: true });
 		await h.nap(420);
 	};
-	const start = async (crew: () => Promise<unknown> = async () => {}) => {
+	const start = async (crew: () => Promise<unknown> = async () => undefined) => {
 		d = await desk();
 		({ h, w } = d);
 		await crew();
@@ -48,7 +48,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 	};
 	const zoom = () => h.js<number>(`Number(document.querySelector("[data-kurowire-zoom]").dataset.kurowireZoom)`);
 	const select = async (...names: string[]) => {
-		for (const [index, name] of names.entries()) await h.click(head(name), { shift: index > 0 });
+		for (const [index, name] of names.entries()) {
+			await h.click(head(name), { shift: index > 0 });
+		}
 		await h.see(`document.querySelectorAll("[data-kurowire-card][data-selected]").length === ${names.length}`);
 	};
 
@@ -78,8 +80,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await says("Operators can spawn agents here. Merging and pushing are yours.");
 			await h.click(text("[data-kurowire-welcome] button", "Guardrails"));
 			await h.there(dialog("settings"));
-			for (const name of ["operators-spawn", "operators-merge", "agents-push"])
+			for (const name of ["operators-spawn", "operators-merge", "agents-push"]) {
 				await h.click(`${dialog("settings")} [data-kurowire-toggle="${name}"]`);
+			}
 			await settled(
 				w,
 				"settings",
@@ -130,7 +133,10 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 	describe("roles and the library", () => {
 		before(() => start(async () => void (await w.add("Ann", ["ok"], { x: 0, y: 0 }))));
 		after(() => d?.close());
-		type Saved = { readonly name: string; readonly brief?: string };
+		interface Saved {
+			readonly name: string;
+			readonly brief?: string;
+		}
 		const saved = (
 			pick: "roles" | "protocols",
 			done: (all: readonly Saved[]) => boolean,
@@ -201,8 +207,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 		before(() =>
 			start(async () => {
 				await w.add("Ann", ["Done.", "Heard.", "Heard."], { x: 0, y: 0, operator: true });
-				for (const [n, name] of ["Bob", "Cy"].entries())
+				for (const [n, name] of ["Bob", "Cy"].entries()) {
 					await w.add(name, ["Heard.", "Heard."], { x: (n + 1) * 520, y: 0 });
+				}
 				await h.see(`document.querySelectorAll("[data-kurowire-card] [data-composer-field]").length === 3`);
 			}),
 		);
@@ -245,10 +252,11 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.write("Both of you, listen");
 			await h.key("Enter", { meta: true });
 			await h.gone(dialog("write"));
-			for (const name of ["Bob", "Cy"])
+			for (const name of ["Bob", "Cy"]) {
 				await h.see(
 					`document.querySelector(${JSON.stringify(card(name))}).textContent.includes("Both of you, listen")`,
 				);
+			}
 		});
 		it("groups from the menu, sees to the cell from its own, and dissolves it", async () => {
 			await select("Bob", "Cy");
@@ -555,7 +563,7 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			start(async () => {
 				await w.add("Ann", ["Answer."], { x: 0, y: 0 });
 				await w.add("Bob", ["Answer."], { x: 520, y: 0, operator: true });
-				await w.add("Cy", ["Answer."], { x: 1_040, y: 0 });
+				await w.add("Cy", ["Answer."], { x: 1040, y: 0 });
 				await h.see(`document.querySelectorAll("[data-kurowire-card] [data-composer-field]").length === 3`);
 			}),
 		);
@@ -625,11 +633,17 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.see(`document.querySelectorAll("[data-kurowire-card][data-selected]").length === 3`);
 			await h.gridKey("l");
 			await settled(w, "links", (all) => all.length === 3);
-			for (let n = 0; n < 3; n++) await h.gridKey("z", { meta: true });
+			for (let n = 0; n < 3; n++) {
+				await h.gridKey("z", { meta: true });
+			}
 			await settled(w, "links", (all) => all.length === 0);
-			for (let n = 0; n < 3; n++) await h.gridKey("z", { meta: true, shift: true });
+			for (let n = 0; n < 3; n++) {
+				await h.gridKey("z", { meta: true, shift: true });
+			}
 			await settled(w, "links", (all) => all.length === 3);
-			for (let n = 0; n < 3; n++) await h.gridKey("z", { meta: true });
+			for (let n = 0; n < 3; n++) {
+				await h.gridKey("z", { meta: true });
+			}
 			await settled(w, "links", (all) => all.length === 0);
 		});
 		it("goes round those that need the person with the full stop", async () => {
@@ -753,7 +767,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.pick(`${dialog("daemons")} select`, (await w.agent("Bob")).id);
 			await h.click(`${dialog("daemons")} textarea`);
 			await h.write("Report");
-			for (const day of ["Mon", "Wed", "Fri", "Sun"]) await h.click(text(`${dialog("daemons")} button`, day));
+			for (const day of ["Mon", "Wed", "Fri", "Sun"]) {
+				await h.click(text(`${dialog("daemons")} button`, day));
+			}
 			await h.pick(`${dialog("daemons")} [aria-label="Time"]`, "17:45");
 			await h.click(submit("daemons"));
 			const bob = await w.agent("Bob");
@@ -846,8 +862,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.there(`${LARGE} [data-composer-field]`);
 			await h.gridKey("Escape");
 			await h.gone(LARGE);
-			if ((await h.count("[data-kurowire-reader]")) === 0)
+			if ((await h.count("[data-kurowire-reader]")) === 0) {
 				await h.click(`${frame} [data-kurowire-member="Ann"] button`);
+			}
 			await h.click('[data-kurowire-reader] [aria-label="Open Ann large"]');
 			await h.there(LARGE);
 			await h.gridKey("Escape");
@@ -861,7 +878,7 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.key("Escape");
 			await h.gone(dialog("agent"));
 			await h.click(`${frame} [data-kurowire-member="Bob"] button`);
-			await h.click(`[data-kurowire-reader] [data-composer-field] [contenteditable]`);
+			await h.click("[data-kurowire-reader] [data-composer-field] [contenteditable]");
 			await h.write("Keep busy");
 			await h.key("Enter");
 			// Escape in what one writes in would stop it already: that is Pi's.
@@ -957,8 +974,8 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.click('[aria-label="Close the activity"]');
 			await h.gone("[data-kurowire-activity-panel]");
 			// Across sectors a card has a way to the other.
-			await h.there(`[data-kurowire-stub]`);
-			await h.click(`[data-kurowire-stub]`);
+			await h.there("[data-kurowire-stub]");
+			await h.click("[data-kurowire-stub]");
 			await h.there(card("Ann"));
 			assert.ok(eve);
 		});
@@ -1071,8 +1088,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.twice(`${card("Cy")} [aria-label="Collapse Cy"]`);
 			await h.nap(300);
 			assert.equal(await h.count(LARGE), 0);
-			if ((await h.count(`${card("Cy")}[data-collapsed]`)) === 1)
+			if ((await h.count(`${card("Cy")}[data-collapsed]`)) === 1) {
 				await h.click(`${card("Cy")} [aria-label="Open Cy"]`);
+			}
 			await h.gone(`${card("Cy")}[data-collapsed]`);
 			await h.twice(`${card("Cy")} [data-kurowire-menu]`);
 			await h.key("Escape");
@@ -1309,7 +1327,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 	describe("many agents", () => {
 		before(() =>
 			start(async () => {
-				for (let n = 0; n < 18; n++) await w.add(`A${n}`, ["ok"], { x: (n % 5) * 440, y: Math.floor(n / 5) * 560 });
+				for (let n = 0; n < 18; n++) {
+					await w.add(`A${n}`, ["ok"], { x: (n % 5) * 440, y: Math.floor(n / 5) * 560 });
+				}
 				await w.as(({ edit }, ctx) => edit.openSector({ name: "Side", kind: "shared" }, ctx));
 				await h.see(`document.querySelectorAll("[data-kurowire-card]").length === 18`);
 			}),
@@ -1336,7 +1356,9 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 				);
 			}
 			// Close to the last one only it and those beside it are near; of the others ten stay, for the way back.
-			for (let n = 0; n < 6; n++) await h.gridKey("=");
+			for (let n = 0; n < 6; n++) {
+				await h.gridKey("=");
+			}
 			await h.see(`document.querySelectorAll("[data-kurowire-card] [data-composer-field]").length <= 16`);
 			assert.ok((await loaded()) >= 10, `only ${await loaded()} are kept`);
 			// One gone back to is there again.

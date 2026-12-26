@@ -22,7 +22,9 @@ export const installed = (): readonly string[] =>
 	);
 
 export function chromium(): string | undefined {
-	if (process.env.CHROMIUM_BIN !== undefined) return process.env.CHROMIUM_BIN;
+	if (process.env.CHROMIUM_BIN !== undefined) {
+		return process.env.CHROMIUM_BIN;
+	}
 	return [
 		...globSync(join(homedir(), "Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell")),
 		...globSync(join(homedir(), ".cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell")),
@@ -31,26 +33,38 @@ export function chromium(): string | undefined {
 		.at(-1);
 }
 
-export type Bench = { readonly folder: string; readonly close: () => void };
+export interface Bench {
+	readonly folder: string;
+	readonly close: () => void;
+}
 
 /** A copy of the repository; `counts`: its functions counted into that folder; `pi`: on that Pi Roam, not its own. */
 export function bench({ counts, pi }: { readonly counts?: string; readonly pi?: string } = {}): Bench {
 	const folder = mkdtempSync(join(tmpdir(), "verify-kurowire-"));
 	cpSync(REPO, folder, { recursive: true, filter: (path) => !/\/(node_modules|\.git|site)$/.test(path) });
 	const modules = join(REPO, "node_modules");
-	if (pi === undefined) symlinkSync(modules, join(folder, "node_modules"));
-	else {
+	if (pi === undefined) {
+		symlinkSync(modules, join(folder, "node_modules"));
+	} else {
 		// Its own node_modules, all linked but Pi Roam. Copied as links: what is inside resolves from where it really is.
 		execFileSync("mkdir", ["-p", join(folder, "node_modules/@earendil-works")]);
 		for (const each of globSync("{*,@*/*}", { cwd: modules })) {
 			const to = join(folder, "node_modules", each);
-			if (each === "@earendil-works/pi-roam" || (each.startsWith("@") && !each.includes("/"))) continue;
-			if (each.includes("/")) execFileSync("mkdir", ["-p", join(to, "..")]);
-			if (!existsSync(to)) symlinkSync(join(modules, each), to);
+			if (each === "@earendil-works/pi-roam" || (each.startsWith("@") && !each.includes("/"))) {
+				continue;
+			}
+			if (each.includes("/")) {
+				execFileSync("mkdir", ["-p", join(to, "..")]);
+			}
+			if (!existsSync(to)) {
+				symlinkSync(join(modules, each), to);
+			}
 		}
 		symlinkSync(pi, join(folder, PI));
 	}
-	if (counts !== undefined) count(folder, counts);
+	if (counts !== undefined) {
+		count(folder, counts);
+	}
 	return { folder, close: () => rmSync(folder, { recursive: true, force: true }) };
 }
 

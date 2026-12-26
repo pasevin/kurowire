@@ -5,7 +5,11 @@ import { basename, join } from "node:path";
 import { TOOLS } from "../../../../briefing.ts";
 import { REPO, SKILL } from "./bench.ts";
 
-export type Feature = { readonly id: string; readonly title: string; readonly tests: readonly string[] };
+export interface Feature {
+	readonly id: string;
+	readonly title: string;
+	readonly tests: readonly string[];
+}
 
 const SECTIONS = ["Sub-features", "How to get to it (user POV)", "Driving it with verify", "Gotchas"];
 const read = (...path: string[]) => readFileSync(join(...path), "utf8");
@@ -25,7 +29,10 @@ export const features = (): readonly Feature[] =>
 		});
 
 /** A test: its file, and the group it runs in; `undefined`: it stands by itself. */
-export type Test = { readonly file: string; readonly group: string | undefined };
+export interface Test {
+	readonly file: string;
+	readonly group: string | undefined;
+}
 
 /** Every test there is, by its name. Some of a group go on from what those before them did: a group runs whole. */
 export const tests = (): ReadonlyMap<string, readonly Test[]> => {
@@ -33,9 +40,14 @@ export const tests = (): ReadonlyMap<string, readonly Test[]> => {
 	for (const path of globSync(join(REPO, "test/*.test.ts")).toSorted()) {
 		const groups: { readonly depth: number; readonly name: string }[] = [];
 		for (const [, tabs, kind, name] of read(path).matchAll(/^(\t*)(describe|it)\(\s*"([^"]+)"/gm)) {
-			while (groups.length > 0 && groups.at(-1)!.depth >= tabs!.length) groups.pop();
-			if (kind === "describe") groups.push({ depth: tabs!.length, name: name! });
-			else found.set(name!, [...(found.get(name!) ?? []), { file: basename(path), group: groups.at(-1)?.name }]);
+			while (groups.length > 0 && groups.at(-1)!.depth >= tabs!.length) {
+				groups.pop();
+			}
+			if (kind === "describe") {
+				groups.push({ depth: tabs!.length, name: name! });
+			} else {
+				found.set(name!, [...(found.get(name!) ?? []), { file: basename(path), group: groups.at(-1)?.name }]);
+			}
 		}
 	}
 	return found;
@@ -50,23 +62,43 @@ export function gaps(): readonly string[] {
 	const mapped = features();
 	const named = new Set(mapped.flatMap((feature) => feature.tests));
 	for (const { id, tests: of } of mapped) {
-		if (of.length === 0) wrong.push(`${id}: proves nothing`);
-		for (const name of of) if (!there.has(name)) wrong.push(`${id}: no such test: ${name}`);
+		if (of.length === 0) {
+			wrong.push(`${id}: proves nothing`);
+		}
+		for (const name of of) {
+			if (!there.has(name)) {
+				wrong.push(`${id}: no such test: ${name}`);
+			}
+		}
 		const headings = all(read(SKILL, "features", `${id}.md`), /^## (.+)$/gm);
-		if (headings.join() !== SECTIONS.join()) wrong.push(`${id}: its sections are ${headings.join(", ")}`);
-		if (!read(SKILL, "features/README.md").includes(`(./${id}.md)`)) wrong.push(`${id}: not in features/README.md`);
+		if (headings.join() !== SECTIONS.join()) {
+			wrong.push(`${id}: its sections are ${headings.join(", ")}`);
+		}
+		if (!read(SKILL, "features/README.md").includes(`(./${id}.md)`)) {
+			wrong.push(`${id}: not in features/README.md`);
+		}
 	}
-	for (const name of there.keys()) if (name !== ALWAYS && !named.has(name)) wrong.push(`on no feature: test: ${name}`);
+	for (const name of there.keys()) {
+		if (name !== ALWAYS && !named.has(name)) {
+			wrong.push(`on no feature: test: ${name}`);
+		}
+	}
 	const words = mapped.map(({ id }) => read(SKILL, "features", `${id}.md`)).join("\n");
-	for (const name of all(read(REPO, "commands.ts"), /command\("([^"]+)"/g))
-		if (!words.includes(`\`${name}\``)) wrong.push(`on no feature: command: ${name}`);
+	for (const name of all(read(REPO, "commands.ts"), /command\("([^"]+)"/g)) {
+		if (!words.includes(`\`${name}\``)) {
+			wrong.push(`on no feature: command: ${name}`);
+		}
+	}
 	for (const name of [
 		...Object.values(TOOLS),
 		...all(read(REPO, "worker.ts"), /\.\.\.scripted\("([a-z_]+)"/g),
 		"make",
 		"begin",
 		"rename",
-	])
-		if (!words.includes(`\`${name}\``)) wrong.push(`on no feature: agents' tool: ${name}`);
+	]) {
+		if (!words.includes(`\`${name}\``)) {
+			wrong.push(`on no feature: agents' tool: ${name}`);
+		}
+	}
 	return wrong;
 }

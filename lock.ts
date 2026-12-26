@@ -14,8 +14,9 @@ const CHANGES = ["rename", "move", "remove"];
 export function changedBy(tool: string, args: Readonly<Record<string, JsonValue>>): string | undefined {
 	const { name, verb } = toolOfAgent(tool) ?? { name: "", verb: "" };
 	const looks = SHOWN_KINDS[name];
-	if (looks === undefined ? name !== Workspace.name || !CHANGES.includes(verb) : looks.includes(verb))
+	if (looks === undefined ? name !== Workspace.name || !CHANGES.includes(verb) : looks.includes(verb)) {
 		return undefined;
+	}
 	const thing = args.document ?? args.board ?? args.widget ?? args.thing;
 	return typeof thing === "string" ? thing : undefined;
 }
@@ -25,7 +26,9 @@ export const NOTE_LOCK = [
 	hook(ToolTask, {
 		beforeTool: async (call, _api, context) => {
 			const thing = changedBy(call.name, call.arguments as Readonly<Record<string, JsonValue>>);
-			if (thing === undefined) return undefined;
+			if (thing === undefined) {
+				return undefined;
+			}
 			const why = await chord(async (ctx) => (await ctx.get(NoteLock, {})).why({ thing }, ctx), context);
 			return why === "" ? undefined : { block: why };
 		},
