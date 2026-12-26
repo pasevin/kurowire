@@ -1,5 +1,6 @@
 // The page's few moving parts: the wire, the chat that comes apart, films that play while they are seen or take turns, and
 // the promo.
+import { kuro } from "./kuro.ts";
 import { relay } from "./relay.ts";
 import { untie } from "./untie.ts";
 import { wire } from "./wire.ts";
@@ -35,6 +36,13 @@ for (const box of document.querySelectorAll<HTMLElement>("[data-relay]")) relay(
 
 wire();
 untie();
+
+const kuros = [...document.querySelectorAll<SVGSVGElement>("[data-kuro]")].map((svg) => ({ svg, ...kuro(svg, still) }));
+// The address of the plugin is taken along: whoever stands beside it is glad.
+document.querySelector(".block code")?.addEventListener("click", ({ currentTarget }) => {
+	const block = (currentTarget as Element).closest(".block")!;
+	for (const { svg, glad } of kuros) if (block.contains(svg)) glad();
+});
 
 const cinema = document.querySelector<HTMLDialogElement>("[data-cinema]");
 const promo = cinema?.querySelector("video");

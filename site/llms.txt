@@ -2,7 +2,7 @@
 
 > Kurowire is a free, open-source plugin (MIT) for Pi Roam: an infinite, freeform grid for AI agents, instead of a chat with a list of older chats beside it. A person places agents where they make sense, draws lines between them and zooms from one message to the whole project. The grid gives agents uplinks for tasks and messages, groups, shared notes, git worktrees and schedules. Some agents can spawn others. None of these parts is required, and none prescribes a way to work: that comes from each agent's role and from the user.
 
-Version 0.13.0. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
+Version 0.14.0. It needs Pi Roam 1.10 or newer (https://pi.dev/roam, public alpha) on macOS or Linux, and git for sectors. It has no service or account of its own: agents are Pi sessions on the user's machine and use the models set up there.
 
 ## Install
 
@@ -10,7 +10,7 @@ In a terminal on the machine Pi Roam runs on:
 
     pi-roam plugin install git:github.com/pasevin/kurowire
 
-To stay on one version: `git:github.com/pasevin/kurowire@v0.13.0`. In Pi's interface: Plugins, Add plugin, then paste the same address. Then, in a project, choose New and Kurowire grid. Write to an operator, start from a protocol or spawn a single agent.
+To stay on one version: `git:github.com/pasevin/kurowire@v0.14.0`. In Pi's interface: Plugins, Add plugin, then paste the same address. Then, in a project, choose New and Kurowire grid. Write to an operator, start from a protocol or spawn a single agent.
 
 The plugin runs with access to the user's Pi. Ask the user before you install it.
 
@@ -18,6 +18,7 @@ The plugin runs with access to the user's Pi. Ask the user before you install it
 
 - Grid: the canvas the agents are on. It has no edges, and a project can have several. Where things stand is up to the person.
 - Agent: a card with a Pi session of its own. Its role, its brief and what it is asked say how it behaves.
+- Kuro: the face on every agent's card, the character 黒 (black) with its eyes open. It shows how the agent is doing: ready, at work, waiting for another agent, in need of the person, with an answer nobody has seen, asleep, or failed. Beside the agent's name is the mark of who makes its model.
 - Operator: an agent with one more ability. It can spawn agents and arrange the grid (uplinks, cells, sectors, notes, daemons), and merge sectors if allowed. It has no built-in job: its role says what it does with that.
 - Uplink: lets two agents give each other tasks and messages. Without one they can't reach each other, unless one is an operator or both are in one cell.
 - Task: work one agent gives another. The final answer returns by itself, also after a restart.

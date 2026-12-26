@@ -1,4 +1,5 @@
-"""Draws the picture at the top of the README, `.github/header.svg`: one wire from its K to the four strokes of 黒.
+"""Draws the picture at the top of the README, `.github/header.svg`: one wire from its K to the four strokes of 黒, and
+Kuro, who wakes up when something comes through it.
 
     python -m pip install fonttools brotli && python site/press/header.py
 
@@ -78,8 +79,41 @@ for n, (run, out) in enumerate(zip(length, OUT)):
         f"@keyframes lit{n}{{0%{{opacity:0}}{part(out)}{{opacity:1}}{part(out + 0.09)}{{opacity:0}}{part(out + 0.16)}{{opacity:1}}"
         f"{part(turn)}{{opacity:0}}}}",
     ]
+css += ["}"]
 home = turn + min(OUT)
+
+# Kuro's eyes, as in ../src/character.ts. They open when its first foot lights up, look at what comes in, go with the
+# answers as they leave, and are glad when these are home. Then it sleeps again.
+EYES = [(335.5, 176.5), (666.5, 176.5)]
+box = lambda x, y, w, h: f"M{x} {y}h{w}v{h}h{-w}Z"
+wakes, sleeps = min(OUT) + 0.12, BEAT - 0.34
+looks = [(0, 0, 0), (wakes, 0, 0), (wakes + 0.2, -6, 20), (max(OUT) + 0.2, 4, 23), (turn - 0.6, 0, 0), (turn - 0.3, 0, 0)]
+looks += [(turn + 0.1, -27, 20), (home - 0.5, -28, 4), (home + 1, -26, 4), (sleeps, 0, 0)]
+spot = lambda x, y: f"transform:translate({x}px,{y}px)"
+LID = "transform:scaleY(1)", "transform:scaleY(0)"
 css += [
+    ".lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0)}.look{transform:translate(-26px,8px)}.glad{opacity:0}",
+]
+moving = [
+    f".lid{{animation:lid {BEAT}s ease-in-out infinite}}.look{{animation:look {BEAT}s ease-in-out infinite}}"
+    f".glad{{animation:glad {BEAT}s steps(1) infinite}}",
+    f"@keyframes lid{{0%,{part(wakes)}{{{LID[0]}}}{part(wakes + 0.16)},{part(turn - 0.5)}{{{LID[1]}}}{part(turn - 0.42)}{{{LID[0]}}}"
+    f"{part(turn - 0.32)},{part(sleeps)}{{{LID[1]}}}{part(sleeps + 0.2)},100%{{{LID[0]}}}}}",
+    "@keyframes look{" + "".join(f"{part(t)}{{{spot(x, y)}}}" for t, x, y in looks) + f"100%{{{spot(0, 0)}}}}}",
+    f"@keyframes glad{{0%{{opacity:0}}{part(home + 0.12)}{{opacity:1}}{part(home + 1.02)}{{opacity:0}}}}",
+]
+eyes = "".join(
+    f'<g transform="translate({X0 + (x - 14) * K0:.2f} {Y0 + (y - 17) * K0:.2f}) scale({K0})">'
+    f'<path fill="{RED}" d="{box(-61.5, -57.5, 123, 115)}"/><g class="look"><path fill="{INK}" d="{box(-31, -31, 62, 62)}"/>'
+    f'<path fill="{RED}" d="{box(-22, -22, 17, 17)}"/></g><path class="lid" fill="{INK}" d="{box(-63, -38.5, 126, 77)}"/>'
+    f'<g class="glad"><path fill="{INK}" d="{box(-63, -59, 126, 118)}"/><path fill="{RED}" d="M-66 44L0 -34L66 44L51 59L0 -2L-51 59Z"/></g></g>'
+    for x, y in EYES
+)
+css += [
+    "@media (prefers-reduced-motion:no-preference){",
+    *moving,
+    "}",
+    "@media (prefers-reduced-motion:no-preference){",
     f".home{{animation:home {BEAT}s steps(1) infinite}}",
     f"@keyframes home{{0%{{opacity:0}}{part(home)}{{opacity:1}}{part(home + 0.09)}{{opacity:0}}{part(home + 0.16)}{{opacity:1}}"
     f"{part(turn + max(OUT) + 0.35)}{{opacity:0}}}}",
@@ -94,10 +128,10 @@ tag, end = words(saira[600], "A plugin for Pi Roam", 153, 317, 25)
 pi = re.search(r"<path.*</svg>", (SITE / "assets/pi/pi-logo-on-dark.svg").read_text())[0].replace("</svg>", "")
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t d">
-<title id="t">Kurowire</title><desc id="d">Break out of threads. Create your own workflow. A plugin for Pi Roam. One wire runs from its K and splits into the four strokes of 黒.</desc>
+<title id="t">Kurowire</title><desc id="d">Break out of threads. Create your own workflow. A plugin for Pi Roam. One wire runs from its K and splits into the four strokes of 黒, whose eyes open when something comes through it.</desc>
 <style>{"".join(css)}</style>
 <rect width="{W}" height="{H}" fill="{RED}"/>
-<path fill="{INK}" {kuro} d="{KURO}"/>
+<path fill="{INK}" {kuro} d="{KURO}"/>{eyes}
 {"".join(f'<path class="lit r{n}" {kuro} d="{stroke}"/>' for n, stroke in enumerate(STROKES))}
 {"".join(f'<path class="wire" d="{route}"/>' for route in routes)}
 {"".join(f'<path class="go r{n}" d="{route}"/><path class="back r{n}" d="{route}"/>' for n, route in enumerate(routes))}

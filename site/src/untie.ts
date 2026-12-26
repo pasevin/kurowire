@@ -1,6 +1,7 @@
 // Why a grid, as the film tells it: a chat with a list of others beside it. As one scrolls it gets longer, and the list
 // does, until one steps back and there are only columns of grey. Then they come apart, and each message goes to its place.
 // Drawn on a canvas by how far the reader is; for whoever asked for less motion, only the end of it.
+import { type Mood, SMALL_BODY, SMALL_EYES } from "../../kuro.ts";
 
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
@@ -110,6 +111,12 @@ const LOOK: Record<Kind, { readonly fill: string; readonly edge: string; readonl
 	amber: { fill: "#221a0a", edge: "#ffbf47", ink: "#fff1d4" },
 	violet: { fill: "#181329", edge: "#b18cff", ink: "#efe6ff" },
 };
+/** How an agent of that kind looks, and in which colour. */
+const FACE: Partial<Record<Kind, readonly [Mood, string]>> = {
+	lead: ["waits", "#35dcff"],
+	busy: ["works", "#35dcff"],
+	agent: ["asleep", "#8ba0b3"],
+};
 type Box = { x: number; y: number; w: number; h: number };
 
 export function untie(): void {
@@ -189,8 +196,9 @@ export function untie(): void {
 		};
 	};
 
+	const kuro = new Path2D(SMALL_BODY);
 	/** A card as it is from afar: who it is, and how it does. */
-	const face = ({ name, under, kind }: Place, { x, y, w, h }: Box, alpha: number) => {
+	const face = ({ name, under, kind }: Place, { x, y, w, h }: Box, alpha: number, time: number) => {
 		const look = LOOK[kind];
 		const text = Math.min(slim ? 13 : 17, w * 0.118);
 		pen.globalAlpha = alpha;
@@ -206,10 +214,26 @@ export function untie(): void {
 			pen.globalAlpha = 1;
 			return;
 		}
-		round(x + w * 0.08, y + h * 0.15, text * 1.75, text * 1.75, 4);
-		pen.globalAlpha = alpha * 0.28;
-		pen.fill();
-		pen.globalAlpha = alpha;
+		const looks = FACE[kind];
+		if (looks === undefined) {
+			round(x + w * 0.08, y + h * 0.15, text * 1.75, text * 1.75, 4);
+			pen.globalAlpha = alpha * 0.28;
+			pen.fill();
+			pen.globalAlpha = alpha;
+		} else {
+			const [mood, colour] = looks;
+			const across = (text * 2) / 34;
+			pen.save();
+			pen.translate(x + w * 0.07, y + h * 0.15 + text * 0.05);
+			pen.scale(across, across);
+			pen.fillStyle = "#40566d";
+			pen.fill(kuro);
+			// It reads while it works.
+			if (mood === "works" && !still) pen.translate(1.3 * Math.sin(time * 2.4 + x), 0);
+			pen.fillStyle = colour;
+			pen.fill(new Path2D(SMALL_EYES[mood]));
+			pen.restore();
+		}
 		font(700, text);
 		pen.fillStyle = look.ink;
 		letters(name, x + w * 0.08 + text * 2.25, y + h * 0.15 + text * 0.85, w * 0.84 - text * 2.3);
@@ -435,7 +459,8 @@ export function untie(): void {
 					pen.fill();
 				}
 			}
-			if (row.place !== undefined && home !== undefined && k > 0.5) face(row.place, box, soft(part(k, 0.55, 1)));
+			if (row.place !== undefined && home !== undefined && k > 0.5)
+				face(row.place, box, soft(part(k, 0.55, 1)), time);
 		}
 		if (asks > 0) {
 			const { x, y, w } = place(ASKED);

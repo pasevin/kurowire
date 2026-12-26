@@ -156,17 +156,16 @@ nav li a:hover {
 	text-decoration-thickness: 3px;
 	text-underline-offset: 5px;
 }
-.kuro {
+.hero .kuro {
 	position: absolute;
 	z-index: -1;
 	inset-block-start: clamp(76px, 6 * var(--unit), 110px);
 	inset-inline-end: calc(var(--edge) - var(--rim) * 0.35);
 	inline-size: calc(42 * var(--unit));
-	fill: var(--ink);
 }
 /* Out of the window's edge while the page fills it; beside a page in the middle, in line with the rest. */
 @media (min-width: 1500px) {
-	.kuro {
+	.hero .kuro {
 		inset-inline-end: var(--end);
 	}
 }
@@ -395,20 +394,135 @@ section {
 .after {
 	padding-block-start: clamp(50px, 6 * var(--unit), 100px);
 }
-.wirekuro {
+
+/* ---- Kuro (src/character.ts, src/kuro.ts) ---- */
+.kuro {
+	--ground: var(--red);
+	display: block;
+	overflow: visible;
+	fill: var(--ink);
+}
+.kuro .ground {
+	fill: var(--ground);
+}
+.kuro .look {
+	transform: translate(calc(var(--x, 0) * 28px), calc(var(--y, 0) * 24px));
+	transition: transform 130ms ease-out;
+}
+.kuro .lid {
+	transform-box: fill-box;
+	transform-origin: 50% 0;
+	transition: transform 150ms;
+}
+.kuro[data-mood="awake"] .lid {
+	transform: scaleY(0);
+}
+.kuro[data-mood="awake"] .strokes {
+	opacity: 0;
+}
+.kuro.blinks .lid {
+	transform: none;
+	transition-duration: 60ms;
+}
+/* Whatever it looks at, they are whole while it is closed. */
+.kuro.blinks .strokes {
+	opacity: 1;
+}
+.kuro .glad,
+.kuro[data-mood="glad"] :is(.open, .look, .lid, .strokes) {
+	display: none;
+}
+.kuro[data-mood="glad"] .glad {
+	display: inline;
+}
+/* It breathes in its sleep. */
+.kuro .trunk {
+	transition: transform 300ms;
+}
+.kuro:not([data-mood]) .trunk {
+	animation: breathes 2.2s ease-in-out infinite alternate;
+}
+.kuro.hops {
+	animation: hops 760ms;
+}
+@keyframes breathes {
+	to {
+		transform: translateY(9px);
+	}
+}
+@keyframes hops {
+	0%,
+	46%,
+	100% {
+		translate: 0;
+	}
+	22% {
+		translate: 0 -9%;
+	}
+	70% {
+		translate: 0 -5%;
+	}
+}
+.kuro.neon {
+	--ground: var(--arc);
 	inline-size: 100%;
-	fill: var(--arc);
-	filter: drop-shadow(0 0 22px rgb(53 220 255 / 42%));
+	fill: #0b1520;
+	filter: drop-shadow(0 0 20px rgb(53 220 255 / 38%));
+}
+.kuro.neon :is(g > path, .trunk > path) {
+	stroke: var(--arc);
+	stroke-width: 15;
+	stroke-linejoin: round;
+}
+.kuro.neon g g path {
+	stroke: none;
 }
 
 /* ---- No such page ---- */
 .lost {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	place-content: center stretch;
+	align-items: center;
+	gap: 50px clamp(20px, 5 * var(--unit), 80px);
 	min-block-size: 100svh;
+	padding: 0 var(--end) 0 var(--side);
 	background: var(--red);
 	color: var(--ink);
-	place-content: center start;
-	padding: 0 var(--side);
+}
+@media (max-width: 860px) {
+	.lost {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+/* It looks for it, here and there. */
+.lost .kuro {
+	inline-size: clamp(200px, 34 * var(--unit), 480px);
+}
+.lost .look {
+	animation: searches 5.2s ease-in-out infinite;
+}
+@keyframes searches {
+	0%,
+	18% {
+		transform: translate(-28px, 6px);
+	}
+	24%,
+	42% {
+		transform: translate(28px, 10px);
+	}
+	49%,
+	64% {
+		transform: translate(-10px, 24px);
+	}
+	71%,
+	86% {
+		transform: translate(16px, -22px);
+	}
+	94%,
+	100% {
+		transform: translate(-28px, 6px);
+	}
 }
 .lost p {
 	margin-block-start: 26px;
@@ -839,6 +953,32 @@ code {
 	margin-block-start: 22px;
 	font-weight: 500;
 }
+/* Kuro stands on what one takes along; without the room for that, at the foot of the page. */
+.address {
+	position: relative;
+	display: inline-block;
+}
+.address .kuro {
+	position: absolute;
+	inset: auto 14px calc(100% - 3px) auto;
+	inline-size: clamp(170px, 14.5 * var(--unit), 210px);
+}
+.block > .kuro {
+	display: none;
+}
+@media (max-width: 1240px) {
+	.address {
+		display: inline;
+	}
+	.address .kuro {
+		display: none;
+	}
+	.block > .kuro {
+		display: block;
+		inline-size: 190px;
+		margin: 30px 0 calc(-1 * clamp(34px, 6 * var(--unit), 100px)) auto;
+	}
+}
 footer a {
 	margin-inline-end: 1.4em;
 }
@@ -863,9 +1003,8 @@ footer {
 	nav ul li:not(:last-child) {
 		display: none;
 	}
-	.kuro {
+	.hero .kuro {
 		position: static;
-		display: block;
 		inline-size: 74%;
 		margin: 8px 0 0 auto;
 	}
@@ -897,8 +1036,9 @@ footer {
 		align-content: end;
 		padding-block-end: 12vh;
 	}
-	.wirekuro {
+	.kuro.neon {
 		inline-size: 62%;
+		margin-inline-start: var(--indent);
 	}
 	/* A row of three has no room: what it is about, then both sides below each other. */
 	.versus :is(table, tbody, tr, th, td) {

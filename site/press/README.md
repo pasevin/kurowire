@@ -8,7 +8,8 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | Files | For |
 | --- | --- |
 | `kurowire-mark.svg`, `-light.svg`, `kurowire-icon.svg`, `.png` | The mark on light, on dark, and as an app icon |
-| `kuro.svg` | The character 黒 as drawn on the site |
+| `kuro/` | Kuro in seven poses, in ink and in neon, and as a picture on red. `kuro.mjs` draws them |
+| `kuro.svg` | The character 黒 by itself, as Kuro looks asleep |
 | `films/opening-day.mp4` | The film "Opening day": 108 seconds, 1920 by 1080 at 60 pictures a second, with sound |
 | `opening-day-4k.mp4` | The same, 3840 by 2160: a file of its own on the releases page |
 | `social-card.png` | Link previews, 1200 by 630 |
@@ -23,6 +24,17 @@ The folders aren't in git: they are large, and everyone who installs the plugin 
 
 Colours: seal red `#ff3a1d`, ink `#0a0a0c`, void `#05070b`, arc `#35dcff`. Type: Dela Gothic One for headlines, Saira for
 the rest (both SIL Open Font License, in `../fonts`).
+
+## Kuro
+
+Kuro is the character 黒 with its eyes open, and the face of every agent on the grid. The name is Japanese for black. The K is
+the mark, and Kuro is who you meet.
+
+- It is black. Only its eyes have a colour. On a dark ground it gets a thin line around it, or a dark blue-grey face as in
+  the app (`#40566d`).
+- Its eyes say how it is: open, looking down (at work), aside (waiting), wide and amber (needs you), smiling and green (has an
+  answer), closed (asleep), crosses (failed). It has no mouth.
+- Write "Kuro" and "it".
 
 ## Words to use
 
@@ -50,8 +62,8 @@ Its parts are tools, and roles say what agents do with them. Say "can". And don'
 own, which is why this one is possible.
 
 **About the film:** "Opening day" shows a concert hall's ticket shop from the prompt that starts it to day 184. The project is
-made up. The zoom after "See your project at any resolution." is the real app with scripted agents; the rest is drawn
-(`../promo/film.ts`), also the tool with the threads, which is no real product.
+made up. The zoom after "See your project at any resolution." is the real app with scripted agents, and the models on their
+cards are examples. The rest is drawn (`../promo/film.ts`), also the tool with the threads, which is no real product.
 
 **About its music:** Written for the film and played on Surge XT and on recorded instruments in the public domain
 (VCSL, VSCO 2), then recorded again with ACE-Step 1.5 (MIT). `../promo/score.py` and `../promo/takes.py` make it.

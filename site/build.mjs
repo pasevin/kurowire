@@ -1,8 +1,9 @@
-// Writes what the site serves from src/: index.html, the same page as Markdown (index.md), llms.txt, robots.txt and
-// sitemap.xml. The product's name and address stand in brand.json alone, its version in the plugin's package.json, and what
+// Writes what the site serves from src/: index.html, the same page as Markdown (index.md), llms.txt, 404.html, robots.txt
+// and sitemap.xml. The product's name and address stand in brand.json alone, its version in the plugin's package.json, and what
 // the film is called and how long it takes in film.json.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { character } from "./src/character.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 const brand = JSON.parse(read("brand.json"));
@@ -21,6 +22,8 @@ const named = (text, more = {}) =>
 				note: reel.note ? `${reel.note} ` : "",
 				seconds: reel.seconds,
 				length: `${minutes}:${String(seconds).padStart(2, "0")}`,
+				kuro: character(),
+				thinks: character("kuro neon").replace("data-kuro", 'data-kuro="thinks"'),
 				...more,
 			})[key] ?? all,
 	);
@@ -158,6 +161,7 @@ writeFileSync(
 		)}\n`,
 );
 writeFileSync("llms.txt", named(read("src/llms.txt")));
+writeFileSync("404.html", named(read("src/404.tmpl"), { kuro: character().replace("data-kuro", 'data-mood="awake"') }));
 writeFileSync(
 	"robots.txt",
 	`# For AI agents: ${brand.url}llms.txt\nUser-agent: *\nAllow: /\n\nSitemap: ${brand.url}sitemap.xml\n`,

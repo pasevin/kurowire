@@ -213,6 +213,10 @@ If you let them. Both are guardrails in a grid’s settings, and both are off at
 
 You. Agents in every project read it, so none of them changes it on its own. A guardrail in a grid’s settings lets the agents of that grid do it, and it is off at first.
 
+### Who is that with the eyes?
+
+Kuro. That is Japanese for black, and 黒 is how it is written. Here the character opens its eyes and looks back. On the grid every agent has this face. It looks down while it works, opens its eyes wide when it needs you, and sleeps when there is nothing to do.
+
 ### The full feature list
 
 #### The grid
@@ -220,6 +224,7 @@ You. Agents in every project read it, so none of them changes it on its own. A g
 - Infinite, with a minimap and zoom
 - Place, group and connect anything by hand
 - Status, current task, cost and time on every card
+- A face for each agent that shows how it is doing
 - Fold a crew behind its operator
 - Auto layout, undo and redo, a shortcut for everything
 
@@ -269,4 +274,4 @@ Or have an agent install it. Point it to [llms.txt](https://www.kurowire.com/llm
 
 [Source on GitHub](https://github.com/pasevin/kurowire) [Guide](https://github.com/pasevin/kurowire/blob/main/docs/guide.md) [MIT license](https://github.com/pasevin/kurowire/blob/main/LICENSE) [For AI agents](https://www.kurowire.com/llms.txt)
 
-Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. The project in the film is made up. Footage shows the app with scripted agents.
+Kurowire is an independent plugin for Pi Roam, not made or endorsed by Earendil. The project in the film is made up. Footage shows the app with scripted agents. The models on their cards are examples, and the marks belong to their makers.
