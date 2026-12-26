@@ -15,7 +15,7 @@ export const Conversation = memo(function ConversationView({ id }: { readonly id
 	const shown = useCallback(
 		(answeredAt: Parameters<typeof onShown>[0]) => {
 			onShown(answeredAt);
-			statuses.seen(id);
+			statuses.seen(id, answeredAt);
 		},
 		[onShown, statuses, id],
 	);

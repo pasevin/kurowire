@@ -49,14 +49,11 @@ export class StatusStore extends Signal {
 		this.#changed();
 	}
 
-	/** The person looks at agent `id`'s newest answer. */
-	seen(id: string): void {
+	/** The person looks at agent `id`'s answer of `answeredAt`; its session's row may say only later that there is one. */
+	seen(id: string, answeredAt: number): void {
+		remember(id, Math.max(answeredAt, seenAt(id, answeredAt)));
 		const status = this.of(id);
-		if (status.answeredAt === 0) {
-			return;
-		}
-		remember(id, status.answeredAt);
-		if (status.activity !== "answered") {
+		if (status.activity !== "answered" || status.answeredAt > answeredAt) {
 			return;
 		}
 		this.#statuses.set(id, { ...status, activity: "idle" });

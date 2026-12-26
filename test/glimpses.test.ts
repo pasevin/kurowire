@@ -1,12 +1,13 @@
 // What a card says of its agent in a glance: read from a conversation's feed.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, beforeEach, describe, it } from "node:test";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
 import { glimpseOf } from "../glimpses.ts";
 import { type Mood, moodOf, SMALL_EYES } from "../kuro.ts";
 import { sure } from "../sure.ts";
 import "./proof.ts";
 import { makerOf, modelWords } from "../makers.ts";
+import { StatusStore } from "../stores/statuses.ts";
 import { Turns } from "../stores/turns.ts";
 import { lasted } from "../time.ts";
 import { toolWords, usingOf } from "../tool-words.ts";
@@ -194,4 +195,37 @@ it("gives turns to a few at once, in the order asked", () => {
 	);
 	sure(leave[0])();
 	assert.deepEqual([turns.has("a"), turns.has("d")], [false, true]);
+});
+
+describe("an answer the person has on the screen", () => {
+	const status = (answeredAt: number) => ({ run: "idle", reason: "", answeredAt, main: undefined }) as const;
+	/** What this device keeps, for one test. */
+	const kept = new Map<string, string>();
+	const storage = {
+		getItem: (key: string) => kept.get(key) ?? null,
+		setItem: (key: string, value: string) => void kept.set(key, value),
+	};
+	const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+	beforeEach(() => {
+		kept.clear();
+		Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+	});
+	after(() => Object.defineProperty(globalThis, "localStorage", before ?? { configurable: true, value: undefined }));
+
+	it("is seen, though its session's row says only later that there is one", () => {
+		const store = new StatusStore();
+		store.set("ann", status(1000));
+		store.seen("ann", 2000);
+		store.set("ann", status(2000));
+		assert.equal(store.of("ann").activity, "idle");
+	});
+	it("leaves a newer one to be seen", () => {
+		const store = new StatusStore();
+		store.set("ann", status(1000));
+		store.set("ann", status(3000));
+		store.seen("ann", 2000);
+		assert.equal(store.of("ann").activity, "answered");
+		store.seen("ann", 3000);
+		assert.equal(store.of("ann").activity, "idle");
+	});
 });

@@ -28,7 +28,7 @@ Preconditions:
 - **Zoom.** Run `verify prove "zooms by its buttons and by the keys, to the same steps"`. Run `verify prove "zooms by the wheel with a key held, at the cursor"`. Run `verify prove "zooms about the pointer, and fits clear of the controls"`. The number changes and comes back.
 - **Move.** Run `verify prove "moves about by the map, the wheel and the hand"`. Run `verify prove "takes the hand and the arrow by their keys"`. Run `verify prove "fits what is selected, and moves about while Space is held"`. The view moves, nothing gets selected.
 - **Find.** Run `verify prove "finds an agent by its name"`. Run `verify prove "finds with the arrows, and by a press, and says when there is nobody"`. Its card is selected and in view.
-- **Who needs me.** Run `verify prove "goes round those that need the person with the full stop"`. Each in turn, then none.
+- **Who needs me.** Run `verify prove "goes round those that need the person with the full stop"`. Each in turn, then none. Run `verify prove "is seen, though its session's row says only later that there is one"`. Run `verify prove "leaves a newer one to be seen"`. What is on the screen is no longer waited for.
 - **From afar.** Run `verify prove "says who is who from far away, and tidies up"`. Names stay readable.
 - **Tidy.** Run `verify prove "tidies into columns from the operator, nothing overlapping"`. No card on another.
 - **Command menu.** Run `verify prove "offers every command in Pi's command menu, and freezes from there"`. Every command is listed while the grid is shown.
