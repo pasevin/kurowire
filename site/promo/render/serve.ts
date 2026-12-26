@@ -38,17 +38,8 @@ export function unreel(): void {
 		}
 		rmSync(folder, { recursive: true, force: true });
 		mkdirSync(folder, { recursive: true });
-		execFileSync("ffmpeg", [
-			"-v",
-			"error",
-			"-i",
-			source,
-			"-pix_fmt",
-			"yuvj444p",
-			"-q:v",
-			"1",
-			join(folder, "%05d.jpg"),
-		]);
+		const pictures = join(folder, "%05d.jpg");
+		execFileSync("ffmpeg", ["-v", "error", "-i", source, "-pix_fmt", "yuvj444p", "-q:v", "1", pictures]);
 	}
 }
 

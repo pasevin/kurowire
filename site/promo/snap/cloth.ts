@@ -9,6 +9,7 @@ import { cutAt, endAt, foldAt, goneAt, type Half, hangsAt, longAt, looseAt, near
 
 /** Of how many strips it is, how wide each is, and of how many pieces each half of one. */
 const [COUNT, WIDE, PIECES] = [768, 3, 64];
+/** The light at its end, from inside of it to out over the dark: how far from there, and how much. */
 const RIM = [
 	{ out: -5, there: 0 },
 	{ out: 0, there: 0.75 },
@@ -73,7 +74,6 @@ function addLoose(strips: Strips, half: Half, { across, x, since }: Side, k: num
 		mix(shade, 1.08, rim),
 	);
 }
-/** The light at its end, out over the dark. */
 function addRim(strips: Strips, half: Half, sides: readonly Side[], t: number): void {
 	strips.begin();
 	for (const { out, there } of RIM) {

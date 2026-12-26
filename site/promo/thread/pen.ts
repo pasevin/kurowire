@@ -49,7 +49,7 @@ export function path(points: readonly Pair[], colour: string, width: number): vo
 }
 /** To add something: a plus around `x`, `y`. */
 export function plus(x: number, y: number, size: number, colour: string, width: number): void {
-	const from = [
+	const lines = [
 		[
 			[x - size, y],
 			[x + size, y],
@@ -59,7 +59,7 @@ export function plus(x: number, y: number, size: number, colour: string, width: 
 			[x, y + size],
 		],
 	] as const;
-	for (const line of from) {
+	for (const line of lines) {
 		path(line, colour, width);
 	}
 }

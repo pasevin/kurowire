@@ -40,7 +40,7 @@ export function endAt(x: number, half: Half, t: number): number {
 	if (since <= 0) {
 		return cut;
 	}
-	// It is gone with a jerk, and on; and nowhere quite as fast as beside that.
+	// It goes with a jerk, and then on; and nowhere quite as fast as next to it.
 	const takes = 0.96 + 0.1 * drift(x, 5.2);
 	const gone = 1 - (1 - clamp(since / takes)) ** 2.5;
 	return half === "upper" ? cut - gone * (cut + 260) - pull(x, since) : cut + gone * (1340 - cut) + pull(x, since);

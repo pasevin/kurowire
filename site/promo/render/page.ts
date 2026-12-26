@@ -10,12 +10,19 @@ import { sure } from "../../../sure.ts";
 const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const SOCKET = /ws:\/\/\S+/u;
 
-/** Starts a Chromium; answers where one speaks to it, as it says itself. */
-function launch(profile: string): { readonly chrome: ChildProcess; readonly address: Promise<string> } {
+interface Browser {
+	readonly chrome: ChildProcess;
+	/** The folder it keeps its things in. */
+	readonly profile: string;
+	/** Where one speaks to it, as it says itself. */
+	readonly address: Promise<string>;
+}
+function launch(): Browser {
 	const { CHROMIUM_APP } = process.env;
 	if (CHROMIUM_APP === undefined) {
 		throw new Error("CHROMIUM_APP has to say where a whole Chromium is.");
 	}
+	const profile = mkdtempSync(join(tmpdir(), "promo-"));
 	const chrome = spawn(CHROMIUM_APP, [
 		"--headless=new",
 		"--use-angle=metal",
@@ -41,7 +48,7 @@ function launch(profile: string): { readonly chrome: ChildProcess; readonly addr
 		});
 		setTimeout(() => failed(new Error("no Chromium")), 20_000).unref();
 	});
-	return { chrome, address };
+	return { chrome, profile, address };
 }
 
 /** What went wrong in the page. */
@@ -102,8 +109,7 @@ export interface Page {
 }
 /** Opens the film at `url`, `scale` dots of the screen for each of its pixels. */
 export async function openPage(url: string, scale: number): Promise<Page> {
-	const profile = mkdtempSync(join(tmpdir(), "promo-"));
-	const { chrome, address } = launch(profile);
+	const { chrome, profile, address } = launch();
 	const call = await connect(await address);
 	await call("Runtime.enable");
 	await call("Emulation.setDeviceMetricsOverride", {

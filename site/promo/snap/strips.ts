@@ -1,7 +1,7 @@
 // Strips of triangles, corner by corner, as the graphics card takes them: numbers for each corner, and the order in which
 // three of them each make a triangle.
 
-/** Of how many numbers a corner is: four attributes of the shader (glass.ts), and how many each of them has. */
+/** What a corner is made of: attributes of the shader (glass.ts), of so many numbers each; and how many that is. */
 export const ATTRIBUTES = [
 	["at", 2],
 	["on", 2],
