@@ -26,7 +26,7 @@ import {
 	withoutLink,
 } from "../board/changes.ts";
 import { awayIn, crewOf, crewsOf } from "../board/crews.ts";
-import { nextTime } from "../board/daemons.ts";
+import { nextTime, ruleWords } from "../board/daemons.ts";
 import { deskOf, pinsOf } from "../board/desk.ts";
 import { branchName, checkName, freeName } from "../board/names.ts";
 import { boxesOn, cellBox, cellSize, crewSpot, freeSpot } from "../board/spots.ts";
@@ -498,6 +498,23 @@ describe("a daemon's next time", () => {
 			new Date(2027, 0, 11, 10, 0).getTime(),
 		);
 	});
+});
+
+it("says a daemon's rule in few words", () => {
+	const every = (minutes: number) => ruleWords({ kind: "every", minutes });
+	assert.deepEqual([45, 60, 180, 1440, 2880].map(every), [
+		"Every 45 minutes",
+		"Every hour",
+		"Every 3 hours",
+		"Every day",
+		"Every 2 days",
+	]);
+	const on = (...days: number[]) => ruleWords({ kind: "weekly", days, at: "09:00" });
+	assert.equal(on(0, 1, 2, 3, 4, 5, 6), "Every day at 09:00");
+	assert.equal(on(5, 4, 3, 2, 1), "Weekdays at 09:00");
+	assert.equal(on(0, 3), "Wed, Sun at 09:00");
+	assert.equal(on(1, 2, 3, 4, 6), "Mon, Tue, Wed, Thu, Sat at 09:00");
+	assert.match(ruleWords({ kind: "once", at: Date.UTC(2027, 0, 4, 12) as EpochMs }), /^Once, .*2027/u);
 });
 
 it("makes a branch name of any sector name", () => {

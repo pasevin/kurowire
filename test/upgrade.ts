@@ -8,7 +8,13 @@ import { cp, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as nap } from "node:timers/promises";
-import { BACKGROUND_CONTEXT as context, ThingsList, until, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	ThingsList,
+	until,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { TEST_MODEL_PROVIDER, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { GridKind, LibraryKind } from "../contract.ts";
@@ -40,6 +46,10 @@ const { world } = (await import(join(helpers, "test", "kit.ts"))) as {
 	world: (t: TestServer) => Promise<Pick<World, "add" | "as" | "close" | "grid" | "home" | "owner" | "pi">>;
 };
 
+const { LibraryKind: LibraryThen } = (await import(join(helpers, "contract.ts"))) as {
+	LibraryKind: typeof LibraryKind;
+};
+
 const old = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER], idleMs: 60_000 }, context);
 const w = await world(old);
 
@@ -61,6 +71,13 @@ await w.as(async ({ edit }, ctx) => {
 	await edit.link({ a: note, b: ann }, ctx);
 	await edit.saveProtocol({ name: "Old crew", description: "", ids: [ann, bob, cid, note] }, ctx);
 });
+// And a role of the person's own.
+const role = { id: "role-old", name: "Old role", brief: "As it was.", operator: false };
+await old.host.root(async (root) => {
+	const [row] = await listed(LibraryThen.name, w.pi, 1, root);
+	const library = await root.get(LibraryThen.contract, { workspace: w.pi, thing: sure(row).thing as never });
+	await sure(withTicks(library, "edit")).putRole(role, root);
+}, context);
 /** Who sees the note: whoever is linked to it, before a note said so itself (0.12), and as it was since. */
 const scope = await w.as(async ({ read }, ctx) => {
 	const [note] = await until(read.pins, (all) => all.length === 1, within("the note, then", ctx));
@@ -134,10 +151,12 @@ await as(async ({ read }, ctx) => {
 // The task that was under way ends as if nothing had happened, and its answer goes to who asked.
 await talksOn(server, w.owner).heard(ann, /Did the second.*Second is back/su);
 
-// The crew saved then is put on again: all of it, where there is room.
+// The role saved then is there as it was. The crew is put on again: all of it, where there is room.
 const crew = await server.host.root(async (root) => {
 	const [row] = await listed(LibraryKind.name, w.pi, 1, root);
 	const library = await root.get(LibraryKind.contract, { workspace: w.pi, thing: sure(row).thing as never });
+	const roles = await until(sure(library.roles), (all) => all.some(({ id }) => id === role.id), within("it", root));
+	assert.deepEqual(named(roles, role.name), role);
 	const isThere = (all: readonly { name: string }[]) => all.some(({ name }) => name === "Old crew");
 	return named(await until(sure(library.protocols), isThere, within("the crew", root)), "Old crew").id;
 }, context);

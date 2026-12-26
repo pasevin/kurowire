@@ -10,7 +10,7 @@ import styles from "./dialogs.module.css";
 export type Context = Parameters<Edit["link"]>[1];
 
 /** What a dialog's calls did: whether one is out, and why the last was refused. */
-export function useCalls(onDone: () => void) {
+export function useCalls(onDone?: () => void) {
 	const { acts } = useKurowire();
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string>();
@@ -37,7 +37,7 @@ export function useCalls(onDone: () => void) {
 		if (!done) {
 			setError(worded(refusal));
 		} else if (!stay) {
-			onDone();
+			onDone?.();
 		}
 		return done;
 	};

@@ -23,6 +23,7 @@ Preconditions:
 
 - **All of it.** Run `verify prove "starts a daemon, runs it, holds it and deletes it"`. The agent is told the prompt.
 - **Days and times.** Run `verify prove "sends on the days one picks, to whom one picks, at a time of one's own"`. Run `verify prove "adds another, for once, which goes and is over"`. Run `verify prove "is so many minutes on, once, or the next of its days"`. The row says when in words.
+- **In words.** Run `verify prove "says a daemon's rule in few words"`. As the list of them says it.
 - **By the clock.** Run `verify prove "sends by a daemon, asked for now or by the clock"`. It goes without anybody there.
 - **Nobody to send to.** Run `verify prove "says that a daemon needs an agent first"`. No form.
 

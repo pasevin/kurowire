@@ -25,6 +25,7 @@ Preconditions:
 - **Goal by Enter.** Write a goal, press Enter. Run `verify prove "starts from a goal: an operator takes it, and its crew comes into view as it is spawned"`. The operator and each agent it spawns are inside the window.
 - **Goal by the button.** Shift+Enter is a new line, the button starts. Run `verify prove "starts by the button, as well as by Enter"`. One operator is on the grid.
 - **Protocol.** Pick one on the empty grid. Run `verify prove "starts from a protocol on an empty grid"`. Its cards and uplinks are there.
+- **All of them.** Run `verify prove "leads to all the protocols there are, where it shows but some"`. The gallery has more than the empty grid.
 - **Single agent.** Fill the form with a first message, press ⌘Enter. Run `verify prove "spawns a single agent, sent off with its first message by the keys"`. Its card shows the message.
 - **A sector's own.** Run `verify prove "starts a sector's work from its own goal, its operator named apart from the others"`. The new operator has a name nobody has.
 - **Promise.** Change the guardrails. Run `verify prove "says what holds, as it is set, and leads to the guardrails"`. The sentence under the field says the new ones.

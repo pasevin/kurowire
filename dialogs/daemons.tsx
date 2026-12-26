@@ -36,12 +36,10 @@ export function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; r
 	);
 }
 
-const nothing = () => undefined;
-
 /** The daemons there are: each switched on and off, sent now, or deleted. */
 function List() {
 	const { data } = useKurowire();
-	const { error, run } = useCalls(nothing);
+	const { error, run } = useCalls();
 	if (data.daemons.length === 0) {
 		return null;
 	}

@@ -6,6 +6,8 @@ import { glimpseOf } from "../glimpses.ts";
 import { type Mood, moodOf, SMALL_EYES } from "../kuro.ts";
 import { sure } from "../sure.ts";
 import "./proof.ts";
+import type { Data } from "../kurowire.ts";
+import { doing } from "../kurowire.ts";
 import { makerOf, modelWords } from "../makers.ts";
 import { StatusStore } from "../stores/statuses.ts";
 import { Turns } from "../stores/turns.ts";
@@ -227,5 +229,34 @@ describe("an answer the person has on the screen", () => {
 		assert.equal(store.of("ann").activity, "answered");
 		store.seen("ann", 3000);
 		assert.equal(store.of("ann").activity, "idle");
+	});
+});
+
+describe("what an agent waits on", () => {
+	const agents = [
+		{ id: "boss", name: "Boss", cell: null },
+		{ id: "ann", name: "Ann", cell: "team" },
+		{ id: "bob", name: "Bob", cell: "team" },
+		{ id: "cy", name: "Cy", cell: null },
+		{ id: "dee", name: "Dee", cell: null },
+	];
+	const cells = [{ id: "team", name: "Team" }];
+	/** What `id` does while these tasks are open, each from one to another. */
+	const does = (id: string, ...ways: readonly (readonly [from: string, to: string])[]) => {
+		const tasks = ways.map(([from, to]) => ({ from, to, state: "open", title: `For ${to}` }));
+		const statuses = new StatusStore();
+		return doing({ data: { agents, cells, tasks } as unknown as Data, statuses }, id).words;
+	};
+
+	it("is called by its name, and one in another cell by the cell's", () => {
+		assert.equal(does("boss", ["boss", "cy"]), "Waiting on Cy");
+		assert.equal(does("boss", ["boss", "ann"], ["boss", "bob"]), "Waiting on Team");
+		assert.equal(does("ann", ["ann", "bob"]), "Waiting on Bob");
+	});
+	it("is counted where they are many, and is itself what comes next where it has work", () => {
+		assert.equal(does("boss", ["boss", "ann"], ["boss", "cy"]), "Waiting on Team and Cy");
+		assert.equal(does("boss", ["boss", "ann"], ["boss", "cy"], ["boss", "dee"]), "Waiting on 3 agents");
+		assert.equal(does("cy", ["boss", "cy"]), "Next: For cy");
+		assert.equal(does("dee"), "Ready");
 	});
 });

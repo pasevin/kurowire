@@ -240,6 +240,10 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		it("is resized from its corner, and moved by the arrows", async () => {
 			const was = await w.agent("Bob");
 			const { right, bottom } = await h.box(card("Bob"));
+			// A press there that goes nowhere changes nothing.
+			await h.point({ x: right - 1, y: bottom - 1 });
+			const { x, y, w: wide, h: high } = await w.agent("Bob");
+			assert.deepEqual([x, y, wide, high], [was.x, was.y, was.w, was.h]);
 			await h.drag({ x: right - 1, y: bottom - 1 }, [{ x: right + 60, y: bottom + 40 }]);
 			const all = await w.settled("agents", (agents) => named(agents, "Bob").w > was.w);
 			assert.ok(named(all, "Bob").h > was.h);

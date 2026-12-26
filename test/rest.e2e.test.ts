@@ -1,7 +1,7 @@
 // By hand too, what the other suites leave out: each found by counting which of the plugin's functions had never run
 // (`.agents/skills/verify-kurowire`, `coverage`). Together they press everything there is.
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { setTimeout as nap } from "node:timers/promises";
@@ -90,6 +90,13 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 				edit.setSettings({ maxAgents: 0, agentsPush: true, operatorsMerge: false }, ctx),
 			);
 			await says("Agents may open pull requests. Merging is yours.");
+		});
+		it("leads to all the protocols there are, where it shows but some", async () => {
+			await h.click(text("[data-kurowire-welcome] button", "All "));
+			await h.there(dialog("protocols"));
+			assert.ok((await h.count("[data-kurowire-protocol]")) > (await h.count("[data-kurowire-start]")));
+			await h.key("Escape");
+			await h.gone(dialog("protocols"));
 		});
 		it("freezes from its settings, and says so on the grid until it is taken back", async () => {
 			await h.click("[data-kurowire-more]");
@@ -226,6 +233,15 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.see(`${found(`${dialog("daemons")} select`)}.selectedOptions[0].textContent === "Bob"`);
 			await h.key("Escape");
 			await h.gone(dialog("daemons"));
+		});
+		it("makes an agent an operator in its dialog, and none again", async () => {
+			for (const operator of [true, false]) {
+				await onCard("Cy", "Edit role and brief");
+				await h.click('[data-kurowire-toggle="operator"]');
+				await h.click(submit("agent"));
+				await h.gone(dialog("agent"));
+				await w.settled("agents", (all) => named(all, "Cy").operator === operator);
+			}
 		});
 		it("writes to several at once, by the button and by the keys", async () => {
 			await h.select("Bob", "Cy");
@@ -450,6 +466,11 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.click(tag("Style"));
 			await pick("grid");
 			await scopeOf("Style", "grid");
+		});
+		it("opens its menu by a press, and by two never the note itself", async () => {
+			await h.twice(tag("Style"));
+			await nap(300);
+			assert.equal(await h.count(LARGE), 0);
 		});
 		it("is chosen as a note is made, and is whom it is made for where that is somebody", async () => {
 			await h.click("[data-kurowire-add-note]");
@@ -837,6 +858,15 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.choose("Stop the cell");
 			await h.gone("[data-kurowire-working]");
 		});
+		it("edits one of it, which can't be an operator there", async () => {
+			await h.click(`${CELL} ${member("Bob")} [data-kurowire-menu]`);
+			await h.choose("Edit role and brief");
+			await h.says(dialog("agent"), "It and the others in Team all reach each other");
+			assert.equal(await h.count(`${dialog("agent")} [data-kurowire-toggle="operator"]`), 0);
+			await h.fill(field("role"), "Critic");
+			await h.click(submit("agent"));
+			await w.settled("agents", (all) => named(all, "Bob").role === "Critic");
+		});
 		it("lets one out by its row's menu, and is removed with who is left, for good or by undo", async () => {
 			await h.click(`${CELL} ${member("Bob")} [data-kurowire-menu]`);
 			await h.choose("Take out of its cell");
@@ -904,6 +934,23 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			assert.equal(await run(w.folder, "git", "show", "HEAD:b.txt"), "b");
 			await w.settled("sectors", (all) => all.length === 1);
 		});
+		it("starts a branch from the commit one names, and takes along what isn't committed", async () => {
+			await writeFile(join(w.folder, "draft.txt"), "not yet\n");
+			await run(w.folder, "git", "tag", "here");
+			await h.gridKey("t");
+			await h.click(field("sector"));
+			await h.write("Draft");
+			await h.click("[data-kurowire-branch] summary");
+			await h.fill(`js:document.querySelectorAll("[data-kurowire-branch] input")[1]`, "here");
+			await h.click(text(`${dialog("sector")} label`, "Copy uncommitted changes too"));
+			await h.click(submit("sector"));
+			await h.gone(dialog("sector"));
+			const { workdir, id } = named(await w.settled("sectors", (all) => all.length === 2), "Draft");
+			assert.equal(await readFile(join(workdir, "draft.txt"), "utf8"), "not yet\n");
+			await w.as(({ edit }, ctx) => edit.closeSector({ id, discard: true }, ctx));
+			await rm(join(w.folder, "draft.txt"));
+			await w.settled("sectors", (all) => all.length === 1);
+		});
 		it("goes from the activity to who it names", async () => {
 			const far = await w.as(({ edit }, ctx) => edit.openSector({ name: "Far", kind: "shared" }, ctx));
 			await w.add("Eve", ["Here."], { sector: far.id });
@@ -926,6 +973,17 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.there(card("Ann"));
 			assert.ok(eve);
 		});
+		it("says in the folded list where somebody has an answer nobody saw", async () => {
+			const far = named(await w.settled("sectors"), "Far").id;
+			const fay = await w.add("Fay", ["Look at me."], { sector: far });
+			await h.click(sectorRow("Core"));
+			await h.click('[aria-label="Fold the sectors"]');
+			await w.tell(fay, "Go");
+			await h.there(`[data-kurowire-to-sector="${far}"] [data-tone="answered"]`);
+			await h.click('[aria-label="Show the sectors"]');
+			await h.says(`[data-kurowire-to-sector="${far}"] b`, "1");
+			await w.as(({ edit }, ctx) => edit.remove({ ids: [fay], archive: true }, ctx));
+		});
 		it("tells of a refusal where it was asked, and changes nothing", async () => {
 			await h.gridKey("t");
 			await h.click(field("sector"));
@@ -942,6 +1000,31 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.key("Escape");
 			await h.gone(dialog("sector"));
 			assert.ok((await w.settled("sectors")).every(({ name }) => name !== "Never"));
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
+	describe("a repository without a commit", () => {
+		before(() =>
+			start(async () => {
+				await run(w.folder, "git", "update-ref", "-d", "HEAD");
+				await run(w.folder, "git", "rm", "-rq", "--cached", ".");
+			}),
+		);
+		after(() => d?.close());
+
+		it("gets an empty first one where a sector is opened, once one says so", async () => {
+			await h.gridKey("t");
+			await h.click(field("sector"));
+			await h.write("First");
+			await h.click(submit("sector"));
+			await h.says(dialog("sector"), "no commit yet");
+			await h.click('[data-kurowire-toggle="seed"]');
+			await h.click(submit("sector"));
+			await h.gone(dialog("sector"));
+			await h.there(sectorRow("First"));
+			assert.equal(await run(w.folder, "git", "log", "--format=%s"), "Initial commit");
+			assert.equal(await run(w.folder, "git", "ls-tree", "HEAD"), "");
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});
@@ -1202,6 +1285,19 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.drop(at);
 			await nap(100);
 			assert.equal(await h.count("[data-kurowire-marquee]"), 0);
+			// And one in the middle of an uplink.
+			await h.click(head("Cy"));
+			const port = await h.at(`${card("Cy")} [data-kurowire-port="right"]`);
+			await h.grab(port);
+			await h.carry(port, { x: port.x + 120, y: port.y + 90 }, 4);
+			await h.there("[data-linking]");
+			await h.js(
+				`document.querySelector("[data-kurowire-stage]").dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }))`,
+			);
+			await h.gone("[data-linking]");
+			await h.drop(port);
+			await nap(100);
+			assert.equal(await h.count("[data-kurowire-dialog]"), 0);
 		});
 		it("saves the sector as a protocol from the list of them, and moves an agent, going after it", async () => {
 			await h.click('[aria-label="Protocols"]');
@@ -1218,6 +1314,19 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.there(`${sectorRow("Far")}[aria-current]`);
 			await h.gridKey("z", { meta: true });
 			await w.settled("agents", (all) => named(all, "Dee").sector === "core");
+		});
+		it("draws a protocol's uplink to one of a cell as one to the cell", async () => {
+			const { id: ann } = await w.agent("Ann");
+			await w.as(async ({ edit }, ctx) => {
+				const { id: note } = await edit.addNote({ name: "For Ann", x: 40, y: 700, scope: "linked" }, ctx);
+				await edit.link({ a: note, b: ann }, ctx);
+				await edit.saveProtocol({ name: "With a note", description: "", ids: [note, ann] }, ctx);
+				await edit.remove({ ids: [note], archive: false }, ctx);
+			});
+			await h.click('[aria-label="Protocols"]');
+			await h.there('[data-kurowire-protocol="With a note"] svg path');
+			await h.key("Escape");
+			await h.gone(dialog("protocols"));
 		});
 		it("starts a sector's work from its own goal, its operator named apart from the others", async () => {
 			await w.as(({ edit }, ctx) => edit.openSector({ name: "New", kind: "shared" }, ctx));
