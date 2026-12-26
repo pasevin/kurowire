@@ -1,6 +1,6 @@
 {
 	"name": "kurowire",
-	"version": "0.14.0",
+	"version": "0.14.1",
 	"description": "An infinite grid for AI agents. A plugin for Pi Roam.",
 	"keywords": [
 		"pi-roam",

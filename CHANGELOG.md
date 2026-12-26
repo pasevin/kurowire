@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.14.1]
+
+- The enlarged card and the words on an uplink fade in again. One commit is "1 commit", no longer "1 commits".
+- An answer that is on your screen no longer stays marked as new.
+- For plugins that build on Kurowire: what its data looks like is in `kurowire/shapes`. `kurowire/contract` keeps the two kinds.
+
 ## [0.14.0]
 
 - **Every agent has a face now: Kuro**, the character 黒 with its eyes open. It shows how the agent does. It looks down at
