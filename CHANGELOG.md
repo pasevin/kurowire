@@ -7,7 +7,7 @@
   answer you haven't seen, and sleeps when it is done. It is on cards, in cells, zoomed out, in the finder and, as an icon,
   in Pi's sidebar.
 - **Whose model an agent runs on** stands beside its name now: the mark of Anthropic, OpenAI, Google or whoever makes it.
-  From afar, a role and a model's name are no longer cut off: what has no room isn't shown.
+  From afar a model's name is there whole or not at all, which leaves the role more room.
 - Kuro waits on an empty grid, too. It looks at your pointer and at what you write, and falls asleep when nobody comes.
 - Fixed: in a small window or on a phone, the field for your goal on an empty grid was out of reach. The list of sectors
   starts folded there, so the grid has room.
