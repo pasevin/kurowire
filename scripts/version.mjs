@@ -33,5 +33,7 @@ run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", 
 if (existsSync("site/assets/promo.mp4")) {
 	run("node", ["build.mjs"], "site");
 } else {
-	console.warn("The site still says the last version: its films aren't in git, so build it where they are (site/build.mjs).");
+	console.warn(
+		"The site still says the last version: its films aren't in git, so build it where they are (site/build.mjs).",
+	);
 }

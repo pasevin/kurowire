@@ -173,6 +173,8 @@ function nowOf(live: LiveState | undefined, entries: readonly EntryRecord[]): st
 	return live.generation?.message?.content.at(-1)?.type === "text" ? "Writing its answer" : "Thinking";
 }
 
+const counted = (tasks: number): string => (tasks === 0 ? "some" : `${tasks}`);
+
 /** What a call does, in a few words. */
 export function toolWords(tool: string, args: Readonly<Record<string, unknown>>): string {
 	const text = (key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
@@ -192,7 +194,7 @@ export function toolWords(tool: string, args: Readonly<Record<string, unknown>>)
 			const tasks = (Array.isArray(args.tasks) ? args.tasks : []) as { to?: string; title?: string }[];
 			return tasks.length === 1
 				? shortened(`Assigning ${sure(tasks[0]).to ?? "a task"}: ${sure(tasks[0]).title ?? ""}`, NOW)
-				: `Assigning ${tasks.length > 0 ? tasks.length : "some"} tasks`;
+				: `Assigning ${counted(tasks.length)} tasks`;
 		}
 		case "message_agent":
 			return `Writing to ${text("to") || "another agent"}`;
