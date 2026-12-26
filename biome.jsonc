@@ -1,4 +1,6 @@
 // Every stable rule is on, and those still in the nursery that find real mistakes. What is off says why.
+// tsconfig.json is as strict, but for two: Pi's own types don't hold under exactOptionalPropertyTypes, and
+// noPropertyAccessFromIndexSignature asks for what useLiteralKeys forbids here.
 {
 	"root": true,
 	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
