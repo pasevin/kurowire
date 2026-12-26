@@ -1,6 +1,7 @@
 // Brings Kuro (character.ts) to life on the page. The one at the top wakes up once the wire is plugged in. It looks where
 // the pointer is, blinks, likes to be stroked, and falls asleep when nobody comes by.
 import { sure } from "../../sure.ts";
+import { inView } from "./inview.ts";
 
 /** How long nobody moves before it sleeps, how long it looks after a pointer that rests, and when it wakes on its own. */
 const [TIRED, RESTS, WAKES] = [24_000, 3500, 1250];
@@ -102,9 +103,10 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 		moved = performance.now();
 	};
 
-	new IntersectionObserver(
-		([entry]) => {
-			seen = entry?.isIntersecting === true;
+	inView(
+		svg,
+		(isSeen) => {
+			seen = isSeen;
 			stop();
 			if (!seen) {
 				return;
@@ -115,8 +117,8 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 				wakes();
 			}
 		},
-		{ threshold: 0.2 },
-	).observe(svg);
+		0.2,
+	);
 	if (thinks) {
 		return { glad: () => undefined };
 	}

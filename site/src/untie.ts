@@ -3,6 +3,7 @@
 // Drawn on a canvas by how far the reader is; for whoever asked for less motion, only the end of it.
 import { sure } from "../../sure.ts";
 import { mix } from "./easing.ts";
+import { inView } from "./inview.ts";
 import { draw } from "./untie/picture.ts";
 import { sheetOf } from "./untie/sheet.ts";
 
@@ -23,7 +24,8 @@ export function untie(still: boolean): void {
 		frame = 0;
 		const to = wanted();
 		now = Math.abs(to - now) < 0.0006 ? to : now + (to - now) * 0.2;
-		draw(sheet, now, time / 1000);
+		// For whoever asked for less motion nothing on it moves, however one scrolls.
+		draw(sheet, now, still ? 0 : time / 1000);
 		// Once it stands there, its lines go on: there is work on them.
 		if (!still && (now !== to || now > 0.95)) {
 			go();
@@ -37,10 +39,10 @@ export function untie(still: boolean): void {
 	const lay = () => {
 		sheet = sheetOf(canvas, pen, still);
 	};
-	new IntersectionObserver(([entry]) => {
-		seen = entry?.isIntersecting === true;
+	inView(canvas, (isSeen) => {
+		seen = isSeen;
 		go();
-	}).observe(canvas);
+	});
 	addEventListener("scroll", go, { passive: true });
 	new ResizeObserver(() => {
 		lay();

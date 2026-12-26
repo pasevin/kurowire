@@ -106,7 +106,7 @@ function show(sheet: Sheet, { p, z, time }: View, { message, k, box, home }: Fli
 		block(pen, box, radius, "#e3e5e9");
 	}
 	if (place !== undefined && k > 0) {
-		ground(pen, place.kind, box, radius, soft(part(k, 0.05, 0.6)));
+		ground(pen, place.kind, box, radius, there * soft(part(k, 0.05, 0.6)));
 	}
 	// Too small to be read, there is grey where words were.
 	const read = part(z, 0.42, 0.62) * (1 - part(k, 0, 0.25));

@@ -1,6 +1,7 @@
 // Films that take turns: one plays to its end, then the next, and the light goes along. A pointer over one, a press or a
 // swipe picks it. Each ends on the picture that stands there while it doesn't play.
 import { sure } from "../../sure.ts";
+import { inView } from "./inview.ts";
 
 /** How long the last picture of one is looked at before the next begins. */
 const REST = 900;
@@ -114,17 +115,18 @@ export function relay(box: HTMLElement, still: boolean): void {
 		},
 		{ passive: true },
 	);
-	new IntersectionObserver(
-		([entry]) => {
-			seen = entry?.isIntersecting === true;
+	inView(
+		box,
+		(isSeen) => {
+			seen = isSeen;
 			if (seen && !held && current().ended) {
 				go(at);
 			} else {
 				run();
 			}
 		},
-		{ threshold: 0.3 },
-	).observe(box);
+		0.3,
+	);
 	show();
 	light();
 }

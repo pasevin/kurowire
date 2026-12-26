@@ -1,5 +1,6 @@
 // The films of the page that go on by themselves while they are seen, and the promo, which has the window to itself.
 import { sure } from "../../sure.ts";
+import { inView } from "./inview.ts";
 
 /** Plays while it is seen, until somebody stops it; `still`: not before somebody asks for it. */
 export function film(box: HTMLElement, still: boolean): void {
@@ -21,16 +22,17 @@ export function film(box: HTMLElement, still: boolean): void {
 			video.pause();
 		}
 	});
-	new IntersectionObserver(
-		([entry]) => {
-			if (entry?.isIntersecting === true && wanted) {
+	inView(
+		video,
+		(seen) => {
+			if (seen && wanted) {
 				void video.play().catch(() => undefined);
 			} else {
 				video.pause();
 			}
 		},
-		{ threshold: 0.35 },
-	).observe(video);
+		0.35,
+	);
 	show();
 }
 
