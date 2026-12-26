@@ -15,3 +15,6 @@ pre-push:
       - name: a changeset for what users will notice
         # In a worktree git tells a hook where the repository is, and changesets would look for its files in the wrong folder.
         run: env -u GIT_DIR node_modules/.bin/changeset status --since=origin/main
+        # A release has used its changesets up: it changes the version.
+        skip:
+           - run: test -n "$(git diff --name-only -G'"version":' origin/main HEAD -- plugin.json)"
