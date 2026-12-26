@@ -13,4 +13,5 @@ pre-commit:
 pre-push:
    jobs:
       - name: a changeset for what users will notice
-        run: node_modules/.bin/changeset status --since=origin/main
+        # In a worktree git tells a hook where the repository is, and changesets would look for its files in the wrong folder.
+        run: env -u GIT_DIR node_modules/.bin/changeset status --since=origin/main
