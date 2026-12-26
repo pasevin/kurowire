@@ -1,6 +1,6 @@
 // A Pi of the test's own with Kurowire on it: a project in a git repository, a grid, agents on a scripted model.
 import { execFile } from "node:child_process";
-import { appendFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +42,33 @@ export async function pluginCopy(): Promise<string> {
 	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|\.agents|test|site)$/.test(path) });
 	return to;
 }
+/**
+ * The scripted model provider with more models, `{ id: name }`, for what a card says of its agent's model. `named`: what
+ * the plain one is called; `pace`: how many tokens a second it speaks, all at once when left out.
+ */
+export async function modelsNamed(
+	models: Readonly<Record<string, string>>,
+	{ named = "faux-1", pace }: { readonly named?: string; readonly pace?: number } = {},
+): Promise<string> {
+	const to = await mkdtemp(join(tmpdir(), "kurowire-model-"));
+	await cp(TEST_MODEL_PROVIDER, to, { recursive: true });
+	const edit = async (file: string, from: string, into: string) => {
+		const text = await readFile(join(to, file), "utf8");
+		if (!text.includes(from)) throw new Error(`the test model provider's ${file} changed`);
+		await writeFile(join(to, file), text.replace(from, into));
+	};
+	const all = Object.entries({ "faux-1": named, "faux-thinking": named, ...models });
+	await edit(
+		"contract.ts",
+		'["faux-1", "faux-thinking"].map((id) => ({',
+		`${JSON.stringify(all)}.map(([id, name]) => ({`,
+	);
+	await edit("contract.ts", "\tname: id,", "\tname,");
+	if (pace !== undefined)
+		await edit("worker.ts", "provider: FAUX_PROVIDER })", `provider: FAUX_PROVIDER, tokensPerSecond: ${pace} })`);
+	return to;
+}
+
 /** Where what ran is written down, while the verification skill measures (`verify coverage`). */
 const COUNT = process.env.KUROWIRE_COUNT;
 
@@ -72,10 +99,21 @@ type GridId = NonNullable<ReturnType<typeof idOf<typeof GridKind>>>;
 
 export type World = Awaited<ReturnType<typeof world>>;
 
-/** Sets a project and a grid up on server `t`, for its owner; `files`: more files of the project, by their paths. */
+/**
+ * Sets a project and a grid up on server `t`, for its owner. `files`: more files of the project, by their paths;
+ * `runsOn`: the model an agent gets, by its name (`modelsNamed`).
+ */
 export async function world(
 	t: TestServer,
-	{ name: project = "Shop", files = {} }: { readonly name?: string; readonly files?: Record<string, string> } = {},
+	{
+		name: project = "Shop",
+		files = {},
+		runsOn = () => "faux-1",
+	}: {
+		readonly name?: string;
+		readonly files?: Record<string, string>;
+		readonly runsOn?: (name: string) => string;
+	} = {},
 ) {
 	const owner: PagePerson = await machineOwner(t, context);
 	const base = await realpath(await mkdtemp(join(tmpdir(), "kurowire-world-")));
@@ -122,15 +160,16 @@ export async function world(
 			await until(read.tasks, (all) => Boolean(done(all)), within("the tasks", ctx));
 			return done(read.tasks.value) as T;
 		});
-	/** Gives agent `id` a model of its own that answers `script`; its provider. */
-	const scripted = async (id: SessionId, script: readonly string[]) => {
+	/** Gives agent `id` a model of its own that answers `script`, `named` one of the provider's; its provider. */
+	const scripted = async (id: SessionId, script: readonly string[], named?: string) => {
+		const which = named ?? runsOn((await agents()).find((each) => each.id === id)?.name ?? "");
 		const provider = await testModelProvider(t, { workspace: home, by: owner, script, name: "Demo" }, context);
 		await link.root(async (ctx) => {
 			const things = await ctx.get(ThingsList, { workspace: id, kind: AgentKind.name, from: "" });
 			const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the agent", ctx))).rows;
 			const thing = await ctx.get(AgentKind.contract, { workspace: id, thing: idOf(AgentKind, row!)! });
 			const main = (await until(thing.main!, (key) => key !== null, within("its main", ctx)))!;
-			const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
+			const model = { provider, model: ids.model(which), thinking: "off" } as const;
 			await withTicks(thing, "configure")!.setModel({ conversation: main, model }, ctx);
 		}, context);
 		return provider;
@@ -139,9 +178,10 @@ export async function world(
 		name: string,
 		script: readonly string[],
 		more: Partial<Parameters<GridRef["edit"]["addAgent"]>[0]> = {},
+		model?: string,
 	) => {
 		const { id } = await as(({ edit }, ctx) => edit.addAgent({ name, ...more }, ctx));
-		await scripted(id, script);
+		await scripted(id, script, model);
 		return id;
 	};
 	/** What agent `id` was told and said, oldest first. */

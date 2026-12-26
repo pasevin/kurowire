@@ -48,4 +48,4 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Guardrails, freeze and the kill switch](./guardrails.md) covers limits, freeze and the kill switch.
 - [What agents can do on the grid](./tools.md) covers every tool agents have.
 - [Grids in Pi's sidebar](./sidebar.md) covers grids as folders in Pi's sidebar, on a phone too.
-- [Themes, and who may only look](./looks.md) covers neon, roles, viewers and two grids.
+- [Themes, faces, and who may only look](./looks.md) covers neon, Kuro, roles, viewers and two grids.

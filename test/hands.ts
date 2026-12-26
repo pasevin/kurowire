@@ -14,7 +14,7 @@ import {
 	targetPath,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { closePage, type GridRef, pluginCopy, type World, world } from "./kit.ts";
+import { closePage, type GridRef, modelsNamed, pluginCopy, type World, world } from "./kit.ts";
 import { proven } from "./proof.ts";
 
 export type Point = { readonly x: number; readonly y: number };
@@ -216,14 +216,20 @@ export type Desk = { readonly h: Hands; readonly w: World; readonly close: () =>
 export async function desk({
 	looksOnly = false,
 	phone = false,
+	models,
 }: {
 	looksOnly?: boolean;
 	phone?: boolean;
+	/** More models than the scripted one, by id and name. */
+	models?: Readonly<Record<string, string>>;
 } = {}): Promise<Desk> {
 	const plugin = await pluginCopy();
+	const provider = models === undefined ? undefined : await modelsNamed(models);
 	const page = await openPage(
 		{
-			plugins: [plugin, TEST_MODEL_PROVIDER],
+			...(provider === undefined
+				? { plugins: [plugin, TEST_MODEL_PROVIDER] }
+				: { plugins: [plugin], shipped: [provider] }),
 			as: looksOnly ? (server, ctx) => person(server, { name: "Mo" }, ctx) : owner,
 			viewport: phone ? { width: 390, height: 844, phone } : { width: 1680, height: 980, phone },
 			idleMs: 60_000,
@@ -246,6 +252,7 @@ export async function desk({
 			await closePage(page);
 			await w.close();
 			await rm(plugin, { recursive: true, force: true });
+			if (provider !== undefined) await rm(provider, { recursive: true, force: true });
 		},
 	};
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.14.0]
+
+- **Every agent has a face now: Kuro**, the character 黒 with its eyes open. It shows how the agent does. It looks down at
+  work, looks aside while it waits for another agent, opens its eyes wide and hops when it needs you, smiles when it has an
+  answer you haven't seen, and sleeps when it is done. It is on cards, in cells, zoomed out, in the finder and, as an icon,
+  in Pi's sidebar.
+- **Whose model an agent runs on** stands beside its name now: the mark of Anthropic, OpenAI, Google or whoever makes it.
+  From afar, a role and a model's name are no longer cut off: what has no room isn't shown.
+- Kuro waits on an empty grid, too. It looks at your pointer and at what you write, and falls asleep when nobody comes.
+- Fixed: in a small window or on a phone, the field for your goal on an empty grid was out of reach.
+
 ## [0.13.0]
 
 - **Global notes are yours to edit.** What stands in one holds in every project, so agents read it and can't change it. Any

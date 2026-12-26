@@ -10,7 +10,6 @@ import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { branchName, calledFor, cellSize, freeName, NOTE, notesOf } from "./board.ts";
 import { asOne } from "./briefing.ts";
-import { StatusDot } from "./cards.tsx";
 import { useAllCollapsed } from "./collapsed.ts";
 import {
 	CORE,
@@ -25,6 +24,8 @@ import {
 	type Settings,
 	SHOWN_KINDS,
 } from "./contract.ts";
+import { moodOf } from "./kuro.ts";
+import { Kuro } from "./kuro.tsx";
 import styles from "./kurowire.module.css";
 import { type Dialog, doing, type Edit, useKurowire } from "./kurowire.ts";
 import { OPENS_SECTORS, ownFirst } from "./library.ts";
@@ -1045,7 +1046,7 @@ function FindDialog({ onClose }: { readonly onClose: () => void }) {
 							onClick={() => go(index)}
 							type="button"
 						>
-							<StatusDot tone={tone} />
+							<Kuro mood={moodOf(tone, kurowire.statuses.of(agent.id).answeredAt > 0)} />
 							<span>
 								{agent.name} <small>{state}</small>
 							</span>

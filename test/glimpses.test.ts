@@ -2,7 +2,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import { costWords, glimpseOf, lasted, modelWords, plainWords, Turns, toolWords, usingOf } from "../glimpses.ts";
+import {
+	costWords,
+	glimpseOf,
+	lasted,
+	makerOf,
+	modelWords,
+	plainWords,
+	Turns,
+	toolWords,
+	usingOf,
+} from "../glimpses.ts";
+import { type Mood, moodOf, SMALL_EYES } from "../kuro.ts";
 import "./proof.ts";
 
 const usage = (totalTokens: number) => ({ totalTokens, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -135,6 +146,47 @@ describe("its words", () => {
 		assert.equal(modelWords("claude-haiku-5-5"), "Haiku 5.5");
 		assert.deepEqual([0, 0.004, 1.239, 250.4].map(costWords), ["", "<$0.01", "$1.24", "$250"]);
 	});
+	it("know who makes a model by its id, whatever it comes through", () => {
+		const makers = [
+			"claude-opus-5-6",
+			"us.anthropic.claude-opus-5-6-v1",
+			"openai/gpt-6.2-sol",
+			"o5",
+			"google/gemini-4-neon",
+			"grok-4.7",
+			"MiniMax-M3",
+			"faux-1",
+			"solo-3",
+		].map((id) => makerOf(id)?.name);
+		assert.deepEqual(makers, [
+			"Anthropic",
+			"Anthropic",
+			"OpenAI",
+			"OpenAI",
+			"Google",
+			"xAI",
+			"MiniMax",
+			undefined,
+			undefined,
+		]);
+	});
+});
+
+it("has a look of its own for each thing an agent does", () => {
+	const looks: readonly Mood[] = (
+		[
+			["working", true],
+			["waiting", true],
+			["needs", true],
+			["failed", true],
+			["answered", true],
+			["idle", false],
+			["idle", true],
+		] as const
+	).map(([tone, answered]) => moodOf(tone, answered));
+	assert.deepEqual(looks, ["works", "waits", "calls", "hurt", "glad", "awake", "asleep"]);
+	assert.equal(moodOf("stopped", true), "asleep");
+	assert.equal(new Set(looks.map((mood) => SMALL_EYES[mood])).size, looks.length);
 });
 
 it("gives turns to a few at once, in the order asked", () => {

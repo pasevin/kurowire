@@ -206,6 +206,29 @@ export const modelWords = (name: string): string => {
 	return short === "" ? name : short[0]!.toUpperCase() + short.slice(1);
 };
 
+/** Who makes a model: the mark Pi has of them, and their name. */
+export type Maker = { readonly mark: string; readonly name: string };
+/** What an id of theirs has in it, whichever account or router the model comes through. */
+const MAKERS: readonly (readonly [RegExp, mark: string, name: string])[] = [
+	[/claude/, "anthropic", "Anthropic"],
+	[/gpt|codex|(^|\/)o\d/, "openai", "OpenAI"],
+	[/gemini|gemma/, "google", "Google"],
+	[/grok/, "xai", "xAI"],
+	[/mistral|codestral|devstral|magistral/, "mistral", "Mistral"],
+	[/deepseek/, "deepseek", "DeepSeek"],
+	[/kimi|moonshot/, "moonshotai", "Moonshot AI"],
+	[/glm/, "zai", "Z.ai"],
+	[/qwen/, "qwen-token-plan", "Alibaba"],
+	[/minimax/, "minimax", "MiniMax"],
+	[/llama|muse/, "meta", "Meta"],
+	[/nemotron/, "nvidia", "NVIDIA"],
+];
+/** Whose model `model` is, where one knows by its id. */
+export function makerOf(model: string): Maker | undefined {
+	const found = MAKERS.find(([names]) => names.test(model.toLowerCase()));
+	return found === undefined ? undefined : { mark: found[1], name: found[2] };
+}
+
 /** How many conversations are read at once only to say how they ended: each may wake its session. */
 const AT_ONCE = 3;
 

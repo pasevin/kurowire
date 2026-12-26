@@ -1860,8 +1860,10 @@ function useWheel(stage: { readonly current: HTMLDivElement | null }, camera: Ca
 		const onWheel = (event: WheelEvent) => {
 			const zooming = event.ctrlKey || event.metaKey;
 			const over =
-				event.target instanceof Element ? event.target.closest<HTMLElement>("[data-kurowire-scrolls]") : null;
-			// Over a conversation the wheel is the conversation's, while its card is selected or it can scroll that way.
+				event.target instanceof Element
+					? event.target.closest<HTMLElement>("[data-kurowire-scrolls], [data-kurowire-welcome]")
+					: null;
+			// Over a conversation the wheel is the conversation's, and over what an empty grid says that's.
 			if (!zooming && over !== null) return;
 			event.preventDefault();
 			if (!zooming) {

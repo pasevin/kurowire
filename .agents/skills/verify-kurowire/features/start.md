@@ -28,6 +28,7 @@ Preconditions:
 - **Single agent.** Fill the form with a first message, press ⌘Enter. Run `verify prove "spawns a single agent, sent off with its first message by the keys"`. Its card shows the message.
 - **A sector's own.** Run `verify prove "starts a sector's work from its own goal, its operator named apart from the others"`. The new operator has a name nobody has.
 - **Promise.** Change the guardrails. Run `verify prove "says what holds, as it is set, and leads to the guardrails"`. The sentence under the field says the new ones.
+- **A small window.** Run `verify prove "keeps what an empty grid says in reach where the window is small"`. The field is there, and the wheel brings the last line.
 
 ## Gotchas
 

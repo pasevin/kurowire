@@ -7,42 +7,31 @@
 .face {
 	display: grid;
 	flex: 1;
-	grid-template-areas: "tile who pill";
+	grid-template-areas: "kuro who pill";
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	align-items: center;
 	column-gap: 0.72em;
 	min-inline-size: 0;
 }
-.tile {
+.face > :first-child {
+	grid-area: kuro;
+}
+/* Who makes its model: beside the name, as a flag stands by a player's. */
+.maker {
 	display: grid;
-	grid-area: tile;
-	inline-size: 2.35em;
-	block-size: 2.35em;
-	box-sizing: border-box;
-	border: max(1px, 0.07em) solid var(--line);
-	border-radius: 0.62em;
-	background: var(--ground);
-	box-shadow: 0 0.07em 0.14em rgb(0 0 0 / 5%);
+	flex: none;
 	color: var(--semantic-color-text-primary);
-	place-items: center;
 }
-.tile > svg {
-	inline-size: 1.3em;
-	block-size: 1.3em;
-}
-.tile[data-maker=""] {
-	color: var(--quiet);
-}
-.tile[data-maker="anthropic"] {
+.maker[data-kurowire-maker="anthropic"] {
 	color: #d97757;
 }
-.tile[data-maker="google"] {
+.maker[data-kurowire-maker="google"] {
 	color: #4285f4;
 }
-.tile[data-maker="mistral"] {
+.maker[data-kurowire-maker="mistral"] {
 	color: #fa520f;
 }
-.tile[data-maker="deepseek"] {
+.maker[data-kurowire-maker="deepseek"] {
 	color: #4d6bfe;
 }
 .who {
@@ -51,6 +40,12 @@
 	flex-direction: column;
 	min-inline-size: 0;
 	line-height: 1.28;
+}
+.called {
+	display: flex;
+	align-items: center;
+	gap: 0.42em;
+	min-inline-size: 0;
 }
 .name {
 	overflow: hidden;
@@ -94,6 +89,20 @@
 .role[data-operator] {
 	background: color-mix(in srgb, var(--operator) 20%, transparent);
 	color: color-mix(in srgb, var(--operator) 80%, var(--semantic-color-text-primary));
+}
+/* In a glance its model's name is there whole or not at all: it goes to a second line, which isn't shown. Whose model it
+   is stands beside its own name anyway. */
+.under:not([data-open]) {
+	flex-wrap: wrap;
+	align-content: flex-start;
+	overflow: hidden;
+	block-size: 1.45em;
+}
+.under:not([data-open]) > .role {
+	max-inline-size: 100%;
+}
+.under:not([data-open]) > .on {
+	flex: none;
 }
 
 .pill {
@@ -371,7 +380,7 @@
 .farIn .face {
 	flex: none;
 	grid-template-areas:
-		"tile who"
+		"kuro who"
 		"pill pill";
 	grid-template-columns: auto minmax(0, 1fr);
 	row-gap: 0.7em;
@@ -418,8 +427,8 @@
 	}
 	.farIn .face {
 		grid-template-areas:
-			"tile who"
-			"tile pill";
+			"kuro who"
+			"kuro pill";
 		column-gap: 0.55em;
 		row-gap: 0.24em;
 	}
@@ -428,10 +437,6 @@
 	}
 	.farIn :is(.under, .job, .foot) {
 		display: none;
-	}
-	.farIn .tile {
-		inline-size: 2.3em;
-		block-size: 2.3em;
 	}
 	.farIn .name {
 		-webkit-line-clamp: 1;

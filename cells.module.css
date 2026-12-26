@@ -215,16 +215,6 @@
 .rows {
 	position: relative;
 }
-/* The line that joins them, through the middle of their tiles. */
-.rows[data-many]::before {
-	position: absolute;
-	inset-block: 25px;
-	inset-inline-start: 29px;
-	inline-size: 2px;
-	border-radius: 2px;
-	background: color-mix(in srgb, var(--hue) 42%, transparent);
-	content: "";
-}
 .spark {
 	position: absolute;
 	inset-block-start: 21px;
@@ -257,7 +247,7 @@
 }
 .press {
 	display: grid;
-	grid-template-areas: "tile who time pill";
+	grid-template-areas: "face who time pill";
 	grid-template-columns: auto minmax(0, 1fr) auto auto;
 	align-items: center;
 	column-gap: 10px;
@@ -287,21 +277,26 @@
 .row:is([data-selected], [data-reading]) > .press {
 	background: color-mix(in srgb, var(--hue) 15%, transparent);
 }
-/* Its tile stands on the line, not under it. */
-.press > :first-child {
-	position: relative;
+/* The line that joins them: from the feet of one to the head of the next. */
+.row:not(:last-child)::after {
+	position: absolute;
 	z-index: 1;
-	inline-size: 30px;
-	block-size: 30px;
-	border-radius: 9px;
-	background: var(--paper);
-	transition:
-		border-color 200ms,
-		box-shadow 200ms;
+	inset-block-start: 41px;
+	inset-inline-start: 29px;
+	inline-size: 2px;
+	block-size: 19px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--hue) 42%, transparent);
+	content: "";
+	pointer-events: none;
 }
-.row[data-talks] > .press > :first-child {
-	border-color: var(--hue);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue) 28%, transparent);
+.face {
+	grid-area: face;
+	font-size: 13px;
+	transition: filter 200ms;
+}
+.row[data-talks] .face {
+	filter: drop-shadow(0 0 5px var(--hue));
 }
 .words {
 	display: flex;
@@ -542,13 +537,13 @@
 	align-items: center;
 	align-self: end;
 	justify-self: start;
-	gap: 0.42em;
+	gap: 0.36em;
 	color: var(--quiet);
 }
-/* They hang on one line here too. */
+/* One line joins them here too, at their shoulders. */
 .faces::before {
 	position: absolute;
-	inset-block-start: calc(50% - 0.05em);
+	inset-block-start: 64%;
 	inset-inline: 0.5em;
 	block-size: 0.1em;
 	background: color-mix(in srgb, var(--hue) 45%, transparent);
@@ -559,8 +554,8 @@
 }
 /* How many more: the line ends before it. */
 .faces > :not(.farFace) {
-	margin-inline-start: -0.42em;
-	padding-inline-start: 0.42em;
+	margin-inline-start: -0.36em;
+	padding-inline-start: 0.36em;
 	background: var(--under);
 	font-size: 0.86em;
 }
@@ -585,24 +580,10 @@
 		display: none;
 	}
 }
+/* Five of them are as wide as the cell. */
 .farFace {
-	--tone: transparent;
 	display: grid;
-	border-radius: 0.5em;
-	box-shadow: 0 0 0 0.14em var(--tone);
 	font-size: 0.6em;
-}
-.farFace:is([data-tone="working"], [data-tone="waiting"]) {
-	--tone: var(--accent);
-}
-.farFace[data-tone="needs"] {
-	--tone: var(--warn);
-}
-.farFace[data-tone="failed"] {
-	--tone: var(--bad);
-}
-.farFace[data-tone="answered"] {
-	--tone: var(--good);
 }
 .cell[data-far] {
 	box-shadow: none;

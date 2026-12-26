@@ -35,6 +35,18 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 		await h.nap(420);
 	};
 	const empty = () => h.at(`js:document.querySelector("[data-kurowire-stage]")`);
+	/** Says it to an agent as a person does in its own session. */
+	const tell = (id: SessionId, words = "Go") =>
+		w.asServer(async (root) =>
+			(await root.get(SessionControl, { session: id })).send(
+				{
+					text: words,
+					author: { kind: "person", person: w.owner.person, name: "Ghost" },
+					requestId: `${Math.random()}`,
+				},
+				root,
+			),
+		);
 	/** A point of the grid with nothing on it, right under the cards. */
 	const bare = async () => {
 		const points = await h.js<{ x: number; y: number } | null>(`(() => {
@@ -869,17 +881,6 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			h.js<{ w: number; h: number }>(
 				`(() => { const { offsetWidth: w, offsetHeight: h } = document.querySelector(${JSON.stringify(card(name))}); return { w, h }; })()`,
 			);
-		const tell = (id: SessionId, words = "Go") =>
-			w.asServer(async (root) =>
-				(await root.get(SessionControl, { session: id })).send(
-					{
-						text: words,
-						author: { kind: "person", person: w.owner.person, name: "Ghost" },
-						requestId: `${Math.random()}`,
-					},
-					root,
-				),
-			);
 		const pill = (name: string, word: string) => `${card(name)} [data-kurowire-pill="${word}"]`;
 		let ann: SessionId;
 		before(async () => {
@@ -1036,6 +1037,129 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			for (const a of agents)
 				for (const b of agents)
 					assert.ok(a.id === b.id || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+	});
+
+	describe("Kuro, an agent's face", () => {
+		const face = (name: string, mood: string) => `${card(name)} [data-kurowire-mood="${mood}"]`;
+		const maker = (inside: string) => `${inside} [data-kurowire-maker]`;
+		const point = async (at: { x: number; y: number }) =>
+			h.page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+		before(async () => {
+			d = await desk({ models: { "claude-demo": "Claude Demo" } });
+			({ h, w } = d);
+		});
+		after(() => d?.close());
+
+		it("waits on an empty grid: it looks at the pointer and at what one writes, and sleeps when left alone", async () => {
+			const kuro = "[data-kurowire-welcome] [data-kurowire-kuro]";
+			const awake = `${kuro} [data-kurowire-mood="awake"]`;
+			/** Where it looks: from its left and top, -1, to its right and foot, 1. */
+			const looks = async () => {
+				const all = `getComputedStyle(document.querySelector(${JSON.stringify(awake)}))`;
+				return h.js<number[]>(`["--x", "--y"].map((each) => Number(${all}.getPropertyValue(each)))`);
+			};
+			await h.there(awake);
+			const { x, y } = await h.js<{ x: number; y: number }>(
+				`(() => { const { x, y } = document.querySelector(${JSON.stringify(kuro)}).getBoundingClientRect(); return { x, y }; })()`,
+			);
+			await point({ x: x - 500, y: y + 20 });
+			const [left] = await looks();
+			await point({ x: x + 30, y: y + 400 });
+			const [, down] = await looks();
+			assert.ok(left! < -0.9 && down! > 0.9, `it looks ${left} and ${down}`);
+			await h.click("[data-kurowire-goal]");
+			await h.write("Read");
+			const [begins, below] = await looks();
+			await h.write(" this project, and tell me what you would do first");
+			const [goes] = await looks();
+			assert.ok(begins! < -0.9 && goes! > begins! + 0.5 && below === 1, `it reads ${begins} to ${goes}`);
+			await h.shot("kuro-waits");
+			// As if nobody had moved for a while.
+			await h.js(
+				`void ((now) => { window.setTimeout = (run, ms, ...more) => now(run, ms === 25_000 ? 80 : ms, ...more); })(window.setTimeout)`,
+			);
+			await point({ x: x - 200, y });
+			await h.there(`${kuro} [data-kurowire-mood="asleep"]`);
+			await point({ x: x - 100, y });
+			await h.there(awake);
+			await h.page.browser.reload();
+		});
+		it("keeps what an empty grid says in reach where the window is small", async () => {
+			const size = { width: 390, height: 844, deviceScaleFactor: 1, mobile: false };
+			await h.page.browser.call("Emulation.setDeviceMetricsOverride", size);
+			try {
+				await h.nap(400);
+				const at = await h.at("[data-kurowire-goal]");
+				await h.shot("kuro-small");
+				await h.page.browser.call("Input.dispatchMouseEvent", {
+					...{ type: "mouseWheel", ...at, deltaX: 0, deltaY: 3_000 },
+				});
+				await h.at(`js:document.querySelector("[data-kurowire-welcome]").lastElementChild.lastElementChild`);
+			} finally {
+				await h.page.browser.call("Emulation.clearDeviceMetricsOverride", {});
+			}
+		});
+		it("says by its look how each agent does", async () => {
+			const boss = await w.add(
+				"Boss",
+				[assign([{ to: "Ann", title: "Look", details: "x" }]), "Asked.", "All good."],
+				{ x: 0, y: 0, operator: true },
+			);
+			const ann = await w.add("Ann", [call("bash", { command: "sleep 4" }), "Looked."], { x: 520, y: 0 });
+			const cy = await w.add("Cy", [call("bash", { command: "sleep 60" }), "ok"], { x: 1_040, y: 0 }, "claude-demo");
+			await w.as(({ edit }, ctx) => edit.link({ a: boss, b: ann }, ctx));
+			await h.there(face("Cy", "awake"));
+			await calm();
+			await h.gridKey("c", { shift: true });
+			await tell(boss, "Have it looked at");
+			await tell(cy);
+			await h.there(face("Ann", "works"));
+			await h.there(face("Boss", "waits"));
+			await h.there(face("Cy", "works"));
+			await h.shot("kuro-works");
+			await w.as(({ edit }, ctx) => edit.stop({ ids: [cy] }, ctx));
+			await h.there(face("Cy", "asleep"));
+			// Collapsed, nobody has seen what it answered.
+			await h.there(face("Boss", "glad"));
+			await h.shot("kuro-glad");
+			await h.click(`${card("Boss")} [data-kurowire-collapse]`);
+			await h.there(face("Boss", "asleep"));
+		});
+		it("opens its eyes while the card of one that sleeps is pointed at", async () => {
+			const open = () =>
+				h.js<string>(
+					`getComputedStyle(document.querySelector(${JSON.stringify(`${face("Cy", "asleep")} > svg + svg`)})).transform`,
+				);
+			await point(await bare());
+			await h.nap(300);
+			assert.equal(await open(), "none");
+			await point(await h.at(head("Cy")));
+			await h.nap(300);
+			assert.equal(await open(), "matrix(1, 0, 0, 3.3, 0, 0)");
+		});
+		it("has the mark of who makes its model beside the name, near and far, and none where nobody knows", async () => {
+			assert.equal(await h.count(maker(card("Ann"))), 0);
+			const mark = maker(card("Cy"));
+			assert.equal(await h.js(`document.querySelector(${JSON.stringify(mark)}).dataset.kurowireMaker`), "anthropic");
+			assert.equal(await h.js(`document.querySelector(${JSON.stringify(mark)}).title`), "Demo, by Anthropic");
+			assert.ok(await h.js(`document.querySelector(${JSON.stringify(`${mark} svg`)}).checkVisibility()`));
+			for (let n = 0; n < 8; n++) await h.gridKey("-");
+			await h.there(`${card("Cy")}[data-far] [data-kurowire-maker="anthropic"]`);
+			await h.shot("kuro-far");
+			await calm();
+			const cy = await w.agent("Cy");
+			await w.as(({ edit }, ctx) => edit.makeCell({ name: "Team", members: [cy.id], x: 1_040, y: 700 }, ctx));
+			await h.there('[data-kurowire-member="Cy"] [data-kurowire-maker="anthropic"]');
+			await h.there('[data-kurowire-member="Cy"] [data-kurowire-mood="asleep"]');
+		});
+		it("stands by each name one can go to, too", async () => {
+			await h.gridKey("/");
+			await h.there(`${dialog("find")} [data-kurowire-mood]`);
+			assert.equal(await h.count(`${dialog("find")} [data-kurowire-mood]`), 3);
+			await h.key("Escape");
+			await h.gone(dialog("find"));
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

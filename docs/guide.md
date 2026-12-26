@@ -92,13 +92,20 @@ to these itself, but an agent also has a shell, as in any Pi session: whether it
 
 Every key can be changed in Pi's own settings, and every command is in ⌘K under "Kurowire".
 
+**Kuro** is the face of every agent, and it shows how that one is doing:
+
+<img src="kuro.svg" width="100%" alt="Kuro's seven faces. Eyes open: ready. Looking down: at work. Looking aside: waiting for another agent. Eyes wide and amber: needs you. Smiling, in green: has an answer you haven't seen. Eyes closed: done, or stopped. Crosses in red: failed.">
+
+One that needs you hops until you come. Point at the card of one that sleeps, and it opens its eyes. Beside an agent's name
+is the mark of who makes its model, such as Anthropic, OpenAI or Google.
+
 What a card runs on and what it cost show in its composer's last row while you point at the card or write in it. Point at
 the number on an operator's card to see whom a press would fold away: their cards and uplinks light up.
 
 ## Cells
 
-A cell is one card for a group of agents: a row for each, with whose model it is, what it was asked for, how it does and
-for how long. The line through the rows sparks when two of them talk. At the foot: what all of it cost, how long the
+A cell is one card for a group of agents: a row for each, with its face, whose model it is, what it was asked for, how it
+does and for how long. The line through the rows sparks when two of them talk. At the foot: what all of it cost, how long the
 work took, and the notes it reads.
 
 - **Make one:** right-click the grid, **New cell…**. Say what it is for, who leads it, which roles to spawn in it and which
@@ -140,8 +147,8 @@ in that project's Settings in Pi.
 
 ## Collapsed cards
 
-A card you don't need to read can show the job instead of the conversation: whose model it is, how the agent does in one
-word, what it was asked for with the tools it uses for it, what it cost and how long it takes, as it happens. Nothing it
+A card you don't need to read can show the job instead of the conversation: how the agent does in one word, what it was
+asked for with the tools it uses for it, what it cost and how long it takes, as it happens. Nothing it
 says is on it; what runs right now is where you point at that word. An operator's card also counts the agents it leads: a
 press on the number folds them away behind it, and shows them again. The button on a card's head collapses it, **C** every
 card selected. **⇧C**, the button by the zoom, or **Grid settings → Collapse every agent**
@@ -208,7 +215,7 @@ and in scripts the rest under `pasevin__kurowire__grid`, `make_cell`, `add_note`
 `contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
 `engine.ts` answers brought back, daemons · `as-server.ts` work done as the server · `briefing.ts`, `worker.ts` what agents are told and their tools ·
 `grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `cells.tsx` cells · `scope.tsx` who sees a note · `lock.ts` who may
+rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `kuro.ts`, `kuro.tsx` an agent's face · `cells.tsx` cells · `scope.tsx` who sees a note · `lock.ts` who may
 change a global one · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
 
 While you write in a card or a note, the keys are that field's: Undo and Select all too.

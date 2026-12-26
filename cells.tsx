@@ -30,10 +30,11 @@ import { Since } from "./clock.tsx";
 import { onCollapse, readIn } from "./collapsed.ts";
 import type { Agent, Cell, Pin, Traffic } from "./contract.ts";
 import {
-	AgentTile,
+	FaceOf,
 	GlanceFeed,
 	Job,
 	JobTime,
+	MakerOf,
 	Money,
 	PillView,
 	pillOf,
@@ -260,7 +261,7 @@ export const CellCard = memo(
 							) : null}
 						</div>
 					) : (
-						<ul className={styles.rows} data-many={members.length > 1 ? "" : undefined}>
+						<ul className={styles.rows}>
 							{sparks.map(({ id, from, to }) => (
 								<i
 									aria-hidden="true"
@@ -411,10 +412,13 @@ const Row = memo(function Row({
 				title={[agent.role, job].filter((each) => each !== "").join(": ")}
 				type="button"
 			>
-				<AgentTile id={agent.id} />
+				<span className={styles.face}>
+					<FaceOf id={agent.id} tone={does.tone} />
+				</span>
 				<span className={styles.words}>
 					<span className={styles.called}>
 						<strong>{agent.name}</strong>
+						<MakerOf id={agent.id} />
 						<RoleTag agent={agent} />
 					</span>
 					<span className={styles.job} data-none={job === "" ? "" : undefined}>
@@ -508,8 +512,8 @@ const Reader = memo(function Reader({
 const FarFace = memo(function FarFace({ agent }: { readonly agent: Agent }) {
 	const { tone } = useDoing(agent.id);
 	return (
-		<span className={styles.farFace} data-tone={tone} title={agent.name}>
-			<AgentTile id={agent.id} />
+		<span className={styles.farFace} title={agent.name}>
+			<FaceOf id={agent.id} tone={tone} />
 		</span>
 	);
 });

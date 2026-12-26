@@ -32,8 +32,20 @@ import { Since } from "./clock.tsx";
 import { foldedCrews, onCollapse } from "./collapsed.ts";
 import type { Agent } from "./contract.ts";
 import styles from "./glance.module.css";
-import { costWords, type Glimpse, glimpseOf, lasted, modelWords, type Using, useTurn } from "./glimpses.ts";
-import { AgentIcon, CircleIcon, ClockIcon, NotesIcon, StopIcon } from "./icons.tsx";
+import {
+	costWords,
+	type Glimpse,
+	glimpseOf,
+	lasted,
+	type Maker,
+	makerOf,
+	modelWords,
+	type Using,
+	useTurn,
+} from "./glimpses.ts";
+import { CircleIcon, ClockIcon, NotesIcon, StopIcon } from "./icons.tsx";
+import { moodOf } from "./kuro.ts";
+import { Kuro } from "./kuro.tsx";
 import { type Doing, roleOf, useStill } from "./kurowire.ts";
 import { type Status, useNow, useStatus } from "./stores.ts";
 
@@ -67,7 +79,12 @@ const Ended = plugin("pasevin.kurowire").pageSlot<{
 });
 
 /** The model an agent runs on, as a card names it, and whose it is. */
-type Runs = { readonly name: string; readonly effort: string; readonly window: number; readonly maker: string };
+type Runs = {
+	readonly name: string;
+	readonly effort: string;
+	readonly window: number;
+	readonly maker: Maker | undefined;
+};
 
 const NOTHING: Glimpse = { job: "", startedAt: 0, endedAt: 0, using: [], now: "", tokens: 0, cost: 0 };
 
@@ -178,22 +195,6 @@ function useRuns(id: SessionId): Runs | undefined {
 	return useMemo(() => (choice === null ? undefined : runsOf(choice, models)), [choice, models]);
 }
 
-/** Whose model an id names, whichever account or router it comes through. */
-const MAKERS: readonly (readonly [RegExp, string])[] = [
-	[/claude/, "anthropic"],
-	[/gpt|codex|(^|\/)o\d/, "openai"],
-	[/gemini|gemma/, "google"],
-	[/grok/, "xai"],
-	[/mistral|codestral|devstral|magistral/, "mistral"],
-	[/deepseek/, "deepseek"],
-	[/kimi|moonshot/, "moonshotai"],
-	[/glm/, "zai"],
-	[/qwen/, "qwen-token-plan"],
-	[/minimax/, "minimax"],
-	[/llama|muse/, "meta"],
-	[/nemotron/, "nvidia"],
-];
-
 function runsOf(choice: ModelChoice, models: readonly ProviderRows[] | undefined): Runs {
 	const all = models?.flatMap((row) => (row.provider === choice.provider ? row.models : [])) ?? [];
 	const model = all.find((each) => each.model === choice.model);
@@ -201,22 +202,28 @@ function runsOf(choice: ModelChoice, models: readonly ProviderRows[] | undefined
 		name: modelWords(model?.name ?? choice.model),
 		effort: choice.thinking === "off" || model?.reasoning === false ? "" : choice.thinking,
 		window: model?.contextWindow ?? 0,
-		maker: MAKERS.find(([names]) => names.test(choice.model.toLowerCase()))?.[1] ?? "",
+		maker: makerOf(choice.model),
 	};
 }
 
-/** The mark of who makes the agent's model, on a tile; a robot where nobody known does. */
-const Tile = memo(function Tile({ maker }: { readonly maker: string }) {
+/** Whose model an agent runs on: their mark, beside its name. Nothing where nobody known makes it. */
+const MakerMark = memo(function MakerMark({ runs }: { readonly runs: Runs | undefined }) {
+	if (runs?.maker === undefined) return null;
+	const { mark, name } = runs.maker;
 	return (
-		<span aria-hidden="true" className={styles.tile} data-maker={maker}>
-			{maker === "" ? <AgentIcon /> : <ProviderMark kind={`pi.providers.${maker}` as KindName} size="1.3em" />}
+		<span className={styles.maker} data-kurowire-maker={mark} title={`${runs.name}, by ${name}`}>
+			<ProviderMark kind={`pi.providers.${mark}` as KindName} labelled name={name} size="1em" />
 		</span>
 	);
 });
+export const MakerOf = memo(function MakerOf({ id }: { readonly id: SessionId }) {
+	return <MakerMark runs={useRuns(id)} />;
+});
 
-/** An agent's tile: whose model it runs on. */
-export const AgentTile = memo(function AgentTile({ id }: { readonly id: SessionId }) {
-	return <Tile maker={useRuns(id)?.maker ?? ""} />;
+/** An agent's face. */
+export const FaceOf = memo(function FaceOf({ id, tone }: { readonly id: SessionId; readonly tone: Doing["tone"] }) {
+	const { statuses } = useStill();
+	return <Kuro mood={moodOf(tone, useStatus(statuses, id).answeredAt > 0)} />;
 });
 
 type Pill = { readonly word: string; readonly look: string; readonly Icon: ComponentType | undefined };
@@ -305,7 +312,7 @@ export const RoleTag = ({ agent }: { readonly agent: Agent }) => (
 	</span>
 );
 
-/** A card's head: whose model, who it is, its role, on what, and how it does. `open`: an open card, whose job is said here. */
+/** A card's head: its face, who it is, whose model, its role, on what, and how it does. `open`: an open card, whose job is said here. */
 export const Face = memo(function Face({
 	agent,
 	does,
@@ -321,10 +328,13 @@ export const Face = memo(function Face({
 	const under = (open ? detailOf(does) : "") || (runs?.name ?? "");
 	return (
 		<div className={styles.face} title={about}>
-			<Tile maker={runs?.maker ?? ""} />
+			<FaceOf id={agent.id} tone={does.tone} />
 			<div className={styles.who}>
-				<strong className={styles.name}>{agent.name}</strong>
-				<span className={styles.under} data-kurowire-under="">
+				<span className={styles.called}>
+					<strong className={styles.name}>{agent.name}</strong>
+					<MakerMark runs={runs} />
+				</span>
+				<span className={styles.under} data-kurowire-under="" data-open={open ? "" : undefined}>
 					<RoleTag agent={agent} />
 					<span className={styles.on}>{under}</span>
 				</span>

@@ -1,0 +1,137 @@
+/* Kuro (kuro.tsx). It is black, as its name says, and in the dark a little lighter than what is behind it. Only its eyes
+   have a colour, that of the pill beside it, and bright in every theme: they shine out of a dark face. */
+
+.kuro {
+	--face: light-dark(
+		color-mix(in srgb, var(--semantic-color-text-primary) 90%, var(--semantic-color-background-surface)),
+		color-mix(in srgb, var(--semantic-color-text-primary) 30%, var(--semantic-color-background-surface))
+	);
+	--eyes: #c3d3e0;
+
+	display: grid;
+	flex: none;
+	inline-size: 2.42em;
+}
+:root[data-kurowire-neon] .kuro {
+	--face: #40566d;
+}
+.kuro > svg {
+	display: block;
+	grid-area: 1 / 1;
+	inline-size: 100%;
+	fill: var(--face);
+}
+.kuro > svg + svg {
+	fill: var(--eyes);
+	/* Around the middle of the eyes. */
+	transform-origin: 50% 27.6%;
+	animation: opens 200ms ease-out;
+}
+.kuro:is([data-kurowire-mood="works"], [data-kurowire-mood="waits"]) {
+	--eyes: #35dcff;
+}
+.kuro[data-kurowire-mood="calls"] {
+	--eyes: #ffb62e;
+}
+.kuro[data-kurowire-mood="glad"] {
+	--eyes: #37f5a0;
+}
+.kuro[data-kurowire-mood="hurt"] {
+	--eyes: #ff6680;
+}
+.kuro[data-kurowire-mood="asleep"] {
+	--eyes: #8ba0b3;
+}
+
+/* It reads along a line, and is back at the next. */
+.kuro[data-kurowire-mood="works"] > svg + svg {
+	animation: reads 2.6s var(--since) ease-in-out infinite;
+	will-change: transform;
+}
+.kuro:is([data-kurowire-mood="awake"], [data-kurowire-mood="waits"]) > svg + svg {
+	animation: blinks 6s var(--since) infinite;
+	will-change: transform;
+}
+/* It hops until somebody comes. */
+.kuro[data-kurowire-mood="calls"] {
+	animation: hops 2.4s infinite;
+	will-change: transform;
+}
+.kuro[data-kurowire-mood="glad"] {
+	animation: hops 1.2s;
+}
+/* One that sleeps opens its eyes when its card is pointed at. */
+.kuro[data-kurowire-mood="asleep"] > svg + svg {
+	transition:
+		fill 140ms,
+		transform 140ms;
+}
+@media (hover: hover) {
+	:is([data-kurowire-card], [data-kurowire-member]):hover .kuro[data-kurowire-mood="asleep"] {
+		--eyes: #c3d3e0;
+	}
+	:is([data-kurowire-card], [data-kurowire-member]):hover .kuro[data-kurowire-mood="asleep"] > svg + svg {
+		transform: scaleY(3.3);
+	}
+}
+@keyframes opens {
+	from {
+		transform: scaleY(0.1);
+	}
+}
+@keyframes reads {
+	0%,
+	100% {
+		transform: translateX(-4%);
+	}
+	78% {
+		transform: translateX(5%);
+	}
+}
+@keyframes blinks {
+	0%,
+	95%,
+	100% {
+		transform: none;
+	}
+	97.5% {
+		transform: scaleY(0.1);
+	}
+}
+@keyframes hops {
+	0%,
+	24%,
+	48%,
+	100% {
+		transform: none;
+	}
+	12% {
+		transform: translateY(-14%);
+	}
+	36% {
+		transform: translateY(-8%);
+	}
+}
+
+/* On an empty grid, large enough for pupils. */
+.waiting {
+	display: grid;
+	inline-size: max-content;
+	font-size: 21px;
+}
+.pupils {
+	fill: light-dark(var(--face), var(--semantic-color-background-canvas));
+	transform: translate(calc(var(--x, 0) * 1.5px), calc(var(--y, 0) * 1.5px));
+	transition: transform 90ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.kuro,
+	.kuro > svg + svg {
+		animation: none;
+		transition: none;
+	}
+	.pupils {
+		transform: none;
+	}
+}

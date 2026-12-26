@@ -7,6 +7,7 @@ import { useState } from "react";
 import { calledFor } from "./board.ts";
 import { CORE, type Protocol, type Settings } from "./contract.ts";
 import { Sketch } from "./dialogs.tsx";
+import { KuroWaiting } from "./kuro.tsx";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { ownFirst } from "./library.ts";
@@ -36,6 +37,9 @@ const IDEAS = [
 	"plan the next release with me before you spawn anybody",
 ] as const;
 
+/** About how many letters a line of the goal holds. */
+const LINE = 80;
+
 export function Welcome({
 	protocols,
 	write,
@@ -52,7 +56,13 @@ export function Welcome({
 	const [idea] = useState(() => IDEAS[Math.floor(Math.random() * IDEAS.length)]);
 	const core = sector === CORE;
 	const here = data.sectors.find((each) => each.id === sector);
-	if (!mayEdit) return <p className={styles.welcome}>There is nothing in this sector yet.</p>;
+	if (!mayEdit)
+		return (
+			<div className={styles.welcome}>
+				<KuroWaiting />
+				<p>There is nothing in this sector yet.</p>
+			</div>
+		);
 	const start = async () => {
 		const words = goal.trim();
 		if (words === "" || applying !== undefined) return;
@@ -89,6 +99,11 @@ export function Welcome({
 					void start();
 				}}
 			>
+				{/* It stands on what one writes, and reads along. */}
+				<KuroWaiting
+					mood={applying === undefined ? undefined : "glad"}
+					reads={goal === "" ? undefined : ((goal.length - 1) % LINE) / LINE}
+				/>
 				<textarea
 					aria-label="The goal"
 					data-kurowire-goal=""

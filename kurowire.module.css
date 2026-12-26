@@ -1392,18 +1392,30 @@ g:not([data-own]) > .wire {
 
 /* ---- An empty sector ---- */
 
+/* In the middle of what the dock leaves; where that is less than it says, it scrolls. */
 .welcome {
 	position: absolute;
 	z-index: 5;
-	inset-block-start: 46%;
-	inset-inline-start: 50%;
+	inset: 14px 0 84px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 14px;
-	inline-size: min(880px, calc(100% - 48px));
+	box-sizing: border-box;
+	inline-size: min(904px, calc(100% - 24px));
+	block-size: fit-content;
+	max-block-size: calc(100% - 98px);
+	margin: auto;
+	padding: 4px 12px;
+	overflow-y: auto;
+	scrollbar-width: none;
 	text-align: center;
-	translate: -50% -50%;
+}
+@media (max-width: 700px) {
+	.welcome {
+		inset-block-start: 76px;
+		max-block-size: calc(100% - 160px);
+	}
 }
 .welcome h2 {
 	font-size: 25px;
@@ -1413,6 +1425,7 @@ g:not([data-own]) > .wire {
 .welcome > p {
 	max-inline-size: 54ch;
 	color: var(--quiet);
+	text-wrap: balance;
 }
 .welcome > button {
 	align-self: center;
@@ -1423,6 +1436,8 @@ g:not([data-own]) > .wire {
 	font: var(--semantic-typography-ui-secondary);
 }
 .goal {
+	position: relative;
+	flex: none;
 	inline-size: min(640px, 100%);
 	box-sizing: border-box;
 	border: 1px solid var(--line);
@@ -1433,6 +1448,19 @@ g:not([data-own]) > .wire {
 }
 .goal:focus-within {
 	border-color: var(--accent);
+}
+/* Kuro stands on its edge. */
+.goal > [data-kurowire-kuro] {
+	position: absolute;
+	inset-block-end: 100%;
+	inset-inline-end: 14px;
+	pointer-events: none;
+}
+/* Where it has no room beside the words above, it gets some. */
+@media (max-width: 700px) {
+	.goal {
+		margin-block-start: 32px;
+	}
 }
 .goal textarea {
 	display: block;
@@ -1999,11 +2027,14 @@ g:not([data-own]) > .wire {
 	font: inherit;
 	text-align: start;
 }
-.pickRow > span:not(.dot) {
+.pickRow > span:not([data-kurowire-mood]) {
 	flex: 1;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.pickRow > [data-kurowire-mood] {
+	font-size: 13px;
 }
 .pickRow small {
 	margin-inline-start: 6px;
