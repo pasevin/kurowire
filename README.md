@@ -134,7 +134,8 @@ You need [Pi Roam](https://pi.dev/roam) 1.10 or newer, which is in public alpha,
 2. In a project, choose **New → Kurowire grid**.
 3. Say what you want, start from a protocol, or spawn your first agent.
 
-To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.14.0`.
+It is on npm too, as `npm:kurowire`. To stay on one version, add it: `git:github.com/pasevin/kurowire@v0.14.0` or
+`npm:kurowire@0.14.0`.
 
 > [!NOTE]
 > Like any Pi plugin, Kurowire runs with access to your Pi's data. Its agents have a shell, as in every Pi session, and use

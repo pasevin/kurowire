@@ -270,6 +270,8 @@ Kuro. That is Japanese for black, and 黒 is how it is written. Here the charact
 2. On its Plugins page, choose Add plugin and paste `git:github.com/pasevin/kurowire`
 3. Create a **Kurowire grid**. Say what you want, start from an idea, or place your first agent.
 
+It is on npm too: `npm:kurowire`
+
 Or have an agent install it. Point it to [llms.txt](https://www.kurowire.com/llms.txt).
 
 [Source on GitHub](https://github.com/pasevin/kurowire) [Guide](https://github.com/pasevin/kurowire/blob/main/docs/guide.md) [MIT license](https://github.com/pasevin/kurowire/blob/main/LICENSE) [For AI agents](https://www.kurowire.com/llms.txt)
