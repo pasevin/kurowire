@@ -192,7 +192,7 @@ export function toolWords(tool: string, args: Readonly<Record<string, unknown>>)
 			const tasks = (Array.isArray(args.tasks) ? args.tasks : []) as { to?: string; title?: string }[];
 			return tasks.length === 1
 				? shortened(`Assigning ${sure(tasks[0]).to ?? "a task"}: ${sure(tasks[0]).title ?? ""}`, NOW)
-				: `Assigning ${tasks.length > 0 || "some"} tasks`;
+				: `Assigning ${tasks.length > 0 ? tasks.length : "some"} tasks`;
 		}
 		case "message_agent":
 			return `Writing to ${text("to") || "another agent"}`;
