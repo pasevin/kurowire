@@ -516,12 +516,34 @@ body > #now {
 	color: #9db4c9;
 	place-items: center;
 }
-.lead .tile {
-	border-color: #6a2d60;
-	color: #ff9fe6;
-}
 .tile svg {
 	inline-size: 25px;
+}
+/* Kuro: a dark face, and eyes that shine (../../kuro.ts). */
+.kuro {
+	--eyes: #c3d3e0;
+	display: grid;
+	flex: none;
+	inline-size: 54px;
+	margin-inline-start: -2px;
+}
+.kuro svg {
+	grid-area: 1 / 1;
+	inline-size: 100%;
+	overflow: visible;
+	fill: #40566d;
+}
+.kuro .eyes {
+	fill: var(--eyes);
+}
+.kuro:is([data-mood="works"], [data-mood="waits"]) {
+	--eyes: var(--cyan);
+}
+.kuro[data-mood="glad"] {
+	--eyes: var(--green);
+}
+.kuro[data-mood="asleep"] {
+	--eyes: #8ba0b3;
 }
 .who {
 	display: grid;
@@ -540,13 +562,8 @@ body > #now {
 	gap: 18px;
 	padding-inline: 20px;
 }
-.roled .tile {
-	inline-size: 62px;
-	block-size: 62px;
-	border-radius: 13px;
-}
-.roled .tile svg {
-	inline-size: 37px;
+.roled .kuro {
+	inline-size: 80px;
 }
 .roled .who {
 	gap: 6px;
@@ -572,10 +589,6 @@ body > #now {
 	background: color-mix(in srgb, var(--role) calc(20% + 60% * var(--flash)), transparent);
 	box-shadow: 0 0 calc(60px * var(--flash)) color-mix(in srgb, var(--role) 80%, transparent);
 	color: color-mix(in srgb, var(--role) calc(100% - 85% * var(--flash)), #fff);
-}
-.cast:not(.lead) .tile {
-	border-color: color-mix(in srgb, var(--role) 45%, #223549);
-	color: var(--role);
 }
 /* What it does: a ring that turns, three dots, a check mark. */
 .sign {
@@ -695,13 +708,8 @@ body > #now {
 	padding: 0 24px;
 	border: 0;
 }
-.mini .tile {
-	inline-size: 62px;
-	block-size: 62px;
-	border-radius: 14px;
-}
-.mini .tile svg {
-	inline-size: 38px;
+.mini .kuro {
+	inline-size: 82px;
 }
 .mini .name {
 	font-size: 32px;
@@ -724,10 +732,9 @@ body > #now {
 		0 0 0 4px #ffc93d,
 		0 0 110px rgb(255 201 61 / 70%);
 }
-.told .tile,
-.glad .tile {
-	border-color: #7a5e20;
-	color: #ffd98a;
+.told .kuro[data-mood],
+.glad .kuro[data-mood] {
+	--eyes: #ffd45e;
 }
 
 /* ---- Agents who work as one ---- */
@@ -772,10 +779,9 @@ body > #now {
 	block-size: 76px;
 	padding: 0 24px;
 }
-.member .tile {
+.member .kuro {
 	z-index: 1;
-	inline-size: 46px;
-	block-size: 46px;
+	margin: 0 -4px;
 }
 .member .name {
 	flex: none;

@@ -1,7 +1,8 @@
 // Who and what stands on the grid, drawn as the app draws it. What is said on a card is bars, not words: what matters
 // in the film is who talks to whom, and one can't read twenty cards.
-import { held, inOut, out, part } from "./easing.ts";
-import { CHECK, ROBOT, UP } from "./icons.ts";
+import { type Mood, SMALL_BODY, SMALL_EYES, SMALL_VIEW } from "../../kuro.ts";
+import { dice, held, inOut, mix, out, part, soft } from "./easing.ts";
+import { CHECK, UP } from "./icons.ts";
 import { $, type Item, type Pose, place, put, show } from "./stage.ts";
 
 export type State = "idle" | "run" | "wait" | "done";
@@ -15,8 +16,41 @@ export function sign(el: HTMLElement, is: State, t: number): void {
 		for (const [n, dot] of [...el.children].entries())
 			(dot as HTMLElement).style.opacity = `${0.35 + 0.65 * Math.max(0, Math.sin(t * 7 - n * 0.9))}`;
 }
+/** Kuro, the face of every agent. In the app its eyes move by themselves, here by the film's time. */
+export const KURO = `<span class="kuro"><svg viewBox="${SMALL_VIEW}"><path d="${SMALL_BODY}"/></svg><svg viewBox="${SMALL_VIEW}"><path class="eyes"/></svg></span>`;
+/** How it looks while its agent does this. */
+const LOOKS: Record<State, Mood> = { idle: "awake", run: "works", wait: "waits", done: "glad" };
+/** Each reads and blinks in its own time. */
+const paces = new WeakMap<Element, number>();
+let faces = 0;
+/** The face on `el` at `t`; `since`: how long it has looked like that, where one is to see it change. */
+export function looks(el: HTMLElement, mood: Mood, t: number, since = 9): void {
+	const face = $(".kuro", el);
+	const eyes = $(".eyes", face);
+	if (face.dataset.mood !== mood) {
+		face.dataset.mood = mood;
+		eyes.setAttribute("d", SMALL_EYES[mood]);
+	}
+	const own = paces.get(face) ?? dice(faces++ + 500);
+	paces.set(face, own);
+	const reads = (t / 2.2 + own) % 1;
+	const across =
+		mood === "works" ? mix(-1.4, 1.7, reads < 0.78 ? soft(reads / 0.78) : 1 - soft((reads - 0.78) / 0.22)) : 0;
+	const long = 2.6 + 2.4 * own;
+	const blinks = Math.max(0, 1 - Math.abs(((t + own * 9) % long) - 0.1) / 0.09);
+	const shut = mood === "awake" || mood === "waits" || mood === "works" ? blinks : 0;
+	// They open as it changes how it looks.
+	const open = Math.min(1 - 0.9 * shut, mix(0.1, 1, out(part(since, 0, 0.18))));
+	eyes.setAttribute(
+		"transform",
+		`translate(${across.toFixed(3)} ${(8 * (1 - open)).toFixed(3)}) scale(1 ${open.toFixed(3)})`,
+	);
+	const hop =
+		mood === "glad" ? Math.sin(Math.PI * part(since, 0, 0.3)) + 0.5 * Math.sin(Math.PI * part(since, 0.3, 0.55)) : 0;
+	face.style.transform = hop > 0.001 ? `translateY(${(-16 * hop).toFixed(2)}%)` : "";
+}
 const head = (name: string, roled = false) =>
-	`<header${roled ? ' class="roled"' : ""}><span class="tile">${ROBOT}</span><span class="who"><b class="name">${name}</b>${
+	`<header${roled ? ' class="roled"' : ""}>${KURO}<span class="who"><b class="name">${name}</b>${
 		roled ? '<span class="role"><em></em></span>' : ""
 	}</span><span class="sign"></span></header>`;
 
@@ -39,7 +73,10 @@ export type Said = {
 };
 /** How long a line takes to be written. */
 const WRITES = 0.34;
-export type Agent = Item & { readonly set: (t: number, more: { is: State; on?: boolean; pose?: Pose }) => void };
+export type Agent = Item & {
+	/** `since`: how long it does this. */
+	readonly set: (t: number, more: { is: State; on?: boolean; pose?: Pose; since?: number }) => void;
+};
 /** An agent, open. `role`: what it is for, where one is to see that. */
 export function agent(
 	name: string,
@@ -67,9 +104,12 @@ export function agent(
 	if (role !== undefined) item.el.style.setProperty("--role", role.hue);
 	return {
 		...item,
-		set(t, { is, on = false, pose = {} }) {
+		set(t, { is, on = false, pose = {}, since }) {
 			place(item, pose);
 			sign(state, is, t);
+			// It sleeps until it is told what it is for.
+			if (role !== undefined && t < role.at) looks(item.el, "asleep", t);
+			else looks(item.el, LOOKS[is], t, since ?? (role === undefined ? undefined : t - role.at));
 			item.el.classList.toggle("on", on);
 			for (const [n, { at, long = WRITES, words }] of said.entries()) {
 				const row = rows[n]!;
@@ -96,16 +136,17 @@ export function agent(
 		},
 	};
 }
-export type Mini = Item & { readonly set: (t: number, is: State, pose: Pose) => void };
+export type Mini = Item & { readonly set: (t: number, is: State, pose: Pose, since?: number) => void };
 /** An agent, collapsed: who it is, and how it does. */
 export function mini(name: string, x: number, y: number, lead = false): Mini {
 	const item = put(head(name), x, y, 330, 148, `card mini${lead ? " lead" : ""}`);
 	const state = $(".sign", item.el);
 	return {
 		...item,
-		set(t, is, pose) {
+		set(t, is, pose, since) {
 			place(item, pose);
 			sign(state, is, t);
+			looks(item.el, LOOKS[is], t, since);
 			item.el.classList.toggle("on", is === "run");
 		},
 	};

@@ -4,9 +4,9 @@
 // beats.json says when things happen, and score.py plays to the same sheet. render.mjs takes the pictures. The project
 // and everybody in it are made up; what is said among them is drawn as bars, and one title a scene says what it is about.
 import SHEET from "./beats.json" with { type: "json" };
-import { agent, mini, note, type Said, sign } from "./cards.ts";
+import { agent, KURO, looks, mini, note, type Said, sign } from "./cards.ts";
 import { along, clamp, dice, held, inOut, mix, out, part, soft } from "./easing.ts";
-import { CHECK, HIVE, ROBOT } from "./icons.ts";
+import { CHECK, HIVE } from "./icons.ts";
 import { opening } from "./opening.ts";
 import { red } from "./red.ts";
 import { farBy, shotAt } from "./reel.ts";
@@ -261,6 +261,7 @@ const nova = agent(
 each((t) =>
 	nova.set(t, {
 		is: t < BEATS.operator ? "idle" : t < BEATS.tasks[3]! ? "run" : t < BEATS.answers[3]! + 0.45 ? "wait" : "done",
+		since: t - (t < BEATS.answers[3]! + 0.45 ? BEATS.operator : BEATS.answers[3]! + 0.45),
 		on: t >= BEATS.snap && t < BEATS.crew[0]!,
 	}),
 );
@@ -367,6 +368,7 @@ for (const [n, { card, line: of, at, given, done }] of CREW.entries()) {
 		card.set(t, {
 			is: t < given + 0.35 ? "idle" : t < done ? "run" : "done",
 			on: (t > at && t < at + 0.5) || (t > given + 0.35 && t < done),
+			since: t - (t < given + 0.35 ? role.at : t < done ? given + 0.35 : done),
 			pose: lands(t, at),
 		}),
 	);
@@ -418,7 +420,7 @@ for (const [n, { y, hue, from, to, who }] of [
 		const on = pointOn(of, head(Math.min(t, home - 0.35)));
 		const pose = lands(t, at + 0.4);
 		const x = Math.min(Math.max(on.x - 420, from + 260), to - 200 - 420);
-		card.set(t, t > home ? "done" : "run", { ...pose, x, s: 1.1 * pose.s });
+		card.set(t, t > home ? "done" : "run", { ...pose, x, s: 1.1 * pose.s }, t > home ? t - home : undefined);
 	});
 	merged.push({ x: to, at: home, colour: hue });
 	lights.push({ of, a: home - 0.35, b: home, colour: hue, size: 1.9, ease: (k) => 0.9 + 0.1 * inOut(k) });
@@ -443,7 +445,7 @@ const TEAM = [
 ] as const;
 const cell = put(
 	`<header><span class="tile">${HIVE}</span><i style="width:44%"></i><span class="sign"></span></header><div class="spine"></div>${TEAM.map(
-		([name]) => `<div class="member"><span class="tile">${ROBOT}</span><b class="name">${name}</b><i></i></div>`,
+		([name]) => `<div class="member">${KURO}<b class="name">${name}</b><i></i></div>`,
 	).join("")}`,
 	7_800,
 	-566,
@@ -489,9 +491,8 @@ const fromMain = line([
 					to === n && t >= at + 0.25 ? 1 - part(t, at + 0.25, at + 0.8) : 0,
 				);
 			}, 0);
-			const tile = $(".tile", row);
-			tile.style.boxShadow = lit > 0.01 ? `0 0 ${34 * lit}px ${4 * lit}px rgb(177 140 255 / ${lit})` : "";
-			tile.style.borderColor = lit > 0.05 ? VIOLET : "";
+			looks(row, done ? "glad" : "works", t, done ? t - BEATS.found - 0.06 * n : undefined);
+			$(".kuro", row).style.filter = lit > 0.01 ? `drop-shadow(0 0 ${20 * lit}px rgb(177 140 255 / ${lit}))` : "";
 			// What each found: longer every time it was asked.
 			const turns = HOPS.map(([, to], hop) => (to === n ? BEATS.hops[hop]! + 0.28 : 99)).concat(
 				n === 0 ? [50.9] : [],
@@ -845,7 +846,11 @@ const dozen = PEOPLE.map((name, order) => {
 	const of = branchOf(from, to, y, 160);
 	const head = (t: number) => headAt(t, at, home, 0.5, 0.88);
 	const card = mini(name, from + 640, y - 74);
-	each((t) => card.set(t, t > home ? "done" : "run", lands(t, at + 0.12)));
+	each((t) => {
+		// The light at the end reaches whoever worked on it.
+		const last = t >= BEATS.gold[order]! ? BEATS.gold[order]! : home;
+		card.set(t, t > home ? "done" : "run", lands(t, at + 0.12), t > home ? t - last : undefined);
+	});
 	merged.push({ x: to, at: home, colour: hue });
 	flashes.push({ x: to, y: 0, at: home, colour: hue, size: 720 });
 	lights.push({ of, a: home - 0.5, b: home, colour: hue, size: 2.4, ease: (k) => 0.88 + 0.12 * inOut(k) });

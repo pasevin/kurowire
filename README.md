@@ -87,6 +87,13 @@ notes stay with you until you allow them. You can freeze the grid at any time, o
 </tr>
 </table>
 
+<p align="center">
+  <img src="docs/kuro.svg" width="100%" alt="Kuro's seven faces: ready, at work, waiting for another agent, in need of you, with an answer you haven't seen, asleep, and failed.">
+</p>
+
+**Kuro** is the face of every agent. The name is Japanese for black, and 黒 is how it is written: the same character, with
+its eyes open. One look at a card says how its agent is doing.
+
 ## Use it your way
 
 All of these are tools, and none is required. How an agent behaves comes from its **role**, which you can write yourself.
@@ -127,7 +134,7 @@ You need [Pi Roam](https://pi.dev/roam) 1.10 or newer, which is in public alpha,
 2. In a project, choose **New → Kurowire grid**.
 3. Say what you want, start from a protocol, or spawn your first agent.
 
-To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.13.0`.
+To stay on one version, add its tag: `git:github.com/pasevin/kurowire@v0.14.0`.
 
 > [!NOTE]
 > Like any Pi plugin, Kurowire runs with access to your Pi's data. Its agents have a shell, as in every Pi session, and use

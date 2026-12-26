@@ -1,6 +1,7 @@
 // The end: the site's red, the character for black, and a wire that runs into its four strokes. What was asked goes out
-// along it, each stroke answers on its beat, and the answers come home.
-import { inOut, mix, out, part } from "./easing.ts";
+// along it, each stroke answers on its beat, and the answers come home. It is Kuro, who wakes up as the first of it arrives.
+import { EYE, EYES } from "../src/character.ts";
+import { inOut, mix, out, part, soft } from "./easing.ts";
 import { $, type Run } from "./stage.ts";
 
 type Beats = {
@@ -29,13 +30,19 @@ const [KX, KY, KS] = [814, 34, 0.42];
 const feet = FEET.map(([x, y]) => [KX + (x - 14) * KS, KY + (743 - y) * KS] as const);
 const routes = feet.map(([x, y]) => `M116 103H62Q50 103 50 115V376Q50 388 62 388H${x - 12}Q${x} 388 ${x} 376V${y}`);
 
+/** Kuro's eyes: around the middle of each, over the strokes that are there while it sleeps. */
+const OPEN = EYES.map(
+	([x, y]) =>
+		`<g transform="translate(${KX + (x - 14) * KS} ${KY + (y - 17) * KS}) scale(${KS})"><path fill="#ff3a1d" d="${EYE.open}"/><g class="look"><path fill="#0a0a0c" d="${EYE.pupil}"/><path fill="#ff3a1d" d="${EYE.glint}"/></g><path class="lid" fill="#0a0a0c" d="${EYE.lid}"/><g class="smile"><path fill="#0a0a0c" d="M-63 -59h126v118h-126Z"/><path fill="#ff3a1d" d="${EYE.glad}"/></g></g>`,
+).join("");
+
 /** When each line of it comes, after the first blow: its two lines, what it is a plugin for, and where to get it. */
 const COMES = [1, 1.5, 2.25, 3.5] as const;
 
 export function red(into: HTMLElement, beats: Beats): Run {
 	const on = `transform="translate(${KX - 14 * KS} ${KY + 743 * KS}) scale(${KS} ${-KS})"`;
 	into.innerHTML = `<svg viewBox="0 0 1280 720" width="1920" height="1080"><g transform="translate(0 128)">
-	<g id="kuro"><path ${on} fill="#0a0a0c" d="${KURO}"/>${STROKES.map((d) => `<path class="lit" ${on} fill="#fff4ef" d="${d}"/>`).join("")}</g>
+	<g id="kuro"><path ${on} fill="#0a0a0c" d="${KURO}"/>${STROKES.map((d) => `<path class="lit" ${on} fill="#fff4ef" d="${d}"/>`).join("")}${OPEN}</g>
 	${routes.map((d) => `<path class="wire" d="${d}" fill="none" stroke="#0a0a0c" stroke-width="13"/>`).join("")}
 	${routes.map((d) => `<path class="go" d="${d}" fill="none" stroke="#ff3a1d" stroke-width="5"/><path class="back" d="${d}" fill="none" stroke="#fff4ef" stroke-width="5"/>`).join("")}
 	<g font-family="Dela Gothic One" font-size="130" fill="#0a0a0c">${[...brand.name].map((letter) => `<text class="letter">${letter}</text>`).join("")}</g>
@@ -64,6 +71,39 @@ export function red(into: HTMLElement, beats: Beats): Run {
 	const lit = [...into.querySelectorAll<SVGPathElement>(".lit")];
 	const rises = [...into.querySelectorAll<SVGElement>(".rise")];
 	const longs = wires.map((wire) => wire.getTotalLength());
+	const parts = (name: string) => [...into.querySelectorAll<SVGElement>(`.${name}`)];
+	const [lids, eyes, smiles] = [parts("lid"), parts("look"), parts("smile")];
+	/** Where it looks, from when on: at what comes in, after the answers as they leave, and then at whoever is watching. */
+	const wakes = beats.strokes[0]! + 0.06;
+	const LOOKS: readonly (readonly [at: number, x: number, y: number])[] = [
+		[0, 0, 0],
+		[wakes + 0.1, -8, 22],
+		[beats.strokes[3]! + 0.12, 8, 23],
+		[beats.end + 2.6, 0, 2],
+		[beats.end + 2.85, -26, 22],
+		[beats.home - 0.3, -28, 2],
+		[beats.home + 1.02, 0, 0],
+	];
+	const shuts = [beats.end + 2.62, beats.home + 1.75];
+	const looks = (t: number) => {
+		const now = LOOKS.findLastIndex(([at]) => t >= at);
+		const [at, x, y] = LOOKS[Math.max(0, now)]!;
+		const [, px, py] = LOOKS[Math.max(0, now - 1)]!;
+		const k = soft(part(t, at, at + 0.16));
+		// It blinks now and then: quickly down, and up again.
+		const down = Math.max(
+			1 - out(part(t, wakes, wakes + 0.14)),
+			...shuts.map((when) => Math.max(0, 1 - Math.abs(t - when) / 0.08)),
+		);
+		const glad = t >= beats.home + 0.04 && t < beats.home + 0.98;
+		for (const n of EYES.keys()) {
+			eyes[n]!.setAttribute("transform", `translate(${mix(px, x, k)} ${mix(py, y, k)})`);
+			// From its upper edge.
+			lids[n]!.setAttribute("transform", `translate(0 ${-38.5 * (1 - down)}) scale(1 ${down})`);
+			smiles[n]!.style.opacity = glad ? "1" : "0";
+		}
+		return glad ? part(t, beats.home + 0.04, beats.home + 0.4) : 1;
+	};
 	return (t) => {
 		into.style.display = t >= beats.end ? "block" : "none";
 		if (t < beats.end) return;
@@ -71,7 +111,9 @@ export function red(into: HTMLElement, beats: Beats): Run {
 		const shake = Math.exp(-since * 7) * Math.sin(since * 58);
 		const kuro = $<SVGGElement>("#kuro", into);
 		kuro.style.transformOrigin = "1017px 190px";
-		kuro.style.transform = `translateY(${shake * 9}px) scale(${1 + 0.3 * (1 - out(part(since, 0, 0.22)))})`;
+		// A hop as the answers are home.
+		const hop = Math.sin(Math.PI * looks(t)) * -9;
+		kuro.style.transform = `translateY(${shake * 9 + hop}px) scale(${1 + 0.3 * (1 - out(part(since, 0, 0.22)))})`;
 		for (const [n, letter] of letters.entries()) {
 			const m = n === letters.length - 1 ? 0 : n;
 			const k = out(part(t, beats.end + 0.2 + m * 0.035, beats.end + 0.75 + m * 0.035));

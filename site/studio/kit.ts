@@ -26,9 +26,36 @@ export const assign = (tasks: { to: string; title: string; details: string }[], 
 export const report = (text: string, state: "working" | "blocked" | "review" | "done", progress?: number) =>
 	callAnswer("report_status", { text, state, ...(progress === undefined ? {} : { progress }) });
 
+/** The models of the films, by id and name; what they say is written here all the same. */
+export const MODELS = {
+	"claude-opus-5-6": "Claude Opus 5.6",
+	"claude-sonnet-5-6": "Claude Sonnet 5.6",
+	"claude-haiku-5-5": "Claude Haiku 5.5",
+	"gpt-6.2-sol": "GPT 6.2 Sol",
+	"gemini-4-neon": "Gemini 4 Neon",
+	"grok-4.7": "Grok 4.7",
+	"deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+	"mistral-large-4": "Mistral Large 4",
+} as const;
+/** Who runs on what, the same in every film: whoever checks another's work does so on another maker's model. */
+const CREW: Readonly<Record<keyof typeof MODELS, readonly string[]>> = {
+	"claude-opus-5-6": ["Nova", "Rook", "Vera", "Echo"],
+	"claude-sonnet-5-6": ["Kaito", "Juno", "Milo", "Ren", "Quill", "Zuri"],
+	"claude-haiku-5-5": ["Wren"],
+	"gpt-6.2-sol": ["Iris", "Sable", "Noor", "Orin", "Koda"],
+	"gemini-4-neon": ["Mika", "Lyra", "Suki", "Cleo", "Haru"],
+	"grok-4.7": ["Onyx"],
+	"deepseek-v4.1-flash": ["Dex", "Vex", "Jax", "Bram"],
+	"mistral-large-4": ["Ash"],
+};
+/** The model agent `name` runs on. */
+export const runsOn = (name: string): string =>
+	Object.entries(CREW).find(([, names]) => names.includes(name))?.[0] ?? "claude-sonnet-5-6";
+
 /** The project the agents work on: a small shop whose checks take as long as a scene wants. */
 export const PROJECT = {
 	name: "Nightmarket",
+	runsOn,
 	files: {
 		"package.json": `${JSON.stringify({ name: "nightmarket", type: "module", scripts: { test: "node test/run.js" } }, null, "\t")}\n`,
 		"test/run.js": `// Runs the suites named, "login:2" for two seconds.
@@ -177,7 +204,7 @@ export const edits = <T>(
 export const CARD = { w: 370, h: 340 };
 
 /** What a new agent of the project runs on, and says: an operator started from the empty grid. */
-export async function runsOn({ w }: Stage, words: readonly string[]): Promise<void> {
+export async function newOnesSay({ w }: Stage, words: readonly string[]): Promise<void> {
 	const provider = await testModelProvider(
 		w.t,
 		{ workspace: w.home, by: w.owner, script: words, name: "Demo" },
@@ -192,13 +219,14 @@ export async function runsOn({ w }: Stage, words: readonly string[]): Promise<vo
 			thing: thingIdOf(SessionDefaultsKind, row!)!,
 		});
 		await withTicks(defaults, "edit")!.setFields(
-			{ model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+			{ model: { provider, model: ids.model(runsOn("Nova")), thinking: "off" } },
 			root,
 		);
 	});
 }
+/** An operator spawns them, each on the model it has in every film. */
 export const spawns = (...crew: { name: string; role: string }[]) =>
-	callsAnswer(crew.map((args) => ({ tool: "spawn_agent", args })));
+	callsAnswer(crew.map(({ name, role }) => ({ tool: "spawn_agent", args: { name, role, model: runsOn(name) } })));
 /** Gives agents their words as soon as their operator has spawned them. */
 export const learns = async ({ w }: Stage, words: Record<string, readonly string[]>) => {
 	for (const [name, script] of Object.entries(words)) {

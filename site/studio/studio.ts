@@ -4,15 +4,14 @@
 //   node --import @earendil-works/pi-roam/v1/testing/register site/studio/studio.ts [scene…]
 //
 // Needs CHROMIUM_BIN and ffmpeg. Writes to site/footage.
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";
-import { callsAnswer, openPage, owner, TEST_MODEL_PROVIDER, targetPath } from "@earendil-works/pi-roam/v1/testing";
+import { callsAnswer, openPage, owner, targetPath } from "@earendil-works/pi-roam/v1/testing";
 // The camera's own line to the page, beside the driver's.
 import { pageSession } from "../../node_modules/@earendil-works/pi-roam/dist/src/api/v1/testing/browser.js";
-import { pluginCopy, run, script, type World, world } from "../../test/kit.ts";
+import { modelsNamed, pluginCopy, run, script, type World, world } from "../../test/kit.ts";
 import { between, type Layer, outBy, shotsOf } from "../promo/reel.ts";
 import { Film, later } from "./film.ts";
 import {
@@ -30,7 +29,9 @@ import {
 	key,
 	learns,
 	look,
+	MODELS,
 	many,
+	newOnesSay,
 	opened,
 	PROJECT,
 	prompt,
@@ -39,7 +40,6 @@ import {
 	rail,
 	report,
 	running,
-	runsOn,
 	SCALE,
 	type Stage,
 	says,
@@ -365,7 +365,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 	/** An empty grid, a goal; the operator spawns whom it needs, and the work goes round. */
 	async build(stage) {
 		const { film, w, page } = stage;
-		await runsOn(stage, [
+		await newOnesSay(stage, [
 			spawns(
 				{ name: "Kaito", role: "Builder" },
 				{ name: "Mika", role: "Designer" },
@@ -414,7 +414,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 	/** A crew put together in a talk with its operator, and kept as a protocol. */
 	async shape(stage) {
 		const { film, w, page } = stage;
-		await runsOn(stage, ["Ready when you are."]);
+		await newOnesSay(stage, ["Ready when you are."]);
 		const nova = await put(
 			stage,
 			"Nova",
@@ -1248,7 +1248,7 @@ const SCENES: Record<string, (stage: Stage) => Promise<void>> = {
 		});
 		await uplink(stage, [spec.id, kaito], [kaito, iris]);
 		// The other project: a newsletter, and who writes it.
-		const other = await world(page.server, { name: "Newsletter" });
+		const other = await world(page.server, { name: "Newsletter", runsOn: PROJECT.runsOn });
 		const there: Stage = { ...stage, w: other };
 		await add(other, "Newsletter", "- [x] Interview\n- [ ] Refunds, in two lines\n- [ ] Dates", [440, 60]);
 		const quill = await put(
@@ -1407,13 +1407,20 @@ async function main(): Promise<void> {
 	const names = wanted.length === 0 ? Object.keys({ ...SCENES, ...SHORT }) : wanted;
 	await mkdir(OUT, { recursive: true });
 	const plugin = await pluginCopy();
-	const model = await demoModel();
+	// The words come at a pace one can read.
+	const model = await modelsNamed(MODELS, { named: "demo", pace: 85 });
 	try {
 		for (const name of names) await scene(name, plugin, model);
 	} finally {
 		await rm(plugin, { recursive: true, force: true });
 		await rm(model, { recursive: true, force: true });
 	}
+}
+
+/** Where on earth it is between ten and eleven in the morning now: the clock on the films says so, whenever they are made. */
+function morning(): string {
+	const east = ((10 - new Date().getUTCHours() + 36) % 24) - 12;
+	return east === 0 ? "Etc/GMT" : `Etc/GMT${east > 0 ? "-" : "+"}${Math.abs(east)}`;
 }
 
 async function scene(name: string, plugin: string, model: string): Promise<void> {
@@ -1435,6 +1442,7 @@ async function scene(name: string, plugin: string, model: string): Promise<void>
 		await page.browser.call("Emulation.setDeviceMetricsOverride", {
 			...{ width: VIEW.width, height: VIEW.height, deviceScaleFactor: 0, mobile: false },
 		});
+		await page.browser.call("Emulation.setTimezoneOverride", { timezoneId: morning() });
 		await page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.neon", "on")`);
 		await page.browser.evaluate(`localStorage.setItem("pasevin.kurowire.rail", "folded")`);
 		await page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
@@ -1450,20 +1458,6 @@ async function scene(name: string, plugin: string, model: string): Promise<void>
 		await page.close(context);
 		await w.close();
 	}
-}
-
-/** The test model provider, named for what it is on screen and speaking at a pace one can read. */
-async function demoModel(): Promise<string> {
-	const to = await mkdtemp(join(tmpdir(), "kurowire-model-"));
-	await cp(TEST_MODEL_PROVIDER, to, { recursive: true });
-	const edit = async (file: string, from: string | RegExp, into: string) => {
-		const text = await readFile(join(to, file), "utf8");
-		if (!text.includes(from as string)) throw new Error(`studio: ${file} changed`);
-		await writeFile(join(to, file), text.replace(from, into));
-	};
-	await edit("contract.ts", "	name: id,", '	name: "demo",');
-	await edit("worker.ts", "provider: FAUX_PROVIDER })", "provider: FAUX_PROVIDER, tokensPerSecond: 85 })");
-	return to;
 }
 
 await main();

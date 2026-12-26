@@ -28,6 +28,15 @@ rm -f press/films/*.mp4 press/films/short/*.mp4
 for each in footage/*.mp4; do case "$each" in */launch-* | */promo-*) ;; */is-* | */idea-*) cp "$each" press/films/short/ ;; *) cp "$each" press/films/ ;; esac; done
 for film in opening-day opening-day-4k; do if [ -f "promo/out/$film.mp4" ]; then cp "promo/out/$film.mp4" press/films/; fi; done
 cp footage/still-*.png press/screenshots/
+# The README's pictures.
+readme() { cwebp -quiet -q 80 -resize "$2" 0 "footage/still-$1.png" -o "../.github/media/$1.webp"; }
+readme map 1280; readme light 1280; readme neon 1280; readme cell 1000; readme guardrails 1000; readme memory 1000; readme sectors 1000
+moves="$(mktemp -d)"
+ffmpeg -y -loglevel error -i footage/crew.mp4 -vf "fps=12,scale=1280:-1:flags=lanczos" "$moves/%04d.png"
+img2webp -loop 0 -min_size -lossy -q 62 -m 6 -d 83 "$moves"/*.png -o ../.github/media/crew.webp >/dev/null
+rm -rf "$moves"
+# Kuro: in each pose, and its faces for the guide.
+node press/kuro.mjs
 ../node_modules/.bin/esbuild src/main.ts --bundle --minify --format=esm --target=es2022 --outfile=app.js --log-level=warning
 
 # The press folder: films as GIFs, the social card, the icon.

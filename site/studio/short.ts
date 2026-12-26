@@ -355,6 +355,8 @@ export const SHORT: Readonly<Record<string, Short>> = {
 				await film.click('[data-kurowire-protocol="Second opinions"]', 600);
 				await film.skipping(async () => {
 					await see(stage, `${many("[data-kurowire-card]")} === 4`);
+					// The grid goes to what is new by itself, first.
+					await later(1_100);
 					const zoom = 0.195;
 					const { x, y } = await stage.w.agent("Echo");
 					const at = { x: x + 210 - (756 + 192 - FOLDED) / zoom, y: y + 570 - (312 + 120 - 40) / zoom, zoom };
