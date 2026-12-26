@@ -1,6 +1,6 @@
-// The next version, from what stands in .changeset: in package.json, the changelog, the README and on the site.
+// The next version, from what stands in .changeset: in package.json and plugin.json, the changelog, the README and on the site.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const run = (command, args, cwd = ".") => execFileSync(command, args, { cwd, stdio: "inherit" });
 const versionNow = () => JSON.parse(readFileSync("package.json", "utf8")).version;
@@ -28,5 +28,10 @@ edit("CHANGELOG.md", (all) => {
 edit("README.md", (all) =>
 	all.replaceAll(`kurowire@v${before}`, `kurowire@v${after}`).replaceAll(`kurowire@${before}`, `kurowire@${after}`),
 );
+edit("plugin.json", (all) => all.replace(`"version": "${before}"`, `"version": "${after}"`));
 run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
-run("node", ["build.mjs"], "site");
+if (existsSync("site/assets/promo.mp4")) {
+	run("node", ["build.mjs"], "site");
+} else {
+	console.warn("The site still says the last version: its films aren't in git, so build it where they are (site/build.mjs).");
+}

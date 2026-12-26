@@ -37,7 +37,8 @@ notice, `npx changeset --empty` says so. A push that has neither is refused.
 npm run release:version
 ```
 
-This takes all changesets, picks the next version, and writes it into `package.json`, the changelog, the README and the site.
+This takes all changesets, picks the next version, and writes it into `package.json`, `plugin.json`, the changelog, the
+README and the site. The site's films are not in git: where they are missing, it leaves the site alone and says so.
 Read the changelog, commit, and push. Then:
 
 ```sh
