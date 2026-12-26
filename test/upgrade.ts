@@ -77,6 +77,11 @@ await w.as(async ({ edit }, ctx) => {
 	await edit.link({ a: note, b: ann }, ctx);
 	await edit.saveProtocol({ name: "Old crew", description: "", ids: [ann, bob, cid, note] }, ctx);
 });
+/** Who sees the note: whoever is linked to it, before a note said so itself (0.12), and as it was since. */
+const scope = await w.as(async ({ read }, ctx) => {
+	const [note] = await until(read.pins, (all) => all.length === 1, within("the note, then", ctx));
+	return (note as { scope?: string }).scope ?? "linked";
+});
 await prompt(old, ann, "One");
 await heard(old, ann, /First is back/);
 await prompt(old, ann, "Two");
@@ -137,9 +142,9 @@ await grid(async (read, _edit, ctx) => {
 	assert.equal(cell!.name, "Old cell");
 	assert.equal(agents[2]!.cell, cell!.id);
 	assert.equal(read.links.value.length, 2);
-	// Before 0.12 a note was for those linked to it: an update shows it to nobody else.
+	// An update shows it to nobody else.
 	const [note] = await until(read.pins, (all) => all.length === 1, within("the note", ctx));
-	assert.deepEqual([note!.name, note!.scope], ["Old note", "linked"]);
+	assert.deepEqual([note!.name, note!.scope], ["Old note", scope]);
 	assert.equal(read.sectors.value[0]!.id, "core");
 	const tasks = await until(read.tasks, (all) => all.length === 2, within("the tasks", ctx));
 	assert.ok(tasks.some(({ title, state }) => title === "First" && state === "done"));
@@ -164,8 +169,8 @@ await grid(async (read, edit, ctx) => {
 	assert.deepEqual(
 		notes.map(({ name, scope }) => [name, scope]),
 		[
-			["Old note", "linked"],
-			["Old note", "linked"],
+			["Old note", scope],
+			["Old note", scope],
 		],
 	);
 });
