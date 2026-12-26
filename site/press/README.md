@@ -8,7 +8,7 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | Files | For |
 | --- | --- |
 | `kurowire-mark.svg`, `-light.svg`, `kurowire-icon.svg`, `.png` | The mark on light, on dark, and as an app icon |
-| `kuro/` | Kuro in seven poses, in ink and in neon, and as a picture on red. `kuro.mjs` draws them |
+| `kuro/` | Kuro in seven poses, in ink and in neon, and on red, as SVG and PNG. `kuro.mjs` draws them |
 | `kuro.svg` | The character 黒 by itself, as Kuro looks asleep |
 | `films/opening-day.mp4` | The film "Opening day": 108 seconds, 1920 by 1080 at 60 pictures a second, with sound |
 | `opening-day-4k.mp4` | The same, 3840 by 2160: a file of its own on the releases page |
@@ -19,8 +19,8 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | `films/short/` | A few seconds each, 768 or 1280 wide: what each concept is, and four ideas |
 | `screenshots/` | Screenshots, 2560 by 1440 |
 
-The folders aren't in git: they are large, and everyone who installs the plugin would download them. They are in
-`kurowire-press.zip` on the [releases page](https://github.com/pasevin/kurowire/releases).
+The films, GIFs, screenshots and PNGs aren't in git: they are large, and everyone who installs the plugin would download
+them. They are in `kurowire-press.zip` on the [releases page](https://github.com/pasevin/kurowire/releases).
 
 Colours: seal red `#ff3a1d`, ink `#0a0a0c`, void `#05070b`, arc `#35dcff`. Type: Dela Gothic One for headlines, Saira for
 the rest (both SIL Open Font License, in `../fonts`).

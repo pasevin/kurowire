@@ -47,6 +47,10 @@ if [ -n "${CHROMIUM_BIN:-}" ]; then
 	"$CHROMIUM_BIN" --headless --virtual-time-budget=2500 --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/press/social-card.png" "file://$PWD/press/social-card.html" 2>/dev/null
 	"$CHROMIUM_BIN" --headless --hide-scrollbars --window-size=512,512 --screenshot="$PWD/press/kurowire-icon.png" "file://$PWD/press/kurowire-icon.svg" 2>/dev/null
 	ffmpeg -y -loglevel error -i press/kurowire-icon.png -vf scale=180:180:flags=lanczos press/apple-touch-icon.png
+	# Kuro for whoever can't use an SVG: with nothing behind it, but on its red.
+	png() { "$CHROMIUM_BIN" --headless --hide-scrollbars --default-background-color=00000000 --force-device-scale-factor=2 --window-size="$2" --screenshot="$PWD/press/kuro/$1.png" "file://$PWD/press/kuro/$1.svg" 2>/dev/null; }
+	for pose in asleep awake working waiting needs-you done failed; do png "kuro-$pose" 1300,880; png "kuro-$pose-neon" 1300,880; done
+	png kuro-on-red 1500,1500
 	ffmpeg -y -loglevel error -i press/kurowire-icon.png -vf scale=48:48:flags=lanczos favicon.ico
 fi
 # Last: the page has every file's content in its address.

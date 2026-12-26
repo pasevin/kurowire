@@ -8,4 +8,5 @@ site/assets/promo-small.mp4
 site/press/films/
 site/press/gif/
 site/press/screenshots/
+site/press/kuro/*.png
 __pycache__/

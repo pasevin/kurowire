@@ -175,7 +175,7 @@ export function GridScreen({ workspace, thing, held }: ThingViewProps<typeof Gri
 	const [focused, setFocused] = useState<string>();
 	const [picked, setPicked] = useState<string>();
 	const [activity, setActivity] = useState(false);
-	const [folded, setFolded] = useState(() => localStorage.getItem(keyOf("rail")) === "folded");
+	const [folded, setFolded] = useState(railFolded);
 	const [toasts, setToasts] = useState<readonly Toast[]>([]);
 	const stage = useRef<HTMLDivElement>(null);
 	const world = useRef<HTMLDivElement>(null);
@@ -1909,5 +1909,10 @@ function useSpace(stage: { readonly current: HTMLDivElement | null }, onHeld: (h
 	return held;
 }
 
+/** Whether the sectors are folded: as the person left them. Until then they are where the page is narrow: the grid needs it. */
+function railFolded(): boolean {
+	const kept = localStorage.getItem(keyOf("rail"));
+	return kept === null ? innerWidth < 700 : kept === "folded";
+}
 const lastSector = (grid: string) => localStorage.getItem(keyOf(`sector.${grid}`)) ?? undefined;
 const rememberSector = (grid: string, sector: string) => localStorage.setItem(keyOf(`sector.${grid}`), sector);

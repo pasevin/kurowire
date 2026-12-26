@@ -1090,7 +1090,9 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			const size = { width: 390, height: 844, deviceScaleFactor: 1, mobile: false };
 			await h.page.browser.call("Emulation.setDeviceMetricsOverride", size);
 			try {
-				await h.nap(400);
+				await h.page.browser.reload();
+				// The sectors leave the room to the grid there, until somebody wants to see them.
+				await h.there("[data-kurowire-rail][data-folded]");
 				const at = await h.at("[data-kurowire-goal]");
 				await h.shot("kuro-small");
 				await h.page.browser.call("Input.dispatchMouseEvent", {
@@ -1099,6 +1101,8 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 				await h.at(`js:document.querySelector("[data-kurowire-welcome]").lastElementChild.lastElementChild`);
 			} finally {
 				await h.page.browser.call("Emulation.clearDeviceMetricsOverride", {});
+				await h.page.browser.reload();
+				await h.there("[data-kurowire-rail]:not([data-folded])");
 			}
 		});
 		it("says by its look how each agent does", async () => {
