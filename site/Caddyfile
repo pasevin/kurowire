@@ -19,7 +19,7 @@
 	@kept path /assets/* /press/* /favicon.ico
 	header @kept Cache-Control "public, max-age=86400"
 	header /fonts/* Cache-Control "public, max-age=2592000"
-	# build.mjs puts a file's content in its address: that address never means another one.
+	# build.ts puts a file's content in its address: that address never means another one.
 	@versioned {
 		path /assets/* /press/*
 		query v=*

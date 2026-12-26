@@ -2,19 +2,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import {
-	costWords,
-	glimpseOf,
-	lasted,
-	makerOf,
-	modelWords,
-	plainWords,
-	Turns,
-	toolWords,
-	usingOf,
-} from "../glimpses.ts";
+import { glimpseOf } from "../glimpses.ts";
 import { type Mood, moodOf, SMALL_EYES } from "../kuro.ts";
+import { sure } from "../sure.ts";
 import "./proof.ts";
+import { makerOf, modelWords } from "../makers.ts";
+import { Turns } from "../stores/turns.ts";
+import { lasted } from "../time.ts";
+import { toolWords, usingOf } from "../tool-words.ts";
+import { costWords, plainWords } from "../words.ts";
 
 const usage = (totalTokens: number) => ({ totalTokens, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 const answer = (content: object[], { tokens = 0, at = 0 } = {}) => ({
@@ -196,6 +192,6 @@ it("gives turns to a few at once, in the order asked", () => {
 		["a", "c", "d"].map((id) => turns.has(id)),
 		[true, true, false],
 	);
-	leave[0]!();
+	sure(leave[0])();
 	assert.deepEqual([turns.has("a"), turns.has("d")], [false, true]);
 });

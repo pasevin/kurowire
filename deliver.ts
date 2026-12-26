@@ -1,13 +1,17 @@
 // Putting words in front of an agent, and on the grid: messages, tasks and their answers. Each goes under a
 // request id of its own, so one sent again after a restart is placed once.
 
-import { type Ctx, epochNow, type PiRoamPrincipal, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
+import { epochNow, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
 import type { InputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import { agentOf, type Board, markOf } from "./board.ts";
-import type { Agent, Task, Traffic } from "./contract.ts";
+import { markOf } from "./board/answers.ts";
+import { agentOf, type Board } from "./board.ts";
+import { inTurn } from "./lists.ts";
 import { kurowirePlugin } from "./plugin.ts";
+import type { Root } from "./root.ts";
+import type { Agent, Task, Traffic } from "./shapes.ts";
 import { KurowireStore } from "./store.ts";
+import { problemOf } from "./words.ts";
 
 /** Kurowire itself, where no one agent speaks. */
 export const kurowireAuthor = (name = "Kurowire"): InputAuthor => ({
@@ -17,106 +21,124 @@ export const kurowireAuthor = (name = "Kurowire"): InputAuthor => ({
 });
 const agentAuthor = (agent: Agent): InputAuthor => ({ kind: "agent", session: agent.id, name: agent.name });
 
-export async function say(
-	to: SessionId,
-	text: string,
-	author: InputAuthor,
-	requestId: string,
-	whenBusy: "steer" | "followUp",
-	root: Ctx<PiRoamPrincipal>,
-): Promise<void> {
-	const control = await root.get(SessionControl, { session: to });
-	await control.send({ text, author, requestId, whenBusy }, root);
+/** Something said to an agent. Under one `requestId` it is placed once, however often it is sent. */
+interface Saying {
+	readonly to: SessionId;
+	readonly text: string;
+	readonly author: InputAuthor;
+	readonly requestId: string;
+	/** While it works: read at its next step, or once it is done. */
+	readonly whenBusy: "steer" | "followUp";
 }
 
-export async function show(
-	grid: ThingId,
-	traffic: Omit<Traffic, "text" | "at"> & { readonly text: string },
-	root: Ctx<PiRoamPrincipal>,
-): Promise<void> {
-	const text = traffic.text.length > 300 ? `${traffic.text.slice(0, 299)}…` : traffic.text;
+export async function say({ to, ...said }: Saying, root: Root): Promise<void> {
+	await (await root.get(SessionControl, { session: to })).send(said, root);
+}
+
+/** The most letters of what went between two agents that the grid shows, and of an answer that is brought back. */
+const SHOWN = 300;
+const RESULT = 200_000;
+
+export async function show(grid: ThingId, traffic: Omit<Traffic, "at">, root: Root): Promise<void> {
+	const text = traffic.text.length > SHOWN ? `${traffic.text.slice(0, SHOWN - 1)}…` : traffic.text;
 	await (await root.get(KurowireStore, {})).note({ grid, traffic: { ...traffic, text, at: epochNow() } }, root);
 }
 
 /** What the taker of `task` reads. */
-export const taskText = (task: Task) => `${markOf(task.id)} ${task.title}\n\n${task.details}`;
+const taskText = (task: Task) => `${markOf(task.id)} ${task.title}\n\n${task.details}`;
 
 /** Gives `tasks` to their takers, each once the one before it is done. */
-export async function give(
-	grid: ThingId,
-	from: Agent,
-	tasks: readonly Task[],
-	root: Ctx<PiRoamPrincipal>,
-): Promise<void> {
+export async function give(grid: ThingId, from: Agent, tasks: readonly Task[], root: Root): Promise<void> {
 	const store = await root.get(KurowireStore, {});
 	// Written first: the engine watches for the answer before there can be one.
 	await store.putTasks({ grid, tasks: [...tasks], delivered: false }, root);
 	await Promise.all(
 		tasks.map(async (task) => {
+			const { id, to, title } = task;
 			try {
-				await say(task.to, taskText(task), agentAuthor(from), `kurowire:${task.id}`, "followUp", root);
-				await show(grid, { id: task.id, kind: "task", from: from.id, to: task.to, text: task.title }, root);
+				await say(
+					{
+						to,
+						text: taskText(task),
+						author: agentAuthor(from),
+						requestId: `kurowire:${id}`,
+						whenBusy: "followUp",
+					},
+					root,
+				);
+				await show(grid, { id, kind: "task", from: from.id, to, text: title }, root);
 			} catch (error) {
-				const result = `It couldn't be given: ${error instanceof Error ? error.message : String(error)}`;
-				await store.putTasks({ grid, tasks: [ended(task, "failed", result)], delivered: false }, root);
+				const failed = ended(task, "failed", `It couldn't be given: ${problemOf(error)}`);
+				await store.putTasks({ grid, tasks: [failed], delivered: false }, root);
 			}
 		}),
 	);
 }
 
-export const ended = (task: Task, state: "done" | "failed" | "cancelled", result: string): Task => ({
+/** How a task ends. */
+export type End = Exclude<Task["state"], "open">;
+
+export const ended = (task: Task, state: End, result: string): Task => ({
 	...task,
 	state,
-	result: result.slice(0, 200_000),
+	result: result.slice(0, RESULT),
 	endedAt: epochNow(),
 });
 
 /** Brings the answers of `tasks`, one or a whole batch, back to who gave them, and notes them delivered. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
-export async function bringBack(
-	grid: ThingId,
-	board: Board,
-	tasks: readonly Task[],
-	root: Ctx<PiRoamPrincipal>,
-): Promise<void> {
-	const first = tasks[0];
+export async function bringBack(grid: ThingId, board: Board, tasks: readonly Task[], root: Root): Promise<void> {
+	const [first] = tasks;
 	if (first === undefined) {
 		return;
 	}
-	const store = await root.get(KurowireStore, {});
-	const nameOf = (id: string) => agentOf(board, id)?.name ?? "An agent no longer here";
 	// Who gave it may have left the grid meanwhile: nobody waits for it.
 	if (agentOf(board, first.from) !== undefined) {
-		const taker = agentOf(board, first.to);
-		const single = tasks.length === 1;
-		const text = single
-			? `${headOf(first, "")}\n\n${first.result}`
-			: `All ${tasks.length} tasks of this batch are back.\n\n${tasks
-					.map((task) => `## ${headOf(task, nameOf(task.to))}\n\n${task.result}`)
-					.join("\n\n")}`;
-		const author = single && taker !== undefined ? agentAuthor(taker) : kurowireAuthor();
-		await say(first.from, text, author, `kurowire:back:${first.batch ?? first.id}`, "steer", root);
-		for (const task of tasks) {
-			await show(
-				grid,
-				{
-					id: `${task.id}:back`,
-					kind: task.state === "done" ? "result" : "failed",
-					from: task.to,
-					to: task.from,
-					text: task.state === "done" ? task.title : `${task.title}: ${task.result}`,
-				},
-				root,
-			);
-		}
+		const { text, author } = tasks.length === 1 ? answerOf(first, board) : answersOf(tasks, board);
+		const requestId = `kurowire:back:${first.batch ?? first.id}`;
+		await say({ to: first.from, text, author, requestId, whenBusy: "steer" }, root);
+		await inTurn(tasks, (task) => show(grid, broughtBack(task), root));
 	}
-	await store.putTasks({ grid, tasks: [...tasks], delivered: true }, root);
+	await (await root.get(KurowireStore, {})).putTasks({ grid, tasks: [...tasks], delivered: true }, root);
 }
 
-const headOf = (task: Task, by: string) => {
-	const what = task.state === "done" ? "Answer to" : task.state === "failed" ? "No answer to" : "Cancelled:";
-	return `[${what} task ${task.id}: ${task.title}]${by === "" ? "" : ` from ${by}`}`;
+/** One answer, from whoever gave it. */
+function answerOf(task: Task, board: Board): Pick<Saying, "text" | "author"> {
+	const taker = agentOf(board, task.to);
+	return {
+		text: `[${headOf(task)}]\n\n${task.result}`,
+		author: taker === undefined ? kurowireAuthor() : agentAuthor(taker),
+	};
+}
+
+/** The answers of a batch, together. */
+function answersOf(tasks: readonly Task[], board: Board): Pick<Saying, "text" | "author"> {
+	const nameOf = (id: string) => agentOf(board, id)?.name ?? "An agent no longer here";
+	const all = tasks.map((task) => `## [${headOf(task)}] from ${nameOf(task.to)}\n\n${task.result}`);
+	return {
+		text: `All ${tasks.length} tasks of this batch are back.\n\n${all.join("\n\n")}`,
+		author: kurowireAuthor(),
+	};
+}
+
+/** What the grid shows of an answer on its way back. */
+const broughtBack = ({ id, from, to, state, title, result }: Task): Omit<Traffic, "at"> => ({
+	id: `${id}:back`,
+	from: to,
+	to: from,
+	...(state === "done" ? { kind: "result", text: title } : { kind: "failed", text: `${title}: ${result}` }),
+});
+
+const CAME: Record<Task["state"], string> = {
+	open: "Cancelled:",
+	done: "Answer to",
+	failed: "No answer to",
+	cancelled: "Cancelled:",
 };
+const headOf = ({ state, id, title }: Task) => `${CAME[state]} task ${id}: ${title}`;
+
+/** An id is written in this many different letters; so many of them say when it was made, the others are by chance. */
+const LETTERS = 36;
+const ID = { time: 6, chance: 2 };
 
 let latest = 0;
 /**
@@ -125,6 +147,7 @@ let latest = 0;
  */
 export function newId(): string {
 	latest = Math.max(latest + 1, epochNow());
-	const chance = Math.floor(Math.random() * 1296);
-	return `${(latest % 2_176_782_336).toString(36)}${chance.toString(36).padStart(2, "0")}`;
+	const chance = Math.floor(Math.random() * LETTERS ** ID.chance);
+	const time = latest % LETTERS ** ID.time;
+	return `${time.toString(LETTERS)}${chance.toString(LETTERS).padStart(ID.chance, "0")}`;
 }

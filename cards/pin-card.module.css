@@ -1,0 +1,57 @@
+/* A note from afar: its name, as large as its card allows, and who sees it. It stands in the glance's own box. */
+
+.farPin {
+	--name: clamp(34px, calc(14px * var(--kurowire-unzoom, 1)), 54px);
+
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	box-sizing: border-box;
+	block-size: 100%;
+	padding: 0 24px;
+}
+.farHead {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--name) * 0.34);
+	min-inline-size: 0;
+}
+.farNote {
+	display: grid;
+	flex: none;
+	color: var(--note);
+}
+.farNote > svg {
+	inline-size: calc(var(--name) * 1.1);
+	block-size: calc(var(--name) * 1.1);
+}
+.farPin > [data-kurowire-scope] {
+	align-self: flex-start;
+	margin-block-start: calc(var(--name) * 0.34);
+	margin-inline-start: calc(var(--name) * 1.44);
+	font-size: calc(var(--name) * 0.52);
+}
+.farName {
+	display: -webkit-box;
+	overflow: hidden;
+	min-inline-size: 0;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	font-size: var(--name);
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	line-height: 1.1;
+	overflow-wrap: anywhere;
+}
+@container (height < 100px) {
+	.farPin {
+		--name: 24px;
+		padding: 0 10px;
+	}
+	.farName {
+		-webkit-line-clamp: 1;
+	}
+	.farPin > [data-kurowire-scope] {
+		display: none;
+	}
+}

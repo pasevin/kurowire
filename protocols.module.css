@@ -1,0 +1,87 @@
+/* A protocol as one picks it: its shape, its name, and what it is for. */
+
+.planPress {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 6px;
+	inline-size: 100%;
+	box-sizing: border-box;
+	padding: 14px;
+	border: 1px solid var(--line);
+	border-radius: 13px;
+	background: var(--paper);
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	text-align: start;
+	transition:
+		border-color 130ms,
+		box-shadow 130ms,
+		translate 130ms var(--ease);
+}
+.planPress:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+.planPress:not(:disabled):hover {
+	border-color: var(--accent);
+	box-shadow: var(--lift);
+	translate: 0 -2px;
+}
+.planPress > span {
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-secondary);
+}
+.sketch {
+	block-size: 104px;
+	inline-size: 100%;
+	margin-block-end: 4px;
+}
+.sketch path {
+	fill: none;
+	stroke: color-mix(in srgb, var(--quiet) 60%, transparent);
+	stroke-width: 9;
+}
+.sketch rect {
+	fill: var(--ground);
+	stroke: color-mix(in srgb, var(--quiet) 60%, transparent);
+	stroke-width: 7;
+}
+.sketch rect[data-operator] {
+	fill: color-mix(in srgb, var(--operator) 14%, var(--ground));
+	stroke: color-mix(in srgb, var(--operator) 70%, transparent);
+}
+.sketch rect[data-note] {
+	stroke-dasharray: 26 18;
+}
+.sketch rect[data-hue] {
+	stroke: var(--hue);
+	stroke-width: 11;
+}
+.sketch circle {
+	fill: var(--hue);
+}
+.sketch text {
+	fill: currentcolor;
+	font-size: 62px;
+	font-weight: 600;
+	text-anchor: middle;
+}
+.gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 14px;
+	margin-block-end: 14px;
+}
+.plan {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+:root[data-kurowire-neon] {
+	.planPress {
+		border-radius: 2px;
+	}
+}

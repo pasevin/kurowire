@@ -15,15 +15,18 @@ import {
 } from "../geometry.ts";
 import { type Route, routed } from "../routing.ts";
 import "./proof.ts";
+import { sure } from "../sure.ts";
 
 const card = (id: string, x: number, y: number): Placed => ({ id, x, y, w: 420, h: 520 });
 const wire = (a: string, b: string) => ({ key: `${a}-${b}`, a, b });
 
 const right = (route: Route) =>
-	route.points.slice(1).every((to, index) => to.x === route.points[index]!.x || to.y === route.points[index]!.y);
+	route.points
+		.slice(1)
+		.every((to, index) => to.x === sure(route.points[index]).x || to.y === sure(route.points[index]).y);
 const through = (route: Route, box: Box) =>
 	route.points.slice(1).some((to, index) => {
-		const from = route.points[index]!;
+		const from = sure(route.points[index]);
 		return overlapping(
 			{
 				x: Math.min(from.x, to.x),
@@ -38,7 +41,7 @@ const through = (route: Route, box: Box) =>
 describe("a link's line", () => {
 	it("is straight between cards side by side", () => {
 		const [route] = routed([card("a", 0, 0), card("b", 600, 0)], [wire("a", "b")]);
-		assert.deepEqual(route!.points, [
+		assert.deepEqual(sure(route).points, [
 			{ x: 420, y: 260 },
 			{ x: 600, y: 260 },
 		]);
@@ -46,16 +49,16 @@ describe("a link's line", () => {
 	it("goes around a card in between, at right angles", () => {
 		const cards = [card("a", 0, 0), card("wall", 600, 0), card("b", 1200, 0)];
 		const [route] = routed(cards, [wire("a", "b")]);
-		assert.ok(right(route!));
-		assert.ok(!through(route!, cards[1]!), JSON.stringify(route!.points));
+		assert.ok(right(sure(route)));
+		assert.ok(!through(sure(route), sure(cards[1])), JSON.stringify(sure(route).points));
 	});
 	it("spreads links that share a side, in the order of their other ends", () => {
 		const routes = routed(
 			[card("a", 0, 600), card("b", 700, 0), card("c", 700, 600), card("d", 700, 1200)],
 			[wire("a", "d"), wire("a", "b"), wire("a", "c")],
 		);
-		const starts = Object.fromEntries(routes.map((route) => [route.key, route.points[0]!.y]));
-		assert.ok(starts["a-b"]! < starts["a-c"]! && starts["a-c"]! < starts["a-d"]!);
+		const starts = Object.fromEntries(routes.map((route) => [route.key, sure(route.points[0]).y]));
+		assert.ok(sure(starts["a-b"]) < sure(starts["a-c"]) && sure(starts["a-c"]) < sure(starts["a-d"]));
 	});
 	it("never cuts through a card, over many layouts, and stays quick", () => {
 		let seed = 7;
@@ -77,8 +80,9 @@ describe("a link's line", () => {
 			const wires = cards.flatMap((from, index) =>
 				cards.slice(index + 1, index + 4).map((to) => wire(from.id, to.id)),
 			);
-			for (const route of routed(cards, wires)) {
-				routes++;
+			const drawn = routed(cards, wires);
+			routes += drawn.length;
+			for (const route of drawn) {
 				assert.ok(right(route), `${route.key} slants`);
 				const hit = cards.find((box) => through(route, box));
 				assert.equal(
@@ -98,7 +102,7 @@ describe("snapping", () => {
 	it("aligns with a near edge and shows the guide", () => {
 		const { dx, dy, guides } = snapped({ x: 500, y: 296, w: 420, h: 520 }, [other], 20, 6);
 		assert.deepEqual([dx, dy], [0, 4]);
-		assert.equal(guides[0]!.at, 300);
+		assert.equal(sure(guides[0]).at, 300);
 	});
 	it("takes the grid with nothing near", () => {
 		assert.deepEqual(snapped({ x: 33, y: 47, w: 100, h: 100 }, [], 20, 6), { dx: 7, dy: -7, guides: [] });
@@ -117,7 +121,7 @@ it("zooms about the pointer, and fits clear of the controls", () => {
 	const zoomed = zoomedTo({ x: 10, y: 20, zoom: 1 }, 0.5, { x: 100, y: 80 });
 	assert.deepEqual(toGrid(zoomed, { x: 100, y: 80 }), { x: 110, y: 100 });
 	const cards = [card("a", 0, 0), card("b", 2000, 900)];
-	const camera = fitted(cards, 1200, 800, { top: 60, right: 40, bottom: 90, left: 40 });
+	const camera = fitted(cards, { width: 1200, height: 800 }, { top: 60, right: 40, bottom: 90, left: 40 });
 	assert.ok(toGrid(camera, { x: 40, y: 60 }).x <= 0 && toGrid(camera, { x: 40, y: 60 }).y <= 0);
 	assert.ok(toGrid(camera, { x: 1160, y: 710 }).x >= 2420 && toGrid(camera, { x: 1160, y: 710 }).y >= 1420);
 });
@@ -129,12 +133,12 @@ it("tidies into columns from the operator, nothing overlapping", () => {
 		[wire("operator", "a"), wire("operator", "b"), wire("a", "c"), wire("b", "d")],
 		new Set(["operator"]),
 	);
-	const placed = cards.map((each) => ({ ...each, ...at.get(each.id)! }));
+	const placed = cards.map((each) => ({ ...each, ...sure(at.get(each.id)) }));
 	for (const [index, one] of placed.entries()) {
 		for (const two of placed.slice(index + 1)) {
 			assert.ok(!overlapping(one, two), `${one.id} over ${two.id}`);
 		}
 	}
-	const x = (id: string) => centreOf(placed.find((each) => each.id === id)!).x;
+	const x = (id: string) => centreOf(sure(placed.find((each) => each.id === id))).x;
 	assert.ok(x("operator") < x("a") && x("a") === x("b") && x("a") < x("c"));
 });

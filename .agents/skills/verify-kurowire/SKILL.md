@@ -23,7 +23,7 @@ What there is to verify is in `features/README.md`, one file for each feature. R
 ## Which to run
 
 - One thing changed: `prove` its feature, then `prove all`.
-- What is stored changed (`contract.ts`, `store.ts`): `upgrade` too.
+- What is stored changed (`shapes.ts`, `contract.ts`, `store.ts`): `upgrade` too.
 - Before a release, or an update of the plugin in a Pi people use: `coverage`, then `prove all --installed`, then `webkit`, then look at the pictures.
 - Something new was built: write its test, put it on the map; `doctor` fails until it is there.
 

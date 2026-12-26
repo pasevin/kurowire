@@ -5,8 +5,9 @@
 import type { ThingId } from "@earendil-works/pi-roam/v1";
 import type { RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
-import type { Agent, Cell, Sector } from "./contract.ts";
 import { keyOf } from "./kept.ts";
+import { sorted } from "./lists.ts";
+import type { Agent, Cell, Sector } from "./shapes.ts";
 
 export type GridRow = Extract<RailRow, { readonly kind: "thing" }>;
 
@@ -83,7 +84,8 @@ class Folders {
 
 	/** Grid row `row` stands in `item`, until the returned call. */
 	put(item: HTMLElement, row: GridRow): () => void {
-		this.#places.set(item, { key: this.#places.get(item)?.key ?? ++this.#keys, item, row });
+		this.#keys += 1;
+		this.#places.set(item, { key: this.#places.get(item)?.key ?? this.#keys, item, row });
 		this.#placed();
 		item.setAttribute("data-kurowire-holds", "");
 		const list = item.closest("[data-coding-level]");
@@ -154,6 +156,27 @@ class Folders {
 		return asked?.grid === grid && Date.now() - asked.at < ASKED_FOR ? asked : undefined;
 	}
 
+	/**
+	 * Has grid `grid` do what it is asked for, as soon as it can: `does` answers whether it could, and is tried again when
+	 * it is given anew. Until the returned call.
+	 */
+	serve(grid: string, does: (asked: Ask) => boolean): () => void {
+		const attempt = () => {
+			const asked = this.askedOf(grid);
+			if (asked === undefined) {
+				return;
+			}
+			this.asked = undefined;
+			if (does(asked)) {
+				this.#tell();
+			} else {
+				this.asked = asked;
+			}
+		};
+		attempt();
+		return this.subscribe(attempt);
+	}
+
 	choose(chosen: Folders["chosen"]): void {
 		this.chosen = chosen;
 		this.#tell();
@@ -161,11 +184,11 @@ class Folders {
 
 	#told(): void {
 		const kept = [...this.#kept];
-		const listed = [...new Set(kept.flatMap(([, { ids }]) => ids))].sort();
+		const listed = sorted(new Set(kept.flatMap(([, { ids }]) => ids)));
 		if (listed.join() !== this.listed.join()) {
 			this.listed = listed;
 		}
-		const awaited = [...new Set(kept.flatMap(([grid, { at }]) => (this.#facts.has(grid) ? [] : [at])))].sort();
+		const awaited = sorted(new Set(kept.flatMap(([grid, { at }]) => (this.#facts.has(grid) ? [] : [at]))));
 		if (awaited.join() !== this.awaited.join()) {
 			this.awaited = awaited;
 		}

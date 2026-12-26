@@ -1,0 +1,146 @@
+/* The shop that goes live (shop.ts): a page with a look of its own. */
+@font-face {
+	font-family: "Mona Sans";
+	src: url("../fonts/mona.woff2") format("woff2");
+	font-weight: 200 900;
+	font-stretch: 75% 125%;
+}
+.shop {
+	position: absolute;
+	overflow: hidden;
+	inline-size: 100em;
+	block-size: 63em;
+	border: 0.16em solid #3a3170;
+	border-radius: 1.7em;
+	background: radial-gradient(80em 60em at 34% 6%, #2a1f5c, #140e2c 62%, #0e0a20);
+	color: #f4f0ff;
+	font-family: "Mona Sans", sans-serif;
+}
+.shop header {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	block-size: 5.4em;
+	padding: 0 2em;
+	border-block-end: 0.12em solid #2f2760;
+	background: rgb(10 6 26 / 60%);
+}
+.shop header > i {
+	inline-size: 1.25em;
+	block-size: 1.25em;
+	border-radius: 50%;
+	background: #4a4180;
+}
+.shop header span {
+	margin-inline: auto;
+	padding: 0.25em 2.4em 0.35em;
+	border-radius: 0.6em;
+	background: rgb(120 105 200 / 18%);
+	color: #cfc8f2;
+	font-size: 1.75em;
+	font-weight: 500;
+	line-height: 1.3;
+}
+.shop header b {
+	display: flex;
+	align-items: center;
+	gap: 0.55em;
+	padding: 0.22em 0.9em 0.3em 0.75em;
+	border-radius: 2em;
+	background: #ff3a1d;
+	color: #fff;
+	font-size: 1.75em;
+	font-weight: 700;
+	line-height: 1.3;
+}
+.shop header .dot {
+	inline-size: 0.55em;
+	block-size: 0.55em;
+	border-radius: 50%;
+	background: #fff;
+}
+.shop canvas {
+	position: absolute;
+	inset: auto;
+	block-size: auto;
+	inline-size: auto;
+}
+.shop aside {
+	position: absolute;
+	inset: 9.4em 3.2em auto auto;
+	inline-size: 26em;
+}
+.shop small {
+	display: block;
+	color: #ffc93d;
+	font-size: 1.9em;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.shop h3 {
+	margin: 0.12em 0 0.26em -0.03em;
+	font-size: 5.9em;
+	font-weight: 800;
+	font-stretch: 112%;
+	letter-spacing: -0.035em;
+	line-height: 0.98;
+}
+.shop p {
+	margin: 0;
+	color: #b9b0e6;
+	font-size: 1.95em;
+	line-height: 1.42;
+}
+.shop .pick {
+	display: grid;
+	gap: 0.15em;
+	margin-block-start: 1.3em;
+	padding: 0.75em 0.95em 0.85em;
+	border: 0.07em solid #4b4190;
+	border-radius: 0.6em;
+	color: #cfc8f2;
+	font-size: 1.75em;
+	line-height: 1.35;
+}
+.shop .pick b {
+	color: #fff;
+	font-weight: 700;
+}
+.shop button {
+	display: block;
+	inline-size: 100%;
+	margin-block-start: 0.55em;
+	padding: 0.5em 0 0.6em;
+	border: 0;
+	border-radius: 0.45em;
+	background: #ffc93d;
+	color: #1a1036;
+	font:
+		800 2.3em / 1.3 "Mona Sans",
+		sans-serif;
+}
+.shop .sold {
+	margin-block-start: 1.05em;
+	color: #b9b0e6;
+	font-size: 1.95em;
+	line-height: 1.3;
+}
+.shop .sold b {
+	color: #fff;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+.shop .sold div {
+	overflow: hidden;
+	block-size: 0.42em;
+	margin-block-start: 0.5em;
+	border-radius: 1em;
+	background: #33296a;
+}
+.shop .sold i {
+	display: block;
+	block-size: 100%;
+	border-radius: inherit;
+	background: #ffc93d;
+	transform-origin: 0 50%;
+}

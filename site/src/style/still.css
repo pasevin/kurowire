@@ -1,0 +1,13 @@
+/* For whoever asked for less motion. */
+/* biome-ignore-start lint/complexity/noImportantStyles: a person's wish for less motion is over every rule here. */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		scroll-behavior: auto;
+	}
+	*,
+	*::before {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: a person's wish for less motion. */

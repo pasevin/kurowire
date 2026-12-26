@@ -1,0 +1,20 @@
+/* The shop at the end of the road (house.ts), as large as a house. */
+.house {
+	outline: 6px solid rgb(120 165 200 / 30%);
+	outline-offset: -6px;
+}
+.house::after {
+	position: absolute;
+	inset: 0;
+	background: #05070b;
+	content: "";
+	opacity: var(--dark, 0);
+}
+.house .shop {
+	border-radius: 0.6em;
+}
+
+/* From down the road one reads its name and what it sells. */
+.house :is(header span, header b, small, p, .pick, .sold) {
+	visibility: hidden;
+}

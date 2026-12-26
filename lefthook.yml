@@ -2,15 +2,15 @@
 # will notice. The tests take minutes and run on GitHub. Set up once with: npm run hooks
 rc: ./.lefthookrc
 pre-commit:
-  piped: true
-  jobs:
-    - name: format and lint
-      glob: "*.{ts,tsx,js,mjs,json,jsonc,css}"
-      run: node_modules/.bin/biome check --write --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
-      stage_fixed: true
-    - name: types and Pi's check
-      run: npm run --silent check
+   piped: true
+   jobs:
+      - name: format and lint
+        glob: "*.{ts,tsx,js,mjs,json,jsonc,css}"
+        run: node_modules/.bin/biome check --write --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+        stage_fixed: true
+      - name: types and Pi's check
+        run: npm run --silent check
 pre-push:
-  jobs:
-    - name: a changeset for what users will notice
-      run: node_modules/.bin/changeset status --since=origin/main
+   jobs:
+      - name: a changeset for what users will notice
+        run: node_modules/.bin/changeset status --since=origin/main

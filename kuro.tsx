@@ -6,13 +6,16 @@ import styles from "./kuro.module.css";
 import { type Mood, SMALL_BODY, SMALL_EYES, SMALL_PUPILS, SMALL_VIEW } from "./kuro.ts";
 import { sure } from "./sure.ts";
 
+/** Within how long at most each blinks for the first time. */
+const BLINK = 6000;
+
 /**
  * Its face, as large as the letters beside it ask for. What it says is said in words too, so it is not read out.
  * `looks`: it has pupils, and they are where `--x` and `--y` say, each -1 to 1.
  */
-export const Kuro = memo(function Kuro({ mood, looks = false }: { readonly mood: Mood; readonly looks?: boolean }) {
+export const Kuro = memo(function KuroView({ mood, looks = false }: { readonly mood: Mood; readonly looks?: boolean }) {
 	// Each blinks in its own time.
-	const [since] = useState(() => `${-Math.round(Math.random() * 6000)}ms`);
+	const [since] = useState(() => `${-Math.round(Math.random() * BLINK)}ms`);
 	return (
 		<span className={styles.kuro} data-kurowire-mood={mood} style={{ "--since": since } as CSSProperties}>
 			<svg aria-hidden="true" viewBox={SMALL_VIEW}>
@@ -29,6 +32,10 @@ export const Kuro = memo(function Kuro({ mood, looks = false }: { readonly mood:
 
 /** How long nobody moves before it falls asleep. */
 const TIRED = 25_000;
+/** How far down its face its eyes are, 0 to 1. */
+const EYES = 0.3;
+/** How far away the pointer is, in pixels, before it looks all the way to that side. */
+const FAR = 150;
 
 /**
  * The one on an empty grid. It looks at the pointer, and at what one writes: `reads` is how far along its line that is,
@@ -56,11 +63,11 @@ export function KuroWaiting({
 			if (box === undefined) {
 				return;
 			}
-			const [x, y] = [clientX - box.x - box.width / 2, clientY - box.y - box.height * 0.3];
+			const [x, y] = [clientX - box.x - box.width / 2, clientY - box.y - box.height * EYES];
 			// The further away, the further to the side it looks, up to the edge of its eyes.
-			const far = Math.max(150, Math.hypot(x, y));
-			sure(here.current).style.setProperty("--x", (x / far).toFixed(3));
-			sure(here.current).style.setProperty("--y", (y / far).toFixed(3));
+			const far = Math.max(FAR, Math.hypot(x, y));
+			sure(here.current).style.setProperty("--x", String(x / far));
+			sure(here.current).style.setProperty("--y", String(y / far));
 		};
 		stir();
 		addEventListener("pointermove", look, { passive: true });

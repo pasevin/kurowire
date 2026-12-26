@@ -1,4 +1,5 @@
-/* Seal red and black above, the dark grid below, one wire through both. */
+/* Seal red and black above, the dark grid below, one wire through both. This is the page as such, and what is on all of it.
+   build.ts puts it and the files beside it together as style.css: addresses are as seen from there. */
 @font-face {
 	font-family: "Dela Gothic One";
 	src: url("fonts/dela.woff2") format("woff2");
@@ -32,6 +33,11 @@
 	color-scheme: dark;
 	scroll-behavior: smooth;
 	background: var(--void);
+}
+@media (max-width: 860px) {
+	:root {
+		--gutter: 46px;
+	}
 }
 * {
 	box-sizing: border-box;
@@ -70,12 +76,14 @@ h3 {
 p {
 	margin: 0;
 	max-width: 58ch;
-	text-wrap: pretty;
+}
+@supports (text-wrap: pretty) {
+	p {
+		text-wrap: pretty;
+	}
 }
 ul,
 ol,
-dl,
-dd,
 figure {
 	margin: 0;
 	padding: 0;
@@ -83,6 +91,11 @@ figure {
 }
 a {
 	color: inherit;
+}
+code {
+	color: var(--text);
+	font: inherit;
+	font-weight: 600;
 }
 img,
 video {
@@ -106,8 +119,274 @@ video {
 .skip:focus {
 	translate: 0;
 }
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 26px;
+}
+.button {
+	display: inline-block;
+	padding: 13px 24px;
+	border: 0;
+	background: var(--ink);
+	color: #fff;
+	cursor: pointer;
+	font:
+		700 1em / 1.2 Saira,
+		sans-serif;
+	text-decoration: none;
+	transition: background 120ms;
+}
+.button:hover {
+	background: #26262b;
+}
+.button small {
+	margin-inline-start: 0.5em;
+	color: #b9bcc4;
+	font-size: 0.86em;
+	font-weight: 500;
+}
+.link {
+	font-weight: 700;
+	text-decoration-thickness: 3px;
+	text-underline-offset: 6px;
+}
+.link:hover {
+	text-decoration-thickness: 5px;
+}
 
-/* ---- The red ---- */
+/* The films on the page. */
+.film {
+	position: relative;
+	background: var(--void);
+	box-shadow: 0 0 0 1px #24364a;
+}
+.film video {
+	position: relative;
+	aspect-ratio: 16 / 9;
+}
+/* What a film shows before it plays: a picture, so that it loads only when it is near. */
+.film img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+.film button {
+	position: absolute;
+	inset: auto 14px 14px auto;
+	padding: 6px 14px;
+	border: 1px solid #35506a;
+	background: rgb(5 7 11 / 86%);
+	color: var(--text);
+	cursor: pointer;
+	font:
+		600 14px / 1.3 Saira,
+		sans-serif;
+	opacity: 0;
+	transition: opacity 160ms;
+}
+.film:hover button,
+.film button:focus-visible {
+	opacity: 1;
+}
+@media (hover: none) {
+	.film button {
+		opacity: 1;
+	}
+}
+
+/* The promo, in a dialog that has the window to itself. */
+dialog {
+	inline-size: min(94vw, 158vh, 1600px);
+	max-inline-size: none;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	background: var(--void);
+	box-shadow:
+		0 0 0 10px var(--ink),
+		0 0 0 13px var(--red);
+	color: var(--text);
+}
+dialog::backdrop {
+	background: rgb(5 7 11 / 90%);
+}
+dialog button {
+	position: absolute;
+	inset: -13px -13px auto auto;
+	padding: 9px 16px;
+	border: 0;
+	background: var(--red);
+	color: var(--ink);
+	cursor: pointer;
+	font:
+		700 16px / 1.2 Saira,
+		sans-serif;
+	translate: 0 -100%;
+}
+
+/* The wire (src/wire.ts): black in the red, lit in the dark, and a port wherever it has a branch to. */
+.wire {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	fill: none;
+	pointer-events: none;
+}
+.wire-black {
+	z-index: 1;
+}
+.plughead {
+	fill: var(--ink);
+	opacity: 0;
+}
+.plugged .plughead {
+	opacity: 1;
+	transition: opacity 80ms 1s;
+}
+.cord {
+	stroke: var(--ink);
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	stroke-width: 11;
+}
+.plugged .cord {
+	stroke-dashoffset: 0;
+	transition: stroke-dashoffset 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.line {
+	stroke: #16212e;
+	stroke-width: 7;
+}
+.line.lit {
+	stroke: var(--arc);
+	stroke-width: 3;
+	filter: drop-shadow(0 0 7px rgb(53 220 255 / 75%));
+}
+.line.lit[pathLength] {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	transition: stroke-dashoffset 480ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+.line.lit.on {
+	stroke-dashoffset: 0;
+}
+[data-port] {
+	position: relative;
+}
+[data-port]::before {
+	position: absolute;
+	z-index: 1;
+	inset: calc(50% - 7px) auto auto -7px;
+	inline-size: 14px;
+	block-size: 14px;
+	background: #16212e;
+	content: "";
+	transition: background 200ms 300ms;
+}
+[data-port="top"]::before {
+	inset-block-start: calc(0.8em - 7px);
+}
+[data-port][data-lit]::before {
+	background: var(--arc);
+}
+:is(h2, h3)[data-port] {
+	padding-inline-start: var(--indent);
+}
+
+/* Kuro (src/character.ts, src/kuro.ts): how it looks in each mood. Where it stands is with what it stands beside. */
+.kuro {
+	--ground: var(--red);
+	display: block;
+	overflow: visible;
+	fill: var(--ink);
+}
+.kuro .ground {
+	fill: var(--ground);
+}
+.kuro .look {
+	transform: translate(calc(var(--x, 0) * 28px), calc(var(--y, 0) * 24px));
+	transition: transform 130ms ease-out;
+}
+.kuro .lid {
+	transform-box: fill-box;
+	transform-origin: 50% 0;
+	transition: transform 150ms;
+}
+.kuro[data-mood="awake"] .lid {
+	transform: scaleY(0);
+}
+.kuro[data-mood="awake"] .strokes {
+	opacity: 0;
+}
+.kuro.blinks .lid {
+	transform: none;
+	transition-duration: 60ms;
+}
+/* Whatever it looks at, they are whole while it is closed. */
+.kuro.blinks .strokes {
+	opacity: 1;
+}
+.kuro .glad,
+.kuro[data-mood="glad"] :is(.open, .look, .lid, .strokes) {
+	display: none;
+}
+.kuro[data-mood="glad"] .glad {
+	display: inline;
+}
+/* It breathes in its sleep. */
+.kuro .trunk {
+	transition: transform 300ms;
+}
+.kuro:not([data-mood]) .trunk {
+	animation: breathes 2.2s ease-in-out infinite alternate;
+}
+.kuro.hops {
+	animation: hops 760ms;
+}
+@keyframes breathes {
+	to {
+		transform: translateY(9px);
+	}
+}
+@keyframes hops {
+	0%,
+	46%,
+	100% {
+		translate: 0;
+	}
+	22% {
+		translate: 0 -9%;
+	}
+	70% {
+		translate: 0 -5%;
+	}
+}
+.kuro.neon {
+	--ground: var(--arc);
+	inline-size: 100%;
+	fill: #0b1520;
+	filter: drop-shadow(0 0 20px rgb(53 220 255 / 38%));
+}
+.kuro.neon :is(g > path, .trunk > path) {
+	stroke: var(--arc);
+	stroke-width: 15;
+	stroke-linejoin: round;
+}
+.kuro.neon g g path {
+	stroke: none;
+}
+@media (max-width: 860px) {
+	.kuro.neon {
+		inline-size: 62%;
+		margin-inline-start: var(--indent);
+	}
+}
+
+/* The red: the page's name, what it is, Kuro, and the first picture. */
 .hero {
 	position: relative;
 	isolation: isolate;
@@ -195,86 +474,10 @@ nav li a:hover {
 .tag img {
 	inline-size: 22px;
 }
-.acts {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 14px 26px;
-}
-.button {
-	display: inline-block;
-	padding: 13px 24px;
-	border: 0;
-	background: var(--ink);
-	color: #fff;
-	cursor: pointer;
-	font:
-		700 1em / 1.2 Saira,
-		sans-serif;
-	text-decoration: none;
-	transition: background 120ms;
-}
-.button:hover {
-	background: #26262b;
-}
-.button small {
-	margin-inline-start: 0.5em;
-	color: #b9bcc4;
-	font-size: 0.86em;
-	font-weight: 500;
-}
-.link {
-	font-weight: 700;
-	text-decoration-thickness: 3px;
-	text-underline-offset: 6px;
-}
-.link:hover {
-	text-decoration-thickness: 5px;
-}
+/* What the wire is plugged into. */
 .screen {
 	position: relative;
 	z-index: 2;
-}
-
-/* ---- Films ---- */
-.film {
-	position: relative;
-	background: var(--void);
-	box-shadow: 0 0 0 1px #24364a;
-}
-.film video {
-	position: relative;
-	aspect-ratio: 16 / 9;
-}
-/* What a film shows before it plays: a picture, so that it loads only when it is near. */
-.film img {
-	position: absolute;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-}
-.film button {
-	position: absolute;
-	inset: auto 14px 14px auto;
-	padding: 6px 14px;
-	border: 1px solid #35506a;
-	background: rgb(5 7 11 / 86%);
-	color: var(--text);
-	cursor: pointer;
-	font:
-		600 14px / 1.3 Saira,
-		sans-serif;
-	opacity: 0;
-	transition: opacity 160ms;
-}
-.film:hover button,
-.film button:focus-visible {
-	opacity: 1;
-}
-@media (hover: none) {
-	.film button {
-		opacity: 1;
-	}
 }
 .screen .film {
 	box-shadow: 0 0 0 10px var(--ink);
@@ -285,78 +488,28 @@ nav li a:hover {
 		0 0 0 10px var(--ink),
 		0 0 0 13px var(--arc);
 }
-
-/* ---- The wire ---- */
-.wire {
-	position: absolute;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-	fill: none;
-	pointer-events: none;
-}
-.wire-black {
-	z-index: 1;
-}
-.plughead {
-	fill: var(--ink);
-	opacity: 0;
-}
-.plugged .plughead {
-	opacity: 1;
-	transition: opacity 80ms 1s;
-}
-.cord {
-	stroke: var(--ink);
-	stroke-dasharray: 1;
-	stroke-dashoffset: 1;
-	stroke-width: 11;
-}
-.plugged .cord {
-	stroke-dashoffset: 0;
-	transition: stroke-dashoffset 1.1s cubic-bezier(0.6, 0, 0.2, 1);
-}
-.line {
-	stroke: #16212e;
-	stroke-width: 7;
-}
-.line.lit {
-	stroke: var(--arc);
-	stroke-width: 3;
-	filter: drop-shadow(0 0 7px rgb(53 220 255 / 75%));
-}
-.line.lit[pathLength] {
-	stroke-dasharray: 1;
-	stroke-dashoffset: 1;
-	transition: stroke-dashoffset 480ms cubic-bezier(0.3, 0, 0.2, 1);
-}
-.line.lit.on {
-	stroke-dashoffset: 0;
-}
-[data-port] {
-	position: relative;
-}
-[data-port]::before {
-	position: absolute;
-	z-index: 1;
-	inset: calc(50% - 7px) auto auto -7px;
-	inline-size: 14px;
-	block-size: 14px;
-	background: #16212e;
-	content: "";
-	transition: background 200ms 300ms;
-}
-[data-port="top"]::before {
-	inset-block-start: calc(0.8em - 7px);
-}
-[data-port][data-lit]::before {
-	background: var(--arc);
-}
-:is(h2, h3)[data-port] {
-	padding-inline-start: var(--indent);
+@media (max-width: 860px) {
+	.hero {
+		background: linear-gradient(var(--red) calc(100% - 30vw), var(--void) 0);
+	}
+	.brand {
+		margin-inline-start: -38px;
+	}
+	nav ul li:not(:last-child) {
+		display: none;
+	}
+	.hero .kuro {
+		position: static;
+		inline-size: 74%;
+		margin: 8px 0 0 auto;
+	}
+	.hero-words {
+		inline-size: 100%;
+		padding-block-start: 26px;
+	}
 }
 
-/* ---- The dark ---- */
+/* The dark, and those of its sections that have no file of their own. */
 main {
 	position: relative;
 }
@@ -373,6 +526,8 @@ section {
 	padding-inline-start: var(--indent);
 	color: var(--dim);
 }
+
+/* ---- Room to think ---- */
 .meaning {
 	display: grid;
 	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
@@ -391,143 +546,10 @@ section {
 	color: var(--dim);
 	font-size: 1.15em;
 }
-.after {
-	padding-block-start: clamp(50px, 6 * var(--unit), 100px);
-}
-
-/* ---- Kuro (src/character.ts, src/kuro.ts) ---- */
-.kuro {
-	--ground: var(--red);
-	display: block;
-	overflow: visible;
-	fill: var(--ink);
-}
-.kuro .ground {
-	fill: var(--ground);
-}
-.kuro .look {
-	transform: translate(calc(var(--x, 0) * 28px), calc(var(--y, 0) * 24px));
-	transition: transform 130ms ease-out;
-}
-.kuro .lid {
-	transform-box: fill-box;
-	transform-origin: 50% 0;
-	transition: transform 150ms;
-}
-.kuro[data-mood="awake"] .lid {
-	transform: scaleY(0);
-}
-.kuro[data-mood="awake"] .strokes {
-	opacity: 0;
-}
-.kuro.blinks .lid {
-	transform: none;
-	transition-duration: 60ms;
-}
-/* Whatever it looks at, they are whole while it is closed. */
-.kuro.blinks .strokes {
-	opacity: 1;
-}
-.kuro .glad,
-.kuro[data-mood="glad"] :is(.open, .look, .lid, .strokes) {
-	display: none;
-}
-.kuro[data-mood="glad"] .glad {
-	display: inline;
-}
-/* It breathes in its sleep. */
-.kuro .trunk {
-	transition: transform 300ms;
-}
-.kuro:not([data-mood]) .trunk {
-	animation: breathes 2.2s ease-in-out infinite alternate;
-}
-.kuro.hops {
-	animation: hops 760ms;
-}
-@keyframes breathes {
-	to {
-		transform: translateY(9px);
-	}
-}
-@keyframes hops {
-	0%,
-	46%,
-	100% {
-		translate: 0;
-	}
-	22% {
-		translate: 0 -9%;
-	}
-	70% {
-		translate: 0 -5%;
-	}
-}
-.kuro.neon {
-	--ground: var(--arc);
-	inline-size: 100%;
-	fill: #0b1520;
-	filter: drop-shadow(0 0 20px rgb(53 220 255 / 38%));
-}
-.kuro.neon :is(g > path, .trunk > path) {
-	stroke: var(--arc);
-	stroke-width: 15;
-	stroke-linejoin: round;
-}
-.kuro.neon g g path {
-	stroke: none;
-}
-
-/* ---- No such page ---- */
-.lost {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	place-content: center stretch;
-	align-items: center;
-	gap: 50px clamp(20px, 5 * var(--unit), 80px);
-	min-block-size: 100svh;
-	padding: 0 var(--end) 0 var(--side);
-	background: var(--red);
-	color: var(--ink);
-}
 @media (max-width: 860px) {
-	.lost {
+	.meaning {
 		grid-template-columns: minmax(0, 1fr);
 	}
-}
-/* It looks for it, here and there. */
-.lost .kuro {
-	inline-size: clamp(200px, 34 * var(--unit), 480px);
-}
-.lost .look {
-	animation: searches 5.2s ease-in-out infinite;
-}
-@keyframes searches {
-	0%,
-	18% {
-		transform: translate(-28px, 6px);
-	}
-	24%,
-	42% {
-		transform: translate(28px, 10px);
-	}
-	49%,
-	64% {
-		transform: translate(-10px, 24px);
-	}
-	71%,
-	86% {
-		transform: translate(16px, -22px);
-	}
-	94%,
-	100% {
-		transform: translate(-28px, 6px);
-	}
-}
-.lost p {
-	margin-block-start: 26px;
-	font-size: 1.12em;
-	font-weight: 500;
 }
 
 /* ---- Threads or a grid ---- */
@@ -568,8 +590,95 @@ section {
 .versus thead th:nth-child(3) {
 	color: var(--arc);
 }
+/* A row of three has no room: what it is about, then both sides below each other. */
+@media (max-width: 860px) {
+	.versus :is(table, tbody, tr, th, td) {
+		display: block;
+		inline-size: auto;
+	}
+	.versus thead {
+		display: none;
+	}
+	.versus tr {
+		padding-block: 14px;
+		border-block-start: 1px solid var(--rule);
+	}
+	.versus :is(th, td),
+	.versus tr > :is(:first-child, :nth-child(2), :nth-child(3)) {
+		inline-size: auto;
+		padding: 5px 0 5px 20px;
+		border: 0;
+		background: none;
+	}
+	.versus td::before {
+		display: block;
+		color: var(--dim);
+		content: "In threads";
+		font-size: 0.8em;
+	}
+	.versus td:nth-child(3)::before {
+		color: var(--arc);
+		content: "On the grid";
+	}
+}
 
-/* ---- Why a grid: four steps beside one picture that stays ---- */
+/* ---- What you can do ---- */
+.work > h2 {
+	margin-block-end: clamp(50px, 6 * var(--unit), 100px);
+}
+.work article {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
+	align-items: start;
+	gap: clamp(26px, 3.6 * var(--unit), 64px);
+}
+.work article + article {
+	margin-block-start: clamp(70px, 8 * var(--unit), 130px);
+}
+.work article > div:first-child {
+	display: grid;
+	gap: 14px;
+	padding-inline-start: var(--indent);
+}
+.work article p {
+	color: var(--dim);
+}
+@media (max-width: 860px) {
+	.work article {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ---- Pi Roam ---- */
+.roam-logo {
+	inline-size: 196px;
+	margin: 0 0 clamp(26px, 3 * var(--unit), 46px) var(--indent);
+}
+.roam .acts {
+	max-width: none;
+	margin-block-start: 34px;
+	padding-inline-start: var(--indent);
+}
+.roam .button {
+	background: var(--arc);
+	color: #031218;
+}
+.roam .button:hover {
+	background: #8becff;
+}
+
+/* ---- The foot ---- */
+footer {
+	padding: 30px var(--end) 44px var(--side);
+	border-block-start: 1px solid var(--rule);
+	color: var(--dim);
+	font-size: 0.88em;
+}
+footer a {
+	margin-inline-end: 1.4em;
+}
+
+/* Why a grid (src/untie.ts): four steps beside one picture that stays. */
 .why {
 	--stage: min(72vh, 42 * var(--unit));
 	display: grid;
@@ -619,141 +728,41 @@ section {
 		margin-block-start: 0;
 	}
 }
+/* The picture stays above, the words go by below it. */
+@media (max-width: 860px) {
+	.why {
+		--stage: min(46vh, 96vw);
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+	.stage {
+		z-index: 3;
+		inset-block-start: 0;
+		order: -1;
+		margin: 0 calc(var(--end) * -1) 0 -14px;
+	}
+	.why .steps > div {
+		min-block-size: 76vh;
+		align-content: end;
+		padding-block-end: 12vh;
+	}
+}
 
-/* ---- How the work goes ---- */
-.work > h2 {
-	margin-block-end: clamp(50px, 6 * var(--unit), 100px);
-}
-.work article {
-	display: grid;
-	grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
-	align-items: start;
-	gap: clamp(26px, 3.6 * var(--unit), 64px);
-}
-.work article + article {
-	margin-block-start: clamp(70px, 8 * var(--unit), 130px);
-}
-.work article > div:first-child {
-	display: grid;
-	gap: 14px;
-	padding-inline-start: var(--indent);
-}
-.work article p {
-	color: var(--dim);
-}
-/* ---- Everything ---- */
-.index {
-	margin-block: 14px 0;
-	columns: 3 240px;
-	column-gap: clamp(30px, 4 * var(--unit), 70px);
-}
-.index > div {
-	break-inside: avoid;
-	padding-block-end: 44px;
-}
-.index h3 {
-	margin-block-end: 12px;
-	color: var(--arc);
-}
-.index li {
-	padding-block: 8px;
-	border-block-start: 1px solid var(--rule);
-	line-height: 1.4;
-}
-/* ---- Pi Roam ---- */
-.roam-logo {
-	inline-size: 196px;
-	margin: 0 0 clamp(26px, 3 * var(--unit), 46px) var(--indent);
-}
-.roam .acts {
-	max-width: none;
-	margin-block-start: 34px;
-	padding-inline-start: var(--indent);
-}
-.roam .button {
-	background: var(--arc);
-	color: #031218;
-}
-.roam .button:hover {
-	background: #8becff;
-}
-/* ---- The film ---- */
-dialog {
-	inline-size: min(94vw, 158vh, 1600px);
-	max-inline-size: none;
-	padding: 0;
-	overflow: visible;
-	border: 0;
-	background: var(--void);
-	box-shadow:
-		0 0 0 10px var(--ink),
-		0 0 0 13px var(--red);
-	color: var(--text);
-}
-dialog::backdrop {
-	background: rgb(5 7 11 / 90%);
-}
-dialog button {
-	position: absolute;
-	inset: -13px -13px auto auto;
-	padding: 9px 16px;
-	border: 0;
-	background: var(--red);
-	color: var(--ink);
-	cursor: pointer;
-	font:
-		700 16px / 1.2 Saira,
-		sans-serif;
-	translate: 0 -100%;
-}
-/* ---- Ideas and concepts: films that take turns, and the light goes along (relay.ts) ---- */
-.turns .head {
-	grid-template-columns: minmax(0, 1fr) auto;
-}
-.turns .head > * {
-	grid-column: 1;
-}
-.turns .head p {
-	max-width: 76ch;
-}
-/* Whoever has enough of it stops all of them. */
-.turns .head button {
-	grid-area: 2 / 2;
-	align-self: end;
-	padding: 6px 14px;
-	border: 1px solid #35506a;
-	background: none;
-	color: var(--dim);
-	cursor: pointer;
-	font:
-		600 15px / 1.3 Saira,
-		sans-serif;
-}
-.turns .head button:hover {
-	color: var(--text);
-}
-.turns .film :is(img, video) {
-	aspect-ratio: 8 / 5;
-}
-/* One that waits for its turn may have its first picture already: what stands there is its last. */
-.turns article:not(.on) video {
-	opacity: 0;
-}
-.turns .film {
-	transition: box-shadow 240ms;
-}
-.turns .on .film {
-	box-shadow:
-		0 0 0 2px var(--arc),
-		0 0 26px rgb(53 220 255 / 22%);
-}
+/* Ideas and concepts (src/relay.ts): films that take turns, and the light goes along. */
 .turns article {
 	cursor: pointer;
+}
+.turns article p {
+	margin-block-start: 5px;
+	color: var(--dim);
 }
 .turns h3 {
 	color: var(--text);
 	font-size: 1.25em;
 	transition: color 160ms;
+}
+.turns article:is(.on, :hover) h3 {
+	color: var(--arc);
 }
 .turns h3 button {
 	padding: 0;
@@ -764,19 +773,49 @@ dialog button {
 	font: inherit;
 	text-align: start;
 }
-.turns article:is(.on, :hover) h3 {
-	color: var(--arc);
+.turns .film {
+	transition: box-shadow 240ms;
 }
-.turns article p {
-	margin-block-start: 5px;
-	color: var(--dim);
+.turns .on .film {
+	box-shadow:
+		0 0 0 2px var(--arc),
+		0 0 26px rgb(53 220 255 / 22%);
+}
+.turns .film :is(img, video) {
+	aspect-ratio: 8 / 5;
+}
+/* One that waits for its turn may have its first picture already: what stands there is its last. */
+.turns article:not(.on) video {
+	opacity: 0;
 }
 .turns .more {
 	margin-block-start: clamp(24px, 2.4 * var(--unit), 34px);
 	padding-inline-start: var(--indent);
 	color: var(--dim);
 }
-/* The words of all four, and beside them the picture of one, at the end of its line. */
+
+/* ---- Concepts: all of them side by side ---- */
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: clamp(34px, 3.4 * var(--unit), 48px) clamp(18px, 1.9 * var(--unit), 27px);
+	padding-inline-start: var(--indent);
+}
+.tiles article {
+	display: flex;
+	flex-direction: column;
+}
+.tiles article p {
+	font-size: 0.94em;
+	line-height: 1.5;
+}
+/* Its words first for who is read to, its picture first for who looks. */
+.tiles figure {
+	order: -1;
+	margin-block-end: 15px;
+}
+
+/* ---- Ideas: the words of all four, and beside them the picture of one, at the end of its line ---- */
 .reel {
 	--between: clamp(26px, 4 * var(--unit), 56px);
 	display: grid;
@@ -786,6 +825,7 @@ dialog button {
 	padding-inline-start: var(--indent);
 }
 .reel article {
+	/* biome-ignore lint/suspicious/useBaseline: every browser has it. Some don't say that there is an article: its words do. */
 	display: contents;
 }
 .reel article > div {
@@ -823,26 +863,8 @@ dialog button {
 	opacity: 1;
 	transition: opacity 200ms;
 }
-.tiles {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: clamp(34px, 3.4 * var(--unit), 48px) clamp(18px, 1.9 * var(--unit), 27px);
-	padding-inline-start: var(--indent);
-}
-.tiles article {
-	display: flex;
-	flex-direction: column;
-}
-/* Its words first for who is read to, its picture first for who looks. */
-.tiles figure {
-	order: -1;
-	margin-block-end: 15px;
-}
-.tiles article p {
-	font-size: 0.94em;
-	line-height: 1.5;
-}
-/* Without the room for that, a row to be moved along, the next one looking in. */
+
+/* Without the room for that, both are a row to be moved along, the next one looking in. */
 @media (max-width: 1080px) {
 	.reel,
 	.tiles {
@@ -852,10 +874,19 @@ dialog button {
 		margin-inline-end: calc(var(--end) * -1);
 		padding: 26px var(--end) 26px var(--indent);
 		overflow-x: auto;
-		overscroll-behavior-x: contain;
 		scroll-padding-inline-start: var(--indent);
 		scroll-snap-type: x mandatory;
 		scrollbar-width: none;
+	}
+	@supports (overscroll-behavior-x: contain) {
+		.reel,
+		.tiles {
+			overscroll-behavior-x: contain;
+		}
+	}
+	.tiles article {
+		flex: 0 0 min(74%, 330px);
+		scroll-snap-align: start;
 	}
 	.reel article {
 		display: flex;
@@ -876,12 +907,41 @@ dialog button {
 		visibility: visible;
 		opacity: 1;
 	}
-	.tiles article {
-		flex: 0 0 min(74%, 330px);
-		scroll-snap-align: start;
+}
+
+/* ---- Above them, beside the words: whoever has enough of it stops all of them ---- */
+.turns .head {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+.turns .head > * {
+	grid-column: 1;
+}
+.turns .head p {
+	max-width: 76ch;
+}
+.turns .head button {
+	grid-area: 2 / 2;
+	align-self: end;
+	padding: 6px 14px;
+	border: 1px solid #35506a;
+	background: none;
+	color: var(--dim);
+	cursor: pointer;
+	font:
+		600 15px / 1.3 Saira,
+		sans-serif;
+}
+.turns .head button:hover {
+	color: var(--text);
+}
+@media (max-width: 860px) {
+	.turns .head button {
+		grid-area: 1 / 2;
+		align-self: center;
 	}
 }
-/* ---- Questions ---- */
+
+/* Questions, and in the last of them the full list of what there is. */
 .asks > div {
 	max-inline-size: 900px;
 	margin-block-start: clamp(36px, 4 * var(--unit), 64px);
@@ -903,11 +963,26 @@ details p {
 	padding-block-end: 24px;
 	color: var(--dim);
 }
-code {
-	color: var(--text);
-	font: inherit;
-	font-weight: 600;
+.index {
+	margin-block: 14px 0;
+	columns: 3 240px;
+	column-gap: clamp(30px, 4 * var(--unit), 70px);
 }
+.index > div {
+	break-inside: avoid;
+	padding-block-end: 44px;
+}
+.index h3 {
+	margin-block-end: 12px;
+	color: var(--arc);
+}
+.index li {
+	padding-block: 8px;
+	border-block-start: 1px solid var(--rule);
+	line-height: 1.4;
+}
+
+/* Get started: how to install it, in the red once more. */
 .start {
 	padding-block-end: var(--gap);
 }
@@ -943,11 +1018,15 @@ code {
 	background: var(--ink);
 	color: #fff;
 	-webkit-box-decoration-break: clone;
-	box-decoration-break: clone;
 	overflow-wrap: anywhere;
 	/* The whole address at one press, to be copied. */
 	-webkit-user-select: all;
 	user-select: all;
+}
+@supports (box-decoration-break: clone) {
+	.block code {
+		box-decoration-break: clone;
+	}
 }
 .block .aside {
 	margin-block-start: 22px;
@@ -979,97 +1058,61 @@ code {
 		margin: 30px 0 calc(-1 * clamp(34px, 6 * var(--unit), 100px)) auto;
 	}
 }
-footer a {
-	margin-inline-end: 1.4em;
-}
-footer {
-	padding: 30px var(--end) 44px var(--side);
-	border-block-start: 1px solid var(--rule);
-	color: var(--dim);
-	font-size: 0.88em;
-}
 
+/* No such page (src/404.tmpl): Kuro looks for it. */
+.lost {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	place-content: center stretch;
+	align-items: center;
+	gap: 50px clamp(20px, 5 * var(--unit), 80px);
+	min-block-size: 100svh;
+	padding: 0 var(--end) 0 var(--side);
+	background: var(--red);
+	color: var(--ink);
+}
+.lost p {
+	margin-block-start: 26px;
+	font-size: 1.12em;
+	font-weight: 500;
+}
+.lost .kuro {
+	inline-size: clamp(200px, 34 * var(--unit), 480px);
+}
+/* Here and there. */
+.lost .look {
+	animation: searches 5.2s ease-in-out infinite;
+}
+@keyframes searches {
+	0%,
+	18% {
+		transform: translate(-28px, 6px);
+	}
+	24%,
+	42% {
+		transform: translate(28px, 10px);
+	}
+	49%,
+	64% {
+		transform: translate(-10px, 24px);
+	}
+	71%,
+	86% {
+		transform: translate(16px, -22px);
+	}
+	94%,
+	100% {
+		transform: translate(-28px, 6px);
+	}
+}
 @media (max-width: 860px) {
-	:root {
-		--gutter: 46px;
-	}
-	.turns .head button {
-		grid-area: 1 / 2;
-		align-self: center;
-	}
-	.brand {
-		margin-inline-start: -38px;
-	}
-	nav ul li:not(:last-child) {
-		display: none;
-	}
-	.hero .kuro {
-		position: static;
-		inline-size: 74%;
-		margin: 8px 0 0 auto;
-	}
-	.hero-words {
-		inline-size: 100%;
-		padding-block-start: 26px;
-	}
-	.hero {
-		background: linear-gradient(var(--red) calc(100% - 30vw), var(--void) 0);
-	}
-	.meaning,
-	.work article,
-	.why {
+	.lost {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	/* The picture stays above, the words go by below it. */
-	.why {
-		--stage: min(46vh, 96vw);
-		gap: 0;
-	}
-	.stage {
-		z-index: 3;
-		inset-block-start: 0;
-		order: -1;
-		margin: 0 calc(var(--end) * -1) 0 -14px;
-	}
-	.why .steps > div {
-		min-block-size: 76vh;
-		align-content: end;
-		padding-block-end: 12vh;
-	}
-	.kuro.neon {
-		inline-size: 62%;
-		margin-inline-start: var(--indent);
-	}
-	/* A row of three has no room: what it is about, then both sides below each other. */
-	.versus :is(table, tbody, tr, th, td) {
-		display: block;
-		inline-size: auto;
-	}
-	.versus thead {
-		display: none;
-	}
-	.versus tr {
-		padding-block: 14px;
-		border-block-start: 1px solid var(--rule);
-	}
-	.versus :is(th, td),
-	.versus tr > :is(:first-child, :nth-child(2), :nth-child(3)) {
-		inline-size: auto;
-		padding: 5px 0 5px 20px;
-		border: 0;
-		background: none;
-	}
-	.versus td::before {
-		display: block;
-		color: var(--dim);
-		content: "In threads";
-		font-size: 0.8em;
-	}
-	.versus td:nth-child(3)::before {
-		color: var(--arc);
-		content: "On the grid";
-	}
 }
+
+/* For whoever asked for less motion. */
+/* biome-ignore-start lint/complexity/noImportantStyles: a person's wish for less motion is over every rule here. */
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		scroll-behavior: auto;
@@ -1080,3 +1123,4 @@ footer {
 		transition: none !important;
 	}
 }
+/* biome-ignore-end lint/complexity/noImportantStyles: a person's wish for less motion. */

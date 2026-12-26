@@ -1,0 +1,55 @@
+/* Which agents see a note: a tag beside its name, and the choice in its menu. */
+
+/* Which agents are told of a note: a tag beside its name, where an agent's card says its role. */
+.scope {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 0.32em;
+	padding: 0 0.5em 0 0.36em;
+	border: 0;
+	border-radius: 0.38em;
+	background: color-mix(in srgb, var(--quiet) 14%, transparent);
+	color: var(--quiet);
+	font: inherit;
+	font-size: 0.82em;
+	font-weight: 500;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+.scope > svg {
+	inline-size: 1.1em;
+	block-size: 1.1em;
+}
+.scope[data-kurowire-scope="global"] {
+	background: color-mix(in srgb, var(--note) 17%, transparent);
+	color: color-mix(in srgb, var(--note) 78%, var(--semantic-color-text-primary));
+}
+button.scope {
+	cursor: pointer;
+	transition: background 140ms;
+}
+button.scope:is(:hover, [data-popup-open]) {
+	background: color-mix(in srgb, var(--quiet) 26%, transparent);
+}
+button.scope[data-kurowire-scope="global"]:is(:hover, [data-popup-open]) {
+	background: color-mix(in srgb, var(--note) 28%, transparent);
+}
+button.scope:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+/* An item of a menu with what it means below it. */
+.hinted {
+	display: flex;
+	flex-direction: column;
+	padding-block: 1px;
+	line-height: 1.35;
+	white-space: nowrap;
+}
+.hinted > small {
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 400;
+	line-height: 1.3;
+}

@@ -1,0 +1,157 @@
+/* Seal red and black above, the dark grid below, one wire through both. This is the page as such, and what is on all of it.
+   build.ts puts it and the files beside it together as style.css: addresses are as seen from there. */
+@font-face {
+	font-family: "Dela Gothic One";
+	src: url("fonts/dela.woff2") format("woff2");
+	font-display: swap;
+}
+@font-face {
+	font-family: "Saira";
+	src: url("fonts/saira.woff2") format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+
+:root {
+	--red: #ff3a1d;
+	--ink: #0a0a0c;
+	--void: #05070b;
+	--rule: #1b2838;
+	--text: #dcecf7;
+	--dim: #9db1c4;
+	--arc: #35dcff;
+	/* The page is as wide as the window up to this. In a larger one it stands in the middle, and nothing in it grows on. */
+	--wide: 1400px;
+	--unit: min(1vw, var(--wide) / 100);
+	--edge: max(0px, (100vw - var(--wide)) / 2);
+	--gutter: clamp(46px, 9 * var(--unit), 126px);
+	--rim: clamp(18px, 5 * var(--unit), 70px);
+	--side: calc(var(--edge) + var(--gutter));
+	--end: calc(var(--edge) + var(--rim));
+	--indent: clamp(20px, 2.2 * var(--unit), 31px);
+	--gap: clamp(110px, 15 * var(--unit), 210px);
+	color-scheme: dark;
+	scroll-behavior: smooth;
+	background: var(--void);
+}
+@media (max-width: 860px) {
+	:root {
+		--gutter: 46px;
+	}
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	overflow-x: clip;
+	background: var(--void);
+	color: var(--text);
+	font:
+		400 clamp(17px, 1.25 * var(--unit), 20px) / 1.55 Saira,
+		sans-serif;
+}
+h1,
+h2 {
+	margin: 0;
+	font-family: "Dela Gothic One", sans-serif;
+	font-weight: 400;
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+h1 {
+	font-size: clamp(38px, 5.7 * var(--unit), 100px);
+	line-height: 1.05;
+}
+h2 {
+	font-size: clamp(32px, 4.3 * var(--unit), 72px);
+	line-height: 1.04;
+}
+h3 {
+	margin: 0;
+	font-size: 1.3em;
+	font-weight: 700;
+	line-height: 1.25;
+}
+p {
+	margin: 0;
+	max-width: 58ch;
+}
+@supports (text-wrap: pretty) {
+	p {
+		text-wrap: pretty;
+	}
+}
+ul,
+ol,
+figure {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+a {
+	color: inherit;
+}
+code {
+	color: var(--text);
+	font: inherit;
+	font-weight: 600;
+}
+img,
+video {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+}
+:focus-visible {
+	outline: 3px solid var(--arc);
+	outline-offset: 3px;
+}
+.skip {
+	position: absolute;
+	z-index: 20;
+	inset: 8px auto auto 8px;
+	padding: 8px 14px;
+	background: var(--ink);
+	color: #fff;
+	translate: 0 -80px;
+}
+.skip:focus {
+	translate: 0;
+}
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 26px;
+}
+.button {
+	display: inline-block;
+	padding: 13px 24px;
+	border: 0;
+	background: var(--ink);
+	color: #fff;
+	cursor: pointer;
+	font:
+		700 1em / 1.2 Saira,
+		sans-serif;
+	text-decoration: none;
+	transition: background 120ms;
+}
+.button:hover {
+	background: #26262b;
+}
+.button small {
+	margin-inline-start: 0.5em;
+	color: #b9bcc4;
+	font-size: 0.86em;
+	font-weight: 500;
+}
+.link {
+	font-weight: 700;
+	text-decoration-thickness: 3px;
+	text-underline-offset: 6px;
+}
+.link:hover {
+	text-decoration-thickness: 5px;
+}

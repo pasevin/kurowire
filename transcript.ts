@@ -1,16 +1,10 @@
 // What the engine reads of a session: whether it works, and what was said in it, as the server.
 
-import {
-	type Ctx,
-	type PiRoamPrincipal,
-	type SessionId,
-	until,
-	Workspace,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
+import { type SessionId, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
 import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
-import type { Said } from "./board.ts";
+import type { Said } from "./board/answers.ts";
+import type { Root } from "./root.ts";
 
 /** A session's run as its row says it. */
 export interface Run {
@@ -29,7 +23,7 @@ export function runOf(activity: { attention: string; touchedAt: number; summary:
 	return { state, reason: summary.reason ?? "", touchedAt };
 }
 
-export async function runNow(session: SessionId, root: Ctx<PiRoamPrincipal>): Promise<Run> {
+export async function runNow(session: SessionId, root: Root): Promise<Run> {
 	const place = await root.get(Workspace, { workspace: session });
 	const present = withTicks(place, "present");
 	if (present === undefined) {
@@ -57,7 +51,7 @@ export async function saidIn(
 	session: SessionId,
 	conversation: SessionSummary["main"],
 	found: (text: string) => boolean,
-	root: Ctx<PiRoamPrincipal>,
+	root: Root,
 ): Promise<Said[]> {
 	const feed = withTicks(await root.get(AgentConversation, { session, conversation }), "read");
 	if (feed === undefined) {
@@ -66,6 +60,7 @@ export async function saidIn(
 	let said: Said[] = [];
 	let before: number | undefined;
 	for (let page = 0; page < PAGES; page++) {
+		// biome-ignore lint/performance/noAwaitInLoops: where a page starts is known from the one before it.
 		const { items, more } = await feed.entries(
 			{ order: "descending", limit: PAGE, ...(before === undefined ? {} : { maxEntry: (before - 1) as never }) },
 			root,
@@ -93,11 +88,18 @@ function saidBy(entry: Entry): Said | undefined {
 	const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
 	const text = parts.map((part) => (part.type === "text" ? (part.text ?? "") : "")).join("");
 	if (message.role === "user") {
-		const author = inputAuthor(entry as never);
-		const from = author?.kind === "agent" ? author.session : author?.kind === "plugin" ? author.plugin : null;
-		return { kind: "input", from, text, at: message.timestamp };
+		return { kind: "input", from: senderOf(entry), text, at: message.timestamp };
 	}
 	// A final answer: words, and no tool still to run.
 	const steps = parts.some((part) => part.type === "toolCall");
 	return message.role === "assistant" && !steps && text.trim() !== "" ? { kind: "answer", text } : undefined;
+}
+
+/** Which agent or plugin gave an agent an input, by its id or name; `null`: a person did. */
+function senderOf(entry: Entry): string | null {
+	const author = inputAuthor(entry as never);
+	if (author?.kind === "agent") {
+		return author.session;
+	}
+	return author?.kind === "plugin" ? author.plugin : null;
 }

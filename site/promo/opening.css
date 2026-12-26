@@ -1,0 +1,125 @@
+/* The opening (opening.ts). */
+#opening {
+	overflow: hidden;
+	color: var(--ink);
+	font-family: "Dela Gothic One", sans-serif;
+	letter-spacing: -0.028em;
+}
+#opening > canvas {
+	pointer-events: none;
+}
+
+/* Its words, in the order they come. */
+#opening > b,
+#opening > p,
+#opening > h2 {
+	position: absolute;
+	margin: 0;
+	font-weight: 400;
+	line-height: 1;
+	white-space: nowrap;
+}
+#opening .count {
+	inset: 252px auto auto 98px;
+	color: #f4f8fb;
+	font-size: 400px;
+	letter-spacing: -0.045em;
+	transform-origin: 0 60%;
+}
+#opening .passed-words {
+	inset: 690px auto auto 116px;
+	color: #f4f8fb;
+	font-size: 104px;
+}
+#opening .deployed {
+	inset: 214px auto auto 104px;
+	color: #f4f8fb;
+	font-size: 232px;
+	letter-spacing: -0.04em;
+	line-height: 1.02;
+	transform-origin: 30% 60%;
+}
+#opening .launched {
+	inset: 204px auto auto 96px;
+	font-size: 258px;
+	letter-spacing: -0.05em;
+	line-height: 0.94;
+	transform-origin: 20% 50%;
+}
+#opening .thanks {
+	inset: 806px auto auto 106px;
+	color: #fff4ef;
+	font-size: 132px;
+	letter-spacing: -0.035em;
+	line-height: 1.05;
+}
+#opening .thanks span {
+	display: inline-block;
+	overflow: hidden;
+	margin: -0.14em -0.06em;
+	padding: 0.14em 0.06em;
+}
+#opening .thanks i {
+	display: inline-block;
+}
+
+/* The road it goes out on, with a mark for each stage. */
+#opening .road {
+	position: absolute;
+	inset: 0;
+}
+#opening .road > div,
+#opening .road::before {
+	position: absolute;
+	inset: 861px auto auto 116px;
+	inline-size: 1674px;
+	block-size: 10px;
+	border-radius: 5px;
+	background: #16232f;
+	content: "";
+}
+#opening .road > div {
+	background: var(--green);
+	transform-origin: 0 50%;
+}
+#opening .road span {
+	position: absolute;
+	inset-block-start: 866px;
+}
+#opening .road i {
+	position: absolute;
+	inline-size: 42px;
+	block-size: 42px;
+	border: 7px solid #22364a;
+	border-radius: 50%;
+	background: #04070b;
+	transform: translate(-50%, -50%);
+}
+#opening .road .on i {
+	border-color: var(--green);
+	background: var(--green);
+	box-shadow: 0 0 50px rgb(55 245 160 / 70%);
+}
+#opening .road b {
+	position: absolute;
+	inset: 42px auto auto -20px;
+	white-space: nowrap;
+	color: #6d8196;
+	font:
+		600 38px / 1.2 Saira,
+		sans-serif;
+	letter-spacing: 0;
+}
+#opening .road .far {
+	inset: 42px -20px auto auto;
+}
+#opening .road .on b {
+	color: #f4f8fb;
+}
+
+/* The shop's page, as it is live. */
+#opening .page {
+	position: absolute;
+	filter: drop-shadow(0 34px 50px rgb(90 10 0 / 45%));
+	transform-origin: 50% 50%;
+}

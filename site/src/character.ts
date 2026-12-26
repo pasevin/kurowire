@@ -3,7 +3,8 @@
 //
 // The page, the film, the README's header and the press folder draw it from here. kuro.ts beside this brings it to life.
 
-const box = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}Z`;
+/** A rectangle as a path. */
+export const box = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}Z`;
 
 /** All of it, and where in there the middle of each eye is. */
 export const VIEW = "14 17 968 750";
@@ -40,7 +41,7 @@ export const REACH = [28, 24] as const;
 /** One arm beside the head, waving: its upper end turns around where it leaves the shoulders. */
 export const WAVES = box(-41, 64, 82, 300);
 
-/** The character as SVG, asleep until something says otherwise (style.css, kuro.ts). */
+/** The character as SVG, asleep until something says otherwise (style/kuro.css, kuro.ts). */
 export const character = (className = "kuro") =>
 	`<svg class="${className}" viewBox="${VIEW}" aria-hidden="true" data-kuro><g>${FEET.map((d) => `<path d="${d}"/>`).join("")}</g><g class="trunk"><path d="${TRUNK}"/><path d="${HEAD}"/>${EYES.map(
 		([x, y]) =>

@@ -1,5 +1,6 @@
 // Brings Kuro (character.ts) to life on the page. The one at the top wakes up once the wire is plugged in. It looks where
 // the pointer is, blinks, likes to be stroked, and falls asleep when nobody comes by.
+import { sure } from "../../sure.ts";
 
 /** How long nobody moves before it sleeps, how long it looks after a pointer that rests, and when it wakes on its own. */
 const [TIRED, RESTS, WAKES] = [24_000, 3500, 1250];
@@ -21,7 +22,7 @@ const THINKS: readonly Way[] = [
 	[0, -0.55],
 ];
 const between = (from: number, to: number) => from + Math.random() * (to - from);
-const one = (of: readonly Way[]): Way => of[Math.floor(Math.random() * of.length)]!;
+const one = (of: readonly Way[]): Way => sure(of[Math.floor(Math.random() * of.length)]);
 
 export interface Kuro {
 	readonly glad: (ms?: number) => void;
@@ -43,7 +44,7 @@ export function kuro(svg: SVGSVGElement, still: boolean): Kuro {
 	if (still) {
 		is("awake");
 		if (thinks) {
-			look(...THINKS[0]!);
+			look(...sure(THINKS[0]));
 		}
 		return { glad: () => undefined };
 	}

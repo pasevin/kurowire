@@ -4,21 +4,20 @@ import { IconButton, SegmentedControl } from "@earendil-works/elanor-react";
 import { CloseIcon } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
+import styles from "./activity.module.css";
 import { Since } from "./clock.tsx";
-import type { Task } from "./contract.ts";
-import styles from "./kurowire.module.css";
+import shared from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
-import { WORD } from "./links.tsx";
+import { WORD } from "./links/link-card.tsx";
+import type { Task } from "./shapes.ts";
 
-/** The same dots its tasks have. */
+/** What went by has the same dots as the tasks. */
 const TONE = { task: "working", message: "idle", result: "done", failed: "failed" } as const;
+const TASK_TONE = { open: "working", done: "done", failed: "failed", cancelled: "failed" } as const;
 const STATE = { open: "Under way", done: "Answered", failed: "No answer", cancelled: "Taken back" } as const;
 
 export function Activity({ onClose }: { readonly onClose: () => void }) {
-	const { data } = useKurowire();
 	const [shows, setShows] = useState<"tasks" | "all">("tasks");
-	const open = data.tasks.filter((task) => task.state === "open");
-	const over = data.tasks.filter((task) => task.state !== "open");
 	return (
 		<aside aria-label="Activity" className={styles.activity} data-kurowire-activity-panel="" data-kurowire-solid="">
 			<header className={styles.activityHead}>
@@ -35,27 +34,33 @@ export function Activity({ onClose }: { readonly onClose: () => void }) {
 					<CloseIcon />
 				</IconButton>
 			</header>
-			<div className={styles.activityBody}>
-				{shows === "all" ? (
-					<Everything />
-				) : data.tasks.length === 0 ? (
-					<p className={styles.muted}>
-						When an agent assigns a task to another, it shows here until the answer is back, and after.
-					</p>
-				) : (
-					<>
-						{open.length === 0 ? null : <h3>Under way</h3>}
-						{open.map((task) => (
-							<Row task={task} key={task.id} />
-						))}
-						{over.length === 0 ? null : <h3>Earlier</h3>}
-						{over.map((task) => (
-							<Row task={task} key={task.id} />
-						))}
-					</>
-				)}
-			</div>
+			<div className={styles.activityBody}>{shows === "all" ? <Everything /> : <Tasks />}</div>
 		</aside>
+	);
+}
+
+function Tasks() {
+	const { data } = useKurowire();
+	const open = data.tasks.filter((task) => task.state === "open");
+	const over = data.tasks.filter((task) => task.state !== "open");
+	if (data.tasks.length === 0) {
+		return (
+			<p className={shared.muted}>
+				When an agent assigns a task to another, it shows here until the answer is back, and after.
+			</p>
+		);
+	}
+	return (
+		<>
+			{open.length === 0 ? null : <h3>Under way</h3>}
+			{open.map((task) => (
+				<Row key={task.id} task={task} />
+			))}
+			{over.length === 0 ? null : <h3>Earlier</h3>}
+			{over.map((task) => (
+				<Row key={task.id} task={task} />
+			))}
+		</>
 	);
 }
 
@@ -71,7 +76,7 @@ function Row({ task }: { readonly task: Task }) {
 				onClick={() => setUnfolded(!unfolded)}
 				type="button"
 			>
-				<span className={styles.dot} data-tone={open ? "working" : task.state === "done" ? "done" : "failed"} />
+				<span className={shared.dot} data-tone={TASK_TONE[task.state]} />
 				<span>{task.title}</span>
 			</button>
 			<p className={styles.taskLine}>
@@ -105,16 +110,16 @@ function Row({ task }: { readonly task: Task }) {
 function Everything() {
 	const { data } = useKurowire();
 	if (data.traffic.length === 0) {
-		return <p className={styles.muted}>Nothing went between the agents yet.</p>;
+		return <p className={shared.muted}>Nothing went between the agents yet.</p>;
 	}
 	return (
 		<ol className={styles.feed}>
-			{[...data.traffic].reverse().map((one) => (
+			{data.traffic.toReversed().map((one) => (
 				<li key={one.id}>
-					<span className={styles.dot} data-tone={TONE[one.kind]} />
+					<span className={shared.dot} data-tone={TONE[one.kind]} />
 					<p>
 						<Who id={one.from} /> {WORD[one.kind]}{" "}
-						{one.kind === "task" || one.kind === "message" ? <span className={styles.muted}>to </span> : null}
+						{one.kind === "task" || one.kind === "message" ? <span className={shared.muted}>to </span> : null}
 						<Who id={one.to} />
 						<TimeAgo at={one.at} />
 					</p>
@@ -130,7 +135,7 @@ function Who({ id }: { readonly id: string }) {
 	const { data, acts } = useKurowire();
 	const agent = data.agents.find((each) => each.id === id);
 	if (agent === undefined) {
-		return <span className={styles.muted}>a removed agent</span>;
+		return <span className={shared.muted}>a removed agent</span>;
 	}
 	return (
 		<button className={styles.whoLink} onClick={() => acts.show(agent.sector, agent.id)} type="button">

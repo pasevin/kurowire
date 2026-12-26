@@ -1,15 +1,17 @@
 // The studio's camera: the page recorded as it paints (DevTools' screencast), a cursor people can follow, and clips
 // made with ffmpeg. Frames keep the time they were painted at, so a clip runs as fast as the app did.
-import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenedPage } from "@earendil-works/pi-roam/v1/testing";
+import { sure } from "../../sure.ts";
+import { clip, RATE, reel, WIDE } from "./ffmpeg.ts";
+import { CURSOR, clockFrom, KEPT, zoom } from "./inpage.ts";
 
 interface Session {
-	call(method: string, params: object): Promise<unknown>;
-	onEvent(listener: (message: { readonly method?: string; readonly params?: unknown }) => void): void;
-	close(): void;
+	call: (method: string, params: object) => Promise<unknown>;
+	onEvent: (listener: (message: { readonly method?: string; readonly params?: unknown }) => void) => void;
+	close: () => void;
 }
 interface Point {
 	readonly x: number;
@@ -24,53 +26,33 @@ export interface Frame {
 	readonly left: number;
 	readonly wide?: number;
 }
-
-/** How wide a film is, and how many pictures a second it has. */
-const WIDE = Number(process.env.STUDIO_WIDTH ?? 1920);
-const RATE = Number(process.env.STUDIO_FPS ?? 30);
+/** A picture the page painted, and when, in seconds. */
+interface Shot {
+	readonly file: string;
+	readonly at: number;
+}
 
 export const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-const run = (...argv: string[]) =>
-	new Promise<void>((done, failed) =>
-		execFile(argv[0]!, argv.slice(1), { maxBuffer: 1 << 26 }, (error, _out, err) =>
-			error === null ? done() : failed(new Error(`${argv[0]}: ${err.slice(-1500)}`)),
-		),
-	);
+/** A folder for a film's pictures. Never in the repository: a running Pi reads the plugin's folder again at every change. */
+async function emptyFolder(name: string): Promise<string> {
+	const folder = join(tmpdir(), `kurowire-frames-${name}`);
+	await rm(folder, { recursive: true, force: true });
+	await mkdir(folder, { recursive: true });
+	return folder;
+}
+const numbered = (n: number) => String(n).padStart(5, "0");
 
 /** A JPEG's width, from its frame header. */
 function widthOf(jpeg: Buffer): number {
 	for (let at = 2; at < jpeg.length; at += 2 + jpeg.readUInt16BE(at + 2)) {
-		const marker = jpeg[at + 1]!;
+		const marker = sure(jpeg[at + 1]);
 		if (marker >= 0xc0 && marker <= 0xc2) {
 			return jpeg.readUInt16BE(at + 7);
 		}
 	}
 	return 0;
 }
-
-/** What the grid's page keeps in React: the first of it for which `is` says so. */
-const KEPT = `window.studioKept = (is) => {
-	const stage = document.querySelector("[data-kurowire-stage]");
-	for (let at = stage[Object.keys(stage).find((key) => key.startsWith("__reactFiber$"))]; at; at = at.return)
-		for (let hook = at.memoizedState; hook && typeof hook === "object" && "next" in hook; hook = hook.next)
-			if (hook.memoizedState && typeof hook.memoizedState === "object" && is(hook.memoizedState)) return hook.memoizedState;
-	throw new Error("studio: not found in the page");
-};`;
-const CURSOR = `(() => {
-	if (document.getElementById("studio-cursor") !== null) return;
-	const cursor = document.createElement("div");
-	cursor.id = "studio-cursor";
-	cursor.innerHTML = '<svg width="26" height="30" viewBox="0 0 26 30"><path d="M3 2l17 15.5-8 .7 4.6 8.9-3.7 1.9-4.5-9L3 25z" fill="#fff" stroke="#05070b" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-	cursor.style.cssText = "position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;will-change:transform;opacity:0;transition:opacity 200ms;filter:drop-shadow(0 2px 5px rgb(0 0 0 / 50%))";
-	document.body.append(cursor);
-	addEventListener("pointermove", (event) => {
-		cursor.style.opacity = "1";
-		cursor.style.transform = "translate(" + (event.clientX - 3) + "px," + (event.clientY - 2) + "px)";
-	}, true);
-	addEventListener("pointerdown", () => { cursor.firstChild.style.scale = "0.84"; cursor.firstChild.style.transition = "scale 90ms"; }, true);
-	addEventListener("pointerup", () => { cursor.firstChild.style.scale = "1"; }, true);
-})()`;
 
 export class Film {
 	at: Point = { x: 900, y: 640 };
@@ -81,6 +63,7 @@ export class Film {
 	readonly #scale: number;
 	/** How wide the whole page is. */
 	readonly #pageWide: number;
+	/** What is left out of the film, in seconds. */
 	#skipped: { readonly from: number; readonly to: number }[] = [];
 	/** What the page's clock says at second 0 of what is taken exactly: the same each time. */
 	#noon: number | undefined;
@@ -98,12 +81,6 @@ export class Film {
 	hideCursor = () =>
 		this.#page.browser.evaluate(`void (document.getElementById("studio-cursor").style.opacity = "0")`);
 
-	/** Whatever moves by itself on the page moves at `rate` of its pace. */
-	async slowly(rate: number): Promise<void> {
-		await this.#page.browser.call("Animation.enable", {});
-		await this.#page.browser.call("Animation.setPlaybackRate", { playbackRate: rate });
-	}
-
 	#mouse(type: string, at: Point, more: object = {}): Promise<unknown> {
 		this.at = at;
 		return this.#page.browser.call("Input.dispatchMouseEvent", { type, ...at, ...more });
@@ -113,7 +90,7 @@ export class Film {
 	async move(to: Point, ms = 650, more: object = {}): Promise<void> {
 		const from = this.at;
 		const began = performance.now();
-		for (;;) {
+		while (true) {
 			const part = Math.min(1, (performance.now() - began) / ms);
 			const eased = part < 0.5 ? 4 * part ** 3 : 1 - (-2 * part + 2) ** 3 / 2;
 			await this.#mouse(
@@ -173,45 +150,49 @@ export class Film {
 	}
 
 	/**
-	 * Zooms at the cursor, `by` in all (above 1: closer). The page does it by its own camera, as far with each picture it
-	 * paints as it should be by then: turns of a wheel sent from here came late and in heaps, and the zoom stuttered.
+	 * Zooms at the cursor, `by` in all (above 1: closer). The page does it by its own camera: turns of a wheel sent from
+	 * here came late and in heaps, and the zoom stuttered.
 	 */
 	async zoom(by: number, ms = 1400): Promise<void> {
-		await this.#page.browser.evaluate(`(async () => {
-			const camera = studioKept((one) => typeof one.zoomBy === "function");
-			const view = document.querySelector("[data-kurowire-stage]").getBoundingClientRect();
-			const at = { x: ${this.at.x} - view.left, y: ${this.at.y} - view.top };
-			const from = { ...camera.value };
-			await new Promise((done) => {
-				let began;
-				const step = (now) => {
-					began ??= now;
-					const part = Math.min(1, (now - began) / ${ms});
-					const eased = part < 0.5 ? 4 * part ** 3 : 1 - (-2 * part + 2) ** 3 / 2;
-					camera.value = from;
-					camera.zoomBy(Math.exp(${Math.log(by)} * eased), at);
-					if (part < 1) requestAnimationFrame(step);
-					else done(true);
-				};
-				requestAnimationFrame(step);
-			});
-		})()`);
+		await this.#page.browser.evaluate(zoom(this.at, by, ms));
 	}
 
-	/** Records while `act` runs, as `<name>.mp4` and its poster; `from`: seconds left out at the start. */
-	async record(name: string, act: () => Promise<void>, { speed = 1 }: { speed?: number } = {}): Promise<void> {
-		const { width, height, top, left } = this.#frame;
-		// Never in the repository: a running Pi reads the plugin's folder again at every change in it.
-		const folder = join(tmpdir(), `kurowire-frames-${name}`);
+	/** Records while `act` runs, as `<name>.mp4`. */
+	async record(name: string, act: () => Promise<void>): Promise<void> {
+		const folder = await emptyFolder(name);
+		const { shots, writes } = this.#shoot(folder);
+		this.#skipped = [];
+		await this.#session.call("Page.startScreencast", {
+			format: "jpeg",
+			quality: 94,
+			everyNthFrame: RATE > 30 ? 1 : 2,
+		});
+		const began = Date.now() / 1000;
+		await act();
+		const ended = Date.now() / 1000;
+		await lastOf(shots, ended);
+		await this.#session.call("Page.stopScreencast", {});
+		await Promise.all(writes);
+		const shown = shots.filter(({ at }) => at >= began - 0.05 && at <= ended);
+		const list = join(folder, "list.txt");
+		await writeFile(list, this.#listed(shown, ended));
+		const { width, height, top, left, wide = WIDE } = this.#frame;
+		const s = this.#scale;
+		const crop = `crop=${width * s}:${height * s}:${left * s}:${top * s}`;
+		await clip(list, crop, wide, join(this.#out, `${name}.mp4`));
 		await rm(folder, { recursive: true, force: true });
-		await mkdir(folder, { recursive: true });
-		const frames: { readonly file: string; readonly at: number }[] = [];
+		console.log(`${name}: ${shown.length} frames in ${(ended - began).toFixed(1)} s`);
+	}
+
+	/** Puts every picture the page sends into `folder`. Both lists get longer with each. */
+	#shoot(folder: string): { readonly shots: readonly Shot[]; readonly writes: readonly Promise<void>[] } {
+		const shots: Shot[] = [];
 		const writes: Promise<void>[] = [];
-		this.#session.onEvent((message) => {
-			if (message.method !== "Page.screencastFrame") {
+		this.#session.onEvent(({ method, params }) => {
+			if (method !== "Page.screencastFrame") {
 				return;
 			}
-			const { data, metadata, sessionId } = message.params as {
+			const { data, metadata, sessionId } = params as {
 				data: string;
 				metadata: { timestamp: number };
 				sessionId: number;
@@ -222,62 +203,32 @@ export class Film {
 			if (widthOf(bytes) !== this.#pageWide * this.#scale) {
 				return;
 			}
-			const file = join(folder, `${String(frames.length).padStart(5, "0")}.jpg`);
-			frames.push({ file, at: metadata.timestamp });
+			const file = join(folder, `${numbered(shots.length)}.jpg`);
+			shots.push({ file, at: metadata.timestamp });
 			writes.push(writeFile(file, bytes));
 		});
-		this.#skipped = [];
-		await this.#session.call("Page.startScreencast", {
-			format: "jpeg",
-			quality: 94,
-			everyNthFrame: RATE > 30 ? 1 : 2,
-		});
-		const began = Date.now() / 1000;
-		await act();
-		const ended = Date.now() / 1000;
-		// The pictures come later than they were painted: the film isn't over until its last ones are here.
-		for (let tries = 0, had = -1; tries < 60; tries++) {
-			const last = frames.at(-1)?.at ?? 0;
-			if (last >= ended || (frames.length === had && tries > 6)) {
-				break;
-			}
-			had = frames.length;
-			await later(250);
-		}
-		await this.#session.call("Page.stopScreencast", {});
-		await Promise.all(writes);
-		// The page paints only what changes: a frame lasts until the next one.
-		const shown = frames.filter((frame) => frame.at >= began - 0.05 && frame.at <= ended);
-		/** How much of the time between two moments is in the film. */
+		return { shots, writes };
+	}
+
+	/**
+	 * What ffmpeg is told of the pictures, and how long each is seen: until the next one, as the page paints only what
+	 * changes, less what is left out.
+	 */
+	#listed(shown: readonly Shot[], ended: number): string {
 		const lasts = (from: number, to: number) =>
 			this.#skipped.reduce(
-				(left, skip) => left - Math.max(0, Math.min(to, skip.to) - Math.max(from, skip.from)),
+				(rest, skip) => rest - Math.max(0, Math.min(to, skip.to) - Math.max(from, skip.from)),
 				to - from,
 			);
-		const lines = shown.flatMap((frame, index) => [
-			`file '${frame.file}'`,
-			// Else ffmpeg takes each for a 25th of a second at least, and what moves stutters.
-			"option framerate 1000",
-			`duration ${Math.max(0.0001, lasts(frame.at, shown[index + 1]?.at ?? ended)).toFixed(4)}`,
+		// Without that ffmpeg takes each for a 25th of a second at least, and what moves stutters.
+		const fine = "option framerate 1000";
+		const lines = shown.flatMap(({ file, at }, n) => [
+			`file '${file}'`,
+			fine,
+			`duration ${Math.max(0.0001, lasts(at, shown[n + 1]?.at ?? ended)).toFixed(4)}`,
 		]);
-		lines.push(`file '${shown.at(-1)!.file}'`, "option framerate 1000");
-		await writeFile(join(folder, "list.txt"), lines.join("\n"));
-		const s = this.#scale;
-		const crop = `crop=${width * s}:${height * s}:${left * s}:${top * s}`;
-		const pace = speed === 1 ? "" : `setpts=PTS/${speed},`;
-		await run(
-			...["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(folder, "list.txt")],
-			// The page's pictures are full range; a film says which colours it means, or each browser guesses.
-			...[
-				"-vf",
-				`${crop},${pace}fps=${RATE},scale=${this.#frame.wide ?? WIDE}:-2:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p`,
-			],
-			...["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-aq-mode", "3", "-movflags", "+faststart"],
-			...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
-			join(this.#out, `${name}.mp4`),
-		);
-		await rm(folder, { recursive: true, force: true });
-		console.log(`${name}: ${shown.length} frames in ${(ended - began).toFixed(1)} s`);
+		// The last one again: how long it lasts is only heeded where another follows.
+		return [...lines, `file '${sure(shown.at(-1)).file}'`, fine].join("\n");
 	}
 
 	/**
@@ -286,61 +237,60 @@ export class Film {
 	 * are where they would be then. So nothing is missing in it and nothing late, as it is when a page is filmed at work.
 	 */
 	async exactly(name: string, shots: readonly number[], place: (n: number) => string): Promise<void> {
-		const { width, height, top, left } = this.#frame;
-		const folder = join(tmpdir(), `kurowire-frames-${name}`);
-		await rm(folder, { recursive: true, force: true });
-		await mkdir(folder, { recursive: true });
+		const folder = await emptyFolder(name);
 		const began = Date.now();
+		const passed = () => ((Date.now() - began) / 1000).toFixed(0);
 		this.#noon ??= began;
-		await this.#page.browser.evaluate(`(() => {
-			window.studioAt = (seconds) => {
-				Date.now = () => ${this.#noon} + seconds * 1_000;
-				for (const one of document.getAnimations()) {
-					if (one.effect?.getComputedTiming().iterations !== Infinity) { one.finish(); continue; }
-					if (one.playState !== "paused") one.pause();
-					one.currentTime = 6_000 + seconds * 1_000;
-				}
-				return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
-			};
-		})()`);
+		await this.#page.browser.evaluate(clockFrom(this.#noon));
 		// What it says about time is written once a second.
 		await this.#page.browser.evaluate(`studioAt(${shots[0]})`);
 		await later(2200);
 		const writes: Promise<void>[] = [];
 		for (const [n, at] of shots.entries()) {
 			await this.#page.browser.evaluate(`${place(n)}; studioAt(${at})`);
-			const { data } = (await this.#page.browser.call("Page.captureScreenshot", {
-				format: "png",
-				optimizeForSpeed: true,
-				clip: { x: left, y: top, width, height, scale: 1 },
-			})) as { data: string };
-			writes.push(writeFile(join(folder, `${String(n).padStart(5, "0")}.png`), Buffer.from(data, "base64")));
+			writes.push(writeFile(join(folder, `${numbered(n)}.png`), await this.#picture(1, { optimizeForSpeed: true })));
 			if (n % 100 === 99) {
-				console.log(`${name}: ${n + 1} of ${shots.length}, ${((Date.now() - began) / 1000).toFixed(0)} s`);
+				console.log(`${name}: ${n + 1} of ${shots.length}, ${passed()} s`);
 			}
 		}
 		await Promise.all(writes);
-		await run(
-			...["ffmpeg", "-y", "-loglevel", "error", "-framerate", "60", "-i", join(folder, "%05d.png")],
-			...["-c:v", "libx264rgb", "-preset", "medium", "-crf", "5", join(this.#out, `${name}.mkv`)],
-		);
+		await reel(join(folder, "%05d.png"), join(this.#out, `${name}.mkv`));
 		await rm(folder, { recursive: true, force: true });
-		console.log(`${name}: ${shots.length} frames in ${((Date.now() - began) / 1000).toFixed(0)} s`);
+		console.log(`${name}: ${shots.length} frames in ${passed()} s`);
 	}
 
 	/** A still of what the camera sees, as `<name>.png`. */
-	async still(name: string, whole = false): Promise<void> {
-		const { width, height, top, left } = this.#frame;
+	async still(name: string): Promise<void> {
 		const cursor = (display: string) =>
 			this.#page.browser.evaluate(
 				`void (document.getElementById("studio-cursor") ?? document.createElement("i")).style.setProperty("display", "${display}")`,
 			);
 		await cursor("none");
+		const picture = await this.#picture(2 / this.#scale);
+		await cursor("block");
+		await writeFile(join(this.#out, `${name}.png`), picture);
+	}
+
+	async #picture(scale: number, more: object = {}): Promise<Buffer> {
+		const { width, height, top, left } = this.#frame;
 		const { data } = (await this.#page.browser.call("Page.captureScreenshot", {
 			format: "png",
-			...(whole ? {} : { clip: { x: left, y: top, width, height, scale: 2 / this.#scale } }),
+			...more,
+			clip: { x: left, y: top, width, height, scale },
 		})) as { data: string };
-		await cursor("block");
-		await writeFile(join(this.#out, `${name}.png`), Buffer.from(data, "base64"));
+		return Buffer.from(data, "base64");
+	}
+}
+
+/** Until the last pictures are here, too: they come later than they were painted, and a page that rests sends none. */
+async function lastOf(shots: readonly Shot[], ended: number): Promise<void> {
+	let had = -1;
+	for (let tries = 0; tries < 60; tries++) {
+		const last = shots.at(-1)?.at ?? 0;
+		if (last >= ended || (shots.length === had && tries > 6)) {
+			return;
+		}
+		had = shots.length;
+		await later(250);
 	}
 }

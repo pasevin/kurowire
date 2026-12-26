@@ -1,0 +1,13 @@
+/* A night each (nights.ts). */
+.nights {
+	display: grid;
+	grid-auto-flow: column;
+	grid-template-rows: repeat(7, 58px);
+	grid-auto-columns: 58px;
+	gap: 11px;
+}
+.nights i {
+	border: 1.5px solid #1a2a39;
+	border-radius: 7px;
+	background: #0b131d;
+}

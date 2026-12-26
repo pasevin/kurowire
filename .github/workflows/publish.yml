@@ -2,26 +2,26 @@
 # here, and the package says which commit it was built from. It runs once that is set up: gh variable set NPM_TRUSTED --body yes
 name: Publish on npm
 on:
-  release:
-    types: [published]
+   release:
+      types: [published]
 permissions:
-  contents: read
-  id-token: write
+   contents: read
+   id-token: write
 jobs:
-  publish:
-    if: vars.NPM_TRUSTED == 'yes'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org
-          cache: npm
-      - run: npm ci
-      - name: The tag is the version
-        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
-      - run: npm run check
-      - run: npm test
-      - run: npm publish
+   publish:
+      if: vars.NPM_TRUSTED == 'yes'
+      runs-on: ubuntu-latest
+      timeout-minutes: 20
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              registry-url: https://registry.npmjs.org
+              cache: npm
+         - run: npm ci
+         - name: The tag is the version
+           run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+         - run: npm run check
+         - run: npm test
+         - run: npm publish

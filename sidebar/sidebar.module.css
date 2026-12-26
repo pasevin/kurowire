@@ -1,0 +1,246 @@
+/* A grid as a folder in Pi's sidebar (sidebar.tsx). The rows are Pi's; what is ours stands on their grid: one height,
+   one lead, one indent a level, by the measures the sidebar sets (`--rail-row-start`, `--rail-step`). */
+
+/* The folder stays below its grid's row, also where Pi draws that row anew. */
+[data-kurowire-holds] {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+}
+.folder {
+	order: 1;
+	min-inline-size: 0;
+}
+.level {
+	gap: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.lead,
+.rest,
+.chevron {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+	color: var(--semantic-color-icon-secondary);
+}
+.chevron > svg,
+:is(.lead, .rest) > svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+/* As a project's: the icon at rest, a chevron while the row is pointed at or the fold has the keys, and always where
+   nothing can be pointed at. Pressed in a wider box than it is drawn in. */
+.fold {
+	position: relative;
+	display: inline-flex;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.fold::after {
+	content: "";
+	position: absolute;
+	inset: -6px;
+}
+.fold:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 2px;
+}
+.chevron {
+	display: none;
+	transition: rotate var(--semantic-transition-movement-disclosure);
+}
+[aria-expanded="false"] > .chevron {
+	rotate: -90deg;
+}
+.fold:focus-visible > .rest {
+	display: none;
+}
+.fold:focus-visible > .chevron {
+	display: inline-flex;
+}
+@media (hover: hover) {
+	.group:hover > .lead > .fold > .rest,
+	:hover > :not(.group) > .lead > .fold > .rest {
+		display: none;
+	}
+	.group:hover > .lead > .fold > .chevron,
+	:hover > :not(.group) > .lead > .fold > .chevron {
+		display: inline-flex;
+	}
+}
+@media (hover: none) {
+	.fold > .rest {
+		display: none;
+	}
+	.fold > .chevron {
+		display: inline-flex;
+	}
+}
+@media (width < 48rem) {
+	.fold::after {
+		inset: -10px -14px;
+	}
+}
+
+.end {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.working {
+	display: inline-flex;
+	color: var(--semantic-color-icon-secondary);
+}
+.unseen {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* A sector's, a cell's or the notes' line, on the grid of Pi's own rows: its fold, its name (the whole line is its
+   press), its count; what adds to it in the count's place while the line is pointed at. */
+.group {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-control-gap-large);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: calc(var(--rail-row-start) + var(--rail-depth, 0) * var(--rail-step, 0px)) var(--rail-row-end);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+@media (hover: hover) {
+	.group:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+.group :is(.lead, .rest, .chevron) {
+	color: var(--hue, var(--semantic-color-icon-secondary));
+}
+.group :is(.fold, .add) {
+	z-index: 1;
+}
+.name {
+	min-inline-size: 0;
+	overflow: hidden;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.name::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+.name:focus-visible {
+	outline: none;
+}
+.group:has(> .name:focus-visible) {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+.groupEnd {
+	display: grid;
+	align-items: center;
+	justify-items: end;
+}
+.count {
+	grid-area: 1 / 1;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+.add {
+	position: relative;
+	display: inline-flex;
+	grid-area: 1 / 1;
+	align-items: center;
+	justify-content: center;
+	inline-size: 24px;
+	block-size: 24px;
+	margin-inline-end: -3px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-icon-secondary);
+	cursor: pointer;
+}
+.add > svg {
+	inline-size: 18px;
+	block-size: 18px;
+}
+.add:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+@media (hover: hover) {
+	.add {
+		opacity: 0;
+	}
+	.add:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-active);
+		color: var(--semantic-color-text-primary);
+	}
+	.add:focus-visible,
+	.group:hover .add {
+		opacity: 1;
+	}
+	.group:hover .count:not(:last-child) {
+		opacity: 0;
+	}
+}
+@media (hover: none) {
+	.groupEnd {
+		grid-template-columns: auto auto;
+		column-gap: 10px;
+	}
+	.add {
+		grid-area: 1 / 2;
+		inline-size: 40px;
+		block-size: 40px;
+		margin-inline-end: -8px;
+	}
+}
+
+/* The agents selected on the grid shown: their rows say so, quieter than the row of what the page shows. */
+[data-chosen] > .agent {
+	border-radius: var(--semantic-dimension-radius-small);
+	background: color-mix(in srgb, var(--semantic-color-text-information) 13%, transparent);
+}
+.quiet {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline-start: calc(var(--rail-row-start) + (var(--rail-depth, 0) + 1) * var(--rail-step, 0px));
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+@media (width < 48rem) {
+	.group,
+	.quiet {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+	.group {
+		font: var(--semantic-typography-ui-primary);
+	}
+}

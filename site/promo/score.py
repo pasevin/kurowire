@@ -2,7 +2,7 @@
 
     python score.py guide.wav --music            the music alone, as played here
     python takes.py guide.wav takes              the same, recorded again by a music model that keeps to it
-    python score.py --take takes/best.wav        out/opening-day.wav, which render.mjs puts under the pictures
+    python score.py --take takes/best.wav        out/opening-day.wav, which render.ts puts under the pictures
                     [--after takes/other.wav]    another take from the silence on in which everything stops
 
 Needs what sound.py says it needs. Without a take the film gets what was played here.
@@ -935,7 +935,7 @@ until("air sounds", BEATS["rewind"][0], wind(0.9, 300, 7_000, 0.97), 0.55)
 
 
 def back_by(t):
-    """How much of the way back is behind it at `t`: film.ts goes by the same line."""
+    """How much of the way back is behind it at `t`: way.ts goes by the same line."""
     k = np.clip((t - BEATS["count"][0]) / (BEATS["count"][1] - BEATS["count"][0]), 0, 1)
     return (k * k * (3 - 2 * k)) ** 1.1
 
@@ -969,7 +969,7 @@ def whip(large=True):
 for at, large, gone_ in BEATS["titles"].values():
     until("air sounds", large + 0.03, whip(), 0.34, -0.5)
     add("thuds", large, thud(38, 0.6), 0.34, -0.45)
-# The first card is a beacon: film.ts sends a ring out from it on each of these.
+# The first card is a beacon: scenes/operator.ts sends a ring out from it on each of these.
 for n, at in enumerate(SNAP + 1 + 0.5 * np.arange(6)):
     t = times(0.9)
     ping = (np.sin(2 * np.pi * hz(86) * t) + 0.3 * np.sin(2 * np.pi * hz(98) * t)) * np.exp(-t * 7.5) * (1 - np.exp(-t * 400))
@@ -1109,7 +1109,7 @@ for n, at in enumerate(BEATS["gates"]):
     add("thuds", at, relay(), 1.0)
     add("thuds", at, thud(43 + 2 * n), 0.9)
 until("air sounds", LIVE, wind(0.46, 400, 9_500, 0.97), 0.9)
-# Each frame of light on the way as it is lit: film.ts has them at the same places.
+# Each frame of light on the way as it is lit: scenes/road.ts has them at the same places.
 for n in range(15):
     at = np.interp(23_770 + n * 640, (23_220, 25_050, 28_250, 33_600), (BEATS["gates"][0] - 0.55, *BEATS["gates"], LIVE))
     add("small", at, tick(74 + 2 * n, 0.07, 0.5), 0.75, 0.35 * (-1) ** n)
@@ -1245,7 +1245,7 @@ def _string(length, tune, bright, seed):
     return out_
 
 
-#: One after the other they are plucked, and one after the other they snap: thread.ts has the same two numbers.
+#: One after the other they are plucked, as in thread/strings.ts, and one after the other they snap, as snap/tear.ts tears.
 PLUCKED, AFTER = 0.035, 0.028
 for n, note in enumerate(TUNED):
     a = string + PLUCKED * abs(n - 4)

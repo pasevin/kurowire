@@ -91,6 +91,7 @@ to these itself, but an agent also has a shell, as in any Pi session: whether it
 | ⌘Z, ⇧⌘Z | Undo, redo |
 
 Every key can be changed in Pi's own settings, and every command is in ⌘K under "Kurowire".
+While you write in a card or a note, the keys are that field's: Undo and Select all too.
 
 **Kuro** is the face of every agent, and it shows how that one is doing:
 
@@ -212,12 +213,20 @@ and in scripts the rest under `pasevin__kurowire__grid`, `make_cell`, `add_note`
 
 ## How it is built
 
-`contract.ts` the kinds · `board.ts` the rules, pure · `git.ts` sectors on git · `ops.ts` what people and operators do ·
-`engine.ts` answers brought back, daemons · `as-server.ts` work done as the server · `briefing.ts`, `worker.ts` what agents are told and their tools ·
-`grid-view.tsx` the grid · `routing.ts`, `geometry.ts` lines, snapping, tidying · `stores.ts` what moves without
-rendering · `collapsed.ts`, `glance.tsx`, `glimpses.ts` cards in a glance · `kuro.ts`, `kuro.tsx` an agent's face · `cells.tsx` cells · `scope.tsx` who sees a note · `lock.ts` who may
-change a global one · `folders.ts`, `sidebar.tsx` the folders in Pi's sidebar · `look.ts`, `neon.module.css` the neon theme · `site/` the website (www.kurowire.com: `fly deploy` in that folder).
+A file is about one thing, and says in its first lines which.
 
-While you write in a card or a note, the keys are that field's: Undo and Select all too.
+- **What a grid is**: `contract.ts` and `shapes.ts`, with its rules in `board.ts` and `board/`, all of it pure.
+- **On the server**: `server.ts` and `server/` answer each call. `ops/` does it, `git.ts` for sectors on git. `engine.ts` and
+  `deliver.ts` bring answers back and send daemons. `store.ts` keeps it.
+- **For the agents**: `briefing.ts` is what they are told, `worker.ts` and `tools/` are their tools. `lock.ts` guards global
+  notes.
+- **The grid on the page**: `grid-view.tsx` and `grid/`. On it stand `cards/` and `cells/`, each in short in `glance/`, with
+  Kuro's face from `kuro.ts`. `links/` are the uplinks. `routing/` and `geometry.ts` find their way around the cards.
+- **Around it**: `rail/` for the sectors, `controls/`, `dialogs/`, and `sidebar/` for the folders in Pi's sidebar. `stores/`
+  has what moves without rendering.
+- **Its look**: a stylesheet beside each part, with that part's neon theme at its end. The theme's colours are in
+  `neon.module.css`.
+- **Beside the plugin**: `test/`, `.agents/skills/verify-kurowire/` to drive the real page, and `site/` for the website
+  (`fly deploy` in that folder).
 
 How to run and check changes is in the [README](../README.md#work-on-it).

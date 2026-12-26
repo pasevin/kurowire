@@ -1,0 +1,88 @@
+/* Kuro (src/character.ts, src/kuro.ts): how it looks in each mood. Where it stands is with what it stands beside. */
+.kuro {
+	--ground: var(--red);
+	display: block;
+	overflow: visible;
+	fill: var(--ink);
+}
+.kuro .ground {
+	fill: var(--ground);
+}
+.kuro .look {
+	transform: translate(calc(var(--x, 0) * 28px), calc(var(--y, 0) * 24px));
+	transition: transform 130ms ease-out;
+}
+.kuro .lid {
+	transform-box: fill-box;
+	transform-origin: 50% 0;
+	transition: transform 150ms;
+}
+.kuro[data-mood="awake"] .lid {
+	transform: scaleY(0);
+}
+.kuro[data-mood="awake"] .strokes {
+	opacity: 0;
+}
+.kuro.blinks .lid {
+	transform: none;
+	transition-duration: 60ms;
+}
+/* Whatever it looks at, they are whole while it is closed. */
+.kuro.blinks .strokes {
+	opacity: 1;
+}
+.kuro .glad,
+.kuro[data-mood="glad"] :is(.open, .look, .lid, .strokes) {
+	display: none;
+}
+.kuro[data-mood="glad"] .glad {
+	display: inline;
+}
+/* It breathes in its sleep. */
+.kuro .trunk {
+	transition: transform 300ms;
+}
+.kuro:not([data-mood]) .trunk {
+	animation: breathes 2.2s ease-in-out infinite alternate;
+}
+.kuro.hops {
+	animation: hops 760ms;
+}
+@keyframes breathes {
+	to {
+		transform: translateY(9px);
+	}
+}
+@keyframes hops {
+	0%,
+	46%,
+	100% {
+		translate: 0;
+	}
+	22% {
+		translate: 0 -9%;
+	}
+	70% {
+		translate: 0 -5%;
+	}
+}
+.kuro.neon {
+	--ground: var(--arc);
+	inline-size: 100%;
+	fill: #0b1520;
+	filter: drop-shadow(0 0 20px rgb(53 220 255 / 38%));
+}
+.kuro.neon :is(g > path, .trunk > path) {
+	stroke: var(--arc);
+	stroke-width: 15;
+	stroke-linejoin: round;
+}
+.kuro.neon g g path {
+	stroke: none;
+}
+@media (max-width: 860px) {
+	.kuro.neon {
+		inline-size: 62%;
+		margin-inline-start: var(--indent);
+	}
+}

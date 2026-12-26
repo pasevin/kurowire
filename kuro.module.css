@@ -12,9 +12,6 @@
 	flex: none;
 	inline-size: 2.42em;
 }
-:root[data-kurowire-neon] .kuro {
-	--face: #40566d;
-}
 .kuro > svg {
 	display: block;
 	grid-area: 1 / 1;
@@ -29,12 +26,6 @@
 }
 .kuro:is([data-kurowire-mood="works"], [data-kurowire-mood="waits"]) {
 	--eyes: #35dcff;
-}
-.kuro[data-kurowire-mood="calls"] {
-	--eyes: #ffb62e;
-}
-.kuro[data-kurowire-mood="glad"] {
-	--eyes: #37f5a0;
 }
 .kuro[data-kurowire-mood="hurt"] {
 	--eyes: #ff6680;
@@ -54,10 +45,12 @@
 }
 /* It hops until somebody comes. */
 .kuro[data-kurowire-mood="calls"] {
+	--eyes: #ffb62e;
 	animation: hops 2.4s infinite;
 	will-change: transform;
 }
 .kuro[data-kurowire-mood="glad"] {
+	--eyes: #37f5a0;
 	animation: hops 1.2s;
 }
 /* One that sleeps opens its eyes when its card is pointed at. */
@@ -123,6 +116,10 @@
 	fill: light-dark(var(--face), var(--semantic-color-background-canvas));
 	transform: translate(calc(var(--x, 0) * 1.5px), calc(var(--y, 0) * 1.5px));
 	transition: transform 90ms linear;
+}
+
+:root[data-kurowire-neon] .kuro {
+	--face: #40566d;
 }
 
 @media (prefers-reduced-motion: reduce) {

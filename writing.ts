@@ -6,13 +6,11 @@ import { useEffect, useState } from "react";
 
 const NO_TEXT = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]);
 
-/** What has the focus, inside a tree of its own too. */
-export function focused(): Element | null {
-	let at = document.activeElement;
-	while (at?.shadowRoot?.activeElement != null) {
-		at = at.shadowRoot.activeElement;
-	}
-	return at;
+/** What has the focus in `tree`, inside a tree of its own too. */
+export function focused(tree: DocumentOrShadowRoot = document): Element | null {
+	const at = tree.activeElement;
+	const inside = at?.shadowRoot;
+	return inside?.activeElement ? focused(inside) : at;
 }
 
 function writes(): boolean {
@@ -33,11 +31,11 @@ export function useWriting(): boolean {
 		// A focus that moves tells both ends; the element has it only once the event is over.
 		const look = () => queueMicrotask(() => setWriting(writes()));
 		look();
-		window.addEventListener("focusin", look, true);
-		window.addEventListener("focusout", look, true);
+		globalThis.addEventListener("focusin", look, true);
+		globalThis.addEventListener("focusout", look, true);
 		return () => {
-			window.removeEventListener("focusin", look, true);
-			window.removeEventListener("focusout", look, true);
+			globalThis.removeEventListener("focusin", look, true);
+			globalThis.removeEventListener("focusout", look, true);
 		};
 	}, []);
 	return writing;

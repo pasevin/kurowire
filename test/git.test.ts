@@ -1,6 +1,6 @@
 // Sectors on a real repository, made for each test in a temporary folder.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { type ExecFileException, execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,12 +20,21 @@ import {
 	type Shell,
 	stateOf,
 } from "../git.ts";
+import { sure } from "../sure.ts";
+import { sorted } from "./lists.ts";
 import "./proof.ts";
 
+/** The code a command ended with; 1 for one that never ran. */
+function codeOf(error: ExecFileException | null): number {
+	if (error === null) {
+		return 0;
+	}
+	return typeof error.code === "number" ? error.code : 1;
+}
 const shell: Shell = (argv, cwd) =>
 	new Promise((done) =>
-		execFile(argv[0]!, argv.slice(1), { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, out, err) =>
-			done({ code: error === null ? 0 : typeof error.code === "number" ? error.code : 1, out, err }),
+		execFile(sure(argv[0]), argv.slice(1), { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, out, err) =>
+			done({ code: codeOf(error), out, err }),
 		),
 	);
 
@@ -55,7 +64,7 @@ beforeEach(async () => {
 	await write(at(".env"), "SECRET=1\n");
 	await git("add", "-A");
 	await git("commit", "-qm", "First");
-	repository = (await repositoryOf(shell, at("app")))!;
+	repository = sure(await repositoryOf(shell, at("app")));
 });
 afterEach(() => rm(base, { recursive: true, force: true }));
 
@@ -84,8 +93,8 @@ describe("opening a sector", () => {
 		assert.equal(await readFile(at("app", "a.txt"), "utf8"), "changed\n");
 	});
 	it("refuses a base or a name that isn't one", async () => {
-		await assert.rejects(open("x", { base: "nowhere" }), /no commit or branch named nowhere/);
-		await assert.rejects(open("bad name"), /no name for a branch/);
+		await assert.rejects(open("x", { base: "nowhere" }), /no commit or branch named nowhere/u);
+		await assert.rejects(open("bad name"), /no name for a branch/u);
 	});
 });
 
@@ -118,11 +127,11 @@ describe("merging a sector", () => {
 	it("refuses uncommitted work on either side, and changes nothing", async () => {
 		const { folder, workdir } = await open("feature");
 		await writeFile(join(workdir, "b.txt"), "b\n");
-		await assert.rejects(merged("feature", folder), /sector has uncommitted changes \(app\/b\.txt\)/);
+		await assert.rejects(merged("feature", folder), /sector has uncommitted changes \(app\/b\.txt\)/u);
 		await commitAll(shell, folder, "Add b");
 		await write(at("app", "a.txt"), "mine\n");
 		const before = await git("rev-parse", "HEAD");
-		await assert.rejects(merged("feature", folder), /project has uncommitted changes on main \(app\/a\.txt\)/);
+		await assert.rejects(merged("feature", folder), /project has uncommitted changes on main \(app\/a\.txt\)/u);
 		assert.equal(await git("rev-parse", "HEAD"), before);
 		assert.equal(await readFile(at("app", "a.txt"), "utf8"), "mine\n");
 	});
@@ -134,7 +143,7 @@ describe("merging a sector", () => {
 		await git("commit", "-qam", "Ours");
 		assert.deepEqual(await conflictsOf(shell, root, "feature"), ["app/a.txt"]);
 		const before = await git("rev-parse", "HEAD");
-		await assert.rejects(merged("feature", folder), /conflict with main in app\/a\.txt/);
+		await assert.rejects(merged("feature", folder), /conflict with main in app\/a\.txt/u);
 		assert.equal(await git("rev-parse", "HEAD"), before);
 		assert.deepEqual(await changesIn(shell, root), []);
 		assert.deepEqual((await stateOf(shell, { sector: "t", root, folder, branch: "feature" })).conflicts, [
@@ -143,14 +152,14 @@ describe("merging a sector", () => {
 	});
 	it("says so when there is nothing to merge", async () => {
 		const { folder } = await open("idle");
-		await assert.rejects(merged("idle", folder), /nothing to merge/);
+		await assert.rejects(merged("idle", folder), /nothing to merge/u);
 	});
 	it("backs out of a merge an untracked file is in the way of", async () => {
 		const { folder, workdir } = await open("feature");
 		await writeFile(join(workdir, "b.txt"), "b\n");
 		await commitAll(shell, folder, "Add b");
 		await write(at("app", "b.txt"), "untracked, mine\n");
-		await assert.rejects(merged("feature", folder), /couldn't merge/);
+		await assert.rejects(merged("feature", folder), /couldn't merge/u);
 		assert.equal(await readFile(at("app", "b.txt"), "utf8"), "untracked, mine\n");
 	});
 });
@@ -161,7 +170,7 @@ it("keeps what wasn't merged under a recovery ref, uncommitted files too", async
 	await commitAll(shell, folder, "Add b");
 	await writeFile(join(workdir, "c.txt"), "not committed\n");
 	const recovery = await removeWorktree(shell, { root, folder, branch: "lost", squashed: false });
-	assert.match(recovery, /^refs\/kurowire\/closed\/lost-/);
+	assert.match(recovery, /^refs\/kurowire\/closed\/lost-/u);
 	assert.equal(await git("show", `${recovery}:app/b.txt`), "committed");
 	assert.equal(await git("show", `${recovery}:app/c.txt`), "not committed");
 	await assert.rejects(readFile(join(folder, ".git"), "utf8"));
@@ -172,7 +181,7 @@ it("reads the names of changed files as they are", async () => {
 	await write(at("app", "über uns.txt"), "x\n");
 	await git("mv", "app/a.txt", "app/z.txt");
 	const files = await changesIn(shell, root);
-	assert.deepEqual(files.map(({ path }) => path).sort(), ["app/z.txt", "app/über uns.txt"]);
+	assert.deepEqual(sorted(files.map(({ path }) => path)), ["app/z.txt", "app/über uns.txt"]);
 	const plain = await mkdtemp(join(tmpdir(), "kurowire-plain-"));
 	assert.equal(await repositoryOf(shell, plain), undefined);
 	await rm(plain, { recursive: true });

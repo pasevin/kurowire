@@ -3,7 +3,9 @@
 // arrange the grid, without a word on what to do with it. What people save is added to these in the library, never over
 // them.
 
-import type { Protocol, Role } from "./contract.ts";
+import { folded } from "./board/names.ts";
+import { CARD } from "./board/spots.ts";
+import type { Protocol, Role } from "./shapes.ts";
 import { sure } from "./sure.ts";
 
 const role = (id: string, name: string, brief: string, operator = false): Role => ({
@@ -58,31 +60,23 @@ export const ROLES: readonly Role[] = [
 	),
 ];
 
-export const roleNamed = (name: string) => ROLES.find((each) => each.name.toLowerCase() === name.trim().toLowerCase());
+/** The roles that bring a brief along, by name. */
+export const BRIEFED = ROLES.filter(({ brief }) => brief !== "")
+	.map(({ name }) => name)
+	.join(", ");
 
-const CARD = { w: 420, h: 520 };
+export const roleNamed = (name: string) => ROLES.find((each) => folded(each.name) === folded(name));
+
 type AgentPart = Protocol["agents"][number];
+/** Agent `name` of a protocol, as role `of` makes it, where `more` puts it and with what it says otherwise. */
 const part = (
 	key: string,
 	name: string,
 	of: string,
-	x: number,
-	y: number,
-	more: Partial<AgentPart> = {},
+	more: Partial<AgentPart> & Pick<AgentPart, "x" | "y">,
 ): AgentPart => {
-	const from = sure(roleNamed(of));
-	return {
-		key,
-		name,
-		role: from.name,
-		brief: from.brief,
-		operator: from.operator,
-		cell: null,
-		x,
-		y,
-		...CARD,
-		...more,
-	};
+	const as = sure(roleNamed(of));
+	return { key, name, role: as.name, brief: as.brief, operator: as.operator, cell: null, ...CARD, ...more };
 };
 const links = (...pairs: readonly (readonly [string, string])[]) => pairs.map(([a, b]) => ({ a, b }));
 
@@ -96,9 +90,9 @@ export const PROTOCOLS: readonly Protocol[] = [
 		name: "Build and review",
 		description: "One leads, one builds, one looks for what is wrong with it. For a feature or a fix.",
 		agents: [
-			part("operator", "Nova", "Lead", 0, 280),
-			part("builder", "Kaito", "Builder", 560, 0),
-			part("reviewer", "Iris", "Reviewer", 560, 580),
+			part("operator", "Nova", "Lead", { x: 0, y: 280 }),
+			part("builder", "Kaito", "Builder", { x: 560, y: 0 }),
+			part("reviewer", "Iris", "Reviewer", { x: 560, y: 580 }),
 		],
 		cells: [],
 		notes: [],
@@ -110,14 +104,16 @@ export const PROTOCOLS: readonly Protocol[] = [
 		description:
 			"Three dig into a question and compare what they find, one writes it up. For a report or a decision.",
 		agents: [
-			part("operator", "Juno", "Lead", 0, 0, {
+			part("operator", "Juno", "Lead", {
+				x: 0,
+				y: 0,
 				role: "Editor",
 				brief: "Split the question into three angles that don't overlap and assign one to each researcher, gathering their answers. Settle contradictions between them, then hand the writer what is established, what is disputed and who the report is for.",
 			}),
-			part("one", "Mika", "Researcher", 620, 120, { cell: "desk" }),
-			part("two", "Orin", "Researcher", 620, 120, { cell: "desk" }),
-			part("three", "Wren", "Researcher", 620, 120, { cell: "desk" }),
-			part("writer", "Quill", "Writer", 0, 580),
+			part("one", "Mika", "Researcher", { x: 620, y: 120, cell: "desk" }),
+			part("two", "Orin", "Researcher", { x: 620, y: 120, cell: "desk" }),
+			part("three", "Wren", "Researcher", { x: 620, y: 120, cell: "desk" }),
+			part("writer", "Quill", "Writer", { x: 0, y: 580 }),
 		],
 		cells: [
 			{
@@ -138,12 +134,14 @@ export const PROTOCOLS: readonly Protocol[] = [
 		description:
 			"The same task done twice, in two git worktrees, by two who don't know of each other. Keep the one you like.",
 		agents: [
-			part("operator", "Rook", "Operator", 0, 290, {
+			part("operator", "Rook", "Operator", {
+				x: 0,
+				y: 290,
 				role: "Judge",
 				brief: "You have the same task done twice. Open two sectors and move one builder into each. Give both the task in the same words, and tell neither of the other. When both are done, show the person side by side what each does better, and what it costs. Which one to keep is theirs to say.",
 			}),
-			part("one", "Kaito", "Builder", 560, 0),
-			part("two", "Mika", "Builder", 560, 580),
+			part("one", "Kaito", "Builder", { x: 560, y: 0 }),
+			part("two", "Mika", "Builder", { x: 560, y: 580 }),
 		],
 		cells: [],
 		notes: [],
@@ -155,13 +153,17 @@ export const PROTOCOLS: readonly Protocol[] = [
 		description:
 			"A writer, an editor and a fact checker in one cell, around one draft. For a text that has to be right.",
 		agents: [
-			part("writer", "Quill", "Writer", 0, 0, { cell: "room" }),
-			part("editor", "Lyra", "Writer", 0, 0, {
+			part("writer", "Quill", "Writer", { x: 0, y: 0, cell: "room" }),
+			part("editor", "Lyra", "Writer", {
+				x: 0,
+				y: 0,
 				cell: "room",
 				role: "Editor",
 				brief: "Make the draft shorter and clearer without changing what it says. Cut what the reader doesn't need, put the point first, and ask the writer where you don't understand something.",
 			}),
-			part("checker", "Wren", "Researcher", 0, 0, {
+			part("checker", "Wren", "Researcher", {
+				x: 0,
+				y: 0,
 				cell: "room",
 				role: "Fact checker",
 				brief: "Take every claim in the draft and look for its source. Say which hold, which don't and which nobody can prove. Change none of the words yourself: tell the writer.",
@@ -185,10 +187,12 @@ export const PROTOCOLS: readonly Protocol[] = [
 		name: "Parallel sectors",
 		description: "Several features at the same time, each on a branch of its own, and one reviewer for all of them.",
 		agents: [
-			part("operator", "Rook", "Lead", 0, 0, {
+			part("operator", "Rook", "Lead", {
+				x: 0,
+				y: 0,
 				brief: "Split the person's request into features that don't touch the same files. For each, open a sector and spawn a builder in it with its task. When a builder is done, have the reviewer look at that sector's branch, then tell the person which sectors are ready to merge.",
 			}),
-			part("reviewer", "Sable", "Reviewer", 560, 0),
+			part("reviewer", "Sable", "Reviewer", { x: 560, y: 0 }),
 		],
 		cells: [],
 		notes: [],
@@ -200,18 +204,22 @@ export const PROTOCOLS: readonly Protocol[] = [
 		description:
 			"Three answer one question on their own, a fourth shows where they differ. Give each another model, if you like.",
 		agents: [
-			part("host", "Echo", "Researcher", 480, 0, {
+			part("host", "Echo", "Researcher", {
+				x: 480,
+				y: 0,
 				role: "Moderator",
 				brief: "Give the question to all three advisers in the same words, and gather their answers. Then show the person where they agree, where they differ, and what the difference hangs on. Don't settle it by majority, and don't answer it yourself.",
 			}),
 			...(
 				[
-					["one", "Haru", 0],
-					["two", "Zuri", 480],
-					["three", "Onyx", 960],
+					{ key: "one", name: "Haru", x: 0 },
+					{ key: "two", name: "Zuri", x: 480 },
+					{ key: "three", name: "Onyx", x: 960 },
 				] as const
-			).map(([key, name, x]) =>
-				part(key, name, "Researcher", x, 620, {
+			).map(({ key, name, x }) =>
+				part(key, name, "Researcher", {
+					x,
+					y: 620,
 					role: "Adviser",
 					brief: "Answer from your own judgement: your answer first, then your reasons, and how sure you are. Others are asked the same, and none of you sees what the others say.",
 				}),
@@ -225,7 +233,7 @@ export const PROTOCOLS: readonly Protocol[] = [
 		id: "kurowire:bug",
 		name: "Bug hunt",
 		description: "One finds the cause, one tries to break the fix. They share a note of what is known.",
-		agents: [part("debugger", "Vex", "Debugger", 0, 0), part("tester", "Dex", "Tester", 560, 0)],
+		agents: [part("debugger", "Vex", "Debugger", { x: 0, y: 0 }), part("tester", "Dex", "Tester", { x: 560, y: 0 })],
 		cells: [],
 		notes: [
 			{
@@ -245,7 +253,9 @@ export const PROTOCOLS: readonly Protocol[] = [
 		name: "Night watch",
 		description: "One agent wakes itself up by a daemon, looks after something, and writes down what changed.",
 		agents: [
-			part("watch", "Sable", "Operator", 0, 0, {
+			part("watch", "Sable", "Operator", {
+				x: 0,
+				y: 0,
 				role: "Watch",
 				brief: "Ask the person what to look after and when, then start a daemon that wakes you at that time. Each time, look, and write in the log only what changed or needs somebody. If nothing did, leave the log as it is. If something broke, say so first, and offer to spawn an agent for it.",
 			}),
@@ -256,8 +266,11 @@ export const PROTOCOLS: readonly Protocol[] = [
 	},
 ];
 
+/** Whether a role or a protocol came with Kurowire: such a one stays as it is. */
+export const isBuiltIn = (id: string): boolean => id.startsWith("kurowire:");
+
 /** `all`, what a person saved before what comes with Kurowire, the newest first. */
-export const ownFirst = <T extends { readonly id: string }>(all: readonly T[]): T[] => {
-	const comes = ({ id }: T) => id.startsWith("kurowire:");
-	return [...all.filter((each) => !comes(each)).reverse(), ...all.filter(comes)];
-};
+export const ownFirst = <T extends { readonly id: string }>(all: readonly T[]): T[] => [
+	...all.filter(({ id }) => !isBuiltIn(id)).toReversed(),
+	...all.filter(({ id }) => isBuiltIn(id)),
+];

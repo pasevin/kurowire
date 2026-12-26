@@ -21,15 +21,15 @@ import {
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import { crewsOf } from "./board.ts";
+import { crewsOf } from "./board/crews.ts";
 import { foldedCrews, isCollapsed, type Kind } from "./collapsed.ts";
 import { COMMANDS } from "./commands.ts";
-import type { Agent, Cell, Link, Pin } from "./contract.ts";
 import type { Point } from "./geometry.ts";
 import { CellIcon, CollapseIcon, ExpandIcon } from "./icons.tsx";
 import styles from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { ScopeItems } from "./scope.tsx";
+import type { Agent, Cell, Link, Pin } from "./shapes.ts";
 
 /** Elanor's menu or its context menu: both have these parts. */
 export type Parts = Pick<typeof Menu | typeof ContextMenu, "Item" | "Separator" | "Group" | "GroupLabel">;
@@ -60,6 +60,14 @@ export function KeyItem({
 	);
 }
 
+/** What it says of `count` cards; `open`: one of them is. */
+function collapseWords(count: number, open: boolean): string {
+	if (count > 1) {
+		return `${open ? "Collapse" : "Open"} ${count} cards`;
+	}
+	return open ? "Collapse" : "Open the card";
+}
+
 /** Collapses the cards `ids`, or opens them where all are collapsed. */
 function CollapseItem({ ids, kind, menu: M }: Of<{ readonly ids: readonly string[]; readonly kind: Kind }>) {
 	const { acts } = useKurowire();
@@ -71,11 +79,13 @@ function CollapseItem({ ids, kind, menu: M }: Of<{ readonly ids: readonly string
 			icon={open ? <CollapseIcon /> : <ExpandIcon />}
 			onClick={() => acts.collapse(ids, open)}
 		>
-			{open ? "Collapse" : "Open"}
-			{ids.length > 1 ? ` ${ids.length} cards` : open ? "" : " the card"}
+			{collapseWords(ids.length, open)}
 		</KeyItem>
 	);
 }
+
+/** The most sectors a menu has room for. */
+const SECTORS = 8;
 
 export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 	const { acts, data, statuses, selected } = useKurowire();
@@ -137,7 +147,7 @@ export function AgentItems({ agent, menu: M }: Of<{ readonly agent: Agent }>) {
 			{others.length === 0 ? null : (
 				<M.Group>
 					<M.GroupLabel>Move to sector</M.GroupLabel>
-					{others.slice(0, 8).map((sector) => (
+					{others.slice(0, SECTORS).map((sector) => (
 						<M.Item icon={<CallSplitIcon />} key={sector.id} onClick={() => acts.move(ids, sector.id)}>
 							{sector.name}
 						</M.Item>

@@ -8,7 +8,7 @@ with agents that follow a script; `../studio/studio.ts` films them again after t
 | Files | For |
 | --- | --- |
 | `kurowire-mark.svg`, `-light.svg`, `kurowire-icon.svg`, `.png` | The mark on light, on dark, and as an app icon |
-| `kuro/` | Kuro in seven poses, in ink and in neon, and on red, as SVG and PNG. `kuro.mjs` draws them |
+| `kuro/` | Kuro in seven poses, in ink and in neon, and on red, as SVG and PNG. `kuro.ts` draws them |
 | `kuro.svg` | The character 黒 by itself, as Kuro looks asleep |
 | `films/opening-day.mp4` | The film "Opening day": 108 seconds, 1920 by 1080 at 60 pictures a second, with sound |
 | `opening-day-4k.mp4` | The same, 3840 by 2160: a file of its own on the releases page |
@@ -75,4 +75,4 @@ or suggest that Earendil makes or endorses this. For anything joint, ask brand@e
 
 ## Before you publish
 
-- The name and address stand in `../brand.json`; `../build.mjs` puts them in the page. The social card has its own.
+- The name and address stand in `../brand.json`; `../build.ts` puts them in the page. The social card has its own.

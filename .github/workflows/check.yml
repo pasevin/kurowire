@@ -3,40 +3,40 @@
 # The same on a Mac is in check-mac.yml, once a week.
 name: Checks
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+   push:
+      branches: [main]
+   pull_request:
+   workflow_dispatch:
 permissions:
-  contents: read
+   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+   group: ${{ github.workflow }}-${{ github.ref }}
+   cancel-in-progress: true
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-  changeset:
-    # What users will notice comes with words for the changelog.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npx changeset status --since=origin/${{ github.base_ref }}
+   check:
+      runs-on: ubuntu-latest
+      timeout-minutes: 20
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - run: npm run check
+         - run: npm test
+   changeset:
+      # What users will notice comes with words for the changelog.
+      if: github.event_name == 'pull_request'
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      steps:
+         - uses: actions/checkout@v7
+           with:
+              fetch-depth: 0
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci --ignore-scripts
+         - run: npx changeset status --since=origin/${{ github.base_ref }}

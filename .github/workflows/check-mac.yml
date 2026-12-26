@@ -2,24 +2,24 @@
 # would count as broken.
 name: Checks on a Mac
 on:
-  schedule:
-    - cron: "17 5 * * 1"
-  workflow_dispatch:
+   schedule:
+      - cron: "17 5 * * 1"
+   workflow_dispatch:
 permissions:
-  contents: read
+   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+   group: ${{ github.workflow }}-${{ github.ref }}
+   cancel-in-progress: true
 jobs:
-  check:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
+   check:
+      runs-on: macos-latest
+      timeout-minutes: 20
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - run: npm run check
+         - run: npm test

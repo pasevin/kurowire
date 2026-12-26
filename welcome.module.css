@@ -1,0 +1,122 @@
+/* An empty sector: what one can start with. */
+
+/* In the middle of what the dock leaves; where that is less than it says, it scrolls. */
+.welcome {
+	position: absolute;
+	z-index: 5;
+	inset: 14px 0 84px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14px;
+	box-sizing: border-box;
+	inline-size: min(904px, calc(100% - 24px));
+	block-size: fit-content;
+	max-block-size: calc(100% - 98px);
+	margin: auto;
+	padding: 4px 12px;
+	overflow-y: auto;
+	scrollbar-width: none;
+	text-align: center;
+}
+@media (max-width: 700px) {
+	.welcome {
+		inset-block-start: 76px;
+		max-block-size: calc(100% - 160px);
+	}
+}
+.welcome h2 {
+	font-size: 25px;
+	font-weight: 680;
+	letter-spacing: -0.015em;
+}
+.welcome > p {
+	max-inline-size: 54ch;
+	color: var(--quiet);
+	text-wrap: balance;
+}
+.welcome > button {
+	align-self: center;
+}
+.welcome h3 {
+	margin: 10px 0 -6px;
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-secondary);
+}
+.goal {
+	position: relative;
+	flex: none;
+	inline-size: min(640px, 100%);
+	box-sizing: border-box;
+	border: 1px solid var(--line);
+	border-radius: 13px;
+	background: var(--paper);
+	box-shadow: var(--lift);
+	text-align: start;
+}
+.goal:focus-within {
+	border-color: var(--accent);
+}
+/* Kuro stands on its edge. */
+.goal > [data-kurowire-kuro] {
+	position: absolute;
+	inset-block-end: 100%;
+	inset-inline-end: 14px;
+	pointer-events: none;
+}
+/* Where it has no room beside the words above, it gets some. */
+@media (max-width: 700px) {
+	.goal {
+		margin-block-start: 32px;
+	}
+}
+.goal textarea {
+	display: block;
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 74px;
+	padding: 14px 16px 4px;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: inherit;
+	field-sizing: content;
+	font: var(--semantic-typography-ui-primary);
+	resize: none;
+}
+.goal textarea::placeholder {
+	color: var(--quiet);
+}
+.goal > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 8px 10px 10px 16px;
+}
+.goal p {
+	margin: 0;
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.goal p button {
+	font: inherit;
+}
+.starters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+	gap: 12px;
+	inline-size: 100%;
+	margin-block: 8px;
+}
+.otherStarts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+}
+
+:root[data-kurowire-neon] {
+	.goal {
+		border-radius: 2px;
+	}
+}

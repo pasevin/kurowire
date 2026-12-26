@@ -2,10 +2,8 @@
 // settled here against the models its session may use.
 
 import {
-	type Ctx,
 	idOf,
 	invalid,
-	type PiRoamPrincipal,
 	type SessionId,
 	ThingsList,
 	until,
@@ -16,10 +14,11 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { type ProviderRows, SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
-import type { ModelWish } from "./contract.ts";
+import { folded } from "./board/names.ts";
+import type { Root } from "./root.ts";
+import type { ModelWish } from "./shapes.ts";
 import { sure } from "./sure.ts";
 
-type Root = Ctx<PiRoamPrincipal>;
 interface Offer {
 	readonly provider: string;
 	readonly model: string;
@@ -40,24 +39,28 @@ const offersOf = (rows: readonly ProviderRows[]): Offer[] =>
 		})),
 	);
 
+/** What stands between the words of a model's name or id. */
+const BETWEEN_WORDS = /[\s/_-]+/u;
+/** The most models a refusal names. */
+const LISTED = 12;
+
 /**
  * The one of `offers` that `words` name: by its id or name, else the only model with all the words in them. One several
  * providers offer is taken from `near`, else from the first. Refused, with what there is, for none or several.
  */
 export function modelNamed(offers: readonly Offer[], words: string, near?: string): Offer {
-	const fold = (text: string) => text.trim().toLowerCase();
-	const wanted = fold(words);
-	const exact = offers.filter(({ model, name }) => fold(model) === wanted || fold(name) === wanted);
-	const parts = wanted.split(/[\s/_-]+/).filter((part) => part !== "");
+	const wanted = folded(words);
+	const exact = offers.filter(({ model, name }) => folded(model) === wanted || folded(name) === wanted);
+	const parts = wanted.split(BETWEEN_WORDS).filter((part) => part !== "");
 	const found =
 		exact.length > 0
 			? exact
 			: offers.filter(({ model, name }) => {
-					const text = `${fold(name)} ${fold(model)}`;
+					const text = `${folded(name)} ${folded(model)}`;
 					return parts.every((part) => text.includes(part));
 				});
 	const listed = (some: readonly Offer[]) =>
-		[...new Set(some.map(({ name, model }) => `${name} (${model})`))].slice(0, 12).join(", ");
+		[...new Set(some.map(({ name, model }) => `${name} (${model})`))].slice(0, LISTED).join(", ");
 	if (found.length === 0) {
 		throw invalid("args", `kurowire: no model here is named ${words}. There are: ${listed(offers) || "none"}`);
 	}
@@ -96,8 +99,8 @@ export const modelForNew = async (wish: ModelWish, place: WorkspaceId, root: Roo
 
 /** Session `session`'s agent, its main conversation and what that runs on. */
 async function agentIn(session: SessionId, root: Root) {
-	const listed = await root.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
-	const rows = (await until(listed.list, (list) => list.rows.length > 0, root)).rows;
+	const { list } = await root.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
+	const { rows } = await until(list, (now) => now.rows.length > 0, root);
 	const own = rows.find((row) => row.from === null);
 	const thing = own === undefined ? undefined : idOf(AgentKind, own);
 	if (thing === undefined) {

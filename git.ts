@@ -4,8 +4,9 @@
 // tested on a repository of the test's own. Nothing here pushes, and nothing is lost without a recovery ref.
 
 import { invalid } from "@earendil-works/pi-roam/v1";
-import type { GitState } from "./contract.ts";
-import { sure } from "./sure.ts";
+import { firstOf, inTurn } from "./lists.ts";
+import type { GitState } from "./shapes.ts";
+import { MINUTE } from "./time.ts";
 
 /** Runs a command on the project's machine, in `cwd`: never a shell line, always its arguments. */
 export type Shell = (
@@ -14,7 +15,8 @@ export type Shell = (
 	options?: { readonly timeoutMs?: number },
 ) => Promise<{ readonly code: number; readonly out: string; readonly err: string }>;
 
-const SLOW = 10 * 60_000;
+/** How long git may take where it writes many files, or a hook of the project's runs. */
+const SLOW = 10 * MINUTE;
 
 /** What a project's own tools write anew: a sector builds its own, so two dev servers never share a cache. */
 const BUILT = new Set([
@@ -35,21 +37,27 @@ const BUILT = new Set([
 	"__pycache__",
 ]);
 
+const LAST_SLASH = /\/$/u;
+
 const refused = (words: string) => invalid("args", `kurowire: ${words}`);
 
-async function git(shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number) {
-	return shell(["git", "-c", "core.quotepath=off", ...args], cwd, timeoutMs === undefined ? {} : { timeoutMs });
-}
+const git = (shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number) =>
+	shell(["git", "-c", "core.quotepath=off", ...args], cwd, timeoutMs === undefined ? {} : { timeoutMs });
 
-async function must(shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number): Promise<string> {
+/** What git answers, to the letter; refused with its words when it fails. */
+async function answered(shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number): Promise<string> {
 	const { code, out, err } = await git(shell, cwd, args, timeoutMs);
 	if (code !== 0) {
-		throw refused(`git ${args[0]} failed: ${firstLines(err || out)}`);
+		throw refused(`git ${args[0]} failed: ${inShort(err || out)}`);
 	}
-	return out.trim();
+	return out;
 }
 
-const firstLines = (text: string) => text.trim().split("\n").slice(0, 4).join(" ").slice(0, 600);
+const must = async (...asked: Parameters<typeof answered>) => (await answered(...asked)).trim();
+
+/** As much of what git says as a refusal repeats. */
+const SAID = { lines: 4, letters: 600 };
+const inShort = (text: string) => text.trim().split("\n").slice(0, SAID.lines).join(" ").slice(0, SAID.letters);
 const listed = (text: string) => text.split("\0").filter((each) => each !== "");
 
 /** Where a project's folder is in its repository: the repository's root, and the folder below it (`""`: the root). */
@@ -64,11 +72,22 @@ export async function repositoryOf(shell: Shell, folder: string): Promise<Reposi
 		return undefined;
 	}
 	const below = await must(shell, folder, ["rev-parse", "--show-prefix"]);
-	return { root: top.out.trim(), below: below.replace(/\/$/, "") };
+	return { root: top.out.trim(), below: below.replace(LAST_SLASH, "") };
 }
 
 export const hasCommits = async (shell: Shell, root: string) =>
 	(await git(shell, root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])).code === 0;
+
+/** How much is repeated of what a first commit failed with: who one is, most of the time. */
+const HOOK_SAID = 300;
+
+/** Gives a repository without a commit an empty first one. */
+export async function commitEmpty(shell: Shell, root: string): Promise<void> {
+	const { code, err } = await shell(["git", "commit", "--allow-empty", "-m", "Initial commit"], root);
+	if (code !== 0) {
+		throw refused(`git couldn't make a first commit: ${err.trim().slice(0, HOOK_SAID)}`);
+	}
+}
 
 /** The branch checked out in `folder`; `""`: none (a detached head). */
 export const branchIn = async (shell: Shell, folder: string) => {
@@ -76,24 +95,25 @@ export const branchIn = async (shell: Shell, folder: string) => {
 	return code === 0 ? out.trim() : "";
 };
 
+/** How many letters say what became of a file. */
+const STATUS = 2;
+
 /** Files changed and not committed in `folder`, each with git's two letters. */
 export async function changesIn(shell: Shell, folder: string, untracked = true) {
-	const out = await must(shell, folder, [
+	const out = await answered(shell, folder, [
 		"status",
 		"--porcelain",
 		"-z",
 		`--untracked-files=${untracked ? "normal" : "no"}`,
 	]);
 	const files: { path: string; status: string }[] = [];
-	const parts = listed(out.length === 0 ? "" : `${out}\0`);
-	for (let index = 0; index < parts.length; index++) {
-		const part = sure(parts[index]);
-		// `must` trims: the first entry may have lost its leading space.
-		const at = part[2] === " " ? 3 : 2;
-		const status = part.slice(0, at - 1).trim();
-		files.push({ path: part.slice(at), status });
+	const parts = listed(out).values();
+	for (const part of parts) {
+		const status = part.slice(0, STATUS).trim();
+		files.push({ path: part.slice(STATUS + 1), status });
 		if (status.startsWith("R") || status.startsWith("C")) {
-			index++;
+			// Where it was before.
+			parts.next();
 		}
 	}
 	return files;
@@ -125,84 +145,81 @@ export function worktreeFolder(root: string, branch: string): string {
 export async function freeBranch(shell: Shell, root: string, branch: string): Promise<string> {
 	for (let n = 1; ; n++) {
 		const name = n === 1 ? branch : `${branch}-${n}`;
-		const taken = await git(shell, root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]);
-		const folder = await shell(["test", "-e", worktreeFolder(root, name)], root);
+		// biome-ignore lint/performance/noAwaitInLoops: the first is free nearly always.
+		const [taken, folder] = await Promise.all([
+			git(shell, root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]),
+			shell(["test", "-e", worktreeFolder(root, name)], root),
+		]);
 		if (taken.code !== 0 && folder.code !== 0) {
 			return name;
 		}
 	}
 }
 
+/** How many of what couldn't be copied are named. */
+const LOST = 8;
+
 /** Adds a worktree on a new branch and copies what git ignores into it, by clone where the disk can. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 export async function addWorktree(shell: Shell, { repository, branch, base, carry }: NewWorktree): Promise<Worktree> {
 	const { root, below } = repository;
-	const valid = await git(shell, root, ["check-ref-format", "--branch", branch]);
-	if (valid.code !== 0) {
-		throw refused(`${branch} is no name for a branch`);
-	}
+	await checkNew(shell, root, branch, base);
 	const folder = worktreeFolder(root, branch);
-	const from = base ?? "HEAD";
-	if (
-		base !== undefined &&
-		(await git(shell, root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`])).code !== 0
-	) {
-		throw refused(`there is no commit or branch named ${base}`);
-	}
-	await must(shell, root, ["worktree", "add", "-b", branch, folder, from], SLOW);
-	const problems: string[] = [];
-	const copy = await copier(shell, root);
-	const ignored = listed(
-		(await git(shell, root, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], SLOW))
-			.out,
-	).filter((path) => !path.split("/").some((part) => BUILT.has(part)));
-	for (const path of ignored) {
-		if (!(await copy(path, folder))) {
-			problems.push(path);
-		}
-	}
+	await must(shell, root, ["worktree", "add", "-b", branch, folder, base ?? "HEAD"], SLOW);
+	const bring = await bringer(shell, root, folder);
+	const ignored = await others(shell, root, ["--ignored", "--directory"]);
+	const lost = await bring(ignored.filter((path) => !path.split("/").some((part) => BUILT.has(part))));
 	if (carry) {
-		const stash = await must(shell, root, ["stash", "create"]);
-		if (stash !== "") {
-			const applied = await git(shell, folder, ["stash", "apply", stash], SLOW);
-			if (applied.code !== 0) {
-				problems.push("your uncommitted changes");
-			}
-		}
-		const fresh = listed((await git(shell, root, ["ls-files", "-z", "--others", "--exclude-standard"], SLOW)).out);
-		for (const path of fresh) {
-			if (!(await copy(path, folder))) {
-				problems.push(path);
-			}
-		}
+		lost.push(...(await stashed(shell, root, folder)), ...(await bring(await others(shell, root, []))));
 	}
-	const problem = problems.length === 0 ? "" : `Could not be copied: ${problems.slice(0, 8).join(", ")}`;
-	return { folder, workdir: below === "" ? folder : `${folder}/${below}`, problem };
+	return {
+		folder,
+		workdir: below === "" ? folder : `${folder}/${below}`,
+		problem: lost.length === 0 ? "" : `Could not be copied: ${lost.slice(0, LOST).join(", ")}`,
+	};
 }
 
-/** Copies a path of `root` to the same place in a folder: a clone sharing its storage where the disk can. */
-async function copier(shell: Shell, root: string) {
+/** Refuses a new branch by a name git takes for none, or from what isn't there. */
+async function checkNew(shell: Shell, root: string, branch: string, base: string | undefined): Promise<void> {
+	if ((await git(shell, root, ["check-ref-format", "--branch", branch])).code !== 0) {
+		throw refused(`${branch} is no name for a branch`);
+	}
+	const from = `${base ?? "HEAD"}^{commit}`;
+	if (base !== undefined && (await git(shell, root, ["rev-parse", "--verify", "--quiet", from])).code !== 0) {
+		throw refused(`there is no commit or branch named ${base}`);
+	}
+}
+
+/** The files of `root` git doesn't know, or with `--ignored` those it leaves alone. */
+const others = async (shell: Shell, root: string, which: readonly string[]) =>
+	listed((await git(shell, root, ["ls-files", "-z", "--others", "--exclude-standard", ...which], SLOW)).out);
+
+/** Puts the uncommitted changes of `root` in `folder` too; what couldn't be. */
+async function stashed(shell: Shell, root: string, folder: string): Promise<readonly string[]> {
+	const stash = await must(shell, root, ["stash", "create"]);
+	const applied = stash === "" || (await git(shell, folder, ["stash", "apply", stash], SLOW)).code === 0;
+	return applied ? [] : ["your uncommitted changes"];
+}
+
+/** Copies paths of `root` to the same places in `folder`, by clones that share their storage where the disk can. Which failed. */
+async function bringer(shell: Shell, root: string, folder: string) {
 	const mac = (await shell(["uname", "-s"], root)).out.trim() === "Darwin";
-	const ways = mac
-		? [
-				["cp", "-cRp"],
-				["cp", "-Rp"],
-			]
-		: [
-				["cp", "-Rp", "--reflink=auto"],
-				["cp", "-Rp"],
-			];
-	return async (path: string, folder: string): Promise<boolean> => {
-		const clean = path.replace(/\/$/, "");
+	const clone = mac ? ["cp", "-cRp"] : ["cp", "-Rp", "--reflink=auto"];
+	const copy = async (path: string): Promise<boolean> => {
+		const clean = path.replace(LAST_SLASH, "");
 		const parent = clean.includes("/") ? `${folder}/${clean.slice(0, clean.lastIndexOf("/"))}` : folder;
 		await shell(["mkdir", "-p", parent], root);
-		for (const way of ways) {
-			const { code } = await shell([...way, `${root}/${clean}`, `${parent}/`], root, { timeoutMs: SLOW });
-			if (code === 0) {
-				return true;
+		const by = async (way: readonly string[]) =>
+			(await shell([...way, `${root}/${clean}`, `${parent}/`], root, { timeoutMs: SLOW })).code === 0;
+		return (await by(clone)) || (await by(["cp", "-Rp"]));
+	};
+	return async (paths: readonly string[]): Promise<string[]> => {
+		const lost: string[] = [];
+		await inTurn(paths, async (path) => {
+			if (!(await copy(path))) {
+				lost.push(path);
 			}
-		}
-		return false;
+		});
+		return lost;
 	};
 }
 
@@ -230,6 +247,9 @@ export async function conflictsOf(shell: Shell, root: string, branch: string): P
 	return code === 1 ? [...new Set(listed(out).slice(1))] : [];
 }
 
+/** How many files a refusal names. */
+const NAMED = 5;
+
 /**
  * Merges `branch` into the branch checked out in `root`. Refused, changing nothing, with uncommitted work on either
  * side or a conflict; the files are named.
@@ -249,10 +269,10 @@ export async function merge(
 		throw refused("the project has no branch checked out to merge in");
 	}
 	const named = (files: readonly { path: string }[]) =>
-		files
-			.slice(0, 5)
-			.map(({ path }) => path)
-			.join(", ") + (files.length > 5 ? ` and ${files.length - 5} more` : "");
+		firstOf(
+			files.map(({ path }) => path),
+			NAMED,
+		);
 	const here = await changesIn(shell, folder);
 	if (here.length > 0) {
 		throw refused(`the sector has uncommitted changes (${named(here)}); commit them first`);
@@ -268,7 +288,7 @@ export async function merge(
 	const conflicts = await conflictsOf(shell, root, branch);
 	if (conflicts.length > 0) {
 		throw refused(
-			`merging would conflict with ${into} in ${named(conflicts.map((path) => ({ path })))}. ` +
+			`merging would conflict with ${into} in ${firstOf(conflicts, NAMED)}. ` +
 				`Merge ${into} into ${branch} in the sector, resolve it there, commit, then merge again`,
 		);
 	}
@@ -282,7 +302,7 @@ export async function merge(
 		} else {
 			await git(shell, root, ["merge", "--abort"]);
 		}
-		throw refused(`git couldn't merge: ${firstLines(merged.err || merged.out)}`);
+		throw refused(`git couldn't merge: ${inShort(merged.err || merged.out)}`);
 	}
 	if (squash) {
 		await must(shell, root, ["commit", "-m", message], SLOW);
@@ -302,6 +322,9 @@ export async function unmergedIn(
 	]);
 	return { there, commits: commits.code === 0 ? Number(commits.out.trim()) : 0, files };
 }
+
+/** As much of a time as the name of a recovery ref has. */
+const STAMP = "20261231T235959".length;
 
 /**
  * Takes a worktree and its branch away. Work that isn't merged is kept under a ref of Kurowire's own, uncommitted files in
@@ -332,7 +355,7 @@ export async function removeWorktree(
 				SLOW,
 			);
 		}
-		const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
+		const stamp = new Date().toISOString().replace(/[-:]/gu, "").slice(0, STAMP);
 		recovery = `refs/kurowire/closed/${branch}-${stamp}`;
 		await must(shell, root, ["update-ref", recovery, branch]);
 	}
@@ -344,6 +367,9 @@ export async function removeWorktree(
 	return recovery;
 }
 
+/** How many changed files are listed by name. */
+const LISTED = 200;
+
 /** How the branch in `folder` stands against the one in `root` (`root` itself: only its own changes). */
 export async function stateOf(
 	shell: Shell,
@@ -352,7 +378,7 @@ export async function stateOf(
 	const none = { sector, repo: true, base: "", ahead: 0, behind: 0, added: 0, removed: 0, conflicts: [], problem: "" };
 	const own = branch === "" || folder === root;
 	const [files, base] = await Promise.all([changesIn(shell, folder), branchIn(shell, root)]);
-	const shown = { dirty: files.length, files: files.slice(0, 200) };
+	const shown = { dirty: files.length, files: files.slice(0, LISTED) };
 	if (own) {
 		return { ...none, ...shown, branch: base };
 	}
@@ -363,7 +389,7 @@ export async function stateOf(
 		git(shell, root, ["rev-list", "--left-right", "--count", `HEAD...${branch}`]),
 		git(shell, root, ["merge-base", "HEAD", branch]),
 	]);
-	const [behind = 0, ahead = 0] = counts.code === 0 ? counts.out.trim().split(/\s+/).map(Number) : [];
+	const [behind = 0, ahead = 0] = counts.code === 0 ? counts.out.trim().split("\t").map(Number) : [];
 	const [numbers, conflicts] = await Promise.all([
 		fork.code === 0 ? git(shell, folder, ["diff", "--numstat", fork.out.trim()]) : undefined,
 		ahead > 0 ? conflictsOf(shell, root, branch) : [],

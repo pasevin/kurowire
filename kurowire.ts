@@ -4,24 +4,20 @@
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import type { Access } from "@earendil-works/pi-roam/v1/web";
-import { createContext, type PointerEvent, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
-import type {
-	Agent,
-	Cell,
-	Daemon,
-	GitState,
-	GridKind,
-	Link,
-	NoteScope,
-	Pin,
-	Sector,
-	Settings,
-	Task,
-	Traffic,
-} from "./contract.ts";
+import { createContext, type PointerEvent, useContext, useMemo, useSyncExternalStore } from "react";
+import { folded } from "./board/names.ts";
+import type { GridKind } from "./contract.ts";
 import type { Point, Side } from "./geometry.ts";
-import type { Turns } from "./glimpses.ts";
-import type { BoxStore, CameraStore, GlimpseStore, LiveStore, NowStore, StatusStore } from "./stores.ts";
+import type { Agent, Cell, Daemon, GitState, Link, NoteScope, Pin, Sector, Settings, Task, Traffic } from "./shapes.ts";
+import type { BoxStore } from "./stores/boxes.ts";
+import type { CameraStore } from "./stores/camera.ts";
+import type { GlimpseStore } from "./stores/glimpses.ts";
+import type { LiveStore } from "./stores/live.ts";
+import type { NowStore } from "./stores/now.ts";
+import { listenTo } from "./stores/signal.ts";
+import type { StatusStore } from "./stores/statuses.ts";
+import type { Turns } from "./stores/turns.ts";
+import { OPERATOR } from "./words.ts";
 
 export type Edit = Access<typeof GridKind.contract, "edit">;
 export type Read = Access<typeof GridKind.contract, "read">;
@@ -133,18 +129,21 @@ export interface Kurowire {
 	readonly live: LiveStore;
 }
 
+/** What the cards show of the grid now. */
+export interface Now {
+	readonly data: Data;
+	readonly selected: ReadonlySet<string>;
+	/** Who leads others, with everyone below it. */
+	readonly crews: ReadonlyMap<string, readonly string[]>;
+	/** Lit up: what a press would fold away. */
+	readonly hinted: ReadonlySet<string>;
+	/** Folded away behind who leads them. */
+	readonly away: ReadonlySet<string>;
+}
+
 /** What stays the same while the grid is used: a card reads this and its own part of `now`, and renders for that alone. */
 export type Still = Pick<Kurowire, "workspace" | "mayEdit" | "acts" | "boxes" | "camera" | "statuses" | "live"> & {
-	readonly now: NowStore<{
-		readonly data: Data;
-		readonly selected: ReadonlySet<string>;
-		/** Who leads others, with everyone below it. */
-		readonly crews: ReadonlyMap<string, readonly string[]>;
-		/** Lit up: what a press would fold away. */
-		readonly hinted: ReadonlySet<string>;
-		/** Folded away behind who leads them. */
-		readonly away: ReadonlySet<string>;
-	}>;
+	readonly now: NowStore<Now>;
 	readonly glimpses: GlimpseStore;
 	readonly turns: Turns;
 	/** The models offered here, for their names and how much they hold. */
@@ -178,17 +177,7 @@ export interface Doing {
 /** What agent `id` does now, for its card: rendered again only when that changes. */
 export function useDoing(id: string): Doing {
 	const { now, statuses } = useStill();
-	const subscribe = useCallback(
-		(listener: () => void) => {
-			const stops = [now.subscribe(listener), statuses.subscribe(listener)];
-			return () => {
-				for (const stop of stops) {
-					stop();
-				}
-			};
-		},
-		[now, statuses],
-	);
+	const subscribe = useMemo(() => listenTo([now, statuses]), [now, statuses]);
 	const said = useSyncExternalStore(subscribe, () => {
 		const { tone, words } = doing({ data: now.value.data, statuses }, id);
 		return `${tone} ${words}`;
@@ -199,45 +188,48 @@ export function useDoing(id: string): Doing {
 	}, [said]);
 }
 
-/** What an agent does now, in a word or two: its session's state, and what it waits for. */
-export function doing(kurowire: Pick<Kurowire, "data" | "statuses">, id: string): Doing {
-	const status = kurowire.statuses.of(id);
-	const open = kurowire.data.tasks.filter((task) => task.state === "open");
-	const agentAt = (session: string) => kurowire.data.agents.find((agent) => agent.id === session);
+/** Whom agent `id` waits on: who has the tasks it gave. One in another cell answers for that cell. */
+function waitedOn({ agents, cells, tasks }: Data, id: string): readonly string[] {
+	const agentAt = (session: string) => agents.find((agent) => agent.id === session);
 	const mine = agentAt(id)?.cell ?? null;
-	/** Who has it, as who gave it sees them: one in another cell answers for the cell. */
-	const nameOf = (session: string) => {
-		const agent = agentAt(session);
-		const cell = agent?.cell === mine ? undefined : kurowire.data.cells.find((each) => each.id === agent?.cell);
-		return cell?.name ?? agent?.name ?? "an agent";
-	};
-	const given = [...new Set(open.filter((task) => task.from === id).map((task) => nameOf(task.to)))];
-	const task = open.find((task) => task.to === id);
-	switch (status.activity) {
+	const names = tasks
+		.filter(({ state, from }) => state === "open" && from === id)
+		.map(({ to }) => {
+			const agent = agentAt(to);
+			const cell = agent?.cell === mine ? undefined : cells.find((each) => each.id === agent?.cell);
+			return cell?.name ?? agent?.name ?? "an agent";
+		});
+	return [...new Set(names)];
+}
+
+/** What an agent does now, in a word or two: its session's state, and what it waits for. */
+export function doing({ data, statuses }: Pick<Kurowire, "data" | "statuses">, id: string): Doing {
+	const { activity, answeredAt, reason } = statuses.of(id);
+	const task = data.tasks.find(({ state, to }) => state === "open" && to === id);
+	switch (activity) {
 		case "working":
 			return { tone: "working", words: task === undefined ? "Running" : task.title };
 		case "needs-you":
 			return { tone: "needs", words: "Needs you" };
 		case "failed":
-			return { tone: "failed", words: status.reason === "" ? "Failed" : `Failed: ${status.reason}` };
+			return { tone: "failed", words: reason === "" ? "Failed" : `Failed: ${reason}` };
 		case "stopped":
 			return { tone: "stopped", words: "Stopped" };
 		default:
 			break;
 	}
-	if (given.length > 0) {
-		return {
-			tone: "waiting",
-			words: `Waiting on ${given.length > 2 ? `${given.length} agents` : given.join(" and ")}`,
-		};
+	const waited = waitedOn(data, id);
+	if (waited.length > 0) {
+		const whom = waited.length > 2 ? `${waited.length} agents` : waited.join(" and ");
+		return { tone: "waiting", words: `Waiting on ${whom}` };
 	}
 	if (task !== undefined) {
 		return { tone: "waiting", words: `Next: ${task.title}` };
 	}
-	if (status.activity === "answered") {
+	if (activity === "answered") {
 		return { tone: "answered", words: "New answer" };
 	}
-	return { tone: "idle", words: status.answeredAt === 0 ? "Ready" : "Done" };
+	return { tone: "idle", words: answeredAt === 0 ? "Ready" : "Done" };
 }
 
 /** What agent `agent` is, as its card says beside its name: always there, so a name is never taken for it. */
@@ -246,6 +238,8 @@ export function roleOf({ name, role, operator }: Pick<Agent, "name" | "role" | "
 	if (!operator) {
 		return said || "Agent";
 	}
-	const own = said !== "" && said.toLowerCase() !== name.toLowerCase() && !/\boperator\b/i.test(said);
-	return own ? `Operator · ${said}` : said !== "" && /\boperator\b/i.test(said) ? said : "Operator";
+	if (OPERATOR.test(said)) {
+		return said;
+	}
+	return said === "" || folded(said) === folded(name) ? "Operator" : `Operator · ${said}`;
 }

@@ -1,0 +1,626 @@
+/* A cell: one body for agents who work as one. It wears its hue as a membrane, breathes while one of them
+   works, and strings them along a line that sparks when they talk. Its rows, pills and tiles are the cards' own. */
+
+.cell {
+	--row: 50px;
+
+	position: absolute;
+	display: flex;
+	box-sizing: border-box;
+	border: 1.5px solid color-mix(in srgb, var(--hue) 52%, var(--line));
+	border-radius: 22px;
+	background: color-mix(in srgb, var(--hue) 7%, var(--paper));
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 6%),
+		0 4px 16px rgb(0 0 0 / 6%);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 400;
+	animation: arrive 260ms var(--ease);
+	transition:
+		border-color 160ms,
+		background 160ms,
+		box-shadow 160ms;
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+		scale: 0.97;
+	}
+}
+.cell[data-empty] {
+	border-style: dashed;
+	box-shadow: none;
+}
+.cell[data-selected] {
+	z-index: 2;
+	border-color: var(--hue);
+	box-shadow:
+		0 0 0 calc(1.5px * var(--kurowire-unzoom, 1)) var(--hue),
+		var(--lift-high);
+}
+/* One of them is read: it lies over its neighbours for as long. */
+.cell[data-reads] {
+	z-index: 3;
+}
+.cell[data-target] {
+	border-color: var(--hue);
+	background: color-mix(in srgb, var(--hue) 16%, var(--paper));
+}
+.cell[data-hint] {
+	border-color: var(--accent);
+	box-shadow:
+		0 0 0 calc(3px * var(--kurowire-unzoom, 1)) color-mix(in srgb, var(--accent) 26%, transparent),
+		var(--lift);
+}
+/* An uplink starts at a side, as at a card's. */
+.cell:is(:hover, [data-selected]) > [data-kurowire-port] {
+	opacity: 1;
+}
+.membrane {
+	position: absolute;
+	inset: -1px;
+	border-radius: inherit;
+	box-shadow:
+		0 0 0 3px color-mix(in srgb, var(--hue) 22%, transparent),
+		0 0 26px color-mix(in srgb, var(--hue) 26%, transparent);
+	opacity: 0;
+	pointer-events: none;
+}
+.cell[data-tone="working"] > .membrane {
+	opacity: 0.4;
+}
+@keyframes breathe {
+	0%,
+	100% {
+		opacity: 0.2;
+	}
+	50% {
+		opacity: 0.85;
+	}
+}
+
+.body {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	inline-size: 337px;
+	min-block-size: 0;
+}
+
+/* ---- The head ---- */
+
+.head {
+	position: relative;
+	display: grid;
+	grid-template-areas: "tile who pill";
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 10px;
+	box-sizing: border-box;
+	block-size: 62px;
+	padding: 6px 14px 0;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+:is(.head, .goal, .foot, .nobody):active {
+	cursor: grabbing;
+}
+.mark {
+	display: grid;
+	inline-size: 2.35em;
+	block-size: 2.35em;
+	border-radius: 0.72em;
+	background: color-mix(in srgb, var(--hue) 18%, transparent);
+	color: var(--hue);
+	place-items: center;
+}
+.mark > svg {
+	inline-size: 1.5em;
+	block-size: 1.5em;
+}
+.who {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	line-height: 1.28;
+}
+.name {
+	overflow: hidden;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	cursor: inherit;
+	font: inherit;
+	font-size: 1.08em;
+	font-weight: 650;
+	line-height: inherit;
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.under {
+	overflow: hidden;
+	color: var(--quiet);
+	font-size: 0.93em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.rename {
+	inline-size: 100%;
+	box-sizing: border-box;
+	padding: 0 4px;
+	border: 1px solid var(--hue);
+	border-radius: 5px;
+	background: var(--paper);
+	color: inherit;
+	font: inherit;
+	font-weight: 650;
+}
+
+/* What one can do comes in where it is pointed at. */
+.acts {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-end: 10px;
+	display: flex;
+	translate: 0 -50%;
+}
+.head > .acts {
+	inset-block-start: 34px;
+}
+@media (hover: hover) {
+	.head:not(:hover, :focus-within) > .acts,
+	.row:not(:hover, :focus-within) > .acts {
+		opacity: 0;
+	}
+	.head:is(:hover, :focus-within) > [data-kurowire-pill] {
+		margin-inline-end: 28px;
+	}
+}
+@media (hover: none) {
+	.row:not([data-selected]) > .acts,
+	.cell:not([data-selected]) .head > .acts {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.cell[data-selected] .head > [data-kurowire-pill] {
+		margin-inline-end: 28px;
+	}
+}
+
+.cell .goal {
+	display: flex;
+	align-items: flex-start;
+	box-sizing: border-box;
+	block-size: 44px;
+	margin: 0;
+	padding: 1px 18px 0;
+	color: color-mix(in srgb, var(--semantic-color-text-primary) 72%, var(--quiet));
+	cursor: grab;
+	line-height: 19px;
+	touch-action: none;
+	user-select: none;
+}
+.goal > span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+/* ---- Its agents ---- */
+
+.rows {
+	position: relative;
+}
+.spark {
+	position: absolute;
+	inset-block-start: 21px;
+	inset-inline-start: 26px;
+	z-index: 2;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--hue);
+	animation: spark 1.4s var(--ease) both;
+}
+@keyframes spark {
+	from {
+		opacity: 1;
+		transform: translateY(calc(var(--from) * var(--row)));
+	}
+	80% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+		transform: translateY(calc(var(--to) * var(--row)));
+	}
+}
+.row {
+	position: relative;
+	block-size: var(--row);
+	padding: 1px 6px;
+	box-sizing: border-box;
+}
+.press {
+	display: grid;
+	grid-template-areas: "face who time pill";
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	align-items: center;
+	column-gap: 10px;
+	inline-size: 100%;
+	block-size: 100%;
+	box-sizing: border-box;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 13px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	text-align: start;
+	touch-action: none;
+	user-select: none;
+}
+.press:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+@media (hover: hover) {
+	.row:hover > .press {
+		background: color-mix(in srgb, var(--hue) 9%, transparent);
+	}
+}
+.row:is([data-selected], [data-reading]) > .press {
+	background: color-mix(in srgb, var(--hue) 15%, transparent);
+}
+/* The line that joins them: from the feet of one to the head of the next. */
+.row:not(:last-child)::after {
+	position: absolute;
+	z-index: 1;
+	inset-block-start: 41px;
+	inset-inline-start: 29px;
+	inline-size: 2px;
+	block-size: 19px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--hue) 42%, transparent);
+	content: "";
+	pointer-events: none;
+}
+.face {
+	grid-area: face;
+	font-size: 13px;
+	transition: filter 200ms;
+}
+.row[data-talks] .face {
+	filter: drop-shadow(0 0 5px var(--hue));
+}
+.words {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	line-height: 1.32;
+}
+.called {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-inline-size: 0;
+}
+.called > [data-kurowire-role-of] {
+	max-inline-size: 45%;
+}
+.called > strong {
+	flex: 0 1 auto;
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.job {
+	overflow: hidden;
+	color: var(--quiet);
+	font-size: 0.93em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.job[data-none] {
+	opacity: 0.75;
+}
+.row > .acts {
+	inset-inline-end: 12px;
+	padding-inline-start: 4px;
+}
+@media (hover: hover) {
+	.row:is(:hover, :focus-within) > .press {
+		padding-inline-end: 38px;
+	}
+}
+.row[data-tone="stopped"] > .press {
+	opacity: 0.6;
+}
+
+.nobody {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	block-size: 78px;
+	color: var(--quiet);
+	cursor: grab;
+	touch-action: none;
+}
+
+/* ---- What it came to, and what it reads ---- */
+
+.foot {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 7px;
+	box-sizing: border-box;
+	block-size: 42px;
+	margin-block-start: auto;
+	padding: 0 14px 4px;
+	color: var(--quiet);
+	cursor: grab;
+	font-variant-numeric: tabular-nums;
+	touch-action: none;
+	user-select: none;
+}
+.spent {
+	flex: none;
+	padding-inline-end: 3px;
+}
+.spent > :first-child:not(.time) + .time:not(:empty)::before {
+	margin-inline: 0.36em;
+	content: "·";
+}
+.note {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-inline-size: 0;
+	padding: 2px 9px 2px 5px;
+	border: 1px solid color-mix(in srgb, var(--note) 34%, var(--line));
+	border-radius: 8px;
+	background: var(--note-paper);
+	color: var(--semantic-color-text-primary);
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.93em;
+}
+.note:hover {
+	border-color: var(--note);
+}
+.note > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.note > svg {
+	flex: none;
+	inline-size: 15px;
+	block-size: 15px;
+	color: var(--note);
+}
+.more {
+	color: var(--quiet);
+}
+/* What one can do for all of it, over the row's end where the cell is pointed at. */
+.tools {
+	position: absolute;
+	inset-block-start: 5px;
+	inset-inline-end: 8px;
+	display: flex;
+	padding-inline-start: 6px;
+	border-radius: 9px;
+	background: color-mix(in srgb, var(--hue) 7%, var(--paper));
+	transition: opacity 140ms;
+}
+@media (hover: hover) {
+	.cell:not(:hover, :focus-within) .tools {
+		opacity: 0;
+	}
+}
+@media (hover: none) {
+	.cell:not([data-selected]) .tools {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+
+/* ---- One of them opened ---- */
+
+.reader {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+	overflow: hidden;
+	border-inline-start: 1px solid color-mix(in srgb, var(--hue) 30%, var(--line));
+	border-radius: 0 20px 20px 0;
+	background: var(--paper);
+}
+.reader[data-far] {
+	visibility: hidden;
+}
+.readerHead {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-block-size: 44px;
+	padding: 4px 8px 0 14px;
+}
+.readerHead > strong {
+	font-weight: 650;
+	white-space: nowrap;
+}
+.readerHead > i {
+	flex: 1;
+}
+.coming {
+	padding: 6px 14px;
+}
+
+/* ---- From far away ---- */
+
+/* As an agent's card from there (`glance/glance.module.css`): who, how it does, and whom it holds, in letters that can be read. */
+.far {
+	--under: color-mix(in srgb, var(--hue) 9%, var(--paper));
+	position: absolute;
+	inset: 0;
+	container-type: size;
+	overflow: hidden;
+	border-radius: inherit;
+	background: var(--under);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+.far:active {
+	cursor: grabbing;
+}
+/* What it covers isn't drawn: a row's tile stands above its line, and would stand above this. */
+.cell[data-far] > .body {
+	content-visibility: hidden;
+	visibility: hidden;
+}
+.farIn {
+	display: grid;
+	grid-template-areas:
+		"tile who"
+		"pill pill"
+		"faces faces";
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: auto auto 1fr;
+	align-items: center;
+	box-sizing: border-box;
+	block-size: 100%;
+	gap: 0.6em 0.66em;
+	padding: 0.8em 0.9em;
+	font-size: clamp(24px, calc(9.5px * var(--kurowire-unzoom, 1)), 32px);
+}
+.farIn > .mark {
+	grid-area: tile;
+}
+.farWho {
+	display: flex;
+	grid-area: who;
+	flex-direction: column;
+	min-inline-size: 0;
+	line-height: 1.2;
+}
+.farWho > * {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.farWho > strong {
+	font-size: 1.14em;
+	font-weight: 700;
+}
+.farWho > span {
+	color: var(--quiet);
+	font-size: 0.86em;
+}
+.faces {
+	position: relative;
+	display: flex;
+	grid-area: faces;
+	align-items: center;
+	align-self: end;
+	justify-self: start;
+	gap: 0.36em;
+	color: var(--quiet);
+}
+/* One line joins them here too, at their shoulders. */
+.faces::before {
+	position: absolute;
+	inset-block-start: 64%;
+	inset-inline: 0.5em;
+	block-size: 0.1em;
+	background: color-mix(in srgb, var(--hue) 45%, transparent);
+	content: "";
+}
+.faces > span {
+	position: relative;
+}
+/* How many more: the line ends before it. */
+.faces > :not(.farFace) {
+	margin-inline-start: -0.36em;
+	padding-inline-start: 0.36em;
+	background: var(--under);
+	font-size: 0.86em;
+}
+@container (height < 300px) {
+	.farIn {
+		row-gap: 0.44em;
+		padding-block: 0.68em;
+		font-size: clamp(22px, calc(8.6px * var(--kurowire-unzoom, 1)), 28px);
+	}
+}
+@container (height < 225px) {
+	.farIn {
+		grid-template-areas:
+			"tile who"
+			"tile pill";
+		grid-template-rows: auto auto;
+		align-content: center;
+		row-gap: 0.3em;
+	}
+	.farWho > span,
+	.faces {
+		display: none;
+	}
+}
+/* Five of them are as wide as the cell. */
+.farFace {
+	display: grid;
+	font-size: 0.6em;
+}
+.cell[data-far] {
+	box-shadow: none;
+	border-width: calc(1.5px * var(--kurowire-unzoom, 1));
+}
+
+/* In neon it has the grid's sharp edges, and glows in its own hue; it breathes while one of them works. */
+:root[data-kurowire-neon] .cell {
+	border-color: color-mix(in srgb, var(--hue) 75%, transparent);
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--hue) 12%, var(--paper));
+	box-shadow: 0 0 28px color-mix(in srgb, var(--hue) 22%, transparent);
+}
+:root[data-kurowire-neon] .cell[data-tone="working"] > .membrane {
+	animation: breathe 3.4s ease-in-out infinite;
+}
+:root[data-kurowire-neon] .spark {
+	box-shadow: 0 0 12px 3px var(--hue);
+}
+:root[data-kurowire-neon] .cell[data-selected] {
+	box-shadow:
+		0 0 0 calc(1px * var(--kurowire-unzoom, 1)) var(--hue),
+		0 0 34px color-mix(in srgb, var(--hue) 28%, transparent);
+}
+:root[data-kurowire-neon] :is(.press, .mark, .note) {
+	border-radius: 4px;
+}
+:root[data-kurowire-neon] .reader {
+	border-radius: 0 4px 4px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cell[data-tone="working"] > .membrane {
+		animation: none;
+		opacity: 0.6;
+	}
+	.spark {
+		animation-duration: 1ms;
+	}
+}

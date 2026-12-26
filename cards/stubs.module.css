@@ -1,0 +1,66 @@
+/* Whom a card is linked to in other sectors: below it, each a way there. */
+
+.stubs {
+	position: absolute;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	inset-block-start: calc(100% + 10px);
+	inset-inline: 0;
+}
+.stub {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 9px;
+	border: 1px dashed color-mix(in srgb, var(--quiet) 60%, transparent);
+	border-radius: 99px;
+	background: var(--paper);
+	color: inherit;
+	cursor: pointer;
+	font: var(--semantic-typography-ui-tertiary);
+}
+.stub svg {
+	inline-size: 14px;
+	block-size: 14px;
+	color: var(--quiet);
+}
+.stub span {
+	color: var(--quiet);
+}
+.stub:hover {
+	border-color: var(--accent);
+}
+.stub[data-open] {
+	border-color: var(--accent);
+	border-style: solid;
+	color: var(--accent);
+}
+
+.stub[data-hint] {
+	border-color: var(--accent);
+	border-style: solid;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+/* Folded away with its crew: its first letter in its sector's colour. */
+.stub[data-folded] {
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: 26px;
+	block-size: 26px;
+	padding: 0;
+	border: 1.5px solid color-mix(in srgb, var(--hue) 60%, transparent);
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--hue) 15%, var(--paper));
+	color: var(--hue);
+	font-weight: 650;
+}
+.stub[data-folded][data-open] {
+	border-color: var(--accent);
+}
+
+:root[data-kurowire-neon] {
+	.stub {
+		border-radius: 2px;
+	}
+}

@@ -2,55 +2,36 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { type EpochMs, type KindName, sessionOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import {
-	agentOf,
-	answerTo,
-	awayIn,
-	type Board,
-	boxesOn,
-	branchName,
-	cellBox,
-	cellSize,
-	checkInCell,
-	checkName,
-	checkRoom,
-	crewOf,
-	crewSpot,
-	crewsOf,
-	deskOf,
-	emptyBoard,
-	freeName,
-	freeSpot,
-	grown,
-	guarded,
-	joined,
-	locked,
-	markOf,
-	movedTo,
-	type NewCell,
-	nextTime,
-	notesOf,
-	pinsOf,
-	reached,
-	type Said,
-	scoped,
-	settled,
-	voiceOf,
-	waitsOn,
-	withCell,
-	withLink,
-	without,
-	withoutCells,
-	withoutLink,
-} from "../board.ts";
-import { briefing } from "../briefing.ts";
-import { type Agent, CORE, type Pin } from "../contract.ts";
+import { agentOf, type Board, checkRoom, emptyBoard, joined, notesOf, reached, voiceOf } from "../board.ts";
+import { askedOf, asOne, briefing } from "../briefing.ts";
 import { planOf } from "../crew.ts";
 import { newId } from "../deliver.ts";
 import { overlapping } from "../geometry.ts";
 import { OPENS_SECTORS, PROTOCOLS, roleNamed } from "../library.ts";
 import { modelNamed } from "../models.ts";
+import { sure } from "../sure.ts";
+import { sorted } from "./lists.ts";
 import "./proof.ts";
+import type { Said } from "../board/answers.ts";
+import { answerTo, markOf, waitsOn } from "../board/answers.ts";
+import type { NewCell } from "../board/changes.ts";
+import {
+	checkInCell,
+	movedTo,
+	settled,
+	withCell,
+	withLink,
+	without,
+	withoutCells,
+	withoutLink,
+} from "../board/changes.ts";
+import { awayIn, crewOf, crewsOf } from "../board/crews.ts";
+import { nextTime } from "../board/daemons.ts";
+import { deskOf, pinsOf } from "../board/desk.ts";
+import { branchName, checkName, freeName } from "../board/names.ts";
+import { boxesOn, cellBox, cellSize, crewSpot, freeSpot } from "../board/spots.ts";
+import { grown, guarded, locked, scoped } from "../board/versions.ts";
+import { type Agent, CORE, type Pin } from "../shapes.ts";
 
 const id = (name: string) => sessionOf(name as WorkspaceId);
 const agent = (name: string, more: Partial<Agent> = {}): Agent => ({
@@ -92,7 +73,7 @@ describe("reach", () => {
 		const on = linked(three, id("Ann"), id("Bob"));
 		assert.equal(reached(on, id("Ann"), id("Bob")).target.name, "Bob");
 		assert.equal(reached(on, id("Bob"), id("Ann")).target.name, "Ann");
-		assert.throws(() => reached(on, id("Ann"), id("Cy")), /no uplink joins you to Cy\. You reach: Bob/);
+		assert.throws(() => reached(on, id("Ann"), id("Cy")), /no uplink joins you to Cy\. You reach: Bob/u);
 	});
 	it("goes across sectors", () => {
 		const on = linked(board(agent("Ann"), agent("Bob", { sector: "t2" })), id("Ann"), id("Bob"));
@@ -111,19 +92,19 @@ describe("reach", () => {
 	it("is everyone for an operator, but for whom a person took off, whom it can't put back", () => {
 		const on = linked(board(agent("Ann", { operator: true }), agent("Bob"), agent("Cy")), id("Ann"), id("Bob"));
 		assert.deepEqual(
-			deskOf(on, id("Ann"))!.peers.map((peer) => peer.name),
+			sure(deskOf(on, id("Ann"))).peers.map((peer) => peer.name),
 			["Bob", "Cy"],
 		);
 		const cut = withoutLink(on, id("Bob"), id("Ann"), "person");
-		assert.throws(() => reached(cut, id("Ann"), id("Bob")), /no uplink/);
-		assert.throws(() => withLink(cut, id("Ann"), id("Bob"), "operator"), /only a person/);
+		assert.throws(() => reached(cut, id("Ann"), id("Bob")), /no uplink/u);
+		assert.throws(() => withLink(cut, id("Ann"), id("Bob"), "operator"), /only a person/u);
 		assert.equal(reached(linked(cut, id("Ann"), id("Bob")), id("Ann"), id("Bob")).target.name, "Bob");
 	});
 	it("stops while the grid is frozen", () => {
 		const on = linked(three, id("Ann"), id("Bob"));
 		assert.throws(
 			() => reached({ ...on, settings: { ...on.settings, frozen: true } }, id("Ann"), id("Bob")),
-			/froze this grid/,
+			/froze this grid/u,
 		);
 	});
 	it("goes with what is taken off the grid", () => {
@@ -213,7 +194,7 @@ describe("a note", () => {
 		["Spec", "Plan", "Draft", "Style"].map((name) => [`${name}-doc`, { kind: doc, name }]),
 	);
 	const told = (who: string, globals: readonly string[] = [], as = known, of: Board = on) =>
-		deskOf(of, id(who), globals as ThingId[], as)!.notes.map(({ name, scope }) => `${name}: ${scope}`);
+		sure(deskOf(of, id(who), globals as ThingId[], as)).notes.map(({ name, scope }) => `${name}: ${scope}`);
 
 	it("is seen by those an uplink joins to it or to their cell, or by all on the grid, wherever they work", () => {
 		assert.deepEqual(told("Ann"), ["Spec: linked", "Plan: grid"]);
@@ -224,14 +205,14 @@ describe("a note", () => {
 	it("is seen by an operator in any case, with who else sees it", () => {
 		assert.deepEqual(told("Boss"), ["Spec: linked", "Plan: grid", "Draft: linked"]);
 		assert.deepEqual(
-			deskOf(on, id("Boss"))!.notes.map(({ knownTo }) => knownTo),
+			sure(deskOf(on, id("Boss"))).notes.map(({ knownTo }) => knownTo),
 			[["Ann"], [], ["Web"]],
 		);
-		assert.deepEqual(deskOf(on, id("Ann"))!.notes[0]!.knownTo, []);
+		assert.deepEqual(sure(sure(deskOf(on, id("Ann"))).notes[0]).knownTo, []);
 	});
 	it("is seen by everyone while it is global, on this grid or not", () => {
 		assert.deepEqual(told("Cy", ["Draft-doc", "Style-doc"]), ["Plan: grid", "Draft: global", "Style: global"]);
-		assert.equal(deskOf(on, id("Cy"), ["Style-doc" as ThingId], known)!.notes.at(-1)!.id, "");
+		assert.equal(sure(sure(deskOf(on, id("Cy"), ["Style-doc" as ThingId], known)).notes.at(-1)).id, "");
 	});
 	it("goes by its document's name, and is none where the document isn't there for somebody", () => {
 		const { "Plan-doc": _gone, ...left } = known;
@@ -241,8 +222,8 @@ describe("a note", () => {
 	});
 	it("is the grid's again when it was global as it was taken off, and isn't when it is put back", () => {
 		const back = [pin("Spec", { scope: "global" })];
-		assert.equal(pinsOf(back, [])[0]!.scope, "grid");
-		assert.equal(pinsOf(back, ["Spec-doc" as ThingId])[0]!.scope, "global");
+		assert.equal(sure(pinsOf(back, [])[0]).scope, "grid");
+		assert.equal(sure(pinsOf(back, ["Spec-doc" as ThingId])[0]).scope, "global");
 		const same = pin("Spec");
 		assert.equal(pinsOf([same], [])[0], same, "nothing to change is the same note");
 	});
@@ -254,32 +235,34 @@ describe("a note", () => {
 	it("is the person's to change while it is global, unless they let the grid's agents do it", () => {
 		const said = (who: string, globals: readonly string[], agentsEditGlobals = false) =>
 			briefing(
-				deskOf(
-					{ ...on, settings: { ...on.settings, agentsEditGlobals } },
-					id(who),
-					globals as readonly ThingId[],
-					known,
-				)!,
+				sure(
+					deskOf(
+						{ ...on, settings: { ...on.settings, agentsEditGlobals } },
+						id(who),
+						globals as readonly ThingId[],
+						known,
+					),
+				),
 				"grid",
 			);
-		assert.doesNotMatch(said("Ann", []), /global/i);
-		assert.match(said("Cy", ["Style-doc"]), /Changing a global one is the person's: you read it/);
-		assert.match(said("Cy", ["Style-doc"], true), /What you change in a global one, agents in every project read/);
+		assert.doesNotMatch(said("Ann", []), /global/iu);
+		assert.match(said("Cy", ["Style-doc"]), /Changing a global one is the person's: you read it/u);
+		assert.match(said("Cy", ["Style-doc"], true), /What you change in a global one, agents in every project read/u);
 		// One that is meant for it says so on its own line.
-		assert.match(said("Ann", ["Spec-doc"]), /With an uplink to you:\n- Spec \(document Spec-doc, global\)/);
+		assert.match(said("Ann", ["Spec-doc"]), /With an uplink to you:\n- Spec \(document Spec-doc, global\)/u);
 	});
 	it("is told an agent by who else sees it, what is meant for it first", () => {
-		const said = (who: string) => briefing(deskOf(on, id(who), ["Style-doc" as ThingId], known)!, "grid");
+		const said = (who: string) => briefing(sure(deskOf(on, id(who), ["Style-doc" as ThingId], known)), "grid");
 		assert.match(
 			said("Ann"),
-			/With an uplink to you:\n- Spec \(document Spec-doc\)\nFor everyone on this grid:\n- Plan .*\nGlobal, for every agent on every grid, in other projects too:\n- Style /,
+			/With an uplink to you:\n- Spec \(document Spec-doc\)\nFor everyone on this grid:\n- Plan .*\nGlobal, for every agent on every grid, in other projects too:\n- Style /u,
 		);
-		assert.doesNotMatch(said("Ann"), /Draft|for operators/);
+		assert.doesNotMatch(said("Ann"), /Draft|for operators/u);
 		assert.match(
 			said("Boss"),
-			/and for operators:\n- Spec \(document Spec-doc\), seen by Ann\n- Draft .*, seen by Web/,
+			/and for operators:\n- Spec \(document Spec-doc\), seen by Ann\n- Draft .*, seen by Web/u,
 		);
-		assert.doesNotMatch(briefing(deskOf({ ...on, pins: [] }, id("Ann"))!, "grid"), /shared memory/);
+		assert.doesNotMatch(briefing(sure(deskOf({ ...on, pins: [] }, id("Ann"))), "grid"), /shared memory/u);
 	});
 });
 
@@ -304,7 +287,7 @@ describe("a cell", () => {
 			},
 			"person",
 		);
-	const cellIn = (on: Board) => on.cells[0]!;
+	const cellIn = (on: Board) => sure(on.cells[0]);
 	const apart = (on: Board) => {
 		const boxes = boxesOn(on, CORE);
 		return boxes.every((one, at) => boxes.every((other, index) => at === index || !overlapping(one, other)));
@@ -320,19 +303,19 @@ describe("a cell", () => {
 	it("is led by the operator among those grouped, who reaches all of it, and all of it them", () => {
 		const on = made({ members: [id("Boss"), id("Ann"), id("Bob")], notes: [note.id], goal: "Ship it" });
 		assert.equal(cellIn(on).spawner, id("Boss"));
-		assert.equal(agentOf(on, id("Boss"))!.cell, null, "an operator is in no cell");
+		assert.equal(sure(agentOf(on, id("Boss"))).cell, null, "an operator is in no cell");
 		assert.ok(
 			joined(on, id("Boss"), id("Ann")) && joined(on, id("Bob"), id("Boss")) && joined(on, id("Ann"), id("Bob")),
 		);
 		assert.deepEqual(notesOf(on, "cell"), [note]);
-		const told = deskOf(on, id("Ann"))!;
+		const told = sure(deskOf(on, id("Ann")));
 		assert.deepEqual(told.cells, [
 			{ id: "cell", name: "Web", goal: "Ship it", agents: ["Ann", "Bob"], mine: true, lead: "Boss" },
 		]);
-		assert.equal(told.notes[0]!.linked, true);
+		assert.equal(sure(told.notes[0]).linked, true);
 	});
 	it("has no operator in it, however one comes", () => {
-		assert.throws(() => checkInCell({ name: "Ann", operator: true, cell: "cell" }), /nobody in one spawns/);
+		assert.throws(() => checkInCell({ name: "Ann", operator: true, cell: "cell" }), /nobody in one spawns/u);
 		checkInCell({ name: "Ann", operator: true, cell: null });
 	});
 	it("lets who leaves it stand beside it, clear of all else, and stays with nobody in it", () => {
@@ -344,7 +327,7 @@ describe("a cell", () => {
 			...on,
 			agents: on.agents.map((each) => (each.name === "Ann" ? { ...each, cell: null, x: 40, y: 900 } : each)),
 		});
-		assert.equal(agentOf(dropped, id("Ann"))!.x, 40, "where it was put it stays");
+		assert.equal(sure(agentOf(dropped, id("Ann"))).x, 40, "where it was put it stays");
 		// In a cell it has the cell's place, so the one it had before it joined is one it can be given back.
 		const alone = board(boss, ann, bob);
 		const inside = settled(alone, made({ members: [id("Ann")], at: { x: 0, y: 2000 } }, alone));
@@ -352,12 +335,12 @@ describe("a cell", () => {
 			...inside,
 			agents: inside.agents.map((each) => (each.name === "Ann" ? { ...each, cell: null, x: 600, y: 200 } : each)),
 		});
-		assert.deepEqual([agentOf(back, id("Ann"))!.x, agentOf(back, id("Ann"))!.y], [600, 200]);
+		assert.deepEqual([sure(agentOf(back, id("Ann"))).x, sure(agentOf(back, id("Ann"))).y], [600, 200]);
 		assert.equal(without(on, [id("Ann"), id("Bob")]).cells.length, 1);
 		assert.equal(cellIn(without(made({ members: [id("Boss"), id("Ann")] }), [id("Boss")])).spawner, null);
 	});
 	it("moves to another sector whole, or lets who moves alone go", () => {
-		const side = { ...empty.sectors[0]!, id: "side", kind: "shared" as const, name: "Side" };
+		const side = { ...sure(empty.sectors[0]), id: "side", kind: "shared" as const, name: "Side" };
 		const on = { ...made({ members: [id("Ann"), id("Bob")] }), sectors: [...empty.sectors, side] };
 		const whole = movedTo(on, [id("Ann"), id("Bob")], "side");
 		assert.deepEqual(
@@ -366,7 +349,7 @@ describe("a cell", () => {
 		);
 		const one = movedTo(on, [id("Ann")], "side");
 		assert.deepEqual(
-			[cellIn(one).sector, agentOf(one, id("Ann"))!.cell, agentOf(one, id("Bob"))!.cell],
+			[cellIn(one).sector, sure(agentOf(one, id("Ann"))).cell, sure(agentOf(one, id("Bob"))).cell],
 			[CORE, null, "cell"],
 		);
 	});
@@ -374,11 +357,11 @@ describe("a cell", () => {
 		const on = made({ members: [id("Ann"), id("Bob")] });
 		assert.equal(voiceOf(on, "cell", (each) => each.name === "Bob").name, "Bob");
 		assert.equal(voiceOf(on, "cell", () => false).name, "Ann");
-		assert.throws(() => voiceOf(made(), "cell", () => true), /nobody is in Web yet/);
+		assert.throws(() => voiceOf(made(), "cell", () => true), /nobody is in Web yet/u);
 	});
 	it("goes when it is dissolved, and lets who is in it stay", () => {
 		const gone = withoutCells({ ...made({ members: [id("Ann")] }), links: [{ a: "cell", b: id("Cy") }] }, ["cell"]);
-		assert.deepEqual([gone.cells, gone.links, agentOf(gone, id("Ann"))!.cell], [[], [], null]);
+		assert.deepEqual([gone.cells, gone.links, sure(agentOf(gone, id("Ann"))).cell], [[], [], null]);
 	});
 	it("grows from a frame around cards, where the frame was, its operator beside it", () => {
 		const { goal: _goal, spawner: _spawner, ...framed } = cell;
@@ -400,11 +383,11 @@ describe("a cell", () => {
 			now.cells.map(({ x, y, spawner }) => [x, y, spawner]),
 			[
 				[576, 132, id("Boss")],
-				[now.cells[1]!.x, now.cells[1]!.y, id("Lead")],
+				[sure(now.cells[1]).x, sure(now.cells[1]).y, id("Lead")],
 				[5000, 40, null],
 			],
 		);
-		assert.deepEqual([agentOf(now, id("Lead"))!.cell, agentOf(now, id("Cy"))!.cell], [null, "two"]);
+		assert.deepEqual([sure(agentOf(now, id("Lead"))).cell, sure(agentOf(now, id("Cy"))).cell], [null, "two"]);
 		assert.ok(joined(now, id("Lead"), id("Cy")) && apart(now), JSON.stringify(boxesOn(now, CORE)));
 	});
 });
@@ -423,18 +406,18 @@ describe("a crew", () => {
 		),
 		links: [link("Boss", "Ann"), link("Bob", "Boss"), link("Boss", "Peer"), link("Peer", "Bob")],
 	};
-	const names = (ids: Iterable<string>) => [...ids].map((each) => on.agents.find((one) => one.id === each)!.name);
+	const names = (ids: Iterable<string>) => [...ids].map((each) => sure(on.agents.find((one) => one.id === each)).name);
 	it("is who an operator spawned, and those without a spawner it is uplinked to", () => {
 		assert.deepEqual(
 			crewOf(on, id("Boss")).map((each) => each.name),
 			["Ann", "Bob", "Sub"],
 		);
 		assert.deepEqual(crewOf(on, id("Ann")), []);
-		assert.deepEqual(names(crewsOf(on).get(id("Boss"))!).sort(), ["Ann", "Bob", "Cy", "Sub"]);
+		assert.deepEqual(sorted(names(sure(crewsOf(on).get(id("Boss"))))), ["Ann", "Bob", "Cy", "Sub"]);
 	});
 	it("folds away with those below it, but one another operator leads too stays while that one shows", () => {
-		assert.deepEqual(names(awayIn(on, [id("Boss")])).sort(), ["Ann", "Cy", "Sub"]);
-		assert.deepEqual(names(awayIn(on, [id("Boss"), id("Peer")])).sort(), ["Ann", "Bob", "Cy", "Sub"]);
+		assert.deepEqual(sorted(names(awayIn(on, [id("Boss")]))), ["Ann", "Cy", "Sub"]);
+		assert.deepEqual(sorted(names(awayIn(on, [id("Boss"), id("Peer")]))), ["Ann", "Bob", "Cy", "Sub"]);
 		assert.deepEqual(names(awayIn(on, [id("Sub")])), ["Cy"]);
 		assert.equal(awayIn(on, []).size, 0);
 	});
@@ -463,7 +446,7 @@ it("lets two agents that wait on each other both finish", () => {
 });
 
 it("keeps names apart, whatever their case", () => {
-	assert.throws(() => checkName(board(agent("Ann")), " ann "), /already/);
+	assert.throws(() => checkName(board(agent("Ann")), " ann "), /already/u);
 	checkName(board(agent("Ann")), "Ann", id("Ann"));
 	assert.equal(freeName(["Builder", "builder 2"], "Builder"), "Builder 3");
 });
@@ -483,7 +466,7 @@ it("gathers a crew around its operator, never on top of anything, the first ones
 	let on = board(agent("Boss", { operator: true }));
 	const size = { w: 420, h: 520 };
 	for (let n = 0; n < 30; n++) {
-		const spot = crewSpot(on, on.agents[0]!, size);
+		const spot = crewSpot(on, sure(on.agents[0]), size);
 		assert.ok(!boxesOn(on, CORE).some((box) => overlapping(box, { ...spot, ...size })), `agent ${n} overlaps`);
 		on = { ...on, agents: [...on.agents, agent(`A${n}`, spot)] };
 	}
@@ -537,8 +520,8 @@ describe("a model named in words", () => {
 		assert.equal(modelNamed(offers, "luna").model, "gpt-6-luna");
 	});
 	it("is refused with what there is when none or several fit", () => {
-		assert.throws(() => modelNamed(offers, "haiku"), /several models .*claude-haiku-4-5.*claude-haiku-5-5/);
-		assert.throws(() => modelNamed(offers, "opus"), /no model here is named opus\. There are: Claude Haiku 4\.5/);
+		assert.throws(() => modelNamed(offers, "haiku"), /several models .*claude-haiku-4-5.*claude-haiku-5-5/u);
+		assert.throws(() => modelNamed(offers, "opus"), /no model here is named opus\. There are: Claude Haiku 4\.5/u);
 	});
 });
 
@@ -569,8 +552,8 @@ describe("a crew described by names", () => {
 		...of.notes,
 		...of.cells.map((each) => ({
 			name: each.name,
-			x: each.x!,
-			y: each.y!,
+			x: sure(each.x),
+			y: sure(each.y),
 			...cellSize(of.agents.filter(({ cell }) => cell === each.key).length, each.goal !== undefined),
 		})),
 	];
@@ -597,8 +580,10 @@ describe("a crew described by names", () => {
 			uplinks: cells.map((cell) => ["Chief", cell]),
 		});
 		const [chief] = large.agents;
-		assert.ok(large.cells.some(({ x }) => x! < chief!.x) && large.cells.some(({ x }) => x! > chief!.x));
-		assert.ok(large.notes[0]!.y > chief!.y + chief!.h);
+		assert.ok(
+			large.cells.some(({ x }) => sure(x) < sure(chief).x) && large.cells.some(({ x }) => sure(x) > sure(chief).x),
+		);
+		assert.ok(sure(large.notes[0]).y > sure(chief).y + sure(chief).h);
 		clear(large);
 	});
 	it("lets an operator said to be in a cell lead it, and says what a cell is for and reads", () => {
@@ -630,19 +615,18 @@ describe("a crew described by names", () => {
 	});
 	it("takes a role's own brief, whatever case a name is in, and keeps what each runs on", () => {
 		const [mayor, north] = plan.agents;
-		assert.deepEqual([mayor!.operator, mayor!.brief.length > 0, north!.operator], [true, true, false]);
-		assert.deepEqual(north!.wish, { effort: "low" });
+		assert.deepEqual([sure(mayor).operator, sure(mayor).brief.length > 0, sure(north).operator], [true, true, false]);
+		assert.deepEqual(sure(north).wish, { effort: "low" });
 		assert.deepEqual(plan.links[0], { a: "mayor", b: "north" });
 	});
 	it("refuses a name used twice, and one nobody has", () => {
 		const ann = { name: "Ann", role: "" };
-		assert.throws(() => planOf({ agents: [ann, { ...ann, name: "ann" }] }), /two of the crew are named/);
-		assert.throws(() => planOf({ agents: [ann], uplinks: [["Ann", "Bob"]] }), /nobody and nothing named Bob/);
+		assert.throws(() => planOf({ agents: [ann, { ...ann, name: "ann" }] }), /two of the crew are named/u);
+		assert.throws(() => planOf({ agents: [ann], uplinks: [["Ann", "Bob"]] }), /nobody and nothing named Bob/u);
 	});
 });
 
-it("says what a cell was asked without what is told its agent alone", async () => {
-	const { asOne, askedOf } = await import("../briefing.ts");
+it("says what a cell was asked without what is told its agent alone", () => {
 	assert.equal(
 		askedOf(`${asOne("Checkout [2", ["Kaito", "Iris"])}\n\nFind out why.\nFix it.`),
 		"Find out why.\nFix it.",
@@ -652,61 +636,65 @@ it("says what a cell was asked without what is told its agent alone", async () =
 });
 
 describe("what comes with it", () => {
+	type Plan = (typeof PROTOCOLS)[number];
+	/** Each part of it has a name of its own, and what is joined, or in a cell, is there. */
+	const holdsTogether = ({ name, agents, cells, notes, links }: Plan) => {
+		const keys = [...agents, ...cells, ...notes].map(({ key }) => key);
+		assert.equal(new Set(keys).size, keys.length, name);
+		for (const { a, b } of links) {
+			assert.ok(keys.includes(a) && keys.includes(b), `${name}: ${a}, ${b}`);
+		}
+		for (const { cell, operator } of agents) {
+			assert.ok(cell === null || cells.some(({ key }) => key === cell), name);
+			assert.ok(cell === null || !operator, `${name}: an operator in a cell`);
+		}
+	};
+	const membersOf = ({ agents }: Plan, cell: string) => agents.filter((each) => each.cell === cell).length;
+	/** Its cards lie side by side, a cell as one. */
+	const liesApart = (plan: Plan) => {
+		const boxes = [
+			...plan.agents.filter(({ cell }) => cell === null),
+			...plan.notes,
+			...plan.cells.map(({ key, goal = "", x = 0, y = 0 }) => ({
+				x,
+				y,
+				...cellSize(membersOf(plan, key), goal !== ""),
+			})),
+		];
+		for (const [index, one] of boxes.entries()) {
+			for (const other of boxes.slice(index + 1)) {
+				const isBeside = one.x + one.w <= other.x || other.x + other.w <= one.x;
+				const isBelow = one.y + one.h <= other.y || other.y + other.h <= one.y;
+				assert.ok(isBeside || isBelow, `${plan.name}: a card on another`);
+			}
+		}
+	};
+	/** What parts it has, so that two can be told apart. */
+	const shapeOf = ({ agents, cells, notes }: Plan) =>
+		JSON.stringify([agents.length, agents.some(({ operator }) => operator), cells.length, notes.length]);
+
 	it("leaves an operator's work to its brief: the role by that name has none, and the ability is told as one", () => {
-		const operator = roleNamed("operator")!;
+		const operator = sure(roleNamed("operator"));
 		assert.deepEqual([operator.operator, operator.brief], [true, ""]);
 		const on = board(agent("Boss", { operator: true, role: "Operator", brief: "" }), agent("Ann", { role: "Poet" }));
-		const boss = briefing(deskOf(on, id("Boss"))!, "grid");
-		assert.match(boss, /That is an ability, not a job/);
-		assert.doesNotMatch(boss, /Your brief/);
+		const boss = briefing(sure(deskOf(on, id("Boss"))), "grid");
+		assert.match(boss, /That is an ability, not a job/u);
+		assert.doesNotMatch(boss, /Your brief/u);
 		// Nobody is told how to work: that is a role's, a brief's and the person's.
 		for (const name of ["Boss", "Ann"]) {
-			assert.match(briefing(deskOf(on, id(name))!, "grid"), /not how you are to work: that comes from your role/);
-		}
-		assert.doesNotMatch(briefing(deskOf(on, id("Ann"))!, "grid"), /You are an operator|spawn_agent/);
-	});
-	it("has protocols that each put the parts together in another way, with no card on another", () => {
-		const shapes = new Set<string>();
-		for (const plan of PROTOCOLS) {
-			const keys = [...plan.agents, ...plan.cells, ...plan.notes].map(({ key }) => key);
-			assert.equal(new Set(keys).size, keys.length, plan.name);
-			for (const { a, b } of plan.links) {
-				assert.ok(keys.includes(a) && keys.includes(b), `${plan.name}: ${a}, ${b}`);
-			}
-			for (const { cell, operator } of plan.agents) {
-				assert.ok(cell === null || plan.cells.some(({ key }) => key === cell), plan.name);
-				assert.ok(cell === null || !operator, `${plan.name}: an operator in a cell`);
-			}
-			const boxes = [
-				...plan.agents.filter(({ cell }) => cell === null),
-				...plan.notes,
-				...plan.cells.map((cell) => ({
-					x: cell.x ?? 0,
-					y: cell.y ?? 0,
-					...cellSize(plan.agents.filter((each) => each.cell === cell.key).length, (cell.goal ?? "") !== ""),
-				})),
-			];
-			for (const [n, one] of boxes.entries()) {
-				for (const other of boxes.slice(n + 1)) {
-					assert.ok(
-						one.x + one.w <= other.x ||
-							other.x + other.w <= one.x ||
-							one.y + one.h <= other.y ||
-							other.y + other.h <= one.y,
-						`${plan.name}: a card on another`,
-					);
-				}
-			}
-			shapes.add(
-				JSON.stringify([
-					plan.agents.length,
-					plan.agents.some((each) => each.operator),
-					plan.cells.length,
-					plan.notes.length,
-				]),
+			assert.match(
+				briefing(sure(deskOf(on, id(name))), "grid"),
+				/not how you are to work: that comes from your role/u,
 			);
 		}
-		assert.ok(shapes.size >= 6, "they are all alike");
+		assert.doesNotMatch(briefing(sure(deskOf(on, id("Ann"))), "grid"), /You are an operator|spawn_agent/u);
+	});
+	it("has protocols that each put the parts together in another way, with no card on another", () => {
+		for (const plan of PROTOCOLS) {
+			holdsTogether(plan);
+			liesApart(plan);
+		}
+		assert.ok(new Set(PROTOCOLS.map(shapeOf)).size >= 6, "they are all alike");
 		assert.ok(PROTOCOLS.some(({ agents }) => !agents.some(({ operator }) => operator)));
 		for (const each of OPENS_SECTORS) {
 			assert.ok(PROTOCOLS.some((plan) => plan.id === each));
@@ -717,26 +705,26 @@ describe("what comes with it", () => {
 describe("the guardrails", () => {
 	const on = board(agent("Boss", { operator: true }), agent("Ann"));
 	const told = (change: Partial<Board["settings"]>, name = "Boss") =>
-		briefing(deskOf({ ...on, settings: { ...on.settings, ...change } }, id(name))!, "grid");
+		briefing(sure(deskOf({ ...on, settings: { ...on.settings, ...change } }, id(name))), "grid");
 
 	it("tell an operator what it may do by itself, and what is the person's", () => {
-		assert.match(told({}), /Spawn agents with spawn_agent/);
-		assert.match(told({}), /Merging a sector is the person's.*\n- Pushing is the person's too/);
-		assert.match(told({ maxAgents: 6 }), /may have 6 agents and has 2/);
-		assert.doesNotMatch(told({ operatorsSpawn: false }), /spawn_agent|run protocols/);
+		assert.match(told({}), /Spawn agents with spawn_agent/u);
+		assert.match(told({}), /Merging a sector is the person's.*\n- Pushing is the person's too/u);
+		assert.match(told({ maxAgents: 6 }), /may have 6 agents and has 2/u);
+		assert.doesNotMatch(told({ operatorsSpawn: false }), /spawn_agent|run protocols/u);
 		assert.match(
 			told({ operatorsMerge: true, agentsPush: true }),
-			/- Merge a sector into the project's branch\.\n- Push the project's branch/,
+			/- Merge a sector into the project's branch\.\n- Push the project's branch/u,
 		);
 	});
 	it("bound how many agents operators add", () => {
 		checkRoom(on, 50);
 		const few = { ...on, settings: { ...on.settings, maxAgents: 3 } };
 		checkRoom(few, 1);
-		assert.throws(() => checkRoom(few, 2), /may have 3 agents and has 2/);
+		assert.throws(() => checkRoom(few, 2), /may have 3 agents and has 2/u);
 		assert.throws(
 			() => checkRoom({ ...on, settings: { ...on.settings, operatorsSpawn: false } }, 1),
-			/the person's here/,
+			/the person's here/u,
 		);
 	});
 	it("stand open where a grid from before had none, what a person had set kept", () => {

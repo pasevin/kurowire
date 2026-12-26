@@ -4,9 +4,10 @@
 //
 // The server and the workers write what ran to files in `KUROWIRE_COUNT`; a page keeps it in its localStorage, which
 // `test/kit.ts` reads before the page closes.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ParserOptions, parse } from "@babel/parser";
+import { sure } from "../../../../sure.ts";
 
 /** A function as people find it: its file, its line, and its name or what it is given to. */
 export interface Fn {
@@ -51,7 +52,7 @@ function nameOf(node: Node, parents: readonly Node[], code: string): string {
 		return "?";
 	}
 	if (parent.type === "VariableDeclarator") {
-		return textOf(parent.id, code).split(":")[0]!;
+		return sure(textOf(parent.id, code).split(":")[0]);
 	}
 	if (parent.type === "ObjectProperty" || parent.type === "ClassProperty") {
 		return textOf(parent.key, code);
@@ -60,45 +61,66 @@ function nameOf(node: Node, parents: readonly Node[], code: string): string {
 		return textOf(parents.at(-2)?.name, code) || "child";
 	}
 	if (parent.type === "CallExpression") {
-		return `${textOf(parent.callee, code).split("\n").at(-1)!.slice(-40)}()`;
+		return `${sure(textOf(parent.callee, code).split("\n").at(-1)).slice(-40)}()`;
 	}
 	return parent.type;
+}
+
+/** What is right below `node` in the tree. */
+const childrenOf = (node: Node): readonly Node[] =>
+	Object.entries(node)
+		.filter(([key]) => key !== "loc" && key !== "extra" && !key.endsWith("Comments"))
+		.flatMap(([, value]): readonly unknown[] => (Array.isArray(value) ? value : [value]))
+		.filter(isNode);
+
+/** A function in the code, with its body and all it is in, the nearest last. */
+interface Found {
+	readonly node: Node;
+	readonly body: Node;
+	readonly parents: readonly Node[];
+}
+
+/** Every function from `node` down that has a body, each before those in it. */
+function functionsIn(node: Node, parents: readonly Node[] = []): readonly Found[] {
+	const { body, type } = node;
+	const own = FUNCTIONS.has(type) && isNode(body) ? [{ node, body, parents }] : [];
+	const around = [...parents, node];
+	return [...own, ...childrenOf(node).flatMap((child) => functionsIn(child, around))];
+}
+
+/** What goes into the code at one place; where several do, by their order. */
+interface Put {
+	readonly at: number;
+	readonly text: string;
+	readonly order: number;
+}
+
+/** What makes `call` the first thing a function with `body` does. */
+function putsIn(body: Node, call: string, code: string): readonly Put[] {
+	if (body.type === "BlockStatement") {
+		const directive = (body.directives as readonly Node[]).at(-1);
+		return [{ at: directive?.end ?? body.start + 1, text: `${call};`, order: 0 }];
+	}
+	// An object in brackets has them outside itself.
+	const { parenStart } = (body.extra ?? {}) as { readonly parenStart?: number };
+	const end = parenStart === undefined ? body.end : code.indexOf(")", body.end) + 1;
+	return [
+		{ at: parenStart ?? body.start, text: `(${call}, `, order: 1 },
+		{ at: end, text: ")", order: -1 },
+	];
 }
 
 /** Every function of `code`, and `code` with each counted. */
 export function counted(file: string, code: string): { readonly fns: readonly Fn[]; readonly code: string } {
 	const fns: Fn[] = [];
-	const puts: { readonly at: number; readonly text: string; readonly order: number }[] = [];
-	const visit = (node: Node, parents: readonly Node[]) => {
-		const body = node.body;
-		if (FUNCTIONS.has(node.type) && isNode(body)) {
-			const line = node.loc.start.line;
-			const same = fns.filter((each) => each.line === line).length;
-			const id = `${file}:${line}${same === 0 ? "" : `.${same}`}`;
-			fns.push({ id, file, line, name: nameOf(node, parents, code) });
-			const call = `globalThis.__kwRan?.(${JSON.stringify(id)})`;
-			if (body.type === "BlockStatement") {
-				const first = (body.directives as readonly Node[]).at(-1);
-				puts.push({ at: first?.end ?? body.start + 1, text: `${call};`, order: 0 });
-			} else {
-				// An object in brackets has them outside itself.
-				const open = (body.extra as { parenStart?: number } | undefined)?.parenStart;
-				const [from, to] = open === undefined ? [body.start, body.end] : [open, closing(code, body.end)];
-				puts.push({ at: from, text: `(${call}, `, order: 1 }, { at: to, text: ")", order: -1 });
-			}
-		}
-		for (const [key, value] of Object.entries(node)) {
-			if (key === "loc" || key === "extra" || key.endsWith("Comments")) {
-				continue;
-			}
-			for (const each of Array.isArray(value) ? value : [value]) {
-				if (isNode(each)) {
-					visit(each, [...parents, node]);
-				}
-			}
-		}
-	};
-	visit(parse(code, reading(file)).program as unknown as Node, []);
+	const puts: Put[] = [];
+	for (const { node, body, parents } of functionsIn(parse(code, reading(file)).program as unknown as Node)) {
+		const { line } = node.loc.start;
+		const before = fns.filter((each) => each.line === line).length;
+		const id = `${file}:${line}${before === 0 ? "" : `.${before}`}`;
+		fns.push({ id, file, line, name: nameOf(node, parents, code) });
+		puts.push(...putsIn(body, `globalThis.__kwRan?.(${JSON.stringify(id)})`, code));
+	}
 	let out = code;
 	// From the end, so that nothing before moves; at one place the inner first.
 	for (const { at, text } of puts.toSorted((a, b) => b.at - a.at || b.order - a.order)) {
@@ -106,22 +128,51 @@ export function counted(file: string, code: string): { readonly fns: readonly Fn
 	}
 	return { fns, code: out };
 }
-const closing = (code: string, from: number) => code.indexOf(")", from) + 1;
 
-/** What every counted file starts with: it takes down each function the first time it runs. */
-const counter = (folder: string) =>
-	`globalThis.__kwRan ??= (() => { const ran = new Set(); const fs = globalThis.process?.getBuiltinModule?.("node:fs"); const file = ${JSON.stringify(join(folder, "ran-"))} + (globalThis.process?.pid ?? "") + ".txt"; return (id) => { if (ran.has(id)) return; ran.add(id); try { if (fs) fs.appendFileSync(file, id + "\\n"); else if (globalThis.localStorage) localStorage.setItem("kurowire-ran", (localStorage.getItem("kurowire-ran") ?? "") + id + "\\n"); } catch {} }; })();`;
+/**
+ * Takes down each function the first time it runs: on the server and in a worker in a file that starts with `file`, on a
+ * page in its storage. This very code goes into the plugin's files, so it uses nothing from around it.
+ */
+function counter(file: string): (id: string) => void {
+	const ran = new Set<string>();
+	const { process } = globalThis as Partial<typeof globalThis>;
+	const fs = process?.getBuiltinModule?.("node:fs");
+	const takeDown = (id: string) => {
+		if (process !== undefined && fs !== undefined) {
+			fs.appendFileSync(`${file}${process.pid}.txt`, `${id}\n`);
+		} else {
+			localStorage.setItem("kurowire-ran", `${localStorage.getItem("kurowire-ran") ?? ""}${id}\n`);
+		}
+	};
+	return (id) => {
+		if (ran.has(id)) {
+			return;
+		}
+		ran.add(id);
+		try {
+			takeDown(id);
+		} catch {
+			// What can't be written down is missing from the count; the plugin goes on.
+		}
+	};
+}
 
-/** The plugin's own files in `folder`. */
-export const sources = (folder: string) =>
-	readdirSync(folder).filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".d.ts"));
+/** What of the repository isn't the plugin. */
+const NOT_THE_PLUGIN = [".agents", "docs", "node_modules", "scripts", "site", "test"];
+
+/** The plugin's own files in `folder`, those in folders of it too. */
+export const sources = (folder: string): readonly string[] =>
+	globSync("**/*.{ts,tsx}", { cwd: folder, exclude: NOT_THE_PLUGIN })
+		.filter((file) => !file.endsWith(".d.ts"))
+		.toSorted();
 
 /** Counts the plugin copied to `plugin`, its counts going to `folder`. */
 export function count(plugin: string, folder: string): void {
 	mkdirSync(folder, { recursive: true });
+	const start = `globalThis.__kwRan ??= (${counter.toString()})(${JSON.stringify(join(folder, "ran-"))});`;
 	for (const file of sources(plugin)) {
 		const { code } = counted(file, readFileSync(join(plugin, file), "utf8"));
-		writeFileSync(join(plugin, file), `${counter(folder)}\n${code}`);
+		writeFileSync(join(plugin, file), `${start}\n${code}`);
 	}
 }
 

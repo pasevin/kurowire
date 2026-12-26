@@ -1,6 +1,6 @@
 /* The neon theme: a dark grid, sharp edges, uplinks that glow while work goes over them. It names Elanor's tokens anew,
-   so what the grid hosts (conversations, composers, notes) wears it too; the rest is in `kurowire.module.css`, under
-   the same attribute. Tokens made from others are named each: they were worked out at the page's root already. */
+   so what the grid hosts (conversations, composers, notes) wears it too; each part's own stylesheet ends with the rest,
+   under the same attribute. Tokens made from others are named each: they were worked out at the page's root already. */
 
 :root[data-kurowire-neon] [data-kurowire-look] {
 	color-scheme: dark;

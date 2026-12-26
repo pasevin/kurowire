@@ -1,0 +1,171 @@
+/* The stage: the grid itself with its marks, and what lies over it: what is said for a moment, and one card enlarged. */
+
+.stage {
+	position: relative;
+	flex: 1;
+	min-inline-size: 0;
+	/* Clipped, not hidden: a focused field must not scroll the stage under the camera. */
+	overflow: clip;
+	background-color: var(--ground);
+	background-image: radial-gradient(color-mix(in srgb, var(--quiet) 26%, transparent) 1px, transparent 1px);
+	outline: none;
+	touch-action: none;
+}
+.stage[data-tool="hand"] {
+	cursor: grab;
+}
+.stage[data-panning] {
+	cursor: grabbing;
+}
+
+.world {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: 0;
+	block-size: 0;
+	transform-origin: 0 0;
+}
+/* While the grid moves nothing on it takes the pointer. */
+.stage:is([data-tool="hand"], [data-panning]) .world {
+	pointer-events: none;
+}
+
+.marquee {
+	position: absolute;
+	border: calc(1px * var(--kurowire-unzoom, 1)) solid var(--accent);
+	border-radius: 3px;
+	background: color-mix(in srgb, var(--accent) 9%, transparent);
+	pointer-events: none;
+}
+.guide {
+	position: absolute;
+	z-index: 6;
+	outline: calc(0.75px * var(--kurowire-unzoom, 1)) solid var(--semantic-color-text-message-sender-2);
+	pointer-events: none;
+}
+.ring {
+	position: absolute;
+	z-index: 5;
+	border-radius: 14px;
+	box-shadow: 0 0 0 calc(3px * var(--kurowire-unzoom, 1)) var(--accent);
+	pointer-events: none;
+}
+/* An agent's name on its way out of its cell, held by the pointer. The cells themselves: `cells/`. */
+.pulled {
+	position: absolute;
+	z-index: 8;
+	padding: 9px 16px;
+	border: 1.5px solid var(--accent);
+	border-radius: 13px;
+	background: var(--paper);
+	box-shadow: var(--lift-high);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	pointer-events: none;
+	translate: -50% -50%;
+	white-space: nowrap;
+}
+
+.toasts {
+	position: absolute;
+	z-index: 20;
+	inset-block-start: 14px;
+	inset-inline-start: 50%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	pointer-events: none;
+	translate: -50%;
+}
+.toast {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-inline-size: 560px;
+	padding: 9px 10px 9px 16px;
+	border-radius: 11px;
+	background: var(--semantic-color-background-fill-inverse);
+	box-shadow: var(--lift-high);
+	color: var(--semantic-color-text-on-inverse-fill);
+	font: var(--semantic-typography-ui-secondary);
+	pointer-events: auto;
+	animation: rise 220ms var(--ease);
+}
+.toast[data-bad] {
+	background: var(--semantic-color-background-fill-primary-negative);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+.toast button {
+	padding: 3px 7px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	font-weight: 650;
+}
+.toast button:hover {
+	background: rgb(127 127 127 / 30%);
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		translate: 0 -10px;
+	}
+}
+
+.large {
+	position: absolute;
+	z-index: 15;
+	inset: 0;
+	display: flex;
+	justify-content: center;
+	padding: 28px clamp(20px, 6vw, 90px);
+	background: color-mix(in srgb, var(--ground) 72%, transparent);
+	backdrop-filter: blur(3px);
+	animation: fade 140ms;
+}
+.largeCard {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	max-inline-size: 1180px;
+	min-block-size: 0;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: var(--ground);
+	box-shadow: var(--lift-high);
+	animation: arrive 200ms var(--ease);
+
+	/* It hears nothing of the grid's zoom. */
+	--kurowire-unzoom: 1;
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+		scale: 0.96;
+	}
+}
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+}
+
+:root[data-kurowire-neon] {
+	.stage {
+		background-image:
+			linear-gradient(to right, rgb(120 180 215 / 6%) 1px, transparent 1px),
+			linear-gradient(to bottom, rgb(120 180 215 / 6%) 1px, transparent 1px);
+	}
+	.ring {
+		border-radius: 3px;
+	}
+	:is(.toast, .largeCard) {
+		border-radius: 2px;
+	}
+}

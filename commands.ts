@@ -6,7 +6,9 @@ import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
 
 type Key = Parameters<typeof messages.message>[0];
-const command = (short: string, title: Key, keys: readonly string[] = [], more: Partial<Command> = {}): Command => ({
+/** A command with no args: Pi takes it as it is where it takes any. */
+type Plain = Omit<Command, "args">;
+const command = (short: string, title: Key, keys: readonly string[] = [], more: Partial<Plain> = {}): Plain => ({
 	id: kurowirePlugin.id(short),
 	title: messages.message(title),
 	keys,
@@ -51,4 +53,4 @@ export const COMMANDS = {
 	collapseAll: command("collapse-all", "collapseAll", ["shift+c"]),
 	freeze: command("freeze", "freeze"),
 	neon: command("neon", "neon", ["shift+n"]),
-} satisfies Record<string, Command>;
+} satisfies Record<string, Plain>;

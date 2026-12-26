@@ -1,15 +1,12 @@
 // What a conversation comes to in a glance, read from its feed: what the agent was asked to do, since when and with
 // which tools, what it does right now, how full its context is and what it cost. Never what it says: that is for whoever
-// opens it. Pure but for the turns, which keep a grid of many from asking all at once.
+// opens it.
 
 import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import type { AssistantMessage, ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useSyncExternalStore } from "react";
 import { askedOf } from "./briefing.ts";
-import { sure } from "./sure.ts";
-
-/** What a tool is for: a card shows one icon for each. */
-export type Using = "run" | "read" | "edit" | "script" | "crew" | "web" | "note" | "plug" | "tool";
+import { toolWords, type Using, usingOf } from "./tool-words.ts";
+import { plainWords, shortened } from "./words.ts";
 
 export interface Glimpse {
 	/** What it was asked last, by a person or in a task; `""`: nothing among what was read. */
@@ -27,59 +24,31 @@ export interface Glimpse {
 	readonly cost: number;
 }
 
+/** The most letters of a job. */
 const JOB = 200;
-const NOW = 160;
-/** How many tools' icons fit beside a job. */
+/** How many tools' icons fit beside it. */
 const TOOLS = 4;
 
-type Spent = Readonly<Record<string, { readonly cost?: { readonly total?: number } }>>;
-
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
-export function glimpseOf(view: ConversationView): Glimpse {
-	const live = view.docs["pi.live"] as LiveState | undefined;
-	const usage = view.docs["pi.usage"] as { readonly models?: Spent; readonly tools?: Spent } | undefined;
-	const cost = [usage?.models, usage?.tools].reduce(
-		(sum, spent) => sum + Object.values(spent ?? {}).reduce((all, each) => all + (each.cost?.total ?? 0), 0),
-		0,
-	);
-	const nested = live?.nestedTools?.findLast((slot) => slot.status !== "done");
-	const used: Using[] = nested === undefined ? [] : [usingOf(nested.name)].filter((each) => each !== undefined);
-	let [job, startedAt, endedAt, tokens] = ["", 0, 0, 0];
-	for (let at = view.entries.length - 1; at >= 0; at--) {
-		const entry = sure(view.entries[at]);
-		const asked = jobIn(entry);
-		if (asked !== undefined) {
-			job = asked.job;
-			startedAt = asked.at;
-			break;
-		}
-		const answer = answerIn(entry);
-		if (answer === undefined) {
-			continue;
-		}
-		if (tokens === 0) {
-			tokens = tokensOf(answer);
-		}
-		if (endedAt === 0 && live?.run === undefined) {
-			endedAt = answer.timestamp;
-		}
-		for (const part of [...answer.content].reverse()) {
-			const using = part.type === "toolCall" ? usingOf(part.name) : undefined;
-			if (using !== undefined && !used.includes(using)) {
-				used.push(using);
-			}
-		}
-	}
+export function glimpseOf({ docs, entries }: ConversationView): Glimpse {
+	const live = docs["pi.live"] as LiveState | undefined;
+	const from = entries.findLastIndex((entry) => jobIn(entry) !== undefined);
+	const asked = entries[from];
+	const { job, at } = (asked === undefined ? undefined : jobIn(asked)) ?? { job: "", at: 0 };
+	const answers = entries.slice(from + 1).flatMap((entry) => answerIn(entry) ?? []);
 	return {
 		job,
-		startedAt,
-		endedAt: Math.max(endedAt, 0),
-		using: used.slice(0, TOOLS).reverse(),
-		now: nowOf(live, view.entries),
-		tokens,
-		cost,
+		startedAt: at,
+		endedAt: live?.run === undefined ? (answers.at(-1)?.timestamp ?? 0) : 0,
+		using: usedIn(answers, underWay(live?.nestedTools)?.name),
+		now: nowOf(live, entries),
+		tokens: answers.map(tokensOf).findLast((tokens) => tokens > 0) ?? 0,
+		cost: costOf(docs["pi.usage"] as Usage | undefined),
 	};
 }
+
+/** What comes back by itself. */
+const COMES_BACK = /^(?:\[(?:Answer to|No answer to|Cancelled:) |All \d+ tasks of this batch)/u;
+const TASK = /^\[Task [^\]]+\] (?<title>.*)/u;
 
 /**
  * What entry `entry` asks of the agent: a person's words, a daemon's prompt, a task by its title. An answer that comes
@@ -90,24 +59,20 @@ function jobIn(entry: EntryRecord): { readonly job: string; readonly at: number 
 	if (message === undefined) {
 		return undefined;
 	}
-	const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
+	const { content, timestamp: at } = message;
+	const parts = typeof content === "string" ? [{ type: "text", text: content }] : content;
 	const text = parts
 		.map((part) => ("text" in part && !part.text.startsWith("<sender ") ? part.text : ""))
 		.join("")
 		.trim();
-	const task = /^\[Task [^\]]+\] (.*)/.exec(text)?.[1];
-	if (task !== undefined) {
-		return { job: shortened(task, JOB), at: message.timestamp };
+	const title = TASK.exec(text)?.groups?.title;
+	if (title !== undefined) {
+		return { job: shortened(title, JOB), at };
 	}
-	const by = inputAuthor(entry as never)?.kind;
-	if (
-		text === "" ||
-		by === "agent" ||
-		/^(\[(Answer to|No answer to|Cancelled:) |All \d+ tasks of this batch)/.test(text)
-	) {
+	if (text === "" || COMES_BACK.test(text) || inputAuthor(entry as never)?.kind === "agent") {
 		return undefined;
 	}
-	return { job: shortened(plainWords(askedOf(text)), JOB), at: message.timestamp };
+	return { job: shortened(plainWords(askedOf(text)), JOB), at };
 }
 
 const answerIn = (entry: EntryRecord): AssistantMessage | undefined =>
@@ -116,56 +81,42 @@ const answerIn = (entry: EntryRecord): AssistantMessage | undefined =>
 const tokensOf = ({ usage }: AssistantMessage): number =>
 	usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
 
-/** What a tool is for; `undefined`: nothing worth an icon. */
-export function usingOf(tool: string): Using | undefined {
-	if (tool === "report_status") {
-		return undefined;
-	}
-	if (tool === "bash") {
-		return "run";
-	}
-	if (/^(read|ls|grep|find|glob)$/.test(tool)) {
-		return "read";
-	}
-	if (/^(edit|write)$/.test(tool)) {
-		return "edit";
-	}
-	if (tool === "codemode") {
-		return "script";
-	}
-	if (/^(assign_task|message_agent|spawn_agent|open_sector)$/.test(tool)) {
-		return "crew";
-	}
-	const name = tool.split("__").at(-1) ?? tool;
-	if (/web|search|fetch|browse|url/i.test(name)) {
-		return "web";
-	}
-	if (/document|note/i.test(tool)) {
-		return "note";
-	}
-	return tool.startsWith("mcp__") ? "plug" : "tool";
+type Spent = Readonly<Record<string, { readonly cost?: { readonly total?: number } }>>;
+interface Usage {
+	readonly models?: Spent;
+	readonly tools?: Spent;
+}
+const costOf = (usage: Usage | undefined): number =>
+	[...Object.values(usage?.models ?? {}), ...Object.values(usage?.tools ?? {})].reduce(
+		(sum, { cost }) => sum + (cost?.total ?? 0),
+		0,
+	);
+
+/** What `answers` used, each once where it was used last; `running`: the tool a script calls just now. */
+function usedIn(answers: readonly AssistantMessage[], running: string | undefined): Using[] {
+	const called = answers.flatMap(({ content }) =>
+		content.flatMap((part) => (part.type === "toolCall" ? part.name : [])),
+	);
+	const used = [...called, ...(running === undefined ? [] : [running])].flatMap((tool) => usingOf(tool) ?? []);
+	return [...new Set(used.toReversed())].slice(0, TOOLS).toReversed();
 }
 
+/** The one of `slots` that began last and still runs. */
+const underWay = <T extends { readonly status: string }>(slots: readonly T[] | undefined): T | undefined =>
+	slots?.findLast(({ status }) => status !== "done");
+
 /** What runs now: the innermost tool, else the answer being written, else thinking; `""` while nothing does. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: older than the rule; simplify it when you change it.
 function nowOf(live: LiveState | undefined, entries: readonly EntryRecord[]): string {
 	if (live?.run === undefined) {
 		return "";
 	}
-	const nested = live.nestedTools?.findLast((slot) => slot.status !== "done");
+	const nested = underWay(live.nestedTools);
 	if (nested !== undefined) {
 		return toolWords(nested.name, nested.arguments);
 	}
-	const slot = live.tools?.findLast((each) => each.status !== "done");
-	if (slot !== undefined) {
-		for (let at = entries.length - 1; at >= 0; at--) {
-			for (const part of answerIn(sure(entries[at]))?.content ?? []) {
-				if (part.type === "toolCall" && part.id === slot.callId) {
-					return toolWords(part.name, part.arguments);
-				}
-			}
-		}
-		return toolWords(slot.name, {});
+	const tool = underWay(live.tools);
+	if (tool !== undefined) {
+		return toolWords(tool.name, argumentsOf(tool.callId, entries));
 	}
 	if (live.generation?.retry !== undefined) {
 		return "Waiting to ask its model again";
@@ -173,146 +124,14 @@ function nowOf(live: LiveState | undefined, entries: readonly EntryRecord[]): st
 	return live.generation?.message?.content.at(-1)?.type === "text" ? "Writing its answer" : "Thinking";
 }
 
-const counted = (tasks: number): string => (tasks === 0 ? "some" : `${tasks}`);
-
-/** What a call does, in a few words. */
-export function toolWords(tool: string, args: Readonly<Record<string, unknown>>): string {
-	const text = (key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
-	const path = text("path").split("/").slice(-2).join("/");
-	switch (tool) {
-		case "bash":
-			return shortened(`$ ${text("command").trim().split("\n")[0] ?? ""}`, NOW);
-		case "read":
-			return `Reading ${path}`;
-		case "write":
-			return `Writing ${path}`;
-		case "edit":
-			return `Editing ${path}`;
-		case "codemode":
-			return "Running a script";
-		case "assign_task": {
-			const tasks = (Array.isArray(args.tasks) ? args.tasks : []) as { to?: string; title?: string }[];
-			return tasks.length === 1
-				? shortened(`Assigning ${sure(tasks[0]).to ?? "a task"}: ${sure(tasks[0]).title ?? ""}`, NOW)
-				: `Assigning ${counted(tasks.length)} tasks`;
-		}
-		case "message_agent":
-			return `Writing to ${text("to") || "another agent"}`;
-		case "report_status":
-			return "Reporting where it stands";
-		case "spawn_agent":
-			return `Spawning ${text("name") || "an agent"}`;
-		case "open_sector":
-			return `Opening sector ${text("name")}`;
-		default: {
-			// `mcp__github__create_issue`: Create issue.
-			const words = (tool.split("__").at(-1) ?? tool).replaceAll(/[_-]+/g, " ").trim();
-			return words === "" ? "Working" : sure(words[0]).toUpperCase() + words.slice(1);
+/** What call `id` was given, as its agent wrote it. */
+function argumentsOf(id: string, entries: readonly EntryRecord[]): Readonly<Record<string, unknown>> {
+	for (const entry of entries.toReversed()) {
+		for (const part of answerIn(entry)?.content ?? []) {
+			if (part.type === "toolCall" && part.id === id) {
+				return part.arguments;
+			}
 		}
 	}
-}
-
-/** `markdown` as running words. */
-export const plainWords = (markdown: string): string =>
-	markdown
-		.replaceAll(/```[\s\S]*?(```|$)/g, " ")
-		.replaceAll(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-		// A heading stands apart from what follows it.
-		.replaceAll(/^\s*#{1,6}\s+(.*?)[.:]?\s*$/gm, "$1 ·")
-		.replaceAll(/^\s*(>|[-*+]|\d+\.)\s+/gm, "")
-		.replaceAll(/^\s*\|?[-:| ]{3,}\|?\s*$/gm, " ")
-		.replaceAll(/(\*\*|__|~~|`)/g, "")
-		.replaceAll(/(^|\s)[*_](\S[^*_]*)[*_]/g, "$1$2")
-		.replaceAll(/\s+/g, " ")
-		.replace(/[\s·]+$/, "")
-		.trim();
-
-const shortened = (words: string, most: number): string =>
-	words.length <= most ? words : `${words.slice(0, most).replace(/\s\S*$/, "")}…`;
-
-/** `ms` in short: `45s`, `1m 18s`, `2h 4m`, `3d`. */
-export function lasted(ms: number): string {
-	const seconds = Math.max(0, Math.round(ms / 1000));
-	if (seconds < 60) {
-		return `${seconds}s`;
-	}
-	if (seconds < 3600) {
-		return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
-	}
-	const hours = Math.floor(seconds / 3600);
-	return hours < 24 ? `${hours}h ${Math.floor((seconds % 3600) / 60)}m` : `${Math.floor(hours / 24)}d`;
-}
-
-/** `$0.02`; next to nothing says so, and nothing is `""`. */
-export const costWords = (dollars: number): string =>
-	dollars === 0 ? "" : dollars < 0.01 ? "<$0.01" : `$${dollars < 100 ? dollars.toFixed(2) : Math.round(dollars)}`;
-
-/** A model's name where room is short: "Claude Haiku 5.5" is "Haiku 5.5", and an id nobody named reads as words. */
-export const modelWords = (name: string): string => {
-	const words = name.includes(" ") ? name : name.replaceAll(/(\d)-(?=\d\b)/g, "$1.").replaceAll(/[-_/]+/g, " ");
-	const short = words.replace(/^claude /i, "");
-	return short === "" ? name : sure(short[0]).toUpperCase() + short.slice(1);
-};
-
-/** Who makes a model: the mark Pi has of them, and their name. */
-export interface Maker {
-	readonly mark: string;
-	readonly name: string;
-}
-/** What an id of theirs has in it, whichever account or router the model comes through. */
-const MAKERS: readonly (readonly [RegExp, mark: string, name: string])[] = [
-	[/claude/, "anthropic", "Anthropic"],
-	[/gpt|codex|(^|\/)o\d/, "openai", "OpenAI"],
-	[/gemini|gemma/, "google", "Google"],
-	[/grok/, "xai", "xAI"],
-	[/mistral|codestral|devstral|magistral/, "mistral", "Mistral"],
-	[/deepseek/, "deepseek", "DeepSeek"],
-	[/kimi|moonshot/, "moonshotai", "Moonshot AI"],
-	[/glm/, "zai", "Z.ai"],
-	[/qwen/, "qwen-token-plan", "Alibaba"],
-	[/minimax/, "minimax", "MiniMax"],
-	[/llama|muse/, "meta", "Meta"],
-	[/nemotron/, "nvidia", "NVIDIA"],
-];
-/** Whose model `model` is, where one knows by its id. */
-export function makerOf(model: string): Maker | undefined {
-	const found = MAKERS.find(([names]) => names.test(model.toLowerCase()));
-	return found === undefined ? undefined : { mark: found[1], name: found[2] };
-}
-
-/** How many conversations are read at once only to say how they ended: each may wake its session. */
-const AT_ONCE = 3;
-
-/** Turns at something only a few may do at once, in the order asked. */
-export class Turns {
-	readonly #listeners = new Set<() => void>();
-	#line: string[] = [];
-
-	readonly subscribe = (listener: () => void): (() => void) => {
-		this.#listeners.add(listener);
-		return () => this.#listeners.delete(listener);
-	};
-	join(id: string): () => void {
-		this.#line = [...this.#line, id];
-		this.#tell();
-		return () => {
-			const at = this.#line.indexOf(id);
-			this.#line = this.#line.filter((_, index) => index !== at);
-			this.#tell();
-		};
-	}
-	has(id: string): boolean {
-		return this.#line.slice(0, AT_ONCE).includes(id);
-	}
-	#tell(): void {
-		for (const listener of [...this.#listeners]) {
-			listener();
-		}
-	}
-}
-
-/** Whether it is `id`'s turn, while it wants one. */
-export function useTurn(turns: Turns, id: string, wanted: boolean): boolean {
-	useEffect(() => (wanted ? turns.join(id) : undefined), [turns, id, wanted]);
-	return useSyncExternalStore(turns.subscribe, () => wanted && turns.has(id));
+	return {};
 }

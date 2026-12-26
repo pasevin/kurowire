@@ -1,0 +1,51 @@
+/* No such page (src/404.tmpl): Kuro looks for it. */
+.lost {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	place-content: center stretch;
+	align-items: center;
+	gap: 50px clamp(20px, 5 * var(--unit), 80px);
+	min-block-size: 100svh;
+	padding: 0 var(--end) 0 var(--side);
+	background: var(--red);
+	color: var(--ink);
+}
+.lost p {
+	margin-block-start: 26px;
+	font-size: 1.12em;
+	font-weight: 500;
+}
+.lost .kuro {
+	inline-size: clamp(200px, 34 * var(--unit), 480px);
+}
+/* Here and there. */
+.lost .look {
+	animation: searches 5.2s ease-in-out infinite;
+}
+@keyframes searches {
+	0%,
+	18% {
+		transform: translate(-28px, 6px);
+	}
+	24%,
+	42% {
+		transform: translate(28px, 10px);
+	}
+	49%,
+	64% {
+		transform: translate(-10px, 24px);
+	}
+	71%,
+	86% {
+		transform: translate(16px, -22px);
+	}
+	94%,
+	100% {
+		transform: translate(-28px, 6px);
+	}
+}
+@media (max-width: 860px) {
+	.lost {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

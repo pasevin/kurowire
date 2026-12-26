@@ -1,25 +1,39 @@
-// Every stable rule is on, and those still in the nursery that find real mistakes. What is off says why.
-// tsconfig.json is as strict, but for two: Pi's own types don't hold under exactOptionalPropertyTypes, and
-// noPropertyAccessFromIndexSignature asks for what useLiteralKeys forbids here.
+// Every finished rule is on, and those still in the nursery that find mistakes. What is off says why.
+// tsconfig.json is as strict, but for noPropertyAccessFromIndexSignature: it asks for what useLiteralKeys forbids here.
 {
 	"root": true,
-	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
 	"files": {
 		"includes": [
 			"**",
-			"!site/*.html",
-			"!site/*.css",
+			// It takes the head of a changeset or a skill for a heading, and breaks them.
+			"!**/*.md",
+			"!site/**/*.html",
+			// Written by site/build.sh from what is beside it.
 			"!site/app.js",
+			"!site/style.css",
 			"!site/promo/film.js",
 			"!site/promo/out",
-			"!site/press",
 			"!site/assets",
 			"!site/fonts",
 			"!site/footage"
 		]
 	},
+	// As in @earendil-works/pi-roam/biome.plugin.json, which is written for an older Biome.
+	"formatter": { "indentStyle": "tab", "indentWidth": 3, "lineWidth": 120 },
 	"linter": {
-		"domains": { "project": "all", "react": "all", "test": "all" },
+		"domains": {
+			"project": "all",
+			"react": "all",
+			"test": "all",
+			"types": "all",
+			// What this isn't made with.
+			"drizzle": "none",
+			"next": "none",
+			"qwik": "none",
+			"reactNative": "none",
+			"solid": "none",
+			"vue": "none"
+		},
 		"rules": {
 			"a11y": "error",
 			"complexity": "error",
@@ -29,12 +43,57 @@
 			"style": "error",
 			"suspicious": "error",
 			"nursery": {
+				"noAccidentalBitwiseOperators": "error",
+				"noArrayDelete": "error",
+				"noAsyncPromiseFinally": "error",
+				"noAwaitInPromiseMethods": "error",
+				"noBaseToString": "error",
+				"noChainedComparison": "error",
+				"noCollectionBracketAccess": "error",
+				"noConfusingArraySplice": "error",
+				"noConstantComparisons": "error",
+				"noDoubleComparison": "error",
+				"noDuplicateIfBranches": "error",
+				"noDuplicateMapKeys": "error",
+				"noErasingOperation": "error",
 				"noFloatingPromises": "error",
-				"noImportCycles": "error",
+				"noImmediateMutation": "error",
+				"noInvalidFetchOptions": "error",
+				"noInvalidRemoveEventListener": "error",
+				"noLateCurrentTargetAccess": "error",
+				"noLateEventControl": "error",
+				"noMismatchedMapKey": "error",
+				"noMissingThrow": "error",
 				"noMisusedPromises": "error",
-				"noUnusedExpressions": "error",
-				"useArraySortCompare": "error",
-				"useExhaustiveSwitchCases": "error"
+				"noMisusedSpread": "error",
+				"noMutableExports": "error",
+				"noNegationInEqualityCheck": "error",
+				"noNumberArgumentOutOfRange": "error",
+				"noObjectLiteralComparison": "error",
+				"noReactDirectStateMutation": "error",
+				"noReactObjectTypeAsDefaultProp": "error",
+				"noReturnInFinally": "error",
+				"noSelfImport": "error",
+				"noSinglePromiseInPromiseMethods": "error",
+				"noSubtractionComparison": "error",
+				"noUninvokedArrayCallback": "error",
+				"noUnmodifiedLoopCondition": "error",
+				"noUnsafeMemberAccess": "error",
+				"noUnsafePlusOperands": "error",
+				"noUnsafeReturn": "error",
+				"noUselessAssignment": "error",
+				"noUselessFallbackInSpread": "error",
+				"noUselessNestedTernary": "error",
+				"noUselessRecursion": "error",
+				"noXorAsExponentiation": "error",
+				"useAwaitThenable": "error",
+				"useExhaustiveSwitchCases": "error",
+				"useGlobalRegexInMatchAll": "error",
+				"useGlobalRegexInReplaceAll": "error",
+				"usePromiseRejectErrors": "error",
+				"useReactCompiler": "error",
+				"useSetHas": "error",
+				"useWhileLoopCondition": "error"
 			}
 		}
 	},
@@ -44,79 +103,119 @@
 			"linter": {
 				"rules": {
 					"complexity": {
-						// A component is as long as what it shows; how tangled it is, is what counts (noExcessiveCognitiveComplexity).
-						"noExcessiveLinesPerFunction": "off",
-						// "Not this and not that" is how one says it.
-						"useSimplifiedLogicExpression": "off",
 						// "void" is how a promise nobody waits for is marked, for noFloatingPromises.
-						"noVoid": "off"
+						"noVoid": "off",
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": { "maxLines": 100, "skipBlankLines": true }
+						}
 					},
 					"correctness": {
-						// For Solid.
-						"noSolidDestructuredProps": "off",
 						// Pi gives a plugin its React and its components; they are not to be declared.
-						"noUndeclaredDependencies": "off"
+						"noUndeclaredDependencies": "off",
+						"useExhaustiveDependencies": {
+							"level": "error",
+							"options": { "hooks": [{ "name": "useMakeState", "closureIndex": 1, "dependenciesIndex": 2 }] }
+						},
+						// TypeScript looks every import up, styles too, which this rule can't.
+						"noUnresolvedImports": "off"
 					},
 					"performance": {
-						// What happens in a loop here has an order: git, messages, clicks.
-						"noAwaitInLoops": "off",
-						// An engine compiles a pattern once wherever it stands, and beside its use it is easier to read.
-						"useTopLevelRegex": "off",
-						// For Solid.
-						"useSolidForComponent": "off"
+						// It matters only for what a memoized component is given, and that is few.
+						"noJsxPropsBind": "off"
 					},
 					"security": {
-						// Takes long words and class names for secrets. GitHub looks for real ones.
-						"noSecrets": "off"
+						// Less than this, and it takes a selector for a password.
+						"noSecrets": { "level": "error", "options": { "entropyThreshold": 50 } }
 					},
 					"style": {
-						// Geometry and drawing are numbers.
-						"noMagicNumbers": "off",
-						// A chain of them, one per line, reads as a table.
-						"noNestedTernary": "off",
-						// For hot reloading, which Pi does its own way.
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": { "maxLines": 600, "skipBlankLines": true }
+						},
+						// It keeps what is left of a loop's body flat.
+						"noContinue": "off",
+						// The colours have to be written somewhere: they are, as the theme's variables.
+						"noHexColors": "off",
+						"noIncrementDecrement": { "level": "error", "options": { "allowForLoopAfterthoughts": true } },
+						// Where a card stands is known only as it is drawn.
+						"noInlineStyles": "off",
+						// The plugin speaks English, and a word is best found where it is shown.
+						"noJsxLiterals": "off",
+						// One in another is what gets hard to read (noNestedTernary).
+						"noTernary": "off",
+						// For hot reloading single components. Pi reloads a plugin as a whole.
 						"useComponentExportOnlyModules": "off",
 						// A default would hide a case that is missing (useExhaustiveSwitchCases).
 						"useDefaultSwitchClause": "off",
 						// What belongs together stands together.
 						"useExportsLast": "off",
-						// Names of others (HTTP headers, git, CSS) are theirs.
-						"useNamingConvention": "off"
+						"useNamingConvention": {
+							"level": "error",
+							"options": {
+								"strictCase": false,
+								"conventions": [
+									// Names of others: headers, variables of the environment, keys of the keyboard, agents.
+									{ "selector": { "kind": "objectLiteralProperty" }, "match": ".*" },
+									{ "selector": { "kind": "typeProperty" }, "formats": ["camelCase", "PascalCase"] },
+									{ "selector": { "kind": "const" }, "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"] }
+								]
+							}
+						}
 					},
 					"suspicious": {
-						// Halving and packing two numbers into one, in the router. The others stay forbidden.
-						"noBitwiseOperators": { "level": "error", "options": { "allow": ["<<", ">>", "&"] } },
-						// Takes the grid's fit() for a test. On for the tests, below.
-						"noFocusedTests": "off",
-						// For Solid. This is React.
-						"noReactSpecificProps": "off",
+						// It takes the undefined of useState for impossible, and calls the checks for it useless.
+						"noUnnecessaryConditions": "off",
+						// Pi Roam's package.json names no license.
+						"noUntrustedLicenses": "off",
+						// What is new is fine where a browser without it only looks plainer.
+						"useBaseline": {
+							"level": "error",
+							"options": { "available": "newly", "allowProperties": ["field-sizing", "resize", "user-select"] }
+						},
 						// Where Pi wants a promise, an async function is the simplest one.
-						"useAwait": "off"
+						"useAwait": "off",
+						// Often it is a helper that expects something: there(), shows().
+						"useExpect": "off"
 					}
 				}
 			}
 		},
 		{
-			// These run in a terminal, not in Pi: they may print and use Node. A value missing there ends them, which is right.
+			// These run in a terminal, not in Pi: they may print and use Node. And clicks and frames come one after the other.
 			"includes": ["test/**", "site/**", "scripts/**", ".agents/**"],
 			"linter": {
 				"rules": {
-					"complexity": { "noExcessiveCognitiveComplexity": "off" },
 					"correctness": { "noNodejsModules": "off", "noProcessGlobal": "off" },
-					"nursery": { "useArraySortCompare": "off" },
-					"style": { "noDoneCallback": "off", "noNonNullAssertion": "off", "noProcessEnv": "off" },
-					"suspicious": { "noConsole": "off", "noMisplacedAssertion": "off" }
+					"performance": { "noAwaitInLoops": "off" },
+					"style": { "noMagicNumbers": "off", "noProcessEnv": "off" },
+					"suspicious": { "noConsole": "off" }
 				}
 			}
 		},
 		{
+			// A test is a list of what is done and seen, as long as it takes, with its patterns where they are looked for.
 			"includes": ["test/**"],
-			"linter": { "rules": { "suspicious": { "noFocusedTests": "error" } } }
+			"linter": {
+				"rules": {
+					"complexity": { "noExcessiveLinesPerFunction": "off" },
+					"performance": { "useTopLevelRegex": "off" },
+					"style": { "noExcessiveLinesPerFile": "off" },
+					"suspicious": { "noMisplacedAssertion": "off" }
+				}
+			}
 		},
 		{
 			// Pi loads a plugin's parts by their default export, and changesets what writes the changelog.
 			"includes": ["server.ts", "worker.ts", "web.tsx", ".changeset/changelog.mjs"],
 			"linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+		},
+		{
+			// Where, how large, what colour and how much of it: what is drawn takes more words.
+			"includes": ["site/**"],
+			"linter": {
+				"rules": { "complexity": { "useMaxParams": { "level": "error", "options": { "max": 7 } } } }
+			}
 		}
 	]
 }

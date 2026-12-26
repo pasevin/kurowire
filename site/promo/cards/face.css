@@ -1,0 +1,63 @@
+/* Kuro (face.ts, ../../../kuro.ts): a dark face, and eyes that shine. */
+.kuro {
+	--eyes: #c3d3e0;
+	display: grid;
+	flex: none;
+	inline-size: 54px;
+	margin-inline-start: -2px;
+}
+.mini .kuro {
+	inline-size: 82px;
+}
+.roled .kuro {
+	inline-size: 80px;
+}
+.kuro svg {
+	grid-area: 1 / 1;
+	inline-size: 100%;
+	overflow: visible;
+	fill: #40566d;
+}
+.kuro .eyes {
+	fill: var(--eyes);
+}
+.kuro:is([data-mood="works"], [data-mood="waits"]) {
+	--eyes: var(--cyan);
+}
+.kuro[data-mood="glad"] {
+	--eyes: var(--green);
+}
+.kuro[data-mood="asleep"] {
+	--eyes: #8ba0b3;
+}
+.told .kuro[data-mood],
+.glad .kuro[data-mood] {
+	--eyes: #ffd45e;
+}
+
+/* What an agent does: a ring that turns, three dots, a check mark. */
+.sign {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	inline-size: 32px;
+	color: var(--green);
+}
+.sign svg {
+	inline-size: 32px;
+}
+.sign > i {
+	inline-size: 24px;
+	block-size: 24px;
+	border: 3px solid rgb(53 220 255 / 24%);
+	border-block-start-color: var(--cyan);
+	border-radius: 50%;
+}
+.sign > u {
+	inline-size: 7px;
+	block-size: 7px;
+	border-radius: 50%;
+	background: #8fc7ff;
+}

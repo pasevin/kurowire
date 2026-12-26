@@ -5,18 +5,15 @@
 import {
 	arr,
 	bool,
-	type Ctx,
 	EpochMs,
 	eq,
 	evolveTable,
-	type FacetHost,
 	forbidden,
 	int,
 	json,
 	method,
 	nul,
 	obj,
-	type PiRoamPrincipal,
 	queries,
 	query,
 	type Static,
@@ -25,22 +22,12 @@ import {
 	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import {
-	Board,
-	BoardV1,
-	BoardV2,
-	BoardV3,
-	BoardV4,
-	BoardV5,
-	emptyBoard,
-	grown,
-	guarded,
-	locked,
-	scoped,
-	settled,
-} from "./board.ts";
-import { Task, Traffic } from "./contract.ts";
+import { settled } from "./board/changes.ts";
+import { BoardV1, BoardV2, BoardV3, BoardV4, BoardV5, grown, guarded, locked, scoped } from "./board/versions.ts";
+import { Board, emptyBoard } from "./board.ts";
 import { kurowirePlugin } from "./plugin.ts";
+import type { PluginHost, Root } from "./root.ts";
+import { Task, Traffic } from "./shapes.ts";
 
 /** How much of a grid's past its page shows. */
 export const TRAFFIC_SHOWN = 200;
@@ -49,13 +36,18 @@ export const TASKS_SHOWN = 200;
 const BoardRow = obj({ grid: ThingId, place: WorkspaceId, revision: int(), board: Board });
 const TaskRow = obj({ grid: ThingId, delivered: bool(), task: Task });
 
+/** The versions a stored board may be of, by what came with each. */
+const WITH = { cards: 3, limits: 4, scopes: 5 };
+
 /** A board as version 4 had it. A row is brought there from whichever version it was written in, in one step. */
-const toV4 = (old: unknown, from: number): Static<typeof BoardV4> =>
-	from === 4
-		? (old as Static<typeof BoardV4>)
-		: guarded(from < 3 ? grown(old as Static<typeof BoardV1>) : (old as Static<typeof BoardV3>));
+function toV4(old: unknown, from: number): Static<typeof BoardV4> {
+	if (from === WITH.limits) {
+		return old as Static<typeof BoardV4>;
+	}
+	return guarded(from < WITH.cards ? grown(old as Static<typeof BoardV1>) : (old as Static<typeof BoardV3>));
+}
 const toV5 = (old: unknown, from: number): Static<typeof BoardV5> =>
-	from === 5 ? (old as Static<typeof BoardV5>) : scoped(toV4(old, from));
+	from === WITH.scopes ? (old as Static<typeof BoardV5>) : scoped(toV4(old, from));
 
 /** The tables under the name of plugin `by`: this one's, or the one's it was before (`former.ts`). */
 export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
@@ -183,7 +175,7 @@ const taskRow = (grid: ThingId, task: Task, delivered: boolean) => ({
 });
 const trafficRow = (grid: ThingId, traffic: Traffic) => ({ id: traffic.id, grid, at: traffic.at, traffic });
 
-export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
+export function serveStore(host: PluginHost): void {
 	host.serve(KurowireStore, (_params, self) => {
 		const boards = self.table(Boards);
 		const tasks = self.table(Tasks);
@@ -238,17 +230,17 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.put(boards, { grid, place, revision: 0, board: emptyBoard(at) });
 					return null;
 				}, ctx),
-			take: ({ grid, whole }, ctx) =>
+			take: ({ grid, whole: all }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(boards, { grid });
 					if (row === undefined || row.revision > 0) {
 						return null;
 					}
-					tx.update(boards, { grid }, { revision: whole.revision + 1, board: whole.board });
-					for (const { delivered, task } of whole.tasks) {
+					tx.update(boards, { grid }, { revision: all.revision + 1, board: all.board });
+					for (const { delivered, task } of all.tasks) {
 						tx.put(tasks, taskRow(grid, task, delivered));
 					}
-					for (const traffic of whole.traffic) {
+					for (const traffic of all.traffic) {
 						tx.put(traffics, trafficRow(grid, traffic));
 					}
 					return null;
@@ -314,6 +306,7 @@ export async function whole<T>(
 	const all: T[] = [];
 	let after: string | undefined;
 	do {
+		// biome-ignore lint/performance/noAwaitInLoops: where a page starts is known from the one before it.
 		const { items, next } = await page(after === undefined ? {} : { after });
 		all.push(...items);
 		after = next;
@@ -321,8 +314,17 @@ export async function whole<T>(
 	return all;
 }
 
+/** How many boards are read at a time: each is a whole grid. */
+const BOARDS = 100;
+
+/** Every grid of this Pi. */
+export async function everyBoard(root: Root) {
+	const { boards } = await root.get(KurowireStore, {});
+	return whole((at) => boards.all.page({}, BOARDS, root, at));
+}
+
 /** Grid `grid`'s row now; refused once it is gone. */
-export async function boardOf(grid: ThingId, root: Ctx<PiRoamPrincipal>) {
+export async function boardOf(grid: ThingId, root: Root) {
 	const row = await (await root.get(KurowireStore, {})).read({ grid }, root);
 	if (row === null) {
 		throw forbidden("kurowire: this grid is gone");
@@ -334,9 +336,10 @@ export async function boardOf(grid: ThingId, root: Ctx<PiRoamPrincipal>) {
  * Changes grid `grid`'s board by `change`, run again over the newer board when another change came first; the board
  * as it stands then. The same board answered writes nothing.
  */
-export async function edit(grid: ThingId, change: (board: Board) => Board, root: Ctx<PiRoamPrincipal>): Promise<Board> {
+export async function edit(grid: ThingId, change: (board: Board) => Board, root: Root): Promise<Board> {
 	const store = await root.get(KurowireStore, {});
-	for (;;) {
+	while (true) {
+		// biome-ignore lint/performance/noAwaitInLoops: the first time does nearly always.
 		const { board, revision } = await boardOf(grid, root);
 		const next = settled(board, change(board));
 		if (next === board || (await store.write({ grid, revision, board: next }, root))) {

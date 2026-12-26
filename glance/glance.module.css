@@ -1,0 +1,451 @@
+/* A card in a glance: a head, the job, a foot. Everything is measured in the card's own letters, so the same
+   card reads as well collapsed as it does zoomed out, where only its letters are larger. The pill alone carries the
+   state, in colour; the rest stays quiet. What moves is moved by the compositor, so many at work cost no more than one. */
+
+/* ---- The head ---- */
+
+.face {
+	display: grid;
+	flex: 1;
+	grid-template-areas: "kuro who pill";
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 0.72em;
+	min-inline-size: 0;
+}
+.face > :first-child {
+	grid-area: kuro;
+}
+/* Who makes its model: beside the name, as a flag stands by a player's. */
+.maker {
+	display: grid;
+	flex: none;
+	color: var(--semantic-color-text-primary);
+}
+.maker[data-kurowire-maker="anthropic"] {
+	color: #d97757;
+}
+.maker[data-kurowire-maker="google"] {
+	color: #4285f4;
+}
+.maker[data-kurowire-maker="mistral"] {
+	color: #fa520f;
+}
+.maker[data-kurowire-maker="deepseek"] {
+	color: #4d6bfe;
+}
+.who {
+	display: flex;
+	grid-area: who;
+	flex-direction: column;
+	min-inline-size: 0;
+	line-height: 1.28;
+}
+.called {
+	display: flex;
+	align-items: center;
+	gap: 0.42em;
+	min-inline-size: 0;
+}
+.name {
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	font-size: 1.08em;
+	font-weight: 600;
+	letter-spacing: -0.005em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.under {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	min-inline-size: 0;
+	min-block-size: 1.45em;
+	margin-block-start: 0.1em;
+	color: var(--quiet);
+	font-size: 0.93em;
+	white-space: nowrap;
+}
+.on {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* What it is, in a tag: a name is plain words, this never is. */
+.role {
+	flex: none;
+	overflow: hidden;
+	max-inline-size: min(12.5em, 70%);
+	padding: 0 0.5em;
+	border-radius: 0.38em;
+	background: color-mix(in srgb, var(--quiet) 16%, transparent);
+	color: var(--quiet);
+	font-size: 0.88em;
+	font-weight: 500;
+	line-height: 1.5;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.role[data-operator] {
+	background: color-mix(in srgb, var(--operator) 20%, transparent);
+	color: color-mix(in srgb, var(--operator) 80%, var(--semantic-color-text-primary));
+}
+/* In a glance its model's name is there whole or not at all: it goes to a second line, which isn't shown. Whose model it
+   is stands beside its own name anyway. */
+.under:not([data-open]) {
+	flex-wrap: wrap;
+	align-content: flex-start;
+	overflow: hidden;
+	block-size: 1.45em;
+}
+.under:not([data-open]) > .role {
+	max-inline-size: 100%;
+}
+.under:not([data-open]) > .on {
+	flex: none;
+}
+
+.pill {
+	--tone: var(--quiet);
+	position: relative;
+	display: inline-flex;
+	grid-area: pill;
+	align-items: center;
+	align-self: center;
+	justify-self: start;
+	gap: 0.36em;
+	padding: 0.2em 0.6em 0.2em 0.46em;
+	border-radius: 0.46em;
+	background: color-mix(in srgb, var(--tone) 13%, transparent);
+	color: var(--tone);
+	font-size: 0.93em;
+	font-weight: 500;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+/* In a row its sign says it, unless it asks for somebody. */
+.pill[data-brief] {
+	padding: 0.3em;
+	background: none;
+}
+.pill[data-brief] > .pillWord {
+	display: none;
+}
+.pill > svg {
+	flex: none;
+	inline-size: 1.12em;
+	block-size: 1.12em;
+}
+.pill:is([data-look="running"], [data-look="waiting"]) {
+	--tone: var(--accent);
+}
+.pill[data-look="needs"] {
+	--tone: var(--warn);
+}
+.pill[data-look="failed"] {
+	--tone: var(--bad);
+}
+.pill[data-look="done"] {
+	--tone: var(--good);
+}
+/* An answer nobody has seen yet. */
+.pill[data-new]::after {
+	position: absolute;
+	inset-block-start: -0.22em;
+	inset-inline-end: -0.22em;
+	inline-size: 0.6em;
+	block-size: 0.6em;
+	border: 0.14em solid var(--paper);
+	border-radius: 50%;
+	background: var(--tone);
+	content: "";
+}
+/* Pointed at, a small card offers what one can do to it where its pill's word was. */
+@media (hover: hover) {
+	[data-collapsed]:not([data-far]):is(:hover, :focus-within) .pill {
+		margin-inline-end: 54px;
+		padding-inline-end: 0.46em;
+	}
+	[data-collapsed]:not([data-far]):is(:hover, :focus-within) .pillWord {
+		display: none;
+	}
+}
+@media (hover: none) {
+	[data-collapsed][data-selected]:not([data-far]) .pill {
+		margin-inline-end: 54px;
+	}
+	[data-collapsed][data-selected]:not([data-far]) .pillWord {
+		display: none;
+	}
+}
+.spinner {
+	flex: none;
+	box-sizing: border-box;
+	inline-size: 1em;
+	block-size: 1em;
+	border: 0.15em solid color-mix(in srgb, var(--tone) 24%, transparent);
+	border-block-start-color: var(--tone);
+	border-inline-end-color: color-mix(in srgb, var(--tone) 70%, transparent);
+	border-radius: 50%;
+	animation: turn 0.9s linear infinite;
+	will-change: transform;
+}
+@keyframes turn {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+/* ---- The job ---- */
+
+.job {
+	display: -webkit-box;
+	overflow: hidden;
+	margin: 0;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: color-mix(in srgb, var(--semantic-color-text-primary) 68%, var(--quiet));
+	line-height: 1.42;
+	overflow-wrap: anywhere;
+}
+.job[data-none] {
+	color: var(--quiet);
+	opacity: 0.75;
+}
+.tools {
+	display: inline-flex;
+	margin-inline-end: 0.5em;
+	vertical-align: -0.22em;
+}
+.toolMark {
+	display: grid;
+	inline-size: 1.42em;
+	block-size: 1.42em;
+	box-sizing: border-box;
+	border: max(1px, 0.06em) solid var(--line);
+	border-radius: 0.42em;
+	background: var(--ground);
+	color: var(--quiet);
+	place-items: center;
+	animation: arrive 260ms var(--ease);
+}
+.toolMark + .toolMark {
+	margin-inline-start: -0.22em;
+}
+.toolMark > svg {
+	inline-size: 1.02em;
+	block-size: 1.02em;
+}
+.toolMark[data-on] {
+	border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+	color: var(--accent);
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+		scale: 0.7;
+	}
+}
+
+/* ---- The foot ---- */
+
+.foot {
+	display: flex;
+	flex: none;
+	align-items: center;
+	color: var(--quiet);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+.cost {
+	color: var(--semantic-color-text-primary);
+	font-weight: 500;
+}
+.cost > span {
+	animation: tick 700ms ease-out;
+}
+@keyframes tick {
+	from {
+		opacity: 0.2;
+	}
+}
+.cost + .time:not(:empty)::before,
+.full::before {
+	margin-inline: 0.36em;
+	color: var(--quiet);
+	content: "·";
+}
+.full {
+	color: var(--warn);
+}
+.crew {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 0.14em;
+	margin-block: -0.1em;
+	margin-inline: auto -0.36em;
+	padding: 0.1em 0.3em 0.1em 0.5em;
+	border: 0;
+	border-radius: 0.46em;
+	background: none;
+	color: var(--quiet);
+	cursor: pointer;
+	font: inherit;
+}
+.crew:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+.crew:focus-visible {
+	outline: 2px solid var(--accent);
+}
+.crew > svg {
+	inline-size: 1.25em;
+	block-size: 1.25em;
+	transition: rotate 180ms;
+}
+.crew[aria-expanded="false"] {
+	background: color-mix(in srgb, var(--quiet) 14%, transparent);
+}
+.crew[aria-expanded="false"] > svg {
+	rotate: -90deg;
+}
+.crew[data-tone="working"] {
+	color: var(--accent);
+}
+.crew[data-tone="needs-you"] {
+	background: color-mix(in srgb, var(--warn) 15%, transparent);
+	color: var(--warn);
+}
+.crew[data-tone="failed"] {
+	background: color-mix(in srgb, var(--bad) 13%, transparent);
+	color: var(--bad);
+}
+
+/* ---- Collapsed ---- */
+
+.small {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 6px;
+	min-inline-size: 0;
+	padding: 2px 14px 11px;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 400;
+}
+
+/* ---- From far away ---- */
+
+/* Sized by the card, not by the page: a small one says less. */
+.far {
+	position: absolute;
+	inset: 0;
+	container-type: size;
+	overflow: hidden;
+	border-radius: inherit;
+	background: var(--paper);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	animation: fade 140ms;
+}
+.far:active {
+	cursor: grabbing;
+}
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+}
+/* Never smaller on the screen than can be read, as long as the card holds it. */
+.farIn {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	block-size: 100%;
+	gap: 0.62em;
+	padding: 0.95em;
+	font-size: clamp(27px, calc(10.5px * var(--kurowire-unzoom, 1)), 37px);
+}
+[data-tone="stopped"] > .far > .farIn {
+	opacity: 0.55;
+}
+.farIn .face {
+	flex: none;
+	grid-template-areas:
+		"kuro who"
+		"pill pill";
+	grid-template-columns: auto minmax(0, 1fr);
+	row-gap: 0.7em;
+}
+.farIn .name {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: 1.2em;
+	line-height: 1.12;
+	white-space: normal;
+}
+.farIn .job {
+	flex: none;
+	-webkit-line-clamp: 3;
+}
+.farIn .foot {
+	margin-block-start: auto;
+}
+.farIn .crew {
+	pointer-events: none;
+}
+@container (height < 460px) {
+	.farIn .job {
+		-webkit-line-clamp: 1;
+	}
+}
+/* The size an operator spawns: letters a little smaller, so the job still fits. */
+@container (height < 380px) {
+	.farIn {
+		font-size: clamp(27px, calc(10.5px * var(--kurowire-unzoom, 1)), 32px);
+	}
+}
+@container (height < 330px) {
+	.farIn .job {
+		display: none;
+	}
+}
+@container (height < 300px) {
+	.farIn {
+		justify-content: center;
+		padding: 0 0.6em;
+		font-size: clamp(20px, calc(9px * var(--kurowire-unzoom, 1)), 29px);
+	}
+	.farIn .face {
+		grid-template-areas:
+			"kuro who"
+			"kuro pill";
+		column-gap: 0.55em;
+		row-gap: 0.24em;
+	}
+	.farIn .pill {
+		margin: 0;
+	}
+	.farIn :is(.under, .job, .foot) {
+		display: none;
+	}
+	.farIn .name {
+		-webkit-line-clamp: 1;
+		font-size: 1.08em;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation-duration: 6s;
+	}
+	:is(.far, .toolMark, .cost > span) {
+		animation: none;
+	}
+}

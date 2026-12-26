@@ -1,0 +1,27 @@
+/* The library's own page. */
+
+.library {
+	--accent: var(--semantic-color-text-information);
+	--quiet: var(--semantic-color-text-secondary);
+	--line: var(--semantic-color-border-secondary);
+	--paper: var(--semantic-color-background-surface);
+	--ground: var(--semantic-color-background-canvas);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-inline-size: 960px;
+	padding-block: 8px 40px;
+}
+.library :is(h2, p, ul) {
+	margin: 0;
+	padding: 0;
+}
+.library h2 {
+	font-size: 18px;
+}
+.roles {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	list-style: none;
+}

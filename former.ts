@@ -7,15 +7,12 @@
 import {
 	admin,
 	arr,
-	type Ctx,
 	contribute,
 	eq,
-	type FacetHost,
 	int,
 	method,
 	nul,
 	obj,
-	type PiRoamPrincipal,
 	plugin,
 	queries,
 	query,
@@ -31,13 +28,15 @@ import {
 import { makeThing, OneThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { runAsServer } from "./as-server.ts";
 import { Board } from "./board.ts";
-import { GridKind, LibraryKind, Protocol, Role, Traffic } from "./contract.ts";
+import { GridKind, LibraryKind } from "./contract.ts";
+import { inTurn } from "./lists.ts";
 import { messages } from "./messages.ts";
 import { kurowirePlugin } from "./plugin.ts";
+import type { PluginHost, Root } from "./root.ts";
+import { Protocol, Role, Traffic } from "./shapes.ts";
 import { GivenTask, KurowireStore, tablesOf, whole } from "./store.ts";
 import { sure } from "./sure.ts";
-
-type Root = Ctx<PiRoamPrincipal>;
+import { MINUTE } from "./time.ts";
 
 const former = plugin("ghost.kurowire");
 /** Whom its own words are from in the conversations of that time: answers it brought back, daemons. */
@@ -86,9 +85,11 @@ const FormerSaved = former.thingValue(FormerLibrary, "saved", {
 });
 
 /** How soon it looks again while something is left, such as a grid in an archived project. */
-const AGAIN_MS = 60_000;
+const AGAIN_MS = MINUTE;
+/** How much of a former grid is read at a time. */
+const PAGE = 500;
 
-export function serveFormer(host: FacetHost<PiRoamPrincipal>): void {
+export function serveFormer(host: PluginHost): void {
 	host.serve(FormerStore, (_params, self) => {
 		const boards = self.table(Boards);
 		const tasks = self.table(Tasks);
@@ -154,7 +155,8 @@ export function serveFormer(host: FacetHost<PiRoamPrincipal>): void {
 		self.onLive(async (ctx) => {
 			const stopped = () => ctx.abortSignal?.aborted === true;
 			try {
-				for (;;) {
+				while (true) {
+					// biome-ignore lint/performance/noAwaitInLoops: it tries again until nothing is left.
 					const left = await runAsServer(runtime.value.host, bringOver, ctx).catch((error) => {
 						if (!stopped()) {
 							reportError("kurowire: bringing grids over from ghost.kurowire", error, ctx);
@@ -182,17 +184,17 @@ async function bringOver(root: Root): Promise<number> {
 	const to = await root.get(KurowireStore, {});
 	await bringLibrary(root);
 	let left = 0;
-	const grids = await whole((at) => from.grids.all.page({}, 200, root, at));
-	for (const { grid } of grids) {
+	const grids = await whole((at) => from.grids.all.page({}, PAGE, root, at));
+	await inTurn(grids, async ({ grid }) => {
 		const row = await from.board({ grid }, root);
 		const name = await things.nameOf({ thing: grid }, root);
 		if (row === null) {
-			continue;
+			return;
 		}
 		if (name === null) {
 			// Deleted while no plugin of that name ran.
 			await from.drop({ grid }, root);
-			continue;
+			return;
 		}
 		try {
 			const { thing } = await makeThing(
@@ -207,19 +209,19 @@ async function bringOver(root: Root): Promise<number> {
 				},
 				root,
 			);
-			const tasks = await whole((at) => from.tasks.of.page({ grid }, 500, root, at));
-			const traffic = await whole((at) => from.traffic.of.page({ grid }, 500, root, at));
+			const tasks = await whole((at) => from.tasks.of.page({ grid }, PAGE, root, at));
+			const traffic = await whole((at) => from.traffic.of.page({ grid }, PAGE, root, at));
 			await to.take({ grid: thing, whole: { ...row, tasks, traffic } }, root);
 			await things.remove({ thing: grid }, root);
 		} catch (error) {
-			left++;
+			left += 1;
 			// An archived project takes nothing: its grids come over once it is back.
 			const [place] = await things.archivedOf({ workspaces: [row.place] }, root);
 			if (place?.archived !== true) {
 				reportError(`kurowire: bringing over the grid ${name}`, error, root);
 			}
 		}
-	}
+	});
 	return left;
 }
 
@@ -228,7 +230,7 @@ async function bringLibrary(root: Root): Promise<void> {
 	const things = await root.get(Things, {});
 	const pi = await things.pi({}, root);
 	const { list } = await root.get(ThingsList, { workspace: pi, kind: FormerLibrary.name, from: "" });
-	const was = (await until(list, () => true, root)).rows[0];
+	const [was] = (await until(list, () => true, root)).rows;
 	if (was === undefined || was.name === EMPTIED) {
 		return;
 	}
@@ -238,12 +240,8 @@ async function bringLibrary(root: Root): Promise<void> {
 	const { roles, protocols } = await until(from.saved, () => true, root);
 	const now = await until((await root.get(OneThing, { kind: LibraryKind.name })).thing, (id) => id !== "", root);
 	const to = sure(withTicks(await root.get(LibraryKind.contract, { workspace: pi, thing: now as never }), "edit"));
-	for (const role of roles) {
-		await to.putRole(role, root);
-	}
-	for (const protocol of protocols) {
-		await to.putProtocol(protocol, root);
-	}
+	await inTurn(roles, (role) => to.putRole(role, root));
+	await inTurn(protocols, (protocol) => to.putProtocol(protocol, root));
 	await from.clear({}, root);
 	await things.rename({ thing: was.thing, name: EMPTIED }, root);
 }

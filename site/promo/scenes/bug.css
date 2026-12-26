@@ -1,0 +1,140 @@
+/* What is wrong (bug.ts), on a card of its own. */
+.issue {
+	--c: #ff3a1d;
+	padding: 44px 40px;
+	border: 2px solid var(--c);
+	border-radius: 5px;
+	background: linear-gradient(160deg, #3a100a, #1d0a08 65%);
+	box-shadow:
+		0 0 110px rgb(255 58 29 / 34%),
+		0 26px 60px rgb(0 0 0 / 60%);
+}
+.issue i,
+.issue u {
+	display: block;
+	border-radius: 10px;
+}
+.issue i {
+	block-size: 21px;
+	margin-block-end: 17px;
+	background: var(--c);
+}
+.issue u {
+	block-size: 11px;
+	margin-block-start: 15px;
+	background: color-mix(in srgb, var(--c) 42%, #4a3a38);
+}
+.issue i + u {
+	margin-block-start: 36px;
+}
+.issue .sign {
+	position: absolute;
+	inset: 34px 34px auto auto;
+	inline-size: 52px;
+	color: var(--c);
+}
+.issue .sign svg {
+	inline-size: 56px;
+}
+.issue .sign b {
+	position: relative;
+	inline-size: 44px;
+	block-size: 44px;
+	border-radius: 50%;
+	background: var(--c);
+}
+.issue .sign b::before,
+.issue .sign b::after {
+	position: absolute;
+	inset: 9px auto auto 19.5px;
+	inline-size: 5px;
+	block-size: 16px;
+	border-radius: 2px;
+	background: #1d0a08;
+	content: "";
+}
+.issue .sign b::after {
+	inset-block-start: 29px;
+	block-size: 5px;
+}
+.issue.solved {
+	--c: #37f5a0;
+	background: linear-gradient(160deg, #0f3325, #0a1d17 65%);
+	box-shadow:
+		0 0 80px rgb(55 245 160 / 26%),
+		0 26px 60px rgb(0 0 0 / 60%);
+}
+
+/* The cell: agents who work as one. */
+.cell {
+	--c: var(--violet);
+	border: 2.5px solid var(--c);
+	border-radius: 10px;
+	background: linear-gradient(165deg, #25223c, #171628 60%);
+	box-shadow:
+		0 0 90px rgb(177 140 255 / 38%),
+		0 26px 60px rgb(0 0 0 / 60%);
+}
+.cell header {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	block-size: 96px;
+	padding: 6px 24px 0;
+}
+.cell .tile {
+	display: grid;
+	flex: none;
+	inline-size: 52px;
+	block-size: 52px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--c) 24%, transparent);
+	color: var(--c);
+	place-items: center;
+}
+.cell .tile svg {
+	inline-size: 32px;
+}
+.member {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 18px;
+	block-size: 76px;
+	padding: 0 24px;
+}
+.member .kuro {
+	z-index: 1;
+	margin: 0 -4px;
+}
+.member .name {
+	flex: none;
+	inline-size: 92px;
+	font-size: 24px;
+}
+.member > i {
+	block-size: 9px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--c) 45%, #56607c);
+}
+.cell header > i {
+	flex: none;
+	block-size: 13px;
+	margin-inline-end: auto;
+	border-radius: 7px;
+	background: color-mix(in srgb, var(--c) 62%, #dfe6f5);
+}
+.spine {
+	position: absolute;
+	inset: 134px auto auto 46px;
+	inline-size: 3px;
+	block-size: 228px;
+	background: color-mix(in srgb, var(--c) 55%, transparent);
+}
+.cell.solved {
+	--c: var(--green);
+	background: linear-gradient(165deg, #12382a, #0b211a 60%);
+	box-shadow:
+		0 0 140px rgb(55 245 160 / 48%),
+		0 26px 60px rgb(0 0 0 / 60%);
+}

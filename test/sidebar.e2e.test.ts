@@ -2,6 +2,7 @@
 // Runs with the browser tests: PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as nap } from "node:timers/promises";
 import {
 	BACKGROUND_CONTEXT,
 	type FolderPath,
@@ -10,12 +11,16 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BROWSER_SKIP, targetPath } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP } from "@earendil-works/pi-roam/v1/testing";
 import { GridKind } from "../contract.ts";
-import { card, type Desk, desk, dialog, type Hands, item, noErrors, settled } from "./hands.ts";
+import { sure } from "../sure.ts";
+import { addressOf, type Desk, desk } from "./desk.ts";
+import { card, dialog, field, found, item, member, STAGE, sectorRow, submit } from "./elements.ts";
+import { type Hands, noErrors } from "./hands.ts";
 import type { World } from "./kit.ts";
+import { sorted } from "./lists.ts";
 
 const fold = (grid: string) => `[data-kurowire-folder="${grid}"]`;
 /** The sidebar's lines a person sees, top to bottom. */
@@ -33,32 +38,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		assert.deepEqual(await lines(), wanted);
 	};
 	const by = () => ({ kind: "person", person: w.owner.person }) as const;
-	const session = (name: string, workspace: WorkspaceId = w.home) =>
-		w.asServer(
-			async (ctx) =>
-				(
-					await makeWorkspace(
-						await ctx.get(Things, {}),
-						SessionWorkspace,
-						{ workspace, name, input: {}, by: by() },
-						ctx,
-					)
-				).workspace,
-		);
-	const grid = (name: string) =>
-		w.asServer(
-			async (ctx) =>
-				(
-					await makeThing(
-						await ctx.get(Things, {}),
-						GridKind,
-						{ workspace: w.home, name, input: {}, by: by() },
-						ctx,
-					)
-				).thing,
-		);
-
-	/** The end of `grid`'s row, as it reads. */
+	/** The end of a grid's row. */
 	const end = (grid: string) =>
 		`[...document.querySelectorAll("[data-coding-places] [data-coding-thing]")].find((each) => each.textContent.trim() === ${JSON.stringify(grid)}).closest("[data-coding-item]").querySelector("[data-kurowire-folder-status]")`;
 	const row = (name: string) =>
@@ -80,14 +60,14 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		"Solo",
 	];
 	/** The sidebar's lines with `names` gone and Core counting that many fewer. */
-	const OPEN_BUT = (...names: string[]) =>
+	const openBut = (...names: string[]) =>
 		OPEN.filter((each) => !names.includes(each)).map((each) => (each === "Core4" ? `Core${4 - names.length}` : each));
 	const foldOf = (group: string) => `[data-kurowire-folder-group="${group}"] > div button[aria-expanded]`;
 	const line = (group: string) => `[data-kurowire-folder-group="${group}"] > div > button`;
 	/** Presses the + of a line, which shows while the pointer is on it. */
 	const addIn = async (group: string) => {
-		await h.point(await h.at(line(group)), 0);
-		await h.nap(80);
+		await h.hover(await h.at(line(group)));
+		await nap(80);
 		await h.click(`[data-kurowire-add-in="${group}"]`);
 	};
 	const inView = (name: string) => `(() => {
@@ -97,10 +77,15 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		const stage = card.closest("[data-kurowire-stage]").getBoundingClientRect();
 		return stage.width > 0 && box.left >= stage.left && box.right <= stage.right + 1 && box.top >= stage.top && box.bottom <= stage.bottom + 1;
 	})()`;
+	/** Waits until the session `name` is what the page shows. */
+	const isOpen = (name: string) =>
+		h.see(
+			`document.querySelector('[data-coding-row][aria-current="page"]')?.textContent.trim() === ${JSON.stringify(name)}`,
+		);
 	/** Starts the page anew at the grid, as a person who comes back. */
 	const reload = async () => {
-		await d.h.page.open(targetPath([w.pi, w.home], { kind: "thing", workspace: w.home, thing: w.grid }));
-		await h.there("[data-kurowire-stage]");
+		await h.page.open(addressOf(w));
+		await h.there(STAGE);
 		await h.there(row("Kurowire"));
 	};
 
@@ -108,14 +93,14 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		before(async () => {
 			d = await desk();
 			({ h, w } = d);
-			await session("Solo");
+			await w.makeSession("Solo");
 			ann = await w.add("Ann", ["Done.", "Done again."], { x: 0, y: 0, operator: true });
 			const cid = await w.add("Cid", ["Done."], { x: 520, y: 0 });
 			const dee = await w.add("Dee", ["Done."], { x: 1040, y: 0 });
 			await w.add("Bob", ["Done."], { x: 0, y: 500 });
 			await w.as(({ edit }, ctx) => edit.makeCell({ name: "Builders", members: [cid, dee] }, ctx));
 			await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "Build it.", x: 520, y: 600 }, ctx));
-			await grid("Second");
+			await w.makeGrid("Second");
 			await h.there(fold("Kurowire"));
 		});
 		after(() => d?.close());
@@ -139,7 +124,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await shows(FOLDED);
 		});
 		it("opens it by the keys", async () => {
-			await h.js(`document.querySelector(${JSON.stringify(fold("Kurowire"))}).focus()`);
+			await h.focus(fold("Kurowire"));
 			await h.key("Enter");
 			await shows(OPEN);
 			assert.equal(
@@ -165,8 +150,9 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await shows(OPEN);
 		});
 		it("lists a global note where it lives, and in the folder of a grid that shows it", async () => {
-			const [plan] = await settled(w, "pins", (pins) => pins.length === 1);
-			const put = (scope: "global" | "grid") => w.as(({ edit }, ctx) => edit.setScope({ id: plan!.id, scope }, ctx));
+			const [plan] = await w.settled("pins", (pins) => pins.length === 1);
+			const put = (scope: "global" | "grid") =>
+				w.as(({ edit }, ctx) => edit.setScope({ id: sure(plan).id, scope }, ctx));
 			await put("global");
 			await shows(["Kurowire library", "Plan", ...OPEN.slice(1)]);
 			await put("grid");
@@ -190,11 +176,11 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		});
 		it("shows an agent on its grid by a press on its row, and marks the row", async () => {
 			await h.click(row("Solo"));
-			await h.see(`document.querySelector('[data-coding-row][aria-current="page"]')?.textContent.trim() === "Solo"`);
+			await isOpen("Solo");
 			await h.click(row("Dee"));
 			await h.see(inView("Dee"));
 			// One in a cell is read there, its row marked.
-			assert.equal(await h.count(`[data-kurowire-member="Dee"][data-selected]`), 1);
+			assert.equal(await h.count(`${member("Dee")}[data-selected]`), 1);
 			await h.see(
 				`document.querySelector("[data-kurowire-folder-item][data-chosen]")?.textContent.startsWith("Dee")`,
 			);
@@ -208,7 +194,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("gives agents an icon, and operators one that stands out", async () => {
 			const colour = (name: string) =>
 				h.js<string>(
-					`getComputedStyle(${row(name).slice(3)}.closest("[data-kurowire-folder-item]").querySelector("svg")).color`,
+					`getComputedStyle(${found(row(name))}.closest("[data-kurowire-folder-item]").querySelector("svg")).color`,
 				);
 			assert.notEqual(await colour("Ann"), await colour("Bob"));
 			assert.equal(await colour("Bob"), await colour("Cid"));
@@ -216,7 +202,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("opens an agent's session from its menu", async () => {
 			await h.menuOn(row("Bob"));
 			await h.there(item("Open its session"));
-			assert.equal(await h.js(`Boolean(${item("Show on its grid").slice(3)})`), false);
+			assert.equal(await h.has(item("Show on its grid")), false);
 			await h.shot("sidebar-menu");
 			await h.choose("Open its session");
 			await h.see(
@@ -227,13 +213,9 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("shows a cell and a sector on the grid by a press on their names", async () => {
 			await h.click(`${line("Builders")}:not([aria-expanded])`);
 			await h.there('[data-kurowire-cell-name="Builders"][data-selected]');
-			await h.see(
-				`["Cid", "Dee"].every((name) => document.querySelector('[data-kurowire-member="' + name + '"]')?.checkVisibility())`,
-			);
+			await h.see(["Cid", "Dee"].map((name) => `${found(member(name))}?.checkVisibility()`).join(" && "));
 			await h.click(`${line("Core")}:not([aria-expanded])`);
-			await h.see(
-				`document.querySelector("[data-kurowire-show-sector=Core]")?.getAttribute("aria-current") === "true"`,
-			);
+			await h.there(`${sectorRow("Core")}[aria-current="true"]`);
 		});
 		it("shows a note on its grid from its menu", async () => {
 			await h.menuOn(row("Plan"));
@@ -243,29 +225,22 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("offers that on no session that is on no grid", async () => {
 			await h.menuOn(row("Solo"));
 			await h.there(item("Rename"));
-			assert.equal(await h.js(`Boolean(${item("Show on its grid").slice(3)})`), false);
+			assert.equal(await h.has(item("Show on its grid")), false);
 			await h.key("Escape");
 			await h.gone(item("Rename"));
 		});
 		it("marks a folded grid while one of its agents answered unseen", async () => {
-			const tell = (words: string) =>
-				w.asServer(async (root) =>
-					(await root.get(SessionControl, { session: ann })).send(
-						{ text: words, author: { ...by(), name: "Ghost" }, requestId: words },
-						root,
-					),
-				);
 			// Pi calls an answer unseen once its session was looked at before.
 			await h.menuOn(row("Ann"));
 			await h.choose("Open its session");
-			await tell("Go");
-			await h.see(`document.querySelector("main, body").textContent.includes("Done.")`);
-			await h.nap(400);
+			await w.tell(ann, "Go");
+			await h.says("main, body", "Done.");
+			await nap(400);
 			await h.click(row("Solo"));
 			await h.click(fold("Kurowire"));
 			await shows(FOLDED);
 			assert.equal(await h.js(`${end("Kurowire")}.dataset.kurowireFolderStatus`), "idle");
-			await tell("Again");
+			await w.tell(ann, "Again");
 			await h.see(`${end("Kurowire")}.dataset.kurowireFolderStatus === "unread"`);
 			await h.shot("sidebar-unread");
 			await h.click(fold("Kurowire"));
@@ -275,7 +250,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("moves a pinned agent to Pinned, and back", async () => {
 			await h.menuOn(row("Bob"));
 			await h.choose("Pin");
-			await shows(OPEN_BUT("Bob"));
+			await shows(openBut("Bob"));
 			assert.equal(await h.js(`document.querySelector("[data-coding-pinned]").textContent.includes("Bob")`), true);
 			await h.menuOn(
 				`js:[...document.querySelectorAll("[data-coding-pinned] [data-coding-row]")].find((each) => each.textContent.trim() === "Bob")`,
@@ -294,17 +269,17 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("lists an agent among the others again once it is off the grid", async () => {
 			const bob = await w.agent("Bob");
 			await w.as(({ edit }, ctx) => edit.remove({ ids: [bob.id], archive: false }, ctx));
-			await shows([...OPEN_BUT("Bob").filter((each) => each !== "Solo"), "Rob", "Solo"]);
+			await shows([...openBut("Bob").filter((each) => each !== "Solo"), "Rob", "Solo"]);
 		});
 		it("lists one put on the grid there, at once", async () => {
-			const bob = await h.js<string>(`${row("Rob").slice(3)}.getAttribute("data-coding-row")`);
+			const bob = await h.js<string>(`${found(row("Rob"))}.getAttribute("data-coding-row")`);
 			await w.as(({ edit }, ctx) => edit.adopt({ session: bob as SessionId, name: "Bob" }, ctx));
 			await shows(OPEN.map((each) => (each === "Bob" ? "Rob" : each)));
 		});
 		it("leaves out what is archived", async () => {
 			await h.menuOn(row("Rob"));
 			await h.choose("Archive");
-			await shows(OPEN_BUT("Bob"));
+			await shows(openBut("Bob"));
 		});
 		it("lists a sector with one agent, and a cell with none", async () => {
 			const { id } = await w.as(({ edit }, ctx) => edit.openSector({ name: "Payments", kind: "shared" }, ctx));
@@ -319,15 +294,15 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		it("puts a new agent in a cell nobody is in, and in a sector, from their lines", async () => {
 			await addIn("Reviewers");
 			await h.there(dialog("agent"));
-			assert.match(await h.words(dialog("agent")), /Spawn an agent in Reviewers/);
-			await h.fill('[data-kurowire-field="name"]', "Rex");
-			await h.click(`${dialog("agent")} [data-kurowire-submit]`);
+			assert.match(await h.words(dialog("agent")), /Spawn an agent in Reviewers/u);
+			await h.fill(field("name"), "Rex");
+			await h.click(submit("agent"));
 			await h.gone(dialog("agent"));
 			await h.see(inView("Rex"));
 			await addIn("Payments");
 			await h.there(dialog("agent"));
-			await h.fill('[data-kurowire-field="name"]', "Pat");
-			await h.click(`${dialog("agent")} [data-kurowire-submit]`);
+			await h.fill(field("name"), "Pat");
+			await h.click(submit("agent"));
 			await h.gone(dialog("agent"));
 			await shows([
 				...["Kurowire library", "Shop", "Kurowire", "Core3", "Ann", "Builders2", "Cid", "Dee"],
@@ -338,7 +313,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		});
 		it("adds one from away, opening the grid first, and a note from Notes", async () => {
 			await h.click(row("Solo"));
-			await h.see(`document.querySelector('[data-coding-row][aria-current="page"]')?.textContent.trim() === "Solo"`);
+			await isOpen("Solo");
 			await addIn("Core");
 			await h.there(dialog("agent"));
 			await h.key("Escape");
@@ -349,10 +324,10 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.gone(dialog("note"));
 		});
 		it("keeps each grid's agents apart", async () => {
-			const second = await h.js<string>(`${row("Second").slice(3)}.getAttribute("data-coding-thing")`);
+			const second = await h.js<string>(`${found(row("Second"))}.getAttribute("data-coding-thing")`);
 			await w.link.root(async (ctx) => {
 				const ref = await ctx.get(GridKind.contract, { workspace: w.home, thing: second as never });
-				await withTicks(ref, "edit")!.addAgent({ name: "Eve" }, ctx);
+				await sure(withTicks(ref, "edit")).addAgent({ name: "Eve" }, ctx);
 			}, BACKGROUND_CONTEXT);
 			await h.there(fold("Second"));
 			assert.equal((await lines()).includes("Eve"), false);
@@ -387,28 +362,23 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		after(() => d?.close());
 
 		it("leaves a project without a grid as it is", async () => {
-			await w.asServer(async (ctx) => {
-				const { workspace } = await makeWorkspace(
+			const { workspace } = await w.asServer(async (ctx) =>
+				makeWorkspace(
 					await ctx.get(Things, {}),
 					Project,
 					{ workspace: w.pi, name: "Plain", input: { folder: w.folder as FolderPath }, by: by() },
 					ctx,
-				);
-				for (const name of ["One", "Two"]) {
-					await makeWorkspace(
-						await ctx.get(Things, {}),
-						SessionWorkspace,
-						{ workspace, name, input: {}, by: by() },
-						ctx,
-					);
-				}
-			});
+				),
+			);
+			for (const name of ["One", "Two"]) {
+				await w.makeSession(name, workspace);
+			}
 			await h.click(
 				`js:[...document.querySelectorAll("[data-coding-row]")].find((each) => each.textContent.trim() === "Plain")`,
 			);
 			await h.there(row("Two"));
 			const all = await lines();
-			assert.deepEqual(all.slice(all.indexOf("Plain")).sort(), ["One", "Plain", "Shop", "Kurowire", "Two"].sort());
+			assert.deepEqual(sorted(all.slice(all.indexOf("Plain"))), ["Kurowire", "One", "Plain", "Shop", "Two"]);
 		});
 		it("shows a grid's agents again when its project is closed and opened", async () => {
 			const project = `js:[...document.querySelectorAll("[data-coding-fold]")].find((each) => /Shop/.test(each.getAttribute("aria-label")))`;
@@ -416,25 +386,24 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.gone(fold("Kurowire"));
 			await h.click(project);
 			await h.there(fold("Kurowire"));
-			await h.nap(200);
+			await nap(200);
 			assert.equal((await lines()).includes("Ann"), false);
 			await h.click(fold("Kurowire"));
 			assert.ok((await lines()).includes("Ann"));
 		});
 		it("folds an agent over its own things while the sidebar shows them", async () => {
-			await w.asServer(async (ctx) => {
-				const { DocumentKind } = await import("@earendil-works/pi-roam/v1/markdown-documents");
-				const ann = await w.agent("Ann");
-				await makeThing(
+			const { id } = await w.agent("Ann");
+			await w.asServer(async (ctx) =>
+				makeThing(
 					await ctx.get(Things, {}),
 					DocumentKind,
-					{ workspace: ann.id as unknown as WorkspaceId, name: "Draft", input: {}, by: by() },
+					{ workspace: id as unknown as WorkspaceId, name: "Draft", input: {}, by: by() },
 					ctx,
-				);
-			});
+				),
+			);
 			await h.click("[data-coding-things-switch]");
 			const chevron = `js:[...document.querySelectorAll('[data-kurowire-folder-item] [data-coding-fold]')].find((each) => /Ann/.test(each.getAttribute("aria-label")))`;
-			await h.point(await h.at(row("Ann")).then(({ y }) => ({ x: 200, y })), 0);
+			await h.hover({ x: 200, y: (await h.at(row("Ann"))).y });
 			await h.click(chevron);
 			await h.there(row("Draft"));
 			await h.shot("sidebar-things");
@@ -453,10 +422,8 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			assert.equal((await lines()).filter((each) => each === "Ann").length, 1);
 		});
 		it("reads the same in the dark", async () => {
-			await h.page.browser.call("Emulation.setEmulatedMedia", {
-				features: [{ name: "prefers-color-scheme", value: "dark" }],
-			});
-			await h.nap(200);
+			await h.page.browser.colorScheme("dark");
+			await nap(200);
 			await h.shot("sidebar-dark");
 		});
 		it("keeps no agent hidden whose grid was deleted meanwhile", async () => {
@@ -491,7 +458,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 		after(() => d?.close());
 
 		it("opens a folder by its chevron, and an agent from it", async () => {
-			await h.nap(400);
+			await nap(400);
 			await shows(["Kurowire library", "Shop", "Kurowire"]);
 			await h.click(fold("Kurowire"));
 			await shows(["Kurowire library", "Shop", "Kurowire", "Core3", "Ann", "Builders2", "Cid", "Dee"]);
@@ -499,7 +466,7 @@ describe("the sidebar", { skip: BROWSER_SKIP }, () => {
 			await h.click(row("Cid"));
 			// The drawer goes, and Cid's card is what shows.
 			await h.see(`document.querySelector("[data-coding-drawer]") === null`);
-			await h.there('[data-kurowire-member="Cid"][data-selected]');
+			await h.there(`${member("Cid")}[data-selected]`);
 			await h.there(card("Cid"));
 		});
 		it("wrote no error to the page", () => noErrors(h));

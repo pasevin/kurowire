@@ -1,0 +1,33 @@
+/* A note, or another thing of the project, as Pi shows it. */
+
+.hosted [data-markdown-documents-text] :is([data-text-context], h1, h2, h3, h4, h5, h6, p, li, blockquote, td, th) {
+	font-family: var(--primitive-font-family-sans-serif, system-ui, sans-serif);
+}
+.hosted [data-markdown-documents-text] :is(h1, h2, h3, h4) {
+	font-weight: 650;
+	letter-spacing: -0.01em;
+}
+/* Its own bar holds one button: that floats at the corner while the note is pointed at, and leaves no strip. */
+.hosted [data-markdown-documents-view] > :first-child {
+	z-index: 2;
+	block-size: 0;
+	align-items: flex-start;
+	background: none;
+	margin-block-end: calc(-1 * var(--semantic-dimension-space-gap-small));
+}
+.hosted [data-markdown-documents-editing] > :first-child {
+	background: var(--note-paper);
+}
+.hosted :is([data-markdown-documents-edit], [data-markdown-documents-comment]) {
+	border-radius: 8px;
+	background: var(--note-paper);
+	transition: opacity 140ms;
+}
+.hosted {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	overflow: auto;
+	padding: 6px 12px 12px;
+}

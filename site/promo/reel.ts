@@ -1,5 +1,7 @@
 // The app's own picture in the film: from one message out to the whole project. The studio takes it picture by picture
-// (studio/studio.ts, "launch-zoom"), at the very moments the film shows. Nothing in it waits, and nothing jumps.
+// (studio/scenes/shop.ts, "launch-zoom"), at the very moments the film shows. Nothing in it waits, and nothing jumps.
+
+import { sure } from "../../sure.ts";
 import { clamp, mix, part, soft } from "./easing.ts";
 
 /** How long it is, in seconds. */
@@ -12,12 +14,12 @@ const WAY = (() => {
 	const sums = new Float64Array(steps + 1);
 	for (let n = 1; n <= steps; n++) {
 		const k = (n - 0.5) / steps;
-		sums[n] = sums[n - 1]! + k ** 1.35 * (1 - k) ** 2.15;
+		sums[n] = sure(sums[n - 1]) + k ** 1.35 * (1 - k) ** 2.15;
 	}
 	return (k: number) => {
 		const at = clamp(k) * steps;
 		const n = Math.min(steps - 1, Math.floor(at));
-		return mix(sums[n]!, sums[n + 1]!, at - n) / sums[steps]!;
+		return mix(sure(sums[n]), sure(sums[n + 1]), at - n) / sure(sums[steps]);
 	};
 })();
 /**

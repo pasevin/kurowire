@@ -3,10 +3,12 @@
 
 import { arr, bool, invalid, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 import { ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
-import { CARD, cellSize, NOTE } from "./board.ts";
-import { Brief, Goal, Name, type Protocol } from "./contract.ts";
-import { type Placed, type Point, tidied } from "./geometry.ts";
+import { cellHue } from "./board/hues.ts";
+import { folded } from "./board/names.ts";
+import { CARD, cellSize, NOTE } from "./board/spots.ts";
+import { onCrossing, type Placed, type Point, tallOf, tidied } from "./geometry.ts";
 import { roleNamed } from "./library.ts";
+import { Brief, Goal, Name, type Protocol } from "./shapes.ts";
 import { sure } from "./sure.ts";
 
 export const Crew = obj({
@@ -32,121 +34,155 @@ export const Crew = obj({
 });
 export type Crew = Static<typeof Crew>;
 
-const HUES = ["violet", "green", "amber", "blue", "red", "teal"] as const;
+type Member = Crew["agents"][number];
+interface Join {
+	readonly a: string;
+	readonly b: string;
+}
+/** A cell the crew names: what it is for, and how many are in it. */
+interface Named {
+	readonly name: string;
+	readonly goal: string;
+	readonly members: number;
+}
+
+const operates = (agent: Member) => agent.operator ?? roleNamed(agent.role)?.operator ?? false;
+/** The cell an agent is in. An operator said to be in one leads it: nobody in a cell spawns. */
+const cellOf = (agent: Member) => (operates(agent) ? undefined : agent.cell);
+const isJoined = (all: readonly Join[], a: string, b: string) =>
+	all.some((join) => (join.a === a && join.b === b) || (join.a === b && join.b === a));
 
 export function planOf(crew: Crew): Protocol {
-	const fold = (name: string) => name.trim().toLowerCase();
-	const cells = [
-		...new Map(
-			[...crew.agents.map(({ cell }) => cell), ...(crew.cells ?? []).map(({ name }) => name)].flatMap((cell) =>
-				cell === undefined ? [] : [[fold(cell), cell]],
-			),
-		).values(),
-	];
-	const goalOf = (cell: string) => crew.cells?.find(({ name }) => fold(name) === fold(cell))?.goal?.trim() ?? "";
-	const notes = crew.notes ?? [];
-	const names = [...crew.agents.map(({ name }) => name), ...cells, ...notes.map(({ name }) => name)];
-	const twice = names.find((name, index) => names.findIndex((each) => fold(each) === fold(name)) !== index);
-	if (twice !== undefined) {
-		throw invalid(
-			"args",
-			`kurowire: two of the crew are named ${twice}; agents, cells and notes each need a name of their own`,
-		);
-	}
-	const key = (name: string) => {
-		const found = names.find((each) => fold(each) === fold(name));
-		if (found === undefined) {
-			throw invalid("args", `kurowire: the crew has nobody and nothing named ${name}`);
-		}
-		return fold(found);
-	};
-	const operates = (agent: Crew["agents"][number]) => agent.operator ?? roleNamed(agent.role)?.operator ?? false;
-	// An operator said to be in a cell leads it: nobody in one spawns.
-	const cellOf = (agent: Crew["agents"][number]) => (operates(agent) ? undefined : agent.cell);
-	const members = (cell: string) => crew.agents.filter((agent) => fold(cellOf(agent) ?? "") === fold(cell));
-	const free = crew.agents.filter((agent) => cellOf(agent) === undefined);
-
-	const given =
-		crew.uplinks?.map(([a, b]) => ({ a: key(sure(a)), b: key(sure(b)) })) ??
-		free.filter(operates).flatMap((operator) =>
-			[...free.filter((agent) => agent !== operator).map(({ name }) => name), ...cells].map((other) => ({
-				a: fold(operator.name),
-				b: fold(other),
-			})),
-		);
-
-	const leads = crew.agents
-		.filter((agent) => operates(agent) && agent.cell !== undefined)
-		.map((agent) => ({ a: fold(agent.name), b: fold(sure(agent.cell)) }));
-	const links = [
-		...given,
-		...leads.filter(
-			({ a, b }) => !given.some((link) => (link.a === a && link.b === b) || (link.a === b && link.b === a)),
-		),
-	];
-	const blocks: Placed[] = [
-		...free.map(({ name }) => ({ id: fold(name), x: 0, y: 0, ...CARD })),
-		...cells.map((cell) => ({
-			id: fold(cell),
-			x: 0,
-			y: 0,
-			...cellSize(members(cell).length, goalOf(cell) !== ""),
-		})),
-		...notes.map(({ name }) => ({ id: fold(name), x: 0, y: 0, ...NOTE })),
-	];
-	const blockOf = (end: string) => {
-		const agent = crew.agents.find(({ name }) => fold(name) === end);
-		const cell = agent === undefined ? undefined : cellOf(agent);
-		return cell === undefined ? end : fold(cell);
-	};
-	const joins = links.map(({ a, b }) => ({ a: blockOf(a), b: blockOf(b) })).filter(({ a, b }) => a !== b);
-	const roots = free.filter(operates).map(({ name }) => fold(name));
-	const at = around(blocks, joins, roots) ?? tidied(blocks, joins, new Set(roots), { x: 220, y: 80 });
-	const placeOf = (agent: Crew["agents"][number]) => sure(at.get(fold(cellOf(agent) ?? agent.name)));
+	const cells = cellsOf(crew);
+	const { notes = [] } = crew;
+	const keys = keysOf([...crew.agents, ...cells, ...notes].map(({ name }) => name));
+	const links = linksOf(crew, cells, keys);
+	const at = spotsOf(crew, cells, links);
+	const spotOf = (name: string) => sure(at.get(folded(name)));
 	return {
 		id: "crew",
 		name: "Crew",
 		description: "",
 		agents: crew.agents.map((agent) => {
 			const known = roleNamed(agent.role);
+			const cell = cellOf(agent);
 			return {
-				key: fold(agent.name),
+				key: folded(agent.name),
 				name: agent.name,
 				role: known?.name ?? agent.role,
 				brief: agent.brief ?? known?.brief ?? "",
 				operator: operates(agent),
-				cell: cellOf(agent) === undefined ? null : fold(sure(cellOf(agent))),
-				...(agent.model === undefined && agent.effort === undefined
-					? {}
-					: {
-							wish: {
-								...(agent.model === undefined ? {} : { model: agent.model }),
-								...(agent.effort === undefined ? {} : { effort: agent.effort }),
-							},
-						}),
-				...placeOf(agent),
+				cell: cell === undefined ? null : folded(cell),
+				...wishOf(agent),
+				...spotOf(cell ?? agent.name),
 				...CARD,
 			};
 		}),
-		cells: cells.map((cell, index) => ({
-			key: fold(cell),
-			name: cell,
-			hue: sure(HUES[index % HUES.length]),
-			...(goalOf(cell) === "" ? {} : { goal: goalOf(cell) }),
-			...sure(at.get(fold(cell))),
+		cells: cells.map(({ name, goal }, index) => ({
+			key: folded(name),
+			name,
+			hue: cellHue(index),
+			...(goal === "" ? {} : { goal }),
+			...spotOf(name),
 		})),
 		notes: notes.map(({ name, text, scope }) => ({
-			key: fold(name),
+			key: folded(name),
 			name,
 			text,
 			...(scope === undefined ? {} : { scope }),
-			...sure(at.get(fold(name))),
+			...spotOf(name),
 			...NOTE,
 		})),
 		links,
 	};
 }
 
+/** What an agent is to run on, where the crew says. */
+function wishOf({ model, effort }: Member) {
+	if (model === undefined && effort === undefined) {
+		return {};
+	}
+	return { wish: { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) } };
+}
+
+/** Every cell the crew names, of an agent or by itself. */
+function cellsOf(crew: Crew): readonly Named[] {
+	const said = [
+		...crew.agents.flatMap(({ cell }) => (cell === undefined ? [] : [cell])),
+		...(crew.cells ?? []).map(({ name }) => name),
+	];
+	const once = new Map(said.map((name) => [folded(name), name]));
+	return [...once].map(([key, name]) => ({
+		name,
+		goal: crew.cells?.find((cell) => folded(cell.name) === key)?.goal?.trim() ?? "",
+		members: crew.agents.filter((agent) => folded(cellOf(agent) ?? "") === key).length,
+	}));
+}
+
+/** The keys of `names`, however an uplink writes them; refused where two are one, and for a name nobody has. */
+function keysOf(names: readonly string[]): (name: string) => string {
+	const keys = names.map(folded);
+	const twice = names.find((_, index) => keys.indexOf(sure(keys[index])) !== index);
+	if (twice !== undefined) {
+		throw invalid(
+			"args",
+			`kurowire: two of the crew are named ${twice}; agents, cells and notes each need a name of their own`,
+		);
+	}
+	return (name) => {
+		const key = folded(name);
+		if (!keys.includes(key)) {
+			throw invalid("args", `kurowire: the crew has nobody and nothing named ${name}`);
+		}
+		return key;
+	};
+}
+
+/** The crew's uplinks: those it says, or each operator's with everyone; and always an operator's with the cell it leads. */
+function linksOf(crew: Crew, cells: readonly Named[], keyOf: (name: string) => string): Join[] {
+	const free = crew.agents.filter((agent) => cellOf(agent) === undefined);
+	const said = crew.uplinks?.map(([a, b]) => ({ a: keyOf(sure(a)), b: keyOf(sure(b)) }));
+	const links =
+		said ??
+		free.filter(operates).flatMap((operator) =>
+			[...free.filter((agent) => agent !== operator), ...cells].map(({ name }) => ({
+				a: folded(operator.name),
+				b: folded(name),
+			})),
+		);
+	const leads = crew.agents.flatMap((agent) =>
+		operates(agent) && agent.cell !== undefined ? [{ a: folded(agent.name), b: folded(agent.cell) }] : [],
+	);
+	return [...links, ...leads.filter(({ a, b }) => !isJoined(links, a, b))];
+}
+
+/** Room between the cards of a crew. */
+const APART = { x: 220, y: 80 };
+
+/** Where everything of the crew goes, by its key: an agent in a cell has no place of its own. */
+function spotsOf(crew: Crew, cells: readonly Named[], links: readonly Join[]): ReadonlyMap<string, Point> {
+	const free = crew.agents.filter((agent) => cellOf(agent) === undefined);
+	const block = (name: string, size: { readonly w: number; readonly h: number }): Placed => ({
+		id: folded(name),
+		x: 0,
+		y: 0,
+		w: size.w,
+		h: size.h,
+	});
+	const blocks = [
+		...free.map(({ name }) => block(name, CARD)),
+		...cells.map(({ name, members, goal }) => block(name, cellSize(members, goal !== ""))),
+		...(crew.notes ?? []).map(({ name }) => block(name, NOTE)),
+	];
+	const inCell = new Map(crew.agents.map((agent) => [folded(agent.name), cellOf(agent)]));
+	const blockOf = (end: string) => folded(inCell.get(end) ?? end);
+	const joins = links.map(({ a, b }) => ({ a: blockOf(a), b: blockOf(b) })).filter(({ a, b }) => a !== b);
+	const roots = free.filter(operates).map(({ name }) => folded(name));
+	return around(blocks, joins, roots) ?? tidied(blocks, joins, new Set(roots), APART);
+}
+
+/** From how many on a crew stands around its operator, on both sides of it if need be. */
+const ROUND = 3;
 /** How tall what stands beside an operator may get before it goes on its other side too. */
 const TALL = 1700;
 
@@ -156,48 +192,46 @@ const TALL = 1700;
  */
 function around(
 	blocks: readonly Placed[],
-	joins: readonly { readonly a: string; readonly b: string }[],
+	joins: readonly Join[],
 	roots: readonly string[],
 ): Map<string, Point> | undefined {
 	const [root] = roots;
 	const middle = blocks.find(({ id }) => id === root);
-	const near = new Set(joins.flatMap(({ a, b }) => (a === root ? [b] : b === root ? [a] : [])));
-	if (roots.length !== 1 || middle === undefined || near.size < 3) {
+	const near = new Set(joins.filter(({ a, b }) => a === root || b === root).map(({ a, b }) => (a === root ? b : a)));
+	if (roots.length !== 1 || middle === undefined || near.size < ROUND) {
 		return undefined;
 	}
-	if (joins.some(({ a, b }) => !near.has(a) && a !== root && !near.has(b) && b !== root)) {
+	const reaches = (id: string) => id === root || near.has(id);
+	if (joins.some(({ a, b }) => !(reaches(a) || reaches(b)))) {
 		return undefined;
 	}
-	const [gapX, gapY] = [220, 80];
 	const beside = blocks.filter(({ id }) => near.has(id));
-	const height = (side: readonly Placed[]) => side.reduce((sum, { h }) => sum + h + gapY, -gapY);
+	const [left, right] = tallOf(beside, APART.y) > TALL ? halved(beside) : [[], beside];
+	const below = blocks.filter((block) => block !== middle && !near.has(block.id));
+	const spots: readonly (readonly [string, Point])[] = [
+		[middle.id, { x: 0, y: -middle.h / 2 }],
+		...column(right, -tallOf(right, APART.y) / 2, () => middle.w + APART.x),
+		...column(left, -tallOf(left, APART.y) / 2, ({ w }) => -APART.x - w),
+		...column(below, middle.h / 2 + APART.y, () => 0),
+	];
+	return new Map(spots.map(([id, at]) => [id, onCrossing(at)]));
+}
+
+/** `blocks` on two sides, each going where there is less so far. */
+function halved(blocks: readonly Placed[]): readonly [left: readonly Placed[], right: readonly Placed[]] {
 	const [left, right]: [Placed[], Placed[]] = [[], []];
-	const both = height(beside) > TALL;
-	for (const block of beside) {
-		(both && height(left) < height(right) ? left : right).push(block);
-	}
-	const at = new Map<string, Point>([[middle.id, { x: 0, y: -middle.h / 2 }]]);
-	const stack = (side: readonly Placed[], x: (block: Placed) => number) => {
-		let y = -height(side) / 2;
-		for (const block of side) {
-			at.set(block.id, { x: x(block), y });
-			y += block.h + gapY;
-		}
-	};
-	stack(right, () => middle.w + gapX);
-	stack(left, ({ w }) => -gapX - w);
-	let y = middle.h / 2 + gapY;
 	for (const block of blocks) {
-		if (at.has(block.id)) {
-			continue;
-		}
-		at.set(block.id, { x: 0, y });
-		y += block.h + gapY;
+		(tallOf(left, APART.y) < tallOf(right, APART.y) ? left : right).push(block);
 	}
-	return new Map(
-		[...at].map(([id, { x: across, y: down }]) => [
-			id,
-			{ x: Math.round(across / 20) * 20, y: Math.round(down / 20) * 20 },
-		]),
-	);
+	return [left, right];
+}
+
+/** `blocks` one below the other from `top` on, each at the `x` of its own. */
+function column(blocks: readonly Placed[], top: number, x: (block: Placed) => number): [string, Point][] {
+	let y = top;
+	return blocks.map((block) => {
+		const at = { x: x(block), y };
+		y += block.h + APART.y;
+		return [block.id, at];
+	});
 }

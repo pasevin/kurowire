@@ -1,0 +1,69 @@
+/* Why a grid (src/untie.ts): four steps beside one picture that stays. */
+.why {
+	--stage: min(72vh, 42 * var(--unit));
+	display: grid;
+	grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+	gap: clamp(30px, 4.6 * var(--unit), 86px);
+	padding-block-start: clamp(60px, 8 * var(--unit), 120px);
+}
+.why .steps > div {
+	display: grid;
+	align-content: center;
+	gap: 26px;
+	min-block-size: 100vh;
+}
+.why :is(h2, h3) {
+	font-family: "Dela Gothic One", sans-serif;
+	font-size: clamp(30px, 3.4 * var(--unit), 58px);
+	font-weight: 400;
+	letter-spacing: -0.025em;
+	line-height: 1.06;
+	text-wrap: balance;
+}
+.why p {
+	padding-inline-start: var(--indent);
+	color: var(--dim);
+	font-size: 1.08em;
+}
+.stage {
+	position: sticky;
+	inset-block-start: calc(50vh - var(--stage) / 2);
+	align-self: start;
+	block-size: var(--stage);
+	margin-block-start: calc(50vh - var(--stage) / 2);
+	background: #e6e8eb;
+	box-shadow: 0 0 0 1px #24364a;
+}
+.stage canvas {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+	.why .steps > div {
+		min-block-size: 0;
+		padding-block: 30px;
+	}
+	.stage {
+		margin-block-start: 0;
+	}
+}
+/* The picture stays above, the words go by below it. */
+@media (max-width: 860px) {
+	.why {
+		--stage: min(46vh, 96vw);
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+	.stage {
+		z-index: 3;
+		inset-block-start: 0;
+		order: -1;
+		margin: 0 calc(var(--end) * -1) 0 -14px;
+	}
+	.why .steps > div {
+		min-block-size: 76vh;
+		align-content: end;
+		padding-block-end: 12vh;
+	}
+}

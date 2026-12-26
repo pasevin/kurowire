@@ -1,0 +1,40 @@
+/* Questions, and in the last of them the full list of what there is. */
+.asks > div {
+	max-inline-size: 900px;
+	margin-block-start: clamp(36px, 4 * var(--unit), 64px);
+	padding-inline-start: var(--indent);
+}
+details {
+	border-block-start: 1px solid var(--rule);
+}
+summary {
+	padding-block: 18px;
+	cursor: pointer;
+	font-size: 1.15em;
+	font-weight: 700;
+}
+summary:hover {
+	color: var(--arc);
+}
+details p {
+	padding-block-end: 24px;
+	color: var(--dim);
+}
+.index {
+	margin-block: 14px 0;
+	columns: 3 240px;
+	column-gap: clamp(30px, 4 * var(--unit), 70px);
+}
+.index > div {
+	break-inside: avoid;
+	padding-block-end: 44px;
+}
+.index h3 {
+	margin-block-end: 12px;
+	color: var(--arc);
+}
+.index li {
+	padding-block: 8px;
+	border-block-start: 1px solid var(--rule);
+	line-height: 1.4;
+}

@@ -11,10 +11,10 @@ The second line sets up the git hooks, once for each clone. They look for the No
 
 - **Before a commit**, what is in it is formatted and linted. Then the types and Pi's own check of the plugin run. It takes a
   few seconds.
-- **Every stable lint rule is on.** `biome.jsonc` lists those that are off, each with its reason. A rule that is wrong in one
-  place gets a `biome-ignore` there, with the reason.
-- **Functions marked "older than the rule"** are more tangled than the linter allows. Simplify one when you change it, and
-  take the mark away.
+- **Every finished lint rule is on**, and those still in the making that find mistakes. `biome.jsonc` lists what is off, each
+  with its reason. A rule that is wrong in one place gets a `biome-ignore` there, with the reason.
+- **A file is about one thing**, in 600 lines at most, and a function in 100. What the page shows is in folders by what one
+  sees, each with its own styles. [How it is built](docs/guide.md#how-it-is-built)
 - **`sure(value)`** is for what has to be there. In the plugin it stands where TypeScript's `!` would, and says so when it is
   wrong.
 - **The tests** run on GitHub for each push. `npm test` runs them here, in some minutes.

@@ -1,19 +1,56 @@
 // Films that take turns: one plays to its end, then the next, and the light goes along. A pointer over one, a press or a
 // swipe picks it. Each ends on the picture that stands there while it doesn't play.
+import { sure } from "../../sure.ts";
 
 /** How long the last picture of one is looked at before the next begins. */
 const REST = 900;
 /** How long a pointer has to stay on one: on its way across, it picks none. */
 const MEANT = 110;
+/** How long nothing has moved when a swipe is over. */
+const SWIPED = 140;
+
+interface Turn {
+	readonly turn: HTMLElement;
+	readonly video: HTMLVideoElement;
+}
+type Timer = ReturnType<typeof setTimeout> | undefined;
 
 export function relay(box: HTMLElement, still: boolean): void {
-	const turns = [...box.children].map((turn) => ({ turn: turn as HTMLElement, video: turn.querySelector("video")! }));
+	const turns = [...box.children].map(
+		(turn): Turn => ({ turn: turn as HTMLElement, video: sure(turn.querySelector("video")) }),
+	);
 	/** Whose turn it is, whom the pointer is over, whether it is in view, and whether somebody stopped it. */
 	let [at, over, seen, held] = [0, -1, false, still];
-	let next: ReturnType<typeof setTimeout> | undefined;
-	let meant: ReturnType<typeof setTimeout> | undefined;
+	const current = () => sure(turns[at]).video;
+	let next: Timer;
 	/** One beside the other, to be moved along by hand: then the one in front plays, again and again. */
 	const isRow = () => box.scrollWidth > box.clientWidth + 1;
+
+	const run = () => {
+		const video = current();
+		if (seen && !held) {
+			void video.play().catch(() => undefined);
+		} else {
+			video.pause();
+		}
+	};
+	const light = () => {
+		for (const [n, { turn }] of turns.entries()) {
+			turn.classList.toggle("on", n === at);
+		}
+	};
+	const go = (to: number) => {
+		clearTimeout(next);
+		if (to !== at) {
+			current().pause();
+		}
+		at = to;
+		light();
+		current().currentTime = 0;
+		// The one after it is there when it is needed.
+		sure(turns[(at + 1) % turns.length]).video.preload = "auto";
+		run();
+	};
 
 	const stop = document.createElement("button");
 	stop.type = "button";
@@ -21,41 +58,22 @@ export function relay(box: HTMLElement, still: boolean): void {
 		stop.textContent = held ? "Play" : "Pause";
 		stop.setAttribute("aria-label", held ? "Play these films" : "Pause these films");
 	};
-	box.parentElement!.querySelector(".head")!.append(stop);
-
-	const run = () => {
-		const { video } = turns[at]!;
-		if (seen && !held) {
-			void video.play().catch(() => undefined);
+	stop.addEventListener("click", () => {
+		held = !held;
+		show();
+		if (!held && current().ended) {
+			go(at);
 		} else {
-			video.pause();
+			run();
 		}
-	};
-	const go = (to: number) => {
-		clearTimeout(next);
-		if (to !== at) {
-			turns[at]!.video.pause();
-		}
-		at = to;
-		for (const [n, { turn }] of turns.entries()) {
-			turn.classList.toggle("on", n === at);
-		}
-		turns[at]!.video.currentTime = 0;
-		// The one after it is there when it is needed.
-		turns[(at + 1) % turns.length]!.video.preload = "auto";
-		run();
-	};
+	});
+	sure(sure(box.parentElement).querySelector(".head")).append(stop);
 
-	for (const [n, { turn, video }] of turns.entries()) {
+	let meant: Timer;
+	const listen = ({ turn, video }: Turn, n: number) => {
 		video.addEventListener("ended", () => {
 			next = setTimeout(() => n === at && go(over === n || isRow() ? n : (n + 1) % turns.length), REST);
 		});
-		// Its name is a button for who comes without a pointer.
-		const name = turn.querySelector("h3")!;
-		const button = document.createElement("button");
-		button.type = "button";
-		button.append(...name.childNodes);
-		name.append(button);
 		turn.addEventListener("click", () => {
 			held = false;
 			show();
@@ -77,36 +95,29 @@ export function relay(box: HTMLElement, still: boolean): void {
 			over = -1;
 			clearTimeout(meant);
 		});
+	};
+	for (const [n, each] of turns.entries()) {
+		pressable(each.turn);
+		listen(each, n);
 	}
-	stop.addEventListener("click", () => {
-		held = !held;
-		show();
-		if (!held && turns[at]!.video.ended) {
-			go(at);
-		} else {
-			run();
-		}
-	});
-	let moved: ReturnType<typeof setTimeout> | undefined;
+	let moved: Timer;
 	box.addEventListener(
 		"scroll",
 		() => {
 			clearTimeout(moved);
 			moved = setTimeout(() => {
-				const from = box.getBoundingClientRect().left;
-				const away = turns.map(({ turn }) => Math.abs(turn.getBoundingClientRect().left - from));
-				const front = away.indexOf(Math.min(...away));
+				const front = inFront(box, turns);
 				if (isRow() && front !== at) {
 					go(front);
 				}
-			}, 140);
+			}, SWIPED);
 		},
 		{ passive: true },
 	);
 	new IntersectionObserver(
 		([entry]) => {
 			seen = entry?.isIntersecting === true;
-			if (seen && !held && turns[at]!.video.ended) {
+			if (seen && !held && current().ended) {
 				go(at);
 			} else {
 				run();
@@ -115,7 +126,21 @@ export function relay(box: HTMLElement, still: boolean): void {
 		{ threshold: 0.3 },
 	).observe(box);
 	show();
-	for (const [n, { turn }] of turns.entries()) {
-		turn.classList.toggle("on", n === at);
-	}
+	light();
+}
+
+/** Its name becomes a button, for who comes without a pointer. */
+function pressable(turn: HTMLElement): void {
+	const name = sure(turn.querySelector("h3"));
+	const button = document.createElement("button");
+	button.type = "button";
+	button.append(...name.childNodes);
+	name.append(button);
+}
+
+/** The one nearest to the start of the row. */
+function inFront(box: HTMLElement, turns: readonly Turn[]): number {
+	const from = box.getBoundingClientRect().left;
+	const away = turns.map(({ turn }) => Math.abs(turn.getBoundingClientRect().left - from));
+	return away.indexOf(Math.min(...away));
 }

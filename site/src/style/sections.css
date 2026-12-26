@@ -1,0 +1,168 @@
+/* The dark, and those of its sections that have no file of their own. */
+main {
+	position: relative;
+}
+section {
+	padding: var(--gap) var(--end) 0 var(--side);
+	scroll-margin-block-start: calc(var(--gap) / -2);
+}
+.head {
+	display: grid;
+	gap: 22px;
+	margin-block-end: clamp(34px, 4 * var(--unit), 64px);
+}
+.head p {
+	padding-inline-start: var(--indent);
+	color: var(--dim);
+}
+
+/* ---- Room to think ---- */
+.meaning {
+	display: grid;
+	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+	align-items: center;
+	gap: clamp(30px, 6 * var(--unit), 110px);
+}
+.meaning > div {
+	order: -1;
+}
+.meaning h2 {
+	font-size: clamp(34px, 5 * var(--unit), 86px);
+}
+.meaning p {
+	margin-block-start: 30px;
+	padding-inline-start: var(--indent);
+	color: var(--dim);
+	font-size: 1.15em;
+}
+@media (max-width: 860px) {
+	.meaning {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ---- Threads or a grid ---- */
+.versus table {
+	inline-size: 100%;
+	max-inline-size: 1180px;
+	margin-block-start: clamp(34px, 4 * var(--unit), 64px);
+	border-collapse: collapse;
+	line-height: 1.4;
+	text-align: start;
+}
+.versus :is(th, td) {
+	padding: 17px clamp(14px, 2 * var(--unit), 34px);
+	border-block-start: 1px solid var(--rule);
+	color: var(--dim);
+	font-weight: 400;
+	text-align: start;
+	vertical-align: baseline;
+}
+.versus tr > :first-child {
+	inline-size: 23%;
+	padding-inline-start: var(--indent);
+	color: var(--text);
+	font-weight: 700;
+}
+.versus thead :is(th, td) {
+	border: 0;
+	font-size: 1.25em;
+	font-weight: 700;
+}
+.versus tr > :nth-child(2) {
+	inline-size: 34%;
+}
+.versus tr > :nth-child(3) {
+	background: color-mix(in srgb, var(--arc) 7%, transparent);
+	color: var(--text);
+}
+.versus thead th:nth-child(3) {
+	color: var(--arc);
+}
+/* A row of three has no room: what it is about, then both sides below each other. */
+@media (max-width: 860px) {
+	.versus :is(table, tbody, tr, th, td) {
+		display: block;
+		inline-size: auto;
+	}
+	.versus thead {
+		display: none;
+	}
+	.versus tr {
+		padding-block: 14px;
+		border-block-start: 1px solid var(--rule);
+	}
+	.versus :is(th, td),
+	.versus tr > :is(:first-child, :nth-child(2), :nth-child(3)) {
+		inline-size: auto;
+		padding: 5px 0 5px 20px;
+		border: 0;
+		background: none;
+	}
+	.versus td::before {
+		display: block;
+		color: var(--dim);
+		content: "In threads";
+		font-size: 0.8em;
+	}
+	.versus td:nth-child(3)::before {
+		color: var(--arc);
+		content: "On the grid";
+	}
+}
+
+/* ---- What you can do ---- */
+.work > h2 {
+	margin-block-end: clamp(50px, 6 * var(--unit), 100px);
+}
+.work article {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
+	align-items: start;
+	gap: clamp(26px, 3.6 * var(--unit), 64px);
+}
+.work article + article {
+	margin-block-start: clamp(70px, 8 * var(--unit), 130px);
+}
+.work article > div:first-child {
+	display: grid;
+	gap: 14px;
+	padding-inline-start: var(--indent);
+}
+.work article p {
+	color: var(--dim);
+}
+@media (max-width: 860px) {
+	.work article {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ---- Pi Roam ---- */
+.roam-logo {
+	inline-size: 196px;
+	margin: 0 0 clamp(26px, 3 * var(--unit), 46px) var(--indent);
+}
+.roam .acts {
+	max-width: none;
+	margin-block-start: 34px;
+	padding-inline-start: var(--indent);
+}
+.roam .button {
+	background: var(--arc);
+	color: #031218;
+}
+.roam .button:hover {
+	background: #8becff;
+}
+
+/* ---- The foot ---- */
+footer {
+	padding: 30px var(--end) 44px var(--side);
+	border-block-start: 1px solid var(--rule);
+	color: var(--dim);
+	font-size: 0.88em;
+}
+footer a {
+	margin-inline-end: 1.4em;
+}

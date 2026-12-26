@@ -2,7 +2,7 @@
 // them, only while one is shown, and each writes its own words: a tick renders nothing.
 
 import { useLayoutEffect, useRef } from "react";
-import { lasted } from "./glimpses.ts";
+import { lasted, SECOND } from "./time.ts";
 
 const ticks = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -15,7 +15,7 @@ function onTick(write: () => void): () => void {
 				tick();
 			}
 		}
-	}, 1000);
+	}, SECOND);
 	return () => {
 		ticks.delete(write);
 		if (ticks.size > 0) {

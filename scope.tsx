@@ -3,10 +3,11 @@
 import { Menu } from "@earendil-works/elanor-react";
 import { CheckIcon, LanIcon, LinkIcon, PublicIcon } from "@earendil-works/pi-roam/v1/web";
 import { type ComponentType, memo } from "react";
-import type { NoteScope, Pin, Settings } from "./contract.ts";
-import styles from "./kurowire.module.css";
+import shared from "./kurowire.module.css";
 import { useKurowire, useStill } from "./kurowire.ts";
 import type { Parts } from "./menus.tsx";
+import styles from "./scope.module.css";
+import type { NoteScope, Pin, Settings } from "./shapes.ts";
 
 export const SCOPES: Readonly<
 	Record<NoteScope, { readonly label: string; readonly hint: string; readonly Icon: ComponentType }>
@@ -18,8 +19,12 @@ export const SCOPES: Readonly<
 /** The widest first. */
 export const SCOPE_ORDER = ["global", "grid", "linked"] as const satisfies readonly NoteScope[];
 /** Who writes in a note such agents see, where that isn't all of them. */
-export const writersOf = (scope: NoteScope, { agentsEditGlobals }: Settings): string =>
-	scope !== "global" ? "" : agentsEditGlobals ? "Agents here may edit it." : "Only you edit it.";
+export function writersOf(scope: NoteScope, { agentsEditGlobals }: Settings): string {
+	if (scope !== "global") {
+		return "";
+	}
+	return agentsEditGlobals ? "Agents here may edit it." : "Only you edit it.";
+}
 
 /** Who sees a note, for a person who may only look, or from too far away to press. */
 export const ScopeMark = ({ scope }: { readonly scope: NoteScope }) => {
@@ -33,7 +38,7 @@ export const ScopeMark = ({ scope }: { readonly scope: NoteScope }) => {
 };
 
 /** As `ScopeMark`; a press on it says otherwise. */
-export const ScopeTag = memo(function ScopeTag({ pin }: { readonly pin: Pin }) {
+export const ScopeTag = memo(function ScopeTagView({ pin }: { readonly pin: Pin }) {
 	const { mayEdit } = useStill();
 	const { label, hint, Icon } = SCOPES[pin.scope];
 	if (!mayEdit) {
@@ -60,7 +65,7 @@ export const ScopeTag = memo(function ScopeTag({ pin }: { readonly pin: Pin }) {
 			/>
 			<Menu.Portal>
 				<Menu.Positioner align="start">
-					<Menu.Popup className={styles.menu} data-kurowire-look="">
+					<Menu.Popup className={shared.menu} data-kurowire-look="">
 						<ScopeItems menu={Menu} pin={pin} />
 					</Menu.Popup>
 				</Menu.Positioner>

@@ -3,45 +3,53 @@ import { execFile } from "node:child_process";
 import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout as nap } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
-	type Ctx,
 	BACKGROUND_CONTEXT as context,
 	type FolderPath,
 	idOf,
-	type PiRoamPrincipal,
+	type Party,
 	type SessionId,
 	ThingsList,
 	until,
+	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
 	ids,
 	owner as machineOwner,
 	type OpenedPage,
 	type PagePerson,
+	ROOT_CONVERSATION,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
 	testModelProvider,
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type Agent, GridKind, type Task } from "../contract.ts";
+import { GridKind } from "../contract.ts";
+import type { Root } from "../root.ts";
+import type { Agent, Task } from "../shapes.ts";
+import { sure } from "../sure.ts";
 import { saidIn } from "../transcript.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const NOT_THE_PLUGIN = /\/(?:node_modules|\.git|\.agents|test|site)$/u;
 
 /** Kurowire without its node_modules: Pi Roam's own plugins in there would be plugins inside this one. */
 export async function pluginCopy(): Promise<string> {
 	const to = await mkdtemp(join(tmpdir(), "kurowire-plugin-"));
-	await cp(ROOT, to, { recursive: true, filter: (path) => !/\/(node_modules|\.git|\.agents|test|site)$/.test(path) });
+	await cp(ROOT, to, { recursive: true, filter: (path) => !NOT_THE_PLUGIN.test(path) });
 	return to;
 }
+
 /**
  * The scripted model provider with more models, `{ id: name }`, for what a card says of its agent's model. `named`: what
  * the plain one is called; `pace`: how many tokens a second it speaks, all at once when left out.
@@ -88,24 +96,92 @@ export async function closePage(page: Pick<OpenedPage, "browser" | "close">): Pr
 
 export const run = (cwd: string, ...argv: string[]) =>
 	new Promise<string>((done, failed) =>
-		execFile(argv[0]!, argv.slice(1), { cwd }, (error, out, err) =>
+		execFile(sure(argv[0]), argv.slice(1), { cwd }, (error, out, err) =>
 			error === null ? done(out.trim()) : failed(new Error(`${argv.join(" ")}: ${err}`)),
 		),
 	);
 
-export type GridRef = NonNullable<Awaited<ReturnType<typeof gridAs>>>;
-
-async function gridAs(ctx: Ctx<PiRoamPrincipal>, home: WorkspaceId, grid: GridId) {
-	const ref = await ctx.get(GridKind.contract, { workspace: home, thing: grid });
-	return { read: withTicks(ref, "read")!, edit: withTicks(ref, "edit")! };
+/** Makes a project in `folder`: a git repository with a commit in it, and a file that git ignores. */
+async function makeRepository(folder: string, files: Readonly<Record<string, string>>): Promise<void> {
+	await mkdir(folder);
+	await run(folder, "git", "init", "-q", "-b", "main");
+	await run(folder, "git", "config", "user.name", "Test");
+	await run(folder, "git", "config", "user.email", "test@example.com");
+	const all = { "a.txt": "one\n", ".gitignore": ".env\n", ".env": "KEY=1\n", ...files };
+	for (const [path, text] of Object.entries(all)) {
+		await mkdir(dirname(join(folder, path)), { recursive: true });
+		await writeFile(join(folder, path), text);
+	}
+	await run(folder, "git", "add", "-A");
+	await run(folder, "git", "commit", "-qm", "First");
 }
+
+/** Makes a project of `folder` on server `t`, for `person`, with a grid in it. */
+const makeProject = (t: TestServer, { person }: PagePerson, name: string, folder: string) =>
+	t.host.root(async (ctx) => {
+		const by = { kind: "person", person } as const;
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		const input = { folder: folder as FolderPath };
+		const { workspace: home } = await makeWorkspace(things, Project, { workspace: pi, name, input, by }, ctx);
+		const { thing } = await makeThing(things, GridKind, { workspace: home, name: "Kurowire", input: {}, by }, ctx);
+		return { pi, home, grid: thing };
+	}, context);
+
 type GridId = NonNullable<ReturnType<typeof idOf<typeof GridKind>>>;
+export type GridRef = Awaited<ReturnType<typeof gridAs>>;
+
+export async function gridAs(ctx: Root, home: WorkspaceId, grid: GridId) {
+	const ref = await ctx.get(GridKind.contract, { workspace: home, thing: grid });
+	return { read: sure(withTicks(ref, "read")), edit: sure(withTicks(ref, "edit")) };
+}
+/** What of a grid one can wait for. */
+export type Part =
+	"agents" | "cells" | "daemons" | "globals" | "links" | "pins" | "sectors" | "settings" | "tasks" | "traffic";
+type ValueOf<P extends Part> = GridRef["read"][P]["value"];
+
+/** What person `by` says to agents of server `t`, each in its own session, and what is said there. */
+export function talksOn(t: TestServer, by: PagePerson) {
+	const tell = (id: SessionId, text: string) =>
+		t.host.root(async (root) => {
+			const session = await root.get(SessionControl, { session: id });
+			const author = { kind: "person", person: by.person, name: "Ghost" } as const;
+			return session.send({ text, author, requestId: `${Math.random()}` }, root);
+		}, context);
+	/** What agent `id` was told and said, oldest first. */
+	const said = (id: SessionId) =>
+		t.host.root((root) => saidIn(id, ROOT_CONVERSATION, () => false, root).catch(() => []), context);
+	/** The same as one text. */
+	const spoken = async (id: SessionId) => (await said(id)).map(({ text }) => text).join("\n---\n");
+	/** Waits until `words` are in it; all of it. */
+	const heard = async (id: SessionId, words: RegExp) => {
+		for (let tries = 0; tries < 300; tries++) {
+			const all = await spoken(id);
+			if (words.test(all)) {
+				return all;
+			}
+			await nap(100);
+		}
+		throw new Error(`never heard ${words}: ${await spoken(id)}`);
+	};
+	return { tell, said, spoken, heard };
+}
+
+/** Has agent `id` run on `model`. */
+async function runOn(id: SessionId, model: ModelChoice, ctx: Root): Promise<void> {
+	const things = await ctx.get(ThingsList, { workspace: id, kind: AgentKind.name, from: "" });
+	const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the agent", ctx))).rows;
+	const thing = await ctx.get(AgentKind.contract, { workspace: id, thing: sure(idOf(AgentKind, sure(row))) });
+	const conversation = sure(await until(sure(thing.main), (key) => key !== null, within("its main", ctx)));
+	await sure(withTicks(thing, "configure")).setModel({ conversation, model }, ctx);
+}
 
 export type World = Awaited<ReturnType<typeof world>>;
 
 /**
  * Sets a project and a grid up on server `t`, for its owner. `files`: more files of the project, by their paths;
- * `runsOn`: the model an agent gets, by its name (`modelsNamed`).
+ * `runsOn`: the model an agent gets, by its name (`modelsNamed`). The `upgrade.ts` of versions to come makes a grid with
+ * this one: what it takes from it now has to stay.
  */
 export async function world(
 	t: TestServer,
@@ -122,37 +198,19 @@ export async function world(
 	const owner: PagePerson = await machineOwner(t, context);
 	const base = await realpath(await mkdtemp(join(tmpdir(), "kurowire-world-")));
 	const folder = join(base, project.toLowerCase());
-	await mkdir(folder);
-	await run(folder, "git", "init", "-q", "-b", "main");
-	await run(folder, "git", "config", "user.name", "Test");
-	await run(folder, "git", "config", "user.email", "test@example.com");
-	await writeFile(join(folder, "a.txt"), "one\n");
-	await writeFile(join(folder, ".gitignore"), ".env\n");
-	await writeFile(join(folder, ".env"), "KEY=1\n");
-	for (const [path, text] of Object.entries(files)) {
-		await mkdir(dirname(join(folder, path)), { recursive: true });
-		await writeFile(join(folder, path), text);
-	}
-	await run(folder, "git", "add", "-A");
-	await run(folder, "git", "commit", "-qm", "First");
-	const by = { kind: "person", person: owner.person } as const;
-	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => t.host.root(fn, context);
-	const { pi, home, grid } = await asServer(async (ctx) => {
-		const things = await ctx.get(Things, {});
-		const pi = await things.pi({}, ctx);
-		const { workspace } = await makeWorkspace(
-			things,
-			Project,
-			{ workspace: pi, name: project, input: { folder: folder as FolderPath }, by },
-			ctx,
-		);
-		const { thing } = await makeThing(things, GridKind, { workspace, name: "Kurowire", input: {}, by }, ctx);
-		return { pi, home: workspace, grid: thing };
-	});
+	await makeRepository(folder, files);
+	const { pi, home, grid } = await makeProject(t, owner, project, folder);
 	const link = await t.client(owner, context);
-	const as = <T>(fn: (grid: GridRef, ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
+
+	const asServer = <T>(fn: (ctx: Root) => Promise<T>) => t.host.root(fn, context);
+	/** Does something on the grid as its owner. */
+	const as = <T>(fn: (grid: GridRef, ctx: Root) => Promise<T>) =>
 		link.root(async (ctx) => fn(await gridAs(ctx, home, grid), ctx), context);
-	const agents = () => as(async ({ read }, ctx) => until(read.agents, () => true, ctx));
+	/** Waits until `part` of the grid is `done`; what it is then. */
+	const settled = <P extends Part>(part: P, done: (value: ValueOf<P>) => boolean = () => true): Promise<ValueOf<P>> =>
+		as(({ read }, ctx) => until(read[part] as never, done as never, within(`the ${part}`, ctx)));
+
+	const agents = () => settled("agents");
 	const agent = async (name: string): Promise<Agent> => {
 		const found = (await agents()).find((each) => each.name === name);
 		if (found === undefined) {
@@ -161,37 +219,52 @@ export async function world(
 		return found;
 	};
 	/** Waits until the grid's tasks say `done`; what it answered. */
-	const tasks = <T>(done: (all: readonly Task[]) => T | undefined | false) =>
-		as(async ({ read }, ctx) => {
-			await until(read.tasks, (all) => Boolean(done(all)), within("the tasks", ctx));
-			return done(read.tasks.value) as T;
-		});
-	/** Gives agent `id` a model of its own that answers `script`, `named` one of the provider's; its provider. */
-	const scripted = async (id: SessionId, script: readonly string[], named?: string) => {
-		const which = named ?? runsOn((await agents()).find((each) => each.id === id)?.name ?? "");
-		const provider = await testModelProvider(t, { workspace: home, by: owner, script, name: "Demo" }, context);
-		await link.root(async (ctx) => {
-			const things = await ctx.get(ThingsList, { workspace: id, kind: AgentKind.name, from: "" });
-			const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the agent", ctx))).rows;
-			const thing = await ctx.get(AgentKind.contract, { workspace: id, thing: idOf(AgentKind, row!)! });
-			const main = (await until(thing.main!, (key) => key !== null, within("its main", ctx)))!;
-			const model = { provider, model: ids.model(which), thinking: "off" } as const;
-			await withTicks(thing, "configure")!.setModel({ conversation: main, model }, ctx);
-		}, context);
+	const tasks = async <T>(done: (all: readonly Task[]) => T | undefined | false) =>
+		done(await settled("tasks", (all) => Boolean(done(all)))) as T;
+
+	/** Gives agent `id` a model of its own that says `answers`, `model` one of the provider's; its provider. */
+	const scripted = async (id: SessionId, answers: readonly string[], model?: string) => {
+		const which = model ?? runsOn((await agents()).find((each) => each.id === id)?.name ?? "");
+		const provider = await testModelProvider(
+			t,
+			{ workspace: home, by: owner, script: answers, name: "Demo" },
+			context,
+		);
+		await link.root((ctx) => runOn(id, { provider, model: ids.model(which), thinking: "off" }, ctx), context);
 		return provider;
 	};
 	const add = async (
 		name: string,
-		script: readonly string[],
+		answers: readonly string[],
 		more: Partial<Parameters<GridRef["edit"]["addAgent"]>[0]> = {},
 		model?: string,
 	) => {
 		const { id } = await as(({ edit }, ctx) => edit.addAgent({ name, ...more }, ctx));
-		await scripted(id, script, model);
+		await scripted(id, answers, model);
 		return id;
 	};
-	/** What agent `id` was told and said, oldest first. */
-	const said = (id: SessionId) => asServer((root) => saidIn(id, "1" as never, () => false, root).catch(() => []));
+	const by = { kind: "person", person: owner.person } as const;
+	/** Makes another grid in the project. */
+	const makeGrid = (name: string) =>
+		asServer(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			return (await makeThing(things, GridKind, { workspace: home, name, input: {}, by }, ctx)).thing;
+		});
+	/** Makes a session that is on no grid. */
+	const makeSession = (name: string, workspace: WorkspaceId = home) =>
+		asServer(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const made = await makeWorkspace(things, SessionWorkspace, { workspace, name, input: {}, by }, ctx);
+			// A session goes by the id of its workspace.
+			return made.workspace as string as SessionId;
+		});
+	/** Lets a person or an agent do what `role` may in the project. */
+	const share = (party: Party, role: "editor" | "viewer") =>
+		link.root(async (ctx) => {
+			const place = sure(withTicks(await ctx.get(Workspace, { workspace: home }), "share"));
+			await place.setRole({ party, role }, ctx);
+		}, context);
+
 	const close = () => rm(base, { recursive: true, force: true });
 	return {
 		t,
@@ -201,16 +274,20 @@ export async function world(
 		grid,
 		folder,
 		base,
+		link,
 		as,
 		asServer,
+		settled,
 		agents,
 		agent,
 		tasks,
 		add,
 		scripted,
-		said,
+		makeGrid,
+		makeSession,
+		share,
 		close,
-		link,
+		...talksOn(t, owner),
 	};
 }
 

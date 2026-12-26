@@ -1,16 +1,10 @@
 // Work done as the server, for whoever called: a person's click, an agent's tool, the engine.
 
-import {
-	BACKGROUND_CONTEXT,
-	type Context,
-	type Ctx,
-	type PiRoamPrincipal,
-	withAbortSignal,
-} from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, type Context, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import type { Root } from "./root.ts";
 
-type Root = Ctx<PiRoamPrincipal>;
 interface Host {
-	root<T>(fn: (root: Root) => Promise<T>, context: Context): Promise<T>;
+	root: <T>(fn: (root: Root) => Promise<T>, context: Context) => Promise<T>;
 }
 
 /**

@@ -2,12 +2,30 @@
 // light, dark and neon to look at. The suites themselves run in Chromium.
 //
 //   verify webkit
+// biome-ignore-all lint/suspicious/noMisplacedAssertion: a step is a test here, and the next ones run though it failed
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as nap } from "node:timers/promises";
 import { webkit } from "playwright-core";
-import { desk } from "../../../../test/hands.ts";
+import { sure } from "../../../../sure.ts";
+import { desk } from "../../../../test/desk.ts";
+import {
+	card,
+	collapsed,
+	composer,
+	dialog,
+	field,
+	head,
+	LARGE,
+	member,
+	NOTE,
+	READER,
+	STAGE,
+	submit,
+} from "../../../../test/elements.ts";
 import { assign, call } from "../../../../test/kit.ts";
+import { slug } from "../../../../test/proof.ts";
 
 const [proof] = process.argv.slice(2) as [string];
 mkdirSync(proof, { recursive: true });
@@ -21,11 +39,15 @@ const boss = await w.add("Boss", [assign([{ to: "Ann", title: "Look", details: "
 const { id: cell } = await w.as(({ edit }, ctx) =>
 	edit.makeCell({ name: "Team", members: [], x: 1040, y: 0, goal: "Build", spawner: boss }, ctx),
 );
-await w.add("Ann", [call("bash", { command: "sleep 2" }), "Looked.", "ok"], { x: 520, y: 0, role: "Builder" });
+const ann = await w.add("Ann", [call("bash", { command: "sleep 2" }), "Looked.", "ok"], {
+	x: 520,
+	y: 0,
+	role: "Builder",
+});
 await w.add("Bob", ["ok"], { cell, role: "Tester" });
 await w.add("Cy", ["ok"], { cell });
 await w.as(({ edit }, ctx) => edit.addNote({ name: "Plan", text: "# Plan\n\nBuild it.", x: 1040, y: 420 }, ctx));
-await w.as(async ({ edit }, ctx) => edit.link({ a: boss, b: (await w.agent("Ann")).id }, ctx));
+await w.as(({ edit }, ctx) => edit.link({ a: boss, b: ann }, ctx));
 
 const browser = await webkit.launch();
 const context = await browser.newContext({ viewport: { width: 1680, height: 980 }, deviceScaleFactor: 2 });
@@ -41,37 +63,40 @@ await context.addInitScript((all) => {
 	}
 }, kept);
 const page = await context.newPage();
+page.setDefaultTimeout(15_000);
 const errors: string[] = [];
 page.on("pageerror", (error) => errors.push(error.message));
 // Playwright puts a stylesheet of its own on the page for each picture, which Pi's page refuses.
 let picturing = false;
 page.on("console", (said) => said.type() === "error" && !picturing && errors.push(said.text()));
-page.setDefaultTimeout(15_000);
 
-const card = (name: string) => page.locator(`[data-kurowire-name="${name}"]`);
-const press = async (key: string) => {
-	await page.evaluate(() => document.querySelector<HTMLElement>("[data-kurowire-stage]")!.focus());
-	await page.waitForTimeout(80);
-	await page.keyboard.press(key);
-};
-let failed = 0;
-const step = async (name: string, run: () => Promise<void>) => {
-	let line = `pass ${name}`;
-	try {
-		await run();
-	} catch (error) {
-		failed++;
-		line = `FAIL ${name}: ${error instanceof Error ? error.message.split("\n").slice(0, 6).join(" ") : error}`;
-	}
-	console.log(line);
-	appendFileSync(join(proof, "tests.txt"), `${line}\n`);
-	picturing = true;
-	await page.screenshot({
-		caret: "initial",
-		path: join(proof, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`),
+/** Waits until the page has drawn what it was told before. */
+const drawn = () =>
+	page.evaluate(async () => {
+		await new Promise(requestAnimationFrame);
+		await new Promise(requestAnimationFrame);
 	});
-	await page.waitForTimeout(50);
-	picturing = false;
+/** Waits until nothing is on its way any more: the view stands still, and no colour changes. */
+const calm = () =>
+	page.evaluate(async () => {
+		const view = () => document.querySelector("[data-kurowire-stage] > div")?.getAttribute("style");
+		// Those of what isn't drawn just now stay on the list when they are over.
+		const isChanging = () =>
+			document.getAnimations().some((each) => each instanceof CSSTransition && each.playState === "running");
+		let [last, since] = [view(), performance.now()];
+		while (performance.now() - since < 200) {
+			await new Promise(requestAnimationFrame);
+			if (isChanging() || view() !== last) {
+				[last, since] = [view(), performance.now()];
+			}
+		}
+	});
+/** Presses a key with the focus on the grid. */
+const press = async (key: string) => {
+	await page.locator(STAGE).focus();
+	// The keys are the grid's once the page has drawn that the field one wrote in was left.
+	await drawn();
+	await page.keyboard.press(key);
 };
 const until = async <T>(read: () => Promise<T>, done: (value: T) => boolean) => {
 	for (let tries = 0; ; tries++) {
@@ -80,78 +105,102 @@ const until = async <T>(read: () => Promise<T>, done: (value: T) => boolean) => 
 			return value;
 		}
 		assert.ok(tries < 100, `still ${JSON.stringify(value)}`);
-		await page.waitForTimeout(100);
+		await nap(100);
 	}
+};
+
+/** A step that hangs is a failure like any other. */
+const aMinute = async () => {
+	await nap(60_000);
+	throw new Error("not within a minute");
+};
+const failed: string[] = [];
+/** Does `run`, and takes a picture of the page once that is at rest again. */
+const step = async (name: string, run: () => Promise<void>) => {
+	const toRest = async () => {
+		await run();
+		await calm();
+	};
+	let line = `pass ${name}`;
+	try {
+		await Promise.race([toRest(), aMinute()]);
+	} catch (error) {
+		failed.push(name);
+		line = `FAIL ${name}: ${error instanceof Error ? error.message.split("\n").slice(0, 6).join(" ") : error}`;
+	}
+	console.log(line);
+	appendFileSync(join(proof, "tests.txt"), `${line}\n`);
+	picturing = true;
+	await page.screenshot({ caret: "initial", path: join(proof, `${slug(name)}.png`) });
+	// What the page said of the picture is here once it answers again.
+	await drawn();
+	picturing = false;
 };
 
 await step("opens the grid", async () => {
 	await page.goto(url);
-	await card("Ann").locator("[data-composer-field]").waitFor();
-	await page.locator('[data-kurowire-member="Bob"]').waitFor();
+	await page.locator(`${card("Ann")} [data-composer-field]`).waitFor();
+	await page.locator(member("Bob")).waitFor();
 	await press("Shift+!");
-	await page.waitForTimeout(600);
 });
 await step("writes to an operator, and its task goes round", async () => {
-	await card("Boss").locator("[data-composer-field] [contenteditable]").click();
+	await page.locator(composer("Boss")).click();
 	await page.keyboard.type("Have it looked at");
 	await page.keyboard.press("Enter");
-	await card("Boss").getByText("All good.").waitFor();
-	await card("Ann").getByText("Looked.").first().waitFor();
+	await page.locator(card("Boss")).getByText("All good.").waitFor();
+	await page.locator(card("Ann")).getByText("Looked.").first().waitFor();
 });
 await step("moves a card by its head, and undoes it", async () => {
 	const { x } = await w.agent("Ann");
-	const box = (await card("Ann").locator("header strong").boundingBox())!;
+	const box = sure(await page.locator(head("Ann")).boundingBox());
 	await page.mouse.move(box.x + 5, box.y + 5);
 	await page.mouse.down();
 	await page.mouse.move(box.x + 5, box.y + 160, { steps: 12 });
 	await page.mouse.up();
 	await until(
 		() => w.agent("Ann"),
-		(ann) => ann.y > 50,
+		(now) => now.y > 50,
 	);
 	await press("Meta+z");
 	await until(
 		() => w.agent("Ann"),
-		(ann) => ann.x === x && ann.y === 0,
+		(now) => now.x === x && now.y === 0,
 	);
 });
 await step("opens an agent large by a double click, and closes it", async () => {
-	await card("Ann").locator("header strong").dblclick();
-	await page.locator("[data-kurowire-large] [data-composer-field]").waitFor();
+	await page.locator(head("Ann")).dblclick();
+	await page.locator(`${LARGE} [data-composer-field]`).waitFor();
 	await press("Escape");
-	await page.locator("[data-kurowire-large]").waitFor({ state: "detached" });
+	await page.locator(LARGE).waitFor({ state: "detached" });
 });
 await step("reads one of a cell beside the others", async () => {
-	await page.locator('[data-kurowire-member="Bob"] button').first().click();
-	await page.locator("[data-kurowire-reader] [data-composer-field]").waitFor();
+	await page
+		.locator(`${member("Bob")} button`)
+		.first()
+		.click();
+	await page.locator(`${READER} [data-composer-field]`).waitFor();
 	await page.locator("[data-kurowire-reader-close]").click();
 });
 await step("offers the card's menu on a right click, and collapses", async () => {
-	await card("Ann").locator("header strong").click({ button: "right" });
-	await page.getByRole("menuitem", { name: /^Collapse/ }).click();
-	await until(
-		() => page.locator('[data-kurowire-name="Ann"][data-collapsed]').count(),
-		(count) => count === 1,
-	);
+	await page.locator(head("Ann")).click({ button: "right" });
+	await page.getByRole("menuitem", { name: "Collapse" }).click();
+	await page.locator(collapsed("Ann")).waitFor();
 	await press("c");
-	await until(
-		() => page.locator('[data-kurowire-name="Ann"][data-collapsed]').count(),
-		(count) => count === 0,
-	);
+	await page.locator(collapsed("Ann")).waitFor({ state: "detached" });
 });
 await step("spawns an agent by its form", async () => {
 	await press("a");
-	await page.locator('[data-kurowire-dialog="agent"] [data-kurowire-field="name"]').fill("Dee");
-	await page.locator('[data-kurowire-dialog="agent"] [data-kurowire-submit]').click();
-	await card("Dee").waitFor();
+	await page.locator(`${dialog("agent")} ${field("name")}`).fill("Dee");
+	await page.locator(submit("agent")).click();
+	await page.locator(card("Dee")).waitFor();
 });
 await step("writes in a note, and goes on while agents arrive", async () => {
-	const note = page.locator('[data-kurowire-card][data-kind="pin"]');
+	const note = page.locator(NOTE);
 	await press("Shift+!");
-	await page.waitForTimeout(600);
+	await calm();
 	await note.getByRole("button", { name: "Edit" }).click();
-	const field = note.locator("[contenteditable]").first();
-	await field.click();
+	const words = note.locator("[contenteditable]").first();
+	await words.click();
 	await page.keyboard.press("Meta+ArrowDown");
 	let said = "Build it.";
 	for (let n = 0; n < 4; n++) {
@@ -160,36 +209,38 @@ await step("writes in a note, and goes on while agents arrive", async () => {
 		for (let word = 0; word < 40; word++) {
 			await page.keyboard.insertText(` ${n}.${word}`);
 			said += ` ${n}.${word}`;
-			await page.waitForTimeout(8);
+			await nap(8);
 		}
 	}
 	await until(
-		() => field.innerText(),
+		() => words.innerText(),
 		(text) => text.includes(said),
 	);
 	assert.equal(await page.locator("[data-kurowire-dialog]").count(), 0);
 });
 await step("zooms and goes far", async () => {
 	await press("Shift+!");
-	await page.waitForTimeout(500);
+	await calm();
 	for (let n = 0; n < 4; n++) {
 		await press("-");
 	}
-	await page.waitForTimeout(500);
 });
+const isNeon = () => page.evaluate(() => document.documentElement.hasAttribute("data-kurowire-neon"));
 await step("wears neon", async () => {
 	await press("Shift+!");
 	await press("Shift+N");
-	await page.waitForTimeout(900);
-	assert.ok(await page.evaluate(() => document.documentElement.hasAttribute("data-kurowire-neon")));
+	await until(isNeon, Boolean);
+	await calm();
+	assert.ok(await isNeon());
 });
 await step("reads in the dark", async () => {
 	await press("Shift+N");
+	await until(isNeon, (neon) => !neon);
 	await page.emulateMedia({ colorScheme: "dark" });
-	await page.waitForTimeout(900);
-	assert.ok(!(await page.evaluate(() => document.documentElement.hasAttribute("data-kurowire-neon"))));
+	await calm();
+	assert.ok(!(await isNeon()));
 });
 await step("wrote no error to the page", async () => assert.ok(errors.length === 0, errors.join(" | ")));
 await browser.close();
 await close();
-process.exit(failed === 0 ? 0 : 1);
+process.exit(failed.length === 0 ? 0 : 1);

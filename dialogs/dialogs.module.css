@@ -1,0 +1,371 @@
+/* The dialogs. They are drawn outside the grid: what they use of its colours is named again. */
+
+.dialog,
+.wide {
+	--operator: var(--kurowire-operator);
+	--accent: var(--semantic-color-text-information);
+	--quiet: var(--semantic-color-text-secondary);
+	--line: var(--semantic-color-border-secondary);
+	--paper: var(--semantic-color-background-surface);
+	--ground: var(--semantic-color-background-canvas);
+	--good: var(--semantic-color-text-positive);
+	--warn: var(--semantic-color-text-warning);
+	--bad: var(--semantic-color-text-negative);
+	--lift: 0 1px 2px rgb(0 0 0 / 8%), 0 6px 20px rgb(0 0 0 / 9%);
+	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	inline-size: min(560px, calc(100vw - 32px));
+}
+.wide {
+	inline-size: min(880px, calc(100vw - 32px));
+	max-inline-size: none;
+}
+.dialogBody p,
+.dialogBody ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+.inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+.chips {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.chip {
+	padding: 5px 12px;
+	border: 1px solid var(--line);
+	border-radius: 99px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+}
+.chip:hover {
+	border-color: var(--accent);
+}
+.chip[aria-pressed="true"] {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 15%, transparent);
+	color: var(--accent);
+	font-weight: 600;
+}
+.pick {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font: var(--semantic-typography-ui-secondary);
+}
+.pick > b {
+	font-weight: 600;
+}
+.counted {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 99px;
+}
+.counted .chip > b {
+	margin-inline-start: 6px;
+}
+.counted[data-on] {
+	background: color-mix(in srgb, var(--accent) 15%, transparent);
+	color: var(--accent);
+}
+.counted[data-on] > .chip {
+	border-color: transparent;
+	font-weight: 600;
+}
+.less {
+	padding: 2px 12px 2px 4px;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	font-weight: 700;
+}
+.hues {
+	display: flex;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.hues > button {
+	inline-size: 24px;
+	block-size: 24px;
+	padding: 0;
+	border: 3px solid transparent;
+	border-radius: 50%;
+	background: var(--hue);
+	background-clip: padding-box;
+	cursor: pointer;
+}
+.hues > button[aria-pressed="true"] {
+	border-color: color-mix(in srgb, var(--hue) 45%, transparent);
+}
+.warning {
+	color: var(--warn);
+}
+.block {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+.block > :not(button) {
+	inline-size: 100%;
+}
+.files {
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+}
+.files code {
+	color: var(--quiet);
+}
+
+.startWith {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.startWith > legend {
+	margin-block-end: 8px;
+	padding: 0;
+	font: var(--semantic-typography-ui-label);
+}
+.crews {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+	/* Two rows of them, and the edge of the next where there are more. */
+	max-block-size: 236px;
+	padding: 3px;
+	margin: -3px;
+	overflow-y: auto;
+}
+.crewChoice {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 7px;
+	padding: 10px 6px 9px;
+	border: 1px solid var(--line);
+	border-radius: 11px;
+	cursor: pointer;
+	text-align: center;
+}
+.crewChoice:hover {
+	border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+.crewChoice[data-picked] {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+.crewChoice:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.crewChoice > input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.crewChoice > svg {
+	block-size: 46px;
+	margin: 0;
+}
+.crewChoice > svg text {
+	display: none;
+}
+.crewChoice strong {
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 650;
+	line-height: 1.25;
+}
+.nobodyYet {
+	display: grid;
+	inline-size: 43px;
+	block-size: 43px;
+	border: 1.5px dashed color-mix(in srgb, var(--quiet) 60%, transparent);
+	border-radius: 9px;
+	color: var(--quiet);
+	font-size: 20px;
+	place-items: center;
+}
+.details > summary {
+	color: var(--quiet);
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+}
+.details > summary code {
+	color: var(--semantic-color-text-primary);
+}
+.details[open] > summary {
+	margin-block-end: 12px;
+}
+@media (width < 40rem) {
+	.crews {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.explained {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font: var(--semantic-typography-ui-secondary);
+}
+.explained ul {
+	list-style: disc;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding-inline-start: 18px;
+}
+.explained p {
+	margin: 0;
+}
+.toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	cursor: pointer;
+}
+.limit {
+	flex: none;
+	inline-size: 104px;
+}
+.settings {
+	display: flex;
+	flex-direction: column;
+	gap: 15px;
+}
+.settings + .settings {
+	margin-block-start: 8px;
+	padding-block-start: 20px;
+	border-block-start: 1px solid var(--line);
+}
+.settings h3 {
+	margin: 0 0 -9px;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 650;
+}
+.toggle small {
+	display: block;
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.select {
+	box-sizing: border-box;
+	block-size: 34px;
+	padding: 4px 10px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: var(--paper);
+	color: inherit;
+	font: inherit;
+}
+.pickList {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-block-size: 340px;
+	margin-block: 12px;
+	overflow-y: auto;
+}
+.pickList h3 {
+	margin: 10px 0 4px;
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-label);
+}
+.pickRow {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	padding: 9px 11px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	text-align: start;
+}
+.pickRow > span:not([data-kurowire-mood]) {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pickRow > [data-kurowire-mood] {
+	font-size: 13px;
+}
+.pickRow small {
+	margin-inline-start: 6px;
+	color: var(--quiet);
+}
+.pickRow:is(:hover, [aria-current]) {
+	background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.dialogBody .daemons {
+	margin-block-end: 16px;
+}
+.daemons li {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding-block: 10px;
+	border-block-end: 1px solid var(--line);
+}
+.daemons li > div {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+.daemons small {
+	color: var(--quiet);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.daemons li > button {
+	align-self: center;
+}
+
+:root[data-kurowire-neon] {
+	.dialog,
+	.wide {
+		--line: #26384c;
+	}
+	:is(.chip, .block, .pickRow, .select) {
+		border-radius: 2px;
+	}
+}
