@@ -156,6 +156,7 @@ It is on npm too, as `npm:kurowire`. To stay on one version, add it: `git:github
 ```sh
 git clone https://github.com/pasevin/kurowire && cd kurowire
 npm ci
+npm run hooks     # each commit is formatted, linted and type-checked from now on
 npm run check     # types, lint, and Pi's own check of the plugin
 npm test          # everything that needs no browser
 ```
@@ -173,7 +174,7 @@ npx playwright install chromium-headless-shell webkit
 ```
 
 It is also a skill: an agent working in this repository finds it by itself. [Its page](.agents/skills/verify-kurowire/SKILL.md)
-says what it proves and what it can't. Found something broken? [Open an issue](https://github.com/pasevin/kurowire/issues)
+says what it proves and what it can't. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for code and releases. Found something broken? [Open an issue](https://github.com/pasevin/kurowire/issues)
 with what you did and what you saw.
 
 ## License

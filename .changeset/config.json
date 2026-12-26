@@ -1,0 +1,8 @@
+{
+	"$schema": "../node_modules/@changesets/config/schema.json",
+	"changelog": "./changelog.mjs",
+	"commit": false,
+	"access": "public",
+	"baseBranch": "main",
+	"changedFilePatterns": ["*.ts", "*.tsx", "*.css", "plugin.json", "docs/**"]
+}

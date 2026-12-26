@@ -1,0 +1,3 @@
+# The Node this repository asks for, where nvm has it. A commit made from an editor would get another one.
+PATH="${NVM_DIR:-$HOME/.nvm}/versions/node/v$(cat .nvmrc)/bin:$PATH"
+export PATH

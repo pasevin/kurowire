@@ -1,0 +1,32 @@
+// The next version, from what stands in .changeset: in package.json, the changelog, the README and on the site.
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const run = (command, args, cwd = ".") => execFileSync(command, args, { cwd, stdio: "inherit" });
+const versionNow = () => JSON.parse(readFileSync("package.json", "utf8")).version;
+const edit = (file, change) => writeFileSync(file, change(readFileSync(file, "utf8")));
+
+const before = versionNow();
+run("node_modules/.bin/changeset", ["version"]);
+const after = versionNow();
+if (after === before) {
+	throw new Error("No changeset asks for a release. Write one: npx changeset");
+}
+
+edit("CHANGELOG.md", (all) => {
+	// Ours has one list for a version, the biggest changes first.
+	const from = all.indexOf(`## ${after}`);
+	const to = all.indexOf("\n## [", from);
+	const mine = all
+		.slice(from, to)
+		.replace(`## ${after}`, `## [${after}]`)
+		.replace(/^### .* Changes\n+/gm, "")
+		.replace(/\n{2,}- /g, "\n- ")
+		.replace(`## [${after}]\n`, `## [${after}]\n\n`);
+	return `${all.slice(0, from)}${mine.trimEnd()}\n${all.slice(to)}`;
+});
+edit("README.md", (all) =>
+	all.replaceAll(`kurowire@v${before}`, `kurowire@v${after}`).replaceAll(`kurowire@${before}`, `kurowire@${after}`),
+);
+run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
+run("node", ["build.mjs"], "site");
