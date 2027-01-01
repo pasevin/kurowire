@@ -213,7 +213,7 @@ export function moveCards(
 			const joining = chosen.filter(({ operator }) => !operator);
 			const isJoining = ({ id }: Placed) => joining.some((agent) => agent.id === id);
 			// Those that join are where they were let go until they are in it. An operator and a note stay where they were.
-			boxes.drag(placed.filter(isJoining));
+			boxes.drop(placed.flatMap((box) => (isJoining(box) ? [] : [box.id])));
 			void dropOn(steps, into, { which, joins: joining }).finally(() => boxes.drop([...which]));
 		},
 		// A press without a move on one of several selects it alone.

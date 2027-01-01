@@ -60,7 +60,7 @@ export function stepsOf(scene: Scene) {
 	const undo = (one?: Step) => ask("undo", one);
 	const redo = () => ask("redo");
 
-	/** Puts cards where they were dragged, for good; shown there meanwhile. Tidied up they go there, as for an operator. */
+	/** Puts cards where they were dragged, for good; they are there meanwhile. Tidied up one sees them go. */
 	const place = async (
 		to: readonly Placed[],
 		from: readonly Placed[],
@@ -83,7 +83,9 @@ export function stepsOf(scene: Scene) {
 			);
 		// Back at the size it had by itself, a note grows on.
 		const growing = new Set(now().data.pins.flatMap(({ id, grows }) => (grows ? [id] : [])));
-		if (label !== "Tidy up") {
+		if (label === "Tidy up") {
+			boxes.go(to);
+		} else {
 			boxes.drag(to);
 		}
 		await step({

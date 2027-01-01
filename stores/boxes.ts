@@ -33,7 +33,10 @@ const NEW = 1000;
 /** Where every card is: as the grid has it, and over that as the pointer drags it. Where it is drawn may be on its way there. */
 export class BoxStore extends Signal {
 	#base: ReadonlyMap<string, Placed> = new Map();
+	/** Where the person has put some, until the grid has them there. */
 	#over: ReadonlyMap<string, Placed> = new Map();
+	/** Those of them that are in the hand: as long as there are any, nothing goes anywhere by itself. */
+	#inHand: ReadonlySet<string> = new Set();
 	/** Those that were pressed on their way, each where it was caught. */
 	readonly #held = new Map<string, Placed>();
 	/** In which card each is that has none of its own; and those on their way into one, which were cards until then. */
@@ -84,8 +87,16 @@ export class BoxStore extends Signal {
 			return;
 		}
 		this.#base = next;
+		this.#turn();
 		this.#follow(before, wasWithin);
 		this.#changed();
+	}
+
+	/** Has those on their way into a card go to where that is by now: it may have been put elsewhere, or one looks at another sector. */
+	#turn(): void {
+		for (const was of this.#left.filter(({ id }) => !this.#base.has(id))) {
+			this.#leave(was, onto(this.#base.get(this.#within.get(was.id) ?? ""), was));
+		}
 	}
 
 	/** Has the cards go from where they stood `before`, or were in another card, to where they belong now. */
@@ -100,7 +111,7 @@ export class BoxStore extends Signal {
 			const was = before.get(id) ?? onto(before.get(wasWithin.get(id) ?? ""), box);
 			if (was === undefined) {
 				this.#came.set(id, performance.now());
-			} else if (was !== box && !this.#held.has(id)) {
+			} else if (was !== box && !(this.#held.has(id) || this.#over.has(id))) {
 				this.#send(was, box);
 			}
 		}
@@ -125,7 +136,7 @@ export class BoxStore extends Signal {
 		const at = this.#glides.at.get(id);
 		const from = at ?? was;
 		const isNew = at === undefined && performance.now() - (this.#came.get(id) ?? Number.NEGATIVE_INFINITY) < NEW;
-		if (!isNew && this.#over.size === 0 && this.#sees(sure(boundsOf([{ x: from.x, y: from.y, w, h }, box])))) {
+		if (!isNew && this.#inHand.size === 0 && this.#sees(sure(boundsOf([{ x: from.x, y: from.y, w, h }, box])))) {
 			this.#glides.send(id, from, box);
 		} else {
 			this.#glides.stop([id]);
@@ -146,29 +157,43 @@ export class BoxStore extends Signal {
 		}
 	}
 
+	/** `boxes` are where the hand has them. */
 	drag(boxes: readonly Placed[]): void {
-		this.#over = new Map(boxes.map((box) => [box.id, box]));
+		this.#put(boxes);
+		this.#inHand = new Set(boxes.map(({ id }) => id));
 		this.#held.clear();
 		this.#glides.stop();
 		this.#changed();
 	}
+	/** The person has `boxes` put there at one go: they are there at once for whatever asks, and are drawn on their way. */
+	go(boxes: readonly Placed[]): void {
+		const were = boxes.map(({ id }) => this.#here(id));
+		this.#put(boxes);
+		for (const [n, box] of boxes.entries()) {
+			this.#send(were[n] ?? box, box);
+		}
+		this.#changed();
+	}
+	#put(boxes: readonly Placed[]): void {
+		this.#over = new Map([...this.#over, ...boxes.map((box) => [box.id, box] as const)]);
+	}
 
-	/** Lets go of what was dragged: the grid has it now, or never will. Of `ids` alone, whatever is in the hand by now. */
+	/**
+	 * Lets go of what is in the hand, or of `ids` whatever is in it: the grid has them now, or never will. Those that were caught on
+	 * their way go on, and those that were sent go to where the grid has them, if that is elsewhere.
+	 */
 	drop(ids?: readonly string[]): void {
-		if (ids !== undefined) {
-			if (ids.some((id) => this.#over.has(id))) {
-				this.#over = new Map([...this.#over].filter(([id]) => !ids.includes(id)));
-				this.#changed();
-			}
+		const put = (ids ?? [...this.#inHand]).flatMap((id) => this.#over.get(id) ?? []);
+		const caught = ids === undefined ? [...this.#held.values()] : [];
+		if (put.length + caught.length === 0) {
 			return;
 		}
-		if (this.#over.size + this.#held.size === 0) {
-			return;
-		}
-		this.#over = new Map();
-		const caught = [...this.#held.values()];
-		this.#held.clear();
-		for (const was of caught) {
+		const sent = put.filter(({ id }) => !this.#inHand.has(id));
+		const isLeft = (id: string) => !put.some((box) => box.id === id);
+		this.#over = new Map([...this.#over].filter(([id]) => isLeft(id)));
+		this.#inHand = new Set([...this.#inHand].filter(isLeft));
+		for (const was of [...caught, ...sent]) {
+			this.#held.delete(was.id);
 			const box = this.#base.get(was.id);
 			if (box !== undefined) {
 				this.#send(was, box);
@@ -177,7 +202,7 @@ export class BoxStore extends Signal {
 		this.#changed();
 	}
 
-	/** Those that are dragged. */
+	/** Those that are where the person has put them, and not the grid yet. */
 	get dragging(): ReadonlySet<string> {
 		return this.#dragging;
 	}
@@ -246,9 +271,9 @@ export class BoxStore extends Signal {
 	#place(): void {
 		const { at } = this.#glides;
 		const left = [...this.#leaving.values()].filter(({ id }) => at.has(id) && !this.#base.has(id));
+		this.#leaving = new Map(left.map((box) => [box.id, box]));
 		if (left.length !== this.#left.length || left.some((box, n) => box !== this.#left[n])) {
 			this.#left = left;
-			this.#leaving = new Map(left.map((box) => [box.id, box]));
 		}
 		this.#drawn = at.size === 0 ? this.#all : this.#all.map((box) => ({ ...box, ...at.get(box.id) }));
 		this.#moving = at.size === 0 ? this.#dragging : new Set([...this.#dragging, ...at.keys()]);

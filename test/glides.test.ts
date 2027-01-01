@@ -165,6 +165,68 @@ describe("cards that were put elsewhere", () => {
 		store.base([card("a", 0), card("b", 2000)]);
 		assert.deepEqual([at(store, "b"), store.moving.size], [2000, 0]);
 	});
+	it("go into their group where that is by now, and are gone as one looks at another sector", () => {
+		const within = new Map([["a", "g"]]);
+		const store = stand([card("a", 0), card("g", 1000, 0, 500)]);
+		store.base([card("g", 1000, 0, 500)], { within });
+		pass(200);
+		const there = at(store, "a");
+		// As a script does: put together, and that put elsewhere at once.
+		store.base([card("g", 5000, 0, 500)], { within });
+		assert.equal(at(store, "a"), there, "it set off anew");
+		pass(580);
+		assert.ok(Math.abs(at(store, "a") - 5100) < 5, `it goes to ${at(store, "a")}`);
+		pass(40);
+		assert.deepEqual(store.leaving(), []);
+		// What is over stays over, wherever the group goes.
+		store.base([card("g", 0, 0, 500)], { within });
+		assert.deepEqual(store.leaving(), []);
+
+		const other = stand([card("a", 0), card("g", 1000, 0, 500)]);
+		other.base([card("g", 1000, 0, 500)], { within });
+		pass(200);
+		assert.equal(other.leaving().length, 1);
+		other.base([card("of another sector", 0)], { within });
+		assert.deepEqual([other.leaving(), other.moving.size], [[], 0]);
+	});
+	it("are at once where the person has them put at one go, for whatever asks, and go there", () => {
+		const store = stand([card("a", 0), card("b", 0)]);
+		const to = [card("a", 1000), card("b", 2000)];
+		store.go(to);
+		assert.deepEqual([store.all().map(({ x }) => x), at(store, "a"), at(store, "b")], [[1000, 2000], 0, 0]);
+		pass(200);
+		const there = at(store, "a");
+		assert.ok(there > 0 && there < 1000);
+		// The grid has them: they go on as they were.
+		store.base(to);
+		store.drop(["a", "b"]);
+		assert.equal(at(store, "a"), there);
+		pass(420);
+		assert.deepEqual([at(store, "a"), at(store, "b"), store.moving.size], [1000, 2000, 0]);
+		// Refused, they come back.
+		store.go([card("a", 3000)]);
+		pass(700);
+		store.drop(["a"]);
+		assert.deepEqual([store.of("a")?.x, at(store, "a")], [1000, 3000]);
+		pass(700);
+		assert.equal(at(store, "a"), 1000);
+	});
+	it("stay where the person has put them while another one is moved, until the grid has them", () => {
+		const store = stand([card("a", 0), card("b", 0)]);
+		store.go([card("a", 1000), card("b", 2000)]);
+		pass(100);
+		store.drag([card("a", 1020)]);
+		assert.deepEqual([at(store, "a"), at(store, "b")], [1020, 2000]);
+		store.base([card("a", 1000), card("b", 2000)]);
+		store.drop(["b"]);
+		assert.deepEqual([at(store, "a"), at(store, "b"), [...store.dragging]], [1020, 2000, ["a"]]);
+		store.base([card("a", 1020), card("b", 2000)]);
+		store.drop();
+		assert.deepEqual([at(store, "a"), at(store, "b"), store.moving.size], [1020, 2000, 0]);
+		// And nothing is held back by then.
+		store.base([card("a", 0), card("b", 2000)]);
+		assert.deepEqual([...store.moving], ["a"]);
+	});
 	it("are gone at once where they were taken off the grid", () => {
 		const store = stand([card("a", 0), card("b", 0)]);
 		store.base([card("a", 1000), card("b", 0)]);

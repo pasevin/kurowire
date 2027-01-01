@@ -9,7 +9,7 @@ import { UNIT } from "../geometry.ts";
 import { sure } from "../sure.ts";
 import { type Desk, desk } from "./desk.ts";
 import { CELL, card, STAGE } from "./elements.ts";
-import { type Hands, noErrors } from "./hands.ts";
+import { type Hands, noErrors, type Point } from "./hands.ts";
 import type { World } from "./kit.ts";
 import { named } from "./lists.ts";
 import { STEPS, stepsIn } from "./steps.ts";
@@ -23,6 +23,16 @@ interface Seen {
 	readonly off: number;
 }
 const GROUP = "[data-kurowire-group]";
+/** Has whatever the page sends the server go off so many milliseconds late, `late`, one after the other. */
+const LATE = `(() => {
+	const { send } = WebSocket.prototype;
+	let line = Promise.resolve();
+	globalThis.late = 0;
+	WebSocket.prototype.send = function (data) {
+		const ms = globalThis.late;
+		line = line.then(() => new Promise((done) => setTimeout(() => { send.call(this, data); done(); }, ms)));
+	};
+})()`;
 /** So long a way takes, and what comes after it. */
 const WAY = 900;
 
@@ -235,6 +245,60 @@ for (const phone of [false, true]) {
 				"it went back",
 			);
 			assert.equal(named(await w.agents(), "Ann").x, 520 + 6 * UNIT, "one was lost");
+		});
+		it("are nudged from where they were tidied to, though the server answers late", async () => {
+			await put("Ann", 520, 1300);
+			await nap(WAY);
+			await h.select("Ann");
+			await h.gridKey("T", { shift: true });
+			await nap(WAY);
+			const tidied = named(await w.agents(), "Ann");
+			await h.gridKey("z", { meta: true });
+			await nap(WAY);
+			await h.js(LATE);
+			await h.js("globalThis.late = 200");
+			await h.gridKey("T", { shift: true });
+			await h.key("ArrowRight");
+			const all = (of: readonly { readonly name: string; readonly x: number; readonly y: number }[]) =>
+				[named(of, "Ann").x, named(of, "Ann").y].join();
+			await w.settled("agents", (agents) => all(agents) === [tidied.x + UNIT, tidied.y].join());
+			await h.js("globalThis.late = 0");
+			// Each is a step of its own.
+			await h.gridKey("z", { meta: true });
+			await w.settled("agents", (agents) => all(agents) === [tidied.x, tidied.y].join());
+			await h.gridKey("z", { meta: true });
+			await w.settled("agents", (agents) => all(agents) === "520,1300");
+			await h.fit();
+			await nap(WAY);
+		});
+		it("go into their group where that is by then, as a script puts it", async () => {
+			await h.js(`(() => {
+				globalThis.sheets = [];
+				const look = () => {
+					const sheet = document.querySelector("[data-kurowire-leaves]")?.getBoundingClientRect();
+					if (sheet !== undefined) globalThis.sheets.push({ x: sheet.x + sheet.width / 2, y: sheet.y + sheet.height / 2 });
+					if (globalThis.sheets !== undefined) requestAnimationFrame(look);
+				};
+				requestAnimationFrame(look);
+			})()`);
+			const notes = ["Plan", "Ideas"].map((name) => sure(ids.get(name)));
+			const id = await steps.asAgent(boss, async (use, ctx) => {
+				const made = await use.groupNotes({ notes, name: "Work" }, ctx);
+				await use.arrange({ kind: "place", items: [{ id: made.id, x: 1560, y: 1300 }] }, ctx);
+				return made.id;
+			});
+			await h.there(on(GROUP));
+			await nap(WAY);
+			const sheets = await h.js<readonly Point[]>("globalThis.sheets");
+			await h.js("globalThis.sheets = undefined");
+			const [last, group] = [sheets.at(-1), await h.box(on(GROUP))];
+			assert.ok(sheets.length > 5 && last !== undefined, `seen in ${sheets.length} pictures`);
+			assert.ok(
+				last.x > group.left && last.x < group.right && last.y > group.top && last.y < group.bottom,
+				`gone at ${JSON.stringify(last)}, and the group is at ${JSON.stringify(group)}`,
+			);
+			await steps.asAgent(boss, (use, ctx) => use.ungroupNotes({ id }, ctx));
+			await nap(WAY);
 		});
 		it("are pressed where they are on their way, and go on", async () => {
 			await h.gridKey("Escape");
