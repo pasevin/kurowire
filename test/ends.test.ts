@@ -8,6 +8,7 @@ import {
 	type RequestId,
 	type SessionId,
 	until,
+	untilAborted,
 	Workspace,
 	type WorkspaceId,
 	withTicks,
@@ -17,6 +18,7 @@ import { person } from "@earendil-works/pi-roam/v1/testing";
 import { Ends } from "../ends/contract.ts";
 import { type End, endFrom, endOf, endOfRows, endOfText, type Row } from "../ends/shape.ts";
 import { EndStore, forgetGone } from "../ends/store.ts";
+import { inLine } from "../ends/turns.ts";
 import type { Root } from "../root.ts";
 import { sure } from "../sure.ts";
 import { answer, BOSS, call, GHOST, input, text, view } from "./entries.ts";
@@ -264,6 +266,26 @@ describe("what an agent came to last", () => {
 		await stops();
 		await read();
 		assert.deepEqual(await running(), [], "it was read a second time");
+	});
+	it("is read from the next session though the one before never answers", async () => {
+		const read = inLine(80);
+		const said: string[] = [];
+		const stuck = read(async (limited) => {
+			await untilAborted(limited);
+			said.push("the first is let go");
+			// Not even that ends it.
+			await new Promise(() => undefined);
+		}, context);
+		const next = read(async () => said.push("the next is read"), context);
+		await assert.rejects(stuck, /took too long/u);
+		await next;
+		assert.deepEqual(said, ["the first is let go", "the next is read"]);
+		// One that fails, or is done in time, holds up nobody either.
+		const none = read(async () => {
+			throw new Error("no such session");
+		}, context);
+		await assert.rejects(none, /no such session/u);
+		assert.equal(await read(async () => "done", context), "done");
 	});
 	it("is for nobody who may not read the session, and nobody but the session says it", async () => {
 		const [ann] = (await w.agents()).map(({ id }) => id) as [SessionId];

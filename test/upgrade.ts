@@ -294,7 +294,8 @@ assert.deepEqual(await server.host.root((root) => dismissedBy(ann, sure(moved).t
 const isKept = existsSync(join(helpers, "ends/store.ts"));
 await (await server.client(w.owner, context)).root(async (ctx) => {
 	const ends = await ctx.get(Ends, { session: ann });
-	await (isKept || ends.read({}, ctx));
+	// As a card does: where nothing came of the first look, there is another one.
+	await (isKept || ends.read({}, ctx).catch(() => ends.read({}, ctx)));
 	const end = await until(ends.end, (one) => isKept || one !== null, within("what Ann said last", ctx));
 	assert.match(JSON.stringify(sure(end).rows), /Asked again/u);
 }, context);
