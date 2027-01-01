@@ -1,35 +1,50 @@
 // Who leads whom on a grid, and who goes out of sight with a crew that is folded away.
 
-import { joined, membersOf, type OnGrid } from "../board.ts";
+import { linkedFrom, membersOf, type OnGrid } from "../board.ts";
 import type { Agent } from "../shapes.ts";
 
 type Crews = Pick<OnGrid, "agents" | "cells" | "links">;
 
-/** Whom agent `id` leads: those it spawned, and for an operator the agents nobody spawned that an uplink joins to it. */
-export function crewOf(board: Crews, id: string): Agent[] {
-	const me = board.agents.find((agent) => agent.id === id);
-	if (me === undefined) {
-		return [];
+/** The operators that lead `agent` by an uplink or a cell they share. */
+function leadsOf({ agents, links }: Crews): (agent: Agent) => readonly string[] {
+	const leads = agents
+		.filter(({ operator }) => operator)
+		.map(({ id, cell }) => ({ id, cell, linked: linkedFrom({ links }, [id, cell]) }));
+	return ({ id, cell, operator }) =>
+		operator
+			? []
+			: leads
+					.filter(
+						(lead) => lead.linked.has(id) || (cell !== null && (lead.cell === cell || lead.linked.has(cell))),
+					)
+					.map((lead) => lead.id);
+}
+
+/**
+ * Each agent with whom it leads: those it spawned, and for an operator the agents nobody spawned that an uplink joins to it. For all
+ * at once: of hundreds it is asked at every change.
+ */
+export function crewsIn(board: Crews): ReadonlyMap<string, readonly Agent[]> {
+	const crews = new Map<string, Agent[]>(board.agents.map(({ id }) => [id, []]));
+	const leads = leadsOf(board);
+	for (const agent of board.agents) {
+		const { id, spawner } = agent;
+		const isSpawned = spawner !== null && crews.has(spawner);
+		for (const lead of isSpawned ? [spawner] : leads(agent)) {
+			if (lead !== id) {
+				crews.get(lead)?.push(agent);
+			}
+		}
 	}
-	const there = new Set<string>(board.agents.map((agent) => agent.id));
-	return board.agents.filter((other) => {
-		if (other.id === id) {
-			return false;
-		}
-		if (other.spawner !== null && there.has(other.spawner)) {
-			return other.spawner === id;
-		}
-		return me.operator && !other.operator && joined(board, id, other.id);
-	});
+	return crews;
 }
 
 /** Each agent that leads others, with all below it, theirs included. */
 export function crewsOf(board: Crews): ReadonlyMap<string, readonly string[]> {
 	const direct = new Map(
-		board.agents.flatMap(({ id }) => {
-			const crew = crewOf(board, id).map((agent) => agent.id as string);
-			return crew.length === 0 ? [] : [[id as string, crew] as const];
-		}),
+		[...crewsIn(board)].flatMap(([id, crew]) =>
+			crew.length === 0 ? [] : [[id, crew.map((agent): string => agent.id)] as const],
+		),
 	);
 	const below = (id: string, seen: Set<string>): Set<string> => {
 		for (const each of direct.get(id) ?? []) {
@@ -46,8 +61,8 @@ export function crewsOf(board: Crews): ReadonlyMap<string, readonly string[]> {
 /** Each agent that is led, with everyone who leads it. */
 function leadersOf(board: Crews): ReadonlyMap<string, readonly string[]> {
 	const leaders = new Map<string, string[]>();
-	for (const { id } of board.agents) {
-		for (const member of crewOf(board, id)) {
+	for (const [id, crew] of crewsIn(board)) {
+		for (const member of crew) {
 			leaders.set(member.id, [...(leaders.get(member.id) ?? []), id]);
 		}
 	}

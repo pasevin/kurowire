@@ -28,7 +28,7 @@ import {
 	withoutLink,
 	withSectorChanged,
 } from "../board/changes.ts";
-import { awayIn, crewOf, crewsOf } from "../board/crews.ts";
+import { awayIn, crewsIn, crewsOf } from "../board/crews.ts";
 import { nextTime, ruleWords } from "../board/daemons.ts";
 import { deskOf, pinsOf } from "../board/desk.ts";
 import { branchName, checkName, freeCell, freeName } from "../board/names.ts";
@@ -439,10 +439,12 @@ describe("a crew", () => {
 	const names = (ids: Iterable<string>) => [...ids].map((each) => sure(on.agents.find((one) => one.id === each)).name);
 	it("is who an operator spawned, and those without a spawner it is uplinked to", () => {
 		assert.deepEqual(
-			crewOf(on, id("Boss")).map((each) => each.name),
+			crewsIn(on)
+				.get(id("Boss"))
+				?.map((each) => each.name),
 			["Ann", "Bob", "Sub"],
 		);
-		assert.deepEqual(crewOf(on, id("Ann")), []);
+		assert.deepEqual(crewsIn(on).get(id("Ann")), []);
 		assert.deepEqual(sorted(names(sure(crewsOf(on).get(id("Boss"))))), ["Ann", "Bob", "Cy", "Sub"]);
 	});
 	it("folds away with those below it, but one another operator leads too stays while that one shows", () => {
