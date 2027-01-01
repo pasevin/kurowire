@@ -30,6 +30,11 @@ after(() => server?.close());
 
 const { isAtWork, atWork } = stepsIn(() => w);
 const sleeps = (seconds: number) => call("bash", { command: `sleep ${seconds}` });
+/** A subagent has its agent's script, and may have none of its own: it works for `seconds` instead. */
+const spawns = (seconds: number) =>
+	script(
+		`try { return await tools.pi__subagents__tools__spawn({ name: "side", task: "go" }); } catch { return await tools.bash({ command: "sleep ${seconds}" }); }`,
+	);
 const task = (to: string, title: string) => ({ to, title, details: "x" });
 const operator = { operator: true } as const;
 const over = (title: string) => w.tasks((all) => all.find((each) => each.title === title && each.state !== "open"));
@@ -148,10 +153,9 @@ describe("a task", () => {
 	it("and the answers to an agent reach it while subagents of it are at something else", async () => {
 		const ann = await w.add("Ann", [assign([task("Lead", "Look")]), "Asked.", "Noted."], operator);
 		await w.add("Bob", [sleeps(3), "Bob's part."]);
-		const spawns = `try { return await tools.pi__subagents__tools__spawn({ name: "side", task: "go" }); } catch { return await tools.bash({ command: "sleep 60" }); }`;
 		const lead = await w.add(
 			"Lead",
-			[script(spawns), "Side is at it.", assign([task("Bob", "Part")]), "Asked Bob.", "Looked.", "Noted."],
+			[spawns(60), "Side is at it.", assign([task("Bob", "Part")]), "Asked Bob.", "Looked.", "Noted."],
 			operator,
 		);
 		await w.tell(lead, "Have side do the long one");
@@ -169,19 +173,67 @@ describe("a task", () => {
 			[assign([task("Bob", "First"), task("Bob", "Second")]), "Asked.", "Noted.", "Noted."],
 			operator,
 		);
-		// The subagent has the same script, and may have none of its own: it works a while instead.
-		const spawns = `try { return await tools.pi__subagents__tools__spawn({ name: "side", task: "go" }); } catch { return await tools.bash({ command: "sleep 4" }); }`;
-		const bob = await w.add("Bob", [script(spawns), "Waiting for my subagent.", "First is 7.", "Second is 42."]);
+		const bob = await w.add("Bob", [spawns(4), "Waiting for my subagent.", "First is 7.", "Second is 42."]);
 		await w.tell(lead, "Go");
 		assert.equal((await over("First")).result, "First is 7.");
 		assert.equal((await over("Second")).result, "Second is 42.");
 		assert.match(await w.spoken(bob), /Waiting for my subagent.*First is 7.*\] Second.*Second is 42/su);
 	});
 
+	it("waits for the subagent its agent gave a helper's answer on to, before the next one begins", async () => {
+		const lead = await w.add("Lead", [assign([task("Bob", "First")]), "Asked.", "Noted."], operator);
+		const ann = await w.add("Ann", [assign([task("Bob", "Second")]), "Asked.", "Noted."], operator);
+		// Who comes first is Bob; his subagent, with the same script, works a while.
+		const asks = `const { exitCode } = await tools.bash({ command: "mkdir bob-was-here" });
+			return exitCode === 0
+				? await tools.assign_task({ tasks: [{ to: "Cy", title: "Part", details: "x" }] })
+				: await tools.bash({ command: "sleep 6" });`;
+		const bob = await w.add(
+			"Bob",
+			[script(asks), "Waiting.", spawns(6), "Waiting for side.", sleeps(10), "First is 7.", "Second is 42."],
+			operator,
+		);
+		await w.add("Cy", ["Cy's part."]);
+		await w.tell(lead, "Go");
+		await w.heard(bob, /Waiting for side\./u);
+		await w.tell(ann, "Go");
+		const [first, second] = [(await over("First")).result, (await over("Second")).result];
+		assert.deepEqual([first, second], ["First is 7.", "Second is 42."], await w.spoken(bob));
+	});
+
+	it("keeps another task's answer back while the subagent its agent gave a helper's answer on to is at work", async () => {
+		const lead = await w.add("Lead", [assign([task("Bob", "First")]), "Asked.", "Noted."], operator);
+		const ann = await w.add("Ann", [assign([task("Bob", "Second")]), "Asked.", "Noted."], operator);
+		const asks = `const { exitCode } = await tools.bash({ command: "mkdir bob-was-here" });
+			return exitCode === 0
+				? await tools.assign_task({ tasks: [{ to: "Cy", title: "Part", details: "x" }] })
+				: await tools.bash({ command: "sleep 10" });`;
+		const bob = await w.add(
+			"Bob",
+			[
+				script(asks),
+				"Waiting for Cy.",
+				assign([task("Di", "Other part")]),
+				"Waiting for Di.",
+				spawns(10),
+				"Waiting for side.",
+				"First is 7.",
+				"Second is 42.",
+			],
+			operator,
+		);
+		await w.add("Cy", [sleeps(5), "Cy's part."]);
+		await w.add("Di", [sleeps(8), "Di's part."]);
+		await w.tell(lead, "Go");
+		await w.heard(bob, /Waiting for Cy\./u);
+		await w.tell(ann, "Go");
+		const [first, second] = [(await over("First")).result, (await over("Second")).result];
+		assert.deepEqual([first, second], ["First is 7.", "Second is 42."], await w.spoken(bob));
+	});
+
 	it("isn't answered yet while its agent works on with what its subagent reported", async () => {
 		const lead = await w.add("Lead", [assign([task("Bob", "First")]), "Asked.", "Noted."], operator);
-		const spawns = `try { return await tools.pi__subagents__tools__spawn({ name: "side", task: "go" }); } catch { return await tools.bash({ command: "sleep 2" }); }`;
-		const bob = await w.add("Bob", [script(spawns), "Off it goes.", sleeps(6), "First is 7."]);
+		const bob = await w.add("Bob", [spawns(2), "Off it goes.", sleeps(6), "First is 7."]);
 		await w.tell(lead, "Go");
 		// Said by Bob, and then by the subagent, whose report that is.
 		await w.heard(bob, /Off it goes\..*Off it goes\./su);

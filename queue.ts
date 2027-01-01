@@ -8,7 +8,7 @@ import { allow, type Context, constant, deny, epochNow, SessionRequestWrites, un
 import { conversationId, type InputAuthor, inputAuthor, inputDraft } from "@earendil-works/pi-roam/v1/harness";
 import { type ConversationId, LiveDoc, type Tx, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import { type OpenHarness, SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
-import type { Stand } from "./board/answers.ts";
+import { cameTo, type Stand } from "./board/answers.ts";
 import { STOPPED } from "./board/matters.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { Queue } from "./queue-contract.ts";
@@ -155,12 +155,18 @@ async function endedRun(
 	}
 }
 
+/** The tasks an agent was given, by their requests, and what it gave on or asked meanwhile. */
+interface Behind {
+	readonly tasks: readonly string[];
+	readonly parts: readonly { readonly at: number; readonly requests: readonly string[] }[];
+}
+
 interface Words {
 	readonly request: string;
 	readonly author: InputAuthor;
 	readonly text: string;
 	readonly alone: boolean;
-	readonly behind: readonly string[];
+	readonly behind: Behind;
 	readonly since: number | null;
 	readonly wakes: boolean;
 }
@@ -197,15 +203,19 @@ async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words:
 	return isKnown ? "said" : "lost";
 }
 
-/** Whether conversation `id` isn't through with something it was told under one of `requests`: a subagent is at it. */
-async function isAtOneOf(tx: Tx, id: ConversationId, requests: readonly string[]): Promise<boolean> {
-	for (const request of requests) {
+/**
+ * Whether conversation `id` isn't through with one of `tasks`: a subagent is at it, or at what an answer to one of `parts`
+ * led to that is for it (`cameTo`).
+ */
+async function isAtOneOf(tx: Tx, id: ConversationId, { tasks, parts }: Behind): Promise<boolean> {
+	const stands = new Map<string, Stand | undefined>();
+	for (const request of new Set([...tasks, ...parts.flatMap(({ requests }) => requests)])) {
 		// biome-ignore lint/performance/noAwaitInLoops: a commit reads one thing at a time.
-		if ((await standOf(tx, id, request))?.kind === "waits") {
-			return true;
-		}
+		stands.set(request, await standOf(tx, id, request));
 	}
-	return false;
+	const back = ({ requests }: Behind["parts"][number]) =>
+		requests.map((request) => stands.get(request)).find((stand) => stand !== undefined);
+	return tasks.some((task) => cameTo(stands.get(task), parts, back).kind === "waits");
 }
 
 /** Whether the run whose first entry is `first` began before `since`. */

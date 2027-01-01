@@ -56,8 +56,9 @@ export const Queue = kurowirePlugin.remote("queue", {
 		/**
 		 * Says `text` to the agent as `author`, under `request`: once, however often it is asked. `alone`: in a run of its
 		 * own, so that what the agent says to it is about nothing else, or in the one under way if that began before
-		 * `since`, and not before it is through with what it was told under each of `behind`. Else at its next step. `wakes`:
-		 * also where its last run was stopped by a person.
+		 * `since`, and not before it is through with each of the tasks `behind`, as far as it was given them: with what it was
+		 * told of one, and with the answers to those `parts` that it gave on or asked for it. Else at its next step.
+		 * `wakes`: also where its last run was stopped by a person.
 		 *
 		 * `said`: it has it now, or will without being asked again. `busy`: it does something else. `stopped`: nothing is
 		 * said to it until it works again. `lost`: Pi doesn't know it by its request.
@@ -68,7 +69,10 @@ export const Queue = kurowirePlugin.remote("queue", {
 				author: InputAuthor,
 				text: str({ min: 1 }),
 				alone: bool(),
-				behind: arr(str()),
+				behind: obj({
+					tasks: arr(str()),
+					parts: arr(obj({ at: num(), requests: arr(str()) })),
+				}),
 				since: union([num(), nul()]),
 				wakes: bool(),
 			}),

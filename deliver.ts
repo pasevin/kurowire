@@ -7,10 +7,11 @@ import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { agentOf, type Board } from "./board.ts";
 import { inTurn } from "./lists.ts";
 import { kurowirePlugin } from "./plugin.ts";
+import { askedParts, type Part } from "./questions/parts.ts";
 import { Queue } from "./queue-contract.ts";
 import type { Root } from "./root.ts";
 import type { Agent, Task, Traffic } from "./shapes.ts";
-import { KurowireStore, liveTasks } from "./store.ts";
+import { KurowireStore, liveRows, whole } from "./store.ts";
 import { sure } from "./sure.ts";
 import { problemOf } from "./words.ts";
 
@@ -59,9 +60,42 @@ export async function say({ to, ...said }: Saying, root: Root): Promise<void> {
 type Telling = Omit<Parameters<Awaited<ReturnType<typeof queueOf>>["say"]>[0], "behind">;
 const queueOf = (session: SessionId, root: Root) => root.get(Queue, { session });
 export async function tell(to: SessionId, telling: Telling, root: Root) {
-	const open = telling.alone ? (await liveTasks(root)).filter((task) => task.to === to && task.state === "open") : [];
-	const behind = open.map((task) => requestsOf(task).task);
+	const behind = telling.alone ? await openWith(to, root) : { tasks: [], parts: [] };
 	return sent(async () => (await queueOf(to, root)).say({ ...telling, behind }, root), root);
+}
+
+/** What `session` may not be through with: its open tasks, and what it gave on and asked since the first of them. */
+async function openWith(session: SessionId, root: Root) {
+	const open = (await liveRows(root)).filter(({ task }) => task.to === session && task.state === "open");
+	return {
+		tasks: open.map(({ task }) => requestsOf(task).task),
+		parts: (await partsSince(open, root)).map(({ at, requests }) => ({ at, requests: [...requests] })),
+	};
+}
+
+/** How many tasks are read at a time. */
+const PAGE = 500;
+/** What the taker of `tasks`, oldest first, gave on itself, and what it asked a person, since it was given the first of them. */
+export async function partsSince(
+	tasks: readonly { readonly grid: ThingId; readonly task: Task }[],
+	root: Root,
+): Promise<readonly Part[]> {
+	const [oldest] = tasks;
+	if (oldest === undefined) {
+		return [];
+	}
+	const { to, at: since } = oldest.task;
+	const store = await root.get(KurowireStore, {});
+	const all = await Promise.all(
+		[...Map.groupBy(tasks, ({ grid }) => grid)].map(([grid, [first]]) =>
+			whole((after) => store.given.since.page({ grid, at: sure(first).task.at }, PAGE, root, after)),
+		),
+	);
+	const given = all.flat().filter(({ from }) => from === to);
+	return [
+		...given.map((part): Part => ({ id: part.id, at: part.at, requests: requestsOf(part).back })),
+		...(await askedParts(to, since, root)),
+	];
 }
 
 /** The most letters of what went between two agents that the grid shows, of an answer, and of all that go back together. */
