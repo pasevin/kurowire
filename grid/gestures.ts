@@ -16,6 +16,7 @@ import {
 	UNIT,
 } from "../geometry.ts";
 import { SMALLEST } from "../shapes.ts";
+import { sure } from "../sure.ts";
 import type { AllSteps } from "./cell-steps.ts";
 import { Edges } from "./edges.ts";
 import { JoinTarget } from "./joining.ts";
@@ -48,7 +49,7 @@ export function marquee(scene: Scene, event: PointerEvent, before: ReadonlySet<s
 		move: (moved) => {
 			const box = between(from, pointAt(scene, moved));
 			scene.mark({ marquee: box });
-			const hit = scene.boxes.all().filter((each) => overlapping(each, box));
+			const hit = scene.boxes.drawn().filter((each) => overlapping(each, box));
 			const next = new Set([...before, ...hit.map(({ id }) => id)]);
 			// The same ones as in the picture before: nothing is drawn for that.
 			scene.setSelected((now) => (now.size === next.size && [...next].every((id) => now.has(id)) ? now : next));
@@ -107,8 +108,11 @@ function drag(scene: Scene, pressed: PointerEvent, doing: Dragging, aims: Point 
 }
 
 /** A card made larger or smaller by its corner. */
-export function resize(scene: Scene, { place }: AllSteps, event: PointerEvent, box: Placed): Gesture {
+export function resize(scene: Scene, { place }: AllSteps, event: PointerEvent, id: string): Gesture {
 	const { boxes } = scene;
+	const stood = sure(boxes.of(id));
+	boxes.hold([id]);
+	const box = sure(boxes.of(id));
 	return drag(scene, event, {
 		move: ({ dx, dy, event: { altKey } }) => {
 			// Alt sizes freely.
@@ -117,7 +121,7 @@ export function resize(scene: Scene, { place }: AllSteps, event: PointerEvent, b
 				{ ...box, w: Math.max(SMALLEST.w, round(box.w + dx)), h: Math.max(SMALLEST.h, round(box.h + dy)) },
 			]);
 		},
-		end: () => void place([boxes.of(box.id) ?? box], [box], "Resize"),
+		end: () => void place([boxes.of(id) ?? box], [stood], "Resize"),
 		press: () => boxes.drop(),
 	});
 }
@@ -134,8 +138,12 @@ export function moveCards(
 	{ ids, press, aims }: { readonly ids: readonly string[]; readonly press: string; readonly aims?: Point },
 ): Gesture {
 	const { boxes, camera, mark, now, sight } = scene;
-	const moving = boxes.all().filter((box) => ids.includes(box.id));
-	const others = boxes.all().filter((box) => !ids.includes(box.id));
+	const isMoved = ({ id }: Placed) => ids.includes(id);
+	/** Where the grid has them: one caught on its way is moved from where that was. */
+	const stood = boxes.all().filter(isMoved);
+	boxes.hold(ids);
+	const moving = boxes.all().filter(isMoved);
+	const others = boxes.all().filter((box) => !isMoved(box));
 	const which = new Set(moving.map(({ id }) => id));
 	const agents = () => now().data.agents.filter(({ id }) => which.has(id));
 	/** Whether only notes and groups are moved. What isn't agents alone, or that, stays in its sector. */
@@ -199,11 +207,14 @@ export function moveCards(
 			}
 			const into = row === undefined ? cellUnder(scene, at, which) : undefined;
 			if (into === undefined) {
-				void steps.place(placed, moving, "Move");
+				void steps.place(placed, stood, "Move");
 				return;
 			}
-			boxes.drop();
-			dropOn(steps, into, { which, joins: chosen.filter(({ operator }) => !operator) });
+			const joining = chosen.filter(({ operator }) => !operator);
+			const isJoining = ({ id }: Placed) => joining.some((agent) => agent.id === id);
+			// Those that join are where they were let go until they are in it. An operator and a note stay where they were.
+			boxes.drag(placed.filter(isJoining));
+			void dropOn(steps, into, { which, joins: joining }).finally(() => boxes.drop([...which]));
 		},
 		// A press without a move on one of several selects it alone.
 		press: () => {
@@ -219,23 +230,29 @@ export function moveCards(
 }
 
 /** What is dropped on a cell: agents join it. An operator leads it and a note is given to it, each from where it was. */
-function dropOn(
+async function dropOn(
 	{ join, give }: AllSteps,
 	into: string,
 	{ which, joins }: { readonly which: ReadonlySet<string>; readonly joins: Parameters<AllSteps["join"]>[0] },
-): void {
-	if (joins.length > 0) {
-		void join(joins, into);
-	}
+): Promise<void> {
 	for (const id of which) {
 		if (!joins.some((agent) => agent.id === id)) {
 			give(id, into);
 		}
 	}
+	if (joins.length > 0) {
+		await join(joins, into);
+	}
 }
 
 /** Where a card stands by the pointer that let it go: its head under it. */
 const HELD = { x: 60, y: 20 };
+
+/** Has what was in a cell or a group stand where it was let go, as `box`, from when it has a card of its own: it doesn't go there. */
+function land({ boxes }: Scene, { id, x, y, w, h }: Placed, done: Promise<unknown>): void {
+	boxes.drag([{ id, x, y, w, h }]);
+	void done.finally(() => boxes.drop([id]));
+}
 
 /** An agent's row on its way out of its cell. */
 export function pullOut(scene: Scene, steps: AllSteps, event: PointerEvent, id: string): Gesture {
@@ -270,7 +287,8 @@ export function pullOut(scene: Scene, steps: AllSteps, event: PointerEvent, id: 
 			const at = pointAt(scene, released);
 			const into = cellUnder(scene, at, new Set([id]));
 			if (into === undefined) {
-				void steps.leave([agent], onCrossing({ x: at.x - HELD.x, y: at.y - HELD.y }));
+				const spot = onCrossing({ x: at.x - HELD.x, y: at.y - HELD.y });
+				land(scene, { ...agent, ...spot }, steps.leave([agent], spot));
 			} else if (into !== agent.cell) {
 				void steps.join([agent], into);
 			}
@@ -296,7 +314,7 @@ export function takeOut(scene: Scene, steps: AllSteps, event: PointerEvent, id: 
 			}
 			joins.follow(moved, at);
 			const row = sectorUnder(moved);
-			const inside = scene.boxes.of(group.id);
+			const inside = scene.boxes.drawnOf(group.id);
 			const stays = row !== undefined || joins.now !== undefined || (inside !== undefined && isIn(inside, at));
 			mark({
 				overSector: row === now().sector ? undefined : row,
@@ -318,7 +336,8 @@ export function takeOut(scene: Scene, steps: AllSteps, event: PointerEvent, id: 
 			const at = pointAt(scene, released);
 			const into = joins.end(released, at);
 			if (into === undefined) {
-				void steps.takeOutNotes([id], landingAt(at));
+				const spot = landingAt(at);
+				land(scene, { ...note, ...spot }, steps.takeOutNotes([id], spot));
 			} else if (into.into !== group.id || into.before !== id) {
 				void steps.groupNotes([id], into);
 			}

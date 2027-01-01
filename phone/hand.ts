@@ -240,7 +240,7 @@ export class Hand {
 	#aimsOf(id: string, from: Point): Point {
 		const { boxes, camera } = this.#scene;
 		const { x, y, zoom } = camera.value;
-		const box = boxes.of(id);
+		const box = boxes.drawnOf(id);
 		return box === undefined
 			? { x: 0, y: 0 }
 			: { x: (box.x + box.w / 2 - x) * zoom - from.x, y: (box.y + box.h / 2 - y) * zoom - from.y };

@@ -1,0 +1,285 @@
+// Cards that somebody else put elsewhere: on the page they go there, with what is joined to them, and are never in the way of a person.
+// Runs with the browser tests: PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm test.
+import assert from "node:assert/strict";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { setTimeout as nap } from "node:timers/promises";
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import { BROWSER_SKIP } from "@earendil-works/pi-roam/v1/testing";
+import { sure } from "../sure.ts";
+import { type Desk, desk } from "./desk.ts";
+import { CELL, card, STAGE } from "./elements.ts";
+import { type Hands, noErrors } from "./hands.ts";
+import type { World } from "./kit.ts";
+import { named } from "./lists.ts";
+import { STEPS, stepsIn } from "./steps.ts";
+
+interface Seen {
+	readonly x: number;
+	readonly y: number;
+	/** How far the nearest end of its uplink is from its edge. */
+	readonly off: number;
+}
+const GROUP = "[data-kurowire-group]";
+/** So long a way takes, and what comes after it. */
+const WAY = 900;
+
+for (const phone of [false, true]) {
+	describe(`cards an operator puts elsewhere, ${phone ? "on a phone" : "at a desk"}`, { skip: BROWSER_SKIP }, () => {
+		let d: Desk;
+		let h: Hands;
+		let w: World;
+		let boss: SessionId;
+		const steps = stepsIn(() => w);
+		const on = (what: string) => `${STAGE} ${what}`;
+		const ids = new Map<string, string>();
+		const put = (name: string, x: number, y: number) =>
+			steps.asAgent(boss, (use, ctx) =>
+				use.arrange({ kind: "place", items: [{ id: sure(ids.get(name)), x, y }] }, ctx),
+			);
+		/** Notes where `what` is in each picture, in the grid's own units, until `seen` is called. */
+		const watch = (what: string) =>
+			h.js(`(() => {
+				const all = []; let isOn = true;
+				const box = () => document.querySelector(${JSON.stringify(what)})?.getBoundingClientRect();
+				const ends = () => [...document.querySelectorAll("${STAGE} svg path")].flatMap((path) => {
+					const to = path.getScreenCTM();
+					// A phone has all of them in one path: each begins with an M.
+					return (path.getAttribute("d") ?? "").split("M").filter(Boolean).flatMap((one) => {
+						const n = one.match(/-?[\\d.]+/g).map(Number);
+						return [new DOMPoint(n[0], n[1]), new DOMPoint(n.at(-2), n.at(-1))].map((point) => point.matrixTransform(to));
+					});
+				});
+				const far = ({ left, right, top, bottom }, { x, y }) => {
+					const [dx, dy] = [Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)];
+					const inside = Math.min(x - left, right - x, y - top, bottom - y);
+					return dx + dy > 0 ? Math.hypot(dx, dy) : Math.max(0, inside);
+				};
+				const look = () => {
+					const at = box();
+					if (at !== undefined) all.push({ x: at.x, y: at.y, off: Math.min(...ends().map((end) => far(at, end))) });
+					if (isOn) requestAnimationFrame(look);
+				};
+				requestAnimationFrame(look);
+				globalThis.seen = () => { isOn = false; return all; };
+			})()`);
+		const seen = () => h.js<readonly Seen[]>("globalThis.seen()");
+		/** In how many places `all` of them are that are neither the first nor the last. */
+		const between = (all: readonly Seen[]) => {
+			const [first, last] = [sure(all[0]), sure(all.at(-1))];
+			const isAt = (one: Seen, other: Seen) => Math.hypot(one.x - other.x, one.y - other.y) < 1;
+			return all.filter((one) => !(isAt(one, first) || isAt(one, last))).length;
+		};
+		const moved = (all: readonly Seen[]) =>
+			Math.hypot(sure(all.at(-1)).x - sure(all[0]).x, sure(all.at(-1)).y - sure(all[0]).y);
+
+		before(async () => {
+			d = await desk({ phone });
+			({ h, w } = d);
+			boss = await w.add("Boss", STEPS, { role: "Operator", operator: true, x: 0, y: 0 });
+			const ann = await w.add("Ann", ["ok"], { x: 520, y: 0 });
+			await w.add("Bob", ["ok"], { x: 1040, y: 0 });
+			await w.as(async ({ edit }, ctx) => {
+				await edit.link({ a: boss, b: ann }, ctx);
+				await edit.makeCell({ name: "Web", members: [], x: 1560, y: 0, goal: "x" }, ctx);
+				for (const [n, name] of ["Plan", "Ideas", "Log"].entries()) {
+					await edit.addNote({ name, text: `# ${name}`, x: n * 520, y: 700, w: 300, h: 300 }, ctx);
+				}
+			});
+			for (const { id, name } of [
+				...(await w.settled("agents")),
+				...(await w.settled("pins")),
+				...(await w.settled("cells")),
+			]) {
+				ids.set(name, id);
+			}
+			// Far away, so that the view stays as it is whatever is moved.
+			await w.as(({ edit }, ctx) =>
+				edit.addNote({ name: "Edge", text: "x", x: 2400, y: 2000, w: 300, h: 300 }, ctx),
+			);
+			await h.there(on(card("Edge")));
+			await h.fit();
+			await nap(700);
+		});
+		beforeEach(async () => {
+			await put("Ann", 520, 0);
+			await put("Bob", 1040, 0);
+			await nap(WAY);
+		});
+		after(() => d?.close());
+
+		it("go there, and their uplinks stay at them", async () => {
+			await watch(on(card("Ann")));
+			await put("Ann", 520, 1300);
+			await nap(WAY);
+			const all = await seen();
+			assert.ok(moved(all) > 20, "it is where it was");
+			assert.ok(between(all) >= 5, `it was seen in ${between(all)} places on its way`);
+			const off = Math.max(...all.map((one) => one.off));
+			assert.ok(off < 2, `its uplink was ${off} pixels away from it`);
+			assert.equal(named(await w.agents(), "Ann").y, 1300);
+		});
+		it("go there as cells, and from where they are as they are put elsewhere on their way", async () => {
+			await watch(on(CELL));
+			await put("Web", 1560, 1300);
+			await nap(200);
+			await put("Web", 1560, 0);
+			await nap(WAY);
+			const all = await seen();
+			assert.ok(moved(all) < 1, "it isn't back");
+			const ways = all.slice(1).map(({ y }, n) => Math.abs(y - sure(all[n]).y));
+			const furthest = Math.max(...all.map(({ y }) => y)) - sure(all[0]).y;
+			assert.ok(furthest > 10, "it never went");
+			assert.ok(Math.max(...ways) < furthest, `it jumped by ${Math.max(...ways)} of ${furthest}`);
+		});
+		it("are there at once for who asks for less motion", async () => {
+			const ask = (value: string) =>
+				h.page.browser.call("Emulation.setEmulatedMedia", {
+					features: [{ name: "prefers-reduced-motion", value }],
+				});
+			await ask("reduce");
+			await watch(on(card("Ann")));
+			await put("Ann", 520, 1300);
+			await nap(WAY);
+			const all = await seen();
+			await ask("");
+			assert.ok(moved(all) > 20, "it is where it was");
+			assert.equal(between(all), 0);
+		});
+		it("go into the group they are put in, and out of it", async () => {
+			const notes = ["Plan", "Ideas"].map((name) => sure(ids.get(name)));
+			await h.js(`(() => {
+				globalThis.left = 0;
+				new MutationObserver(() => { globalThis.left = Math.max(globalThis.left, document.querySelectorAll("[data-kurowire-leaves]").length); })
+					.observe(document.querySelector("${STAGE}"), { childList: true, subtree: true });
+			})()`);
+			const { id } = await steps.asAgent(boss, (use, ctx) => use.groupNotes({ notes, name: "Work" }, ctx));
+			await h.there(on(GROUP));
+			await nap(WAY);
+			assert.equal(await h.js("globalThis.left"), phone ? 0 : 2);
+			assert.equal(await h.count("[data-kurowire-leaves]"), 0);
+			const group = await h.box(on(GROUP));
+			await watch(on(card("Ideas")));
+			await steps.asAgent(boss, (use, ctx) => use.ungroupNotes({ id }, ctx));
+			await h.there(on(card("Ideas")));
+			await nap(WAY);
+			const all = await seen();
+			const first = sure(all[0]);
+			assert.ok(first.x >= group.left - 1 && first.y <= group.bottom, `it began at ${first.x}, ${first.y}`);
+			assert.ok(between(all) >= 5, `it was seen in ${between(all)} places on its way`);
+		});
+		it("wrote no error to the page", () => noErrors(h));
+
+		if (phone) {
+			return;
+		}
+		it("go back as the person takes it back, and there again", async () => {
+			await put("Ann", 520, 1300);
+			await nap(WAY);
+			for (const shift of [false, true]) {
+				await watch(on(card("Ann")));
+				await h.gridKey("z", { meta: true, shift });
+				await nap(WAY);
+				const all = await seen();
+				assert.ok(moved(all) > 20 && between(all) >= 5, `${between(all)} places`);
+			}
+		});
+		it("are there at once where the person nudges them, however fast", async () => {
+			await h.select("Ann");
+			await watch(on(card("Ann")));
+			for (let n = 0; n < 6; n += 1) {
+				await h.gridKey("ArrowRight");
+			}
+			await nap(WAY);
+			const all = await seen();
+			const places = all.filter(({ x }, n) => n === 0 || Math.abs(x - sure(all[n - 1]).x) > 0.5);
+			assert.ok(moved(all) > 20 && places.length <= 7, `${places.length} places`);
+			assert.deepEqual(
+				places.filter(({ x }, n) => n > 0 && x < sure(places[n - 1]).x),
+				[],
+				"it went back",
+			);
+		});
+		it("are pressed where they are on their way, and go on", async () => {
+			await h.gridKey("Escape");
+			// Not further than it is high: wherever it is by then, the pointer is on it.
+			await put("Bob", 1040, 400);
+			await nap(150);
+			const at = await h.js<{ x: number; y: number }>(`(() => {
+				const box = document.querySelector(${JSON.stringify(on(card("Bob")))}).getBoundingClientRect();
+				return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			})()`);
+			await watch(on(card("Bob")));
+			await h.point(at);
+			await h.there(`${card("Bob")}[data-selected]`);
+			await nap(WAY);
+			assert.ok(moved(await seen()) > 5, "it stayed where it was pressed");
+			assert.equal(named(await w.agents(), "Bob").y, 400);
+		});
+		it("are there at once while the person moves one, which stays in their hand", async () => {
+			const from = await h.at(card("Bob"));
+			const to = { x: from.x + 30, y: from.y + 30 };
+			await h.grab(from);
+			await h.carry(from, to);
+			await nap(60);
+			const held = await h.box(card("Bob"));
+			await watch(card("Ann"));
+			const { top } = await h.box(card("Ann"));
+			await put("Ann", 520, 1300);
+			await put("Bob", 1040, 1300);
+			await h.see(
+				`document.querySelector(${JSON.stringify(card("Ann"))}).getBoundingClientRect().top > ${top + 20}`,
+			);
+			await nap(300);
+			const all = await seen();
+			assert.equal(between(all), 0, "she went there");
+			assert.ok(sure(all.at(-1)).off < 2, "her uplink stayed behind");
+			const now = await h.box(card("Bob"));
+			assert.deepEqual([now.left, now.top], [held.left, held.top]);
+			await h.drop(to);
+			await nap(WAY);
+			const stays = await h.box(card("Bob"));
+			assert.ok(Math.hypot(stays.left - held.left, stays.top - held.top) < 1, "it went from where it was let go");
+		});
+	});
+}
+
+it("comes in its place, a new card far from the grid's middle", { skip: BROWSER_SKIP }, async () => {
+	const d = await desk();
+	try {
+		const { h, w } = d;
+		await w.as(({ edit }, ctx) =>
+			edit.addNote({ name: "First", text: "x", x: 20_000, y: 12_000, w: 300, h: 300 }, ctx),
+		);
+		await h.there(card("First"));
+		await h.fit();
+		await nap(600);
+		const at = `((name) => { const { x, y, width, height } = document.querySelector('[data-kurowire-name="' + name + '"]').getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })`;
+		await h.js(`(() => {
+			const look = new MutationObserver(() => {
+				const card = document.querySelector('[data-kurowire-name="Second"]');
+				if (card === null) return;
+				look.disconnect();
+				for (const each of card.getAnimations()) { each.pause(); each.currentTime = 0; }
+				globalThis.came = ${at}("Second");
+			});
+			look.observe(document.querySelector("${STAGE}"), { childList: true, subtree: true });
+		})()`);
+		await w.as(({ edit }, ctx) =>
+			edit.addNote({ name: "Second", text: "x", x: 20_400, y: 12_000, w: 300, h: 300 }, ctx),
+		);
+		await h.see("globalThis.came !== undefined");
+		const [came, first] = await Promise.all([
+			h.js<{ x: number; y: number }>("globalThis.came"),
+			h.js<{ x: number; y: number }>(`${at}("First")`),
+		]);
+		const scale = await h.js<number>(
+			`document.querySelector('[data-kurowire-name="First"]').getBoundingClientRect().width / 300`,
+		);
+		assert.ok(
+			Math.abs(came.x - first.x - 400 * scale) < 1 && Math.abs(came.y - first.y) < 1,
+			JSON.stringify({ came, first, scale }),
+		);
+	} finally {
+		await d.close();
+	}
+});

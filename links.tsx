@@ -14,7 +14,7 @@ import { Pulses, PulseWords, SHOWS } from "./links/pulses.tsx";
 import { flowsOf, type Lit, type Wiring, wiresOf, wiringOf } from "./links/wires.ts";
 import { useFresh } from "./parts/fresh.ts";
 import { type Route, Router, type Wire } from "./routing.ts";
-import { useBoxes, useStanding } from "./stores/boxes.ts";
+import { useDrawn, useStanding } from "./stores/boxes.ts";
 import { useCamera } from "./stores/camera.ts";
 import { useUnzoom } from "./stores/unzoom.ts";
 import { sure } from "./sure.ts";
@@ -33,9 +33,9 @@ export function Links({
 	const lines = useRef<SVGSVGElement>(null);
 	useUnzoom(camera.unzoom, lines);
 	const { agents, cells, groups, links, pins, tasks } = data;
-	const placed = useBoxes(boxes);
+	const placed = useDrawn(boxes);
 	const standing = useStanding(boxes);
-	const { dragging } = boxes;
+	const { moving } = boxes;
 	const pulses = useFresh(data.traffic, SHOWS);
 	const wiring = useMemo(() => wiringOf(agents, cells), [agents, cells]);
 	const open = useMemo(() => tasks.filter((task) => task.state === "open"), [tasks]);
@@ -43,7 +43,7 @@ export function Links({
 		() => wiresOf(links, [...open, ...pulses], standing, wiring),
 		[links, open, pulses, standing, wiring],
 	);
-	const routes = useRoutes(placed, wires, dragging);
+	const routes = useRoutes(placed, wires, moving);
 	const flows = useMemo(() => flowsOf(open, wiring), [open, wiring]);
 	const leads = useMemo(() => new Set<string>(agents.flatMap(({ id, operator }) => (operator ? [id] : []))), [agents]);
 	const names = useMemo(

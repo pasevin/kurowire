@@ -4,6 +4,7 @@ import { ContextMenu } from "@earendil-works/elanor-react";
 import { type MouseEvent, memo, useRef } from "react";
 import { CARD } from "../board/spots.ts";
 import { AgentCard } from "../cards/agent-card.tsx";
+import { Leaving } from "../cards/leaving.tsx";
 import { PinCard } from "../cards/pin-card.tsx";
 import { CellCard, type CellView } from "../cells/cell-card.tsx";
 import { onCrossing } from "../geometry.ts";
@@ -111,6 +112,7 @@ export function Stage({
 				>
 					<Links loose={loose?.path} onPick={setPicked} picked={picked} />
 					<StillContext.Provider value={still}>
+						<Leaving />
 						<Cards cards={cards} cells={cells} off={off} target={overCell} />
 						<Groups groups={groups} joins={joins} />
 						<NoteBodies />

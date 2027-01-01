@@ -36,6 +36,9 @@ An operator can read where everything in a sector stands and arrange it: "put An
 row", "tidy up Core". It can say where a new agent, cell or note goes and how large it is. It can also show you something:
 "show me who works on the login".
 
+- **You see what went where.** Cards glide to their new place, their uplinks with them, and into the group or cell they were put in.
+  It takes about half a second. Press one on its way, and you have it. While you move a card yourself nothing glides, nor where your
+  system asks for less motion.
 - **You can take it back.** The grid says who arranged what, with an **Undo** for all that the operator did at one go. **⌘Z**
   undoes it like a step of your own. What it arranged while you were away is there to undo when you come back. A card you have moved
   since stays where you put it.

@@ -25,7 +25,7 @@ import { atCard } from "./sizes.ts";
 function useCards() {
 	const { boxes, camera } = useStill();
 	const rectOf = (id: string): DOMRectReadOnly | undefined => {
-		const box = boxes.of(id);
+		const box = boxes.drawnOf(id);
 		const { x, y, zoom } = camera.value;
 		return box && new DOMRectReadOnly((box.x - x) * zoom, (box.y - y) * zoom, box.w * zoom, box.h * zoom);
 	};

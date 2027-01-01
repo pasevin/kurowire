@@ -46,6 +46,18 @@
 	}
 }
 
+/* One on its way into a group or a cell (`leaving.tsx`), for as long as that takes (`stores/glides.ts`). */
+.card.leaves {
+	pointer-events: none;
+	animation: leave 600ms ease-in both;
+}
+@keyframes leave {
+	to {
+		opacity: 0;
+		scale: 0.3;
+	}
+}
+
 /* `--sight`: the colour of the two corners a sight on a screen has, in a theme with those. It is set on them, never on the
    card: for the same reason. */
 .card::before {

@@ -24,10 +24,10 @@ export function drawUplink(
 	let hold: ReturnType<typeof setTimeout> | undefined;
 	let held: string | undefined;
 	/** The card it would end at, let go at `at`. */
-	const endAt = (at: Point) => boxes.all().findLast((box) => box.id !== id && inside(box, at))?.id;
+	const endAt = (at: Point) => boxes.drawn().findLast((box) => box.id !== id && inside(box, at))?.id;
 	/** Where it comes from: from another sector, in from the side. */
 	const start = (): { readonly side: Side; readonly at: Point } => {
-		const source = now().sector === started ? boxes.of(id) : undefined;
+		const source = now().sector === started ? boxes.drawnOf(id) : undefined;
 		if (source !== undefined) {
 			return { side, at: portOf(source, side) };
 		}
@@ -46,7 +46,7 @@ export function drawUplink(
 			}
 			const at = pointAt(scene, event);
 			const target = endAt(at);
-			const box = target === undefined ? undefined : boxes.of(target);
+			const box = target === undefined ? undefined : boxes.drawnOf(target);
 			const from = start();
 			const last = box === undefined ? OPPOSITE[from.side] : nearestSide(box, from.at);
 			const to = { side: last, at: box === undefined ? at : portOf(box, last) };
@@ -60,7 +60,7 @@ export function drawUplink(
 				void link(id, target);
 				return;
 			}
-			const left = portOf(boxes.of(id) ?? { x: 0, y: 0, w: 0, h: 0 }, side);
+			const left = portOf(boxes.drawnOf(id) ?? { x: 0, y: 0, w: 0, h: 0 }, side);
 			// Let go over the empty grid: something new, linked.
 			if (sectorUnder(event) === undefined && Math.hypot(at.x - left.x, at.y - left.y) > FAR_ENOUGH) {
 				setDialog({ kind: "agent", at: onCrossing({ x: at.x, y: at.y - ABOVE }), linkTo: id });

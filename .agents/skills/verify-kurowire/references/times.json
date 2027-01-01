@@ -6,6 +6,7 @@
 	"drag.e2e.test.ts": 20,
 	"finger.e2e.test.ts": 80,
 	"focus.e2e.test.ts": 87,
+	"glides.e2e.test.ts": 60,
 	"grid.e2e.test.ts": 46,
 	"groups.e2e.test.ts": 87,
 	"hands.e2e.test.ts": 306,

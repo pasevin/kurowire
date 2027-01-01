@@ -5,13 +5,13 @@ import { useMemo, useState } from "react";
 import { useKurowire } from "../kurowire.ts";
 import { flowsOf, wiresOf, wiringOf } from "../links/wires.ts";
 import { Router } from "../routing.ts";
-import { useBoxes, useStanding } from "../stores/boxes.ts";
+import { useDrawn, useStanding } from "../stores/boxes.ts";
 import styles from "./map.module.css";
 
 export function Links() {
 	const { data, boxes } = useKurowire();
 	const { agents, cells, links, tasks } = data;
-	const placed = useBoxes(boxes);
+	const placed = useDrawn(boxes);
 	const standing = useStanding(boxes);
 	const [router] = useState(() => new Router());
 	const wiring = useMemo(() => wiringOf(agents, cells), [agents, cells]);

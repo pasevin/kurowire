@@ -96,9 +96,9 @@ export function GridScreen({
 	/** What is drawn whatever becomes of it: one writes in it. */
 	const holds = written ?? kept;
 	const shown = useShown(data, sector, { away, kept: holds, off, isPhone });
-	const { drawn, aside } = shown;
-	// Before the paint: a card is never drawn where the grid no longer has it.
-	useLayoutEffect(() => scene.boxes.base(drawn, aside), [scene, drawn, aside]);
+	const { drawn, aside, within } = shown;
+	// Before the paint: a card is never drawn where the grid no longer has it, or on its way from there.
+	useLayoutEffect(() => scene.boxes.base(drawn, { aside, within }), [scene, drawn, aside, within]);
 
 	const git = useGit(read, scene, data);
 	const book = useRunBook(read, data.runs);

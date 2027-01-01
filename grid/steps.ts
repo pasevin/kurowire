@@ -94,7 +94,8 @@ export function stepsOf(scene: Scene) {
 				to.map(({ id }) => id),
 			),
 		});
-		boxes.drop(to.map(({ id }) => id));
+		// One that was moved on meanwhile, as by an arrow held down, stays where that has it.
+		boxes.drop(to.flatMap((box) => (boxes.of(box.id) === box ? [box.id] : [])));
 	};
 
 	/**

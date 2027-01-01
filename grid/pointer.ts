@@ -232,12 +232,12 @@ export class Pointer {
 	};
 
 	#start(grab: Grab, event: PointerEvent): Gesture | undefined {
-		const { boxes, now, setSelected } = this.#scene;
+		const { now, setSelected } = this.#scene;
 		switch (grab.kind) {
 			case "link":
 				return drawUplink(this.#scene, this.#steps, grab);
 			case "size":
-				return resize(this.#scene, this.#steps, event, sure(boxes.of(grab.id)));
+				return resize(this.#scene, this.#steps, event, grab.id);
 			case "take":
 			case "pull":
 			case "move": {

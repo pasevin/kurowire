@@ -106,13 +106,13 @@ export function useStandsOn(boxes: BoxStore, id: string, element: Ref, there: bo
 		}
 		let last: Placed | undefined;
 		const stand = () => {
-			const box = boxes.of(id);
+			const box = boxes.drawnOf(id);
 			if (box !== undefined && (box.x !== last?.x || box.y !== last.y)) {
 				last = box;
 				current.style.setProperty("translate", `calc(${box.x}px * var(--z)) calc(${box.y}px * var(--z))`);
 			}
 		};
 		stand();
-		return boxes.subscribe(stand);
+		return boxes.onDrawn(stand);
 	}, [boxes, id, element, there]);
 }

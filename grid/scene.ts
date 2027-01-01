@@ -5,8 +5,9 @@
 import { BACKGROUND_CONTEXT, type Context, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { useHost } from "@earendil-works/pi-roam/v1/web";
 import { type Dispatch, type RefObject, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
-import { inside, type Point, toGrid } from "../geometry.ts";
+import { inside, overlapping, type Point, toGrid } from "../geometry.ts";
 import type { Data, Dialog, Edit, Tool } from "../kurowire.ts";
+import { isStill } from "../phone/motion.ts";
 import { AwakeStore } from "../stores/awake.ts";
 import { BodyStore } from "../stores/bodies.ts";
 import { BoxStore } from "../stores/boxes.ts";
@@ -99,7 +100,7 @@ export function useScene(now: Now, set: Setters): Scene {
 	const space = useRef(false);
 	const pinching = useRef(false);
 	const [scene] = useState((): Scene => {
-		const boxes = new BoxStore();
+		const boxes = new BoxStore((way) => !isStill() && overlapping(way, camera.view()));
 		const camera = new CameraStore(() => boxes.all());
 		const toasts = new ToastStore();
 		return {
@@ -107,7 +108,7 @@ export function useScene(now: Now, set: Setters): Scene {
 			boxes,
 			camera,
 			statuses: new StatusStore(),
-			sight: new SightStore(camera, () => boxes.all()),
+			sight: new SightStore(camera, () => boxes.drawn()),
 			live: new LiveStore(() => camera.moving),
 			awake: new AwakeStore(),
 			history: new UndoStack(),
@@ -183,7 +184,7 @@ export function cellUnder({ now, boxes }: Scene, at: Point, moving: ReadonlySet<
 		return undefined;
 	}
 	return cells.find(({ id }) => {
-		const box = boxes.of(id);
+		const box = boxes.drawnOf(id);
 		return box !== undefined && inside(box, at);
 	})?.id;
 }
