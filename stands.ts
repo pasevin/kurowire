@@ -56,33 +56,39 @@ function isLast(entry: Entry): boolean {
 	);
 }
 
-/** What carries work to a subagent and its answer back, while either is on its way (Pi's subagents plugin). */
+/** What carries work to a subagent and its answer back (Pi's subagents plugin), and what it says of that. */
 const CARRIER = "pi.subagents.reporter";
-const GOING = ["pending", "running", "waiting", "sleeping"] as const;
-
-/** Whether a subagent has yet to report. */
-export async function awaitsSubagent(tx: Tx): Promise<boolean> {
-	for (const status of GOING) {
-		// biome-ignore lint/performance/noAwaitInLoops: a commit reads one thing at a time.
-		if ((await tx.scanTasks({ kind: CARRIER, status }, 1)).items.length > 0) {
-			return true;
-		}
-	}
-	return false;
+interface Carried {
+	readonly to: ConversationId;
+	/** The subagent that gave it; the agent itself has none. */
+	readonly from?: ConversationId;
+	/** A script waits for the answer: nothing is reported. */
+	readonly waits?: unknown;
 }
 
-/** The subagents of conversation `id` that did something from entry `from` to entry `to`, as their reports name them. */
-async function subagentsIn(tx: Tx, id: ConversationId, from: EntryId, to: EntryId): Promise<ReadonlySet<string>> {
+/**
+ * The subagents conversation `id` gave something from entry `from` to entry `to`, as their reports name them, and whether one
+ * of those has yet to report. What others are at, given before or after, is for something else.
+ */
+async function gaveIn(tx: Tx, id: ConversationId, from: EntryId, to: EntryId) {
 	const found = new Set<string>();
-	const { items } = await tx.scanConversations({ ownerConversationId: id }, PAGE);
-	for (const each of items) {
-		const query = { conversationId: each.id, order: "ascending", minEntryId: from, maxEntryId: to } as const;
-		// biome-ignore lint/performance/noAwaitInLoops: a commit reads one thing at a time.
-		if ((await tx.scanEntries(query, 1)).items.length > 0) {
-			found.add(conversationKey(each.id));
+	let awaits = false;
+	let next: Parameters<Tx["scanTasks"]>[2];
+	do {
+		// biome-ignore lint/performance/noAwaitInLoops: where a page starts is known from the one before it.
+		const page = await tx.scanTasks({ conversationId: id, kind: CARRIER, order: "descending" }, PAGE, next);
+		// Pi counts tasks and entries together: what was given in a run has its number between the run's.
+		const given = page.items.filter((each) => Number(each.id) > from && Number(each.id) < to);
+		for (const { input, state } of given) {
+			const { to: subagent, from: giver, waits } = input as unknown as Carried;
+			if (giver === undefined && waits === undefined) {
+				found.add(conversationKey(subagent));
+				awaits ||= state.status !== "terminal";
+			}
 		}
-	}
-	return found;
+		next = Number(page.items.at(-1)?.id ?? 0) > from ? page.next : undefined;
+	} while (next !== undefined);
+	return { subagents: found, awaits };
 }
 
 /** How the input `request` of conversation `id` stands; `undefined`: there is none. */
@@ -127,8 +133,8 @@ async function answered(tx: Tx, id: ConversationId, entry: EntryId, first: Entry
 		// biome-ignore-start lint/performance/noAwaitInLoops: each step starts where the one before it ended.
 		const next = await firstAfter(tx, id, answer, isInput);
 		spans.push({ from: timeOf(await tx.entry(from)) ?? 0, to: timeOf(next) ?? null });
-		const subagents = await subagentsIn(tx, id, from, answer);
-		if (subagents.size > 0 && (await awaitsSubagent(tx))) {
+		const { subagents, awaits } = await gaveIn(tx, id, from, answer);
+		if (awaits) {
 			return { kind: "waits" };
 		}
 		const report = subagents.size === 0 ? undefined : await reportOf(tx, id, answer, subagents);

@@ -8,12 +8,12 @@ import { allow, type Context, constant, deny, epochNow, SessionRequestWrites, un
 import { conversationId, type InputAuthor, inputAuthor, inputDraft } from "@earendil-works/pi-roam/v1/harness";
 import { type ConversationId, LiveDoc, type Tx, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import { type OpenHarness, SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
-import type { Stand } from "./board/answers.ts";
+import { cameTo, type Stand } from "./board/answers.ts";
 import { STOPPED } from "./board/matters.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { Queue } from "./queue-contract.ts";
 import type { PluginHost } from "./root.ts";
-import { awaitsSubagent, type Entry, standOf, timeOf } from "./stands.ts";
+import { type Entry, standOf, timeOf } from "./stands.ts";
 import { sure } from "./sure.ts";
 
 const AUTHOR = { kind: "plugin", plugin: kurowirePlugin.name, name: "Kurowire" } as const;
@@ -155,18 +155,25 @@ async function endedRun(
 	}
 }
 
+/** The tasks an agent was given, by their requests, and what it gave on or asked meanwhile. */
+interface Behind {
+	readonly tasks: readonly string[];
+	readonly parts: readonly { readonly at: number; readonly requests: readonly string[] }[];
+}
+
 interface Words {
 	readonly request: string;
 	readonly author: InputAuthor;
 	readonly text: string;
 	readonly alone: boolean;
+	readonly behind: Behind;
 	readonly since: number | null;
 	readonly wakes: boolean;
 }
 
 /** Says something in conversation `id`; `say` in `contract.ts` tells how. */
 async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words: Words, ctx: Context) {
-	const { request, author, text, alone, since, wakes } = words;
+	const { request, author, text, alone, behind, since, wakes } = words;
 	const conversation = sure(await durable.conversation(id, ctx));
 	const said = await durable.commit(async (tx) => {
 		if ((await tx.submissionByRequest(id, request)) !== undefined) {
@@ -176,7 +183,7 @@ async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words:
 		if (run === undefined && !wakes && runFailure?.reason === "aborted" && !(await isOperators(tx, id))) {
 			return "stopped";
 		}
-		if (alone && (run === undefined ? await awaitsSubagent(tx) : !(await beganBefore(tx, run.first, since)))) {
+		if (alone && (run === undefined ? await isAtOneOf(tx, id, behind) : !(await beganBefore(tx, run.first, since)))) {
 			return "busy";
 		}
 		// Kept through a stop: it is read as soon as the agent works again.
@@ -194,6 +201,21 @@ async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words:
 	}
 	const isKnown = await durable.commit(async (tx) => (await standOf(tx, id, request)) !== undefined, ctx);
 	return isKnown ? "said" : "lost";
+}
+
+/**
+ * Whether conversation `id` isn't through with one of `tasks`: a subagent is at it, or at what an answer to one of `parts`
+ * led to that is for it (`cameTo`).
+ */
+async function isAtOneOf(tx: Tx, id: ConversationId, { tasks, parts }: Behind): Promise<boolean> {
+	const stands = new Map<string, Stand | undefined>();
+	for (const request of new Set([...tasks, ...parts.flatMap(({ requests }) => requests)])) {
+		// biome-ignore lint/performance/noAwaitInLoops: a commit reads one thing at a time.
+		stands.set(request, await standOf(tx, id, request));
+	}
+	const back = ({ requests }: Behind["parts"][number]) =>
+		requests.map((request) => stands.get(request)).find((stand) => stand !== undefined);
+	return tasks.some((task) => cameTo(stands.get(task), parts, back).kind === "waits");
 }
 
 /** Whether the run whose first entry is `first` began before `since`. */

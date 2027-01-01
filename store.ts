@@ -529,10 +529,9 @@ export async function taskOn(grid: ThingId, id: string, root: Root): Promise<Tas
 	return found.task;
 }
 
-/** The tasks of every grid that are open, or over with their answer still on its way back. */
-export async function liveTasks(root: Root): Promise<Task[]> {
-	const { items } = await (await root.get(KurowireStore, {})).tasks.live.page({}, OPEN_MAX, root);
-	return items.map(({ task }) => task);
-}
+/** The tasks of every grid that are open, or over with their answer still on its way back, and which grid each is on. */
+export const liveRows = async (root: Root) =>
+	(await (await root.get(KurowireStore, {})).tasks.live.page({}, OPEN_MAX, root)).items;
+export const liveTasks = async (root: Root): Promise<Task[]> => (await liveRows(root)).map(({ task }) => task);
 export const openTasks = async (root: Root): Promise<Task[]> =>
 	(await liveTasks(root)).filter(({ state }) => state === "open");
