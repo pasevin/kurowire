@@ -23,7 +23,7 @@ Preconditions:
 
 - `verify doctor` is good. The page is a phone's, 390 pixels wide. A keyboard is a page that gets lower.
 
-- **Come and go.** Run `verify prove "come up from below as wide as the screen, and go by Close, by a pull and by the phone's own way back"`. The sheet is as wide as the page, and the map is there again after each. Run `verify prove "take no second tap of the one that opened them"`. Nobody is spawned by it.
+- **Come and go.** Run `verify prove "come up from below as wide as the screen, and go by Close, by a pull and by the phone's own way back"`. The sheet is as wide as the page, and the map is there again after each. Run `verify prove "go by the phone's own way back, one after the other, after one that was open over them, too"`. Run `verify prove "take no second tap of the one that opened them"`. Nobody is spawned by it.
 - **Write.** Run `verify prove "has what one writes and the button that sends it over the keyboard, both"`. Run `verify prove "keeps what was begun in New, from part to part and until it is sent"`. The agent gets its first message; the field isn't empty as one comes back to it.
 - **Find and go.** Run `verify prove "lists who is here and who asks something, finds them by name, and goes inside at a tap"`. The bar has the name of whom one tapped.
 - **Find among many.** Run `verify prove "has each in its place however far one scrolls, says what they are at, and finds them"`. The list has a row for each of the 46, all as high, and nothing is put in or taken out as one scrolls. Who asks meanwhile says so in its row.
@@ -32,6 +32,10 @@ Preconditions:
 - **Do something with a card.** Run `verify prove "says what one can do with a card, and links it by a tick"`. Run `verify prove "asks before somebody goes, and whether the session stays"`. The uplink is on the grid and gone again; the session is still in Pi.
 - **Step into the settings.** Run `verify prove "goes from the list of settings into one and back, and asks before what one wrote is lost"`. Back leads one step up, Close asks.
 - **Merge.** Run `verify prove "merges a sector from the list of them"`. What isn't committed is named first; the sector is closed after.
+- **Move.** Run `verify prove "move the agent one is with to the sector one picks, there and back, and nobody else"`. Run `verify prove "ask before an agent at work is moved to another folder, as a desk does, and not where the folder stays"`. Run `verify prove "move a note by itself and a group with all its notes, and take each back by Undo"`. Run `verify prove "take the agent one is with out of its cell, and put it back by Undo"`. All that is on the grid is compared before and after: only what was meant is somewhere else.
+- **End and delete.** Run `verify prove "stop the agent one is with once one says so, and nobody else"`. Run `verify prove "end what one agent left in the background once one says so, and nothing of another's"`. Run `verify prove "delete the daemon whose row is pressed once one says so, and no other"`. Run `verify prove "asks first, deletes this grid and no other, and leads to its project for good"`. Cancel leaves all as it was; the grid's agents keep their sessions.
+- **A sector's row.** Run `verify prove "rename the sector whose row is pressed, and no other"`. Run `verify prove "lead to merging the sector whose row is pressed, and merge that one alone"`. Run `verify prove "lead to closing the sector whose row is pressed, and close that one with who is in it once one says so"`.
+- **Uplink several.** Run `verify prove "uplink those one picked, each with the others, and nobody else"`.
 - **See what goes on.** Run `verify prove "shows a plan by its line, holds what goes on and ends it"`. The plan's sheet has every step; Freeze holds the grid, and the kill switch leaves nobody at work.
 
 ## Gotchas

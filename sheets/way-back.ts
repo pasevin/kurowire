@@ -44,9 +44,11 @@ export function useWayBack(sheet: RefObject<HTMLElement | null>, onClose: () => 
 		};
 	}, []);
 	useEffect(() => {
-		// Heard before Pi's sheets hear of it, and tell these.
-		navigation.addEventListener("navigate", onNavigate, true);
-		addEventListener("popstate", onPop, true);
+		// Heard before Pi's sheets hear of it, and tell these. Each has its own: one for all would go with the first that goes.
+		const heard = new AbortController();
+		const how = { capture: true, signal: heard.signal };
+		navigation.addEventListener("navigate", (event) => onNavigate(event), how);
+		addEventListener("popstate", () => onPop(), how);
 		let again: ReturnType<typeof setTimeout> | undefined;
 		let tries = 0;
 		const enter = () => open("sheet", { ended });
@@ -67,8 +69,7 @@ export function useWayBack(sheet: RefObject<HTMLElement | null>, onClose: () => 
 		enter();
 		return () => {
 			clearTimeout(again);
-			navigation.removeEventListener("navigate", onNavigate, true);
-			removeEventListener("popstate", onPop, true);
+			heard.abort();
 		};
 	}, [open, sheet]);
 }
