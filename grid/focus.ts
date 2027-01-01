@@ -37,7 +37,7 @@ const cardOf = (event: Happened): string | undefined => {
 	return card?.dataset.kurowireCard ?? "";
 };
 
-const CARDS = "[data-kurowire-stage] > * > :is([data-kurowire-card], [data-kurowire-cell], [data-kurowire-group])";
+const CARDS = "[data-kurowire-stand] > :is([data-kurowire-card], [data-kurowire-cell], [data-kurowire-group])";
 
 /** Follows what the person means by pressing and typing: the card it is in. In a menu that is still the one that opened it. */
 export const intentHandlers = ({ intent, stage }: Pick<Scene, "intent" | "stage">) => {
