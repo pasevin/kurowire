@@ -1,63 +1,36 @@
-# The tests that open a page, in Chromium, on eight machines at once: by hand, and for each branch called try/….
-# `verify afar` starts it and waits for it. Which machine has which file goes by how long each takes (`references/times.json`).
-# What needs a Mac isn't here: `verify webkit`, `verify speed` and the iPhone.
+# A trial: what a release has to pass and needs no Mac, each on a machine of its own.
 name: The page
 on:
    push:
       branches: ["try/**"]
-   workflow_dispatch:
 permissions:
    contents: read
-concurrency:
-   group: ${{ github.workflow }}-${{ github.ref }}
-   cancel-in-progress: true
 env:
-   MACHINES: 8
+   MACHINES: 4
 jobs:
-   tests:
-      name: Machine ${{ matrix.machine }}
+   part:
+      name: ${{ matrix.name }}
       runs-on: ubuntu-latest
-      timeout-minutes: 25
+      timeout-minutes: 170
       strategy:
          fail-fast: false
          matrix:
-            machine: [1, 2, 3, 4, 5, 6, 7, 8]
+            include:
+               - { name: Without a page, run: "npm run check && npm test" }
+               - { name: Upgrade, run: ".agents/skills/verify-kurowire/verify upgrade" }
+               - { name: Coverage, run: ".agents/skills/verify-kurowire/verify coverage" }
+               - { name: WebKit on Linux, run: "npx playwright-core install --with-deps webkit && .agents/skills/verify-kurowire/verify webkit" }
       steps:
          - uses: actions/checkout@v7
+           with:
+              fetch-depth: 0
+         - run: git fetch --tags --force
          - uses: actions/setup-node@v7
            with:
               node-version-file: .nvmrc
               cache: npm
          - run: npm ci
-         - uses: actions/cache@v6
-           with:
-              path: ~/.cache/ms-playwright
-              key: chromium-${{ runner.os }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
          - run: npx playwright-core install chromium-headless-shell
-         - run: .agents/skills/verify-kurowire/verify share ${{ matrix.machine }} "$MACHINES" "$RUNNER_TEMP/share"
-           timeout-minutes: 18
-         - uses: actions/upload-artifact@v7
-           if: always()
-           with:
-              name: machine-${{ matrix.machine }}
-              path: ${{ runner.temp }}/share
-              retention-days: 7
-   summary:
-      name: What came of it
-      needs: tests
-      if: always()
-      runs-on: ubuntu-latest
-      timeout-minutes: 5
-      steps:
-         - uses: actions/checkout@v7
-         - uses: actions/setup-node@v7
-           with:
-              node-version-file: .nvmrc
-              cache: npm
-         - run: npm ci --ignore-scripts
-         - uses: actions/download-artifact@v8
-           with:
-              pattern: machine-*
-              path: ${{ runner.temp }}/shares
-              merge-multiple: true
-         - run: .agents/skills/verify-kurowire/verify summary "$RUNNER_TEMP/shares" "$MACHINES"
+         - run: ${{ matrix.run }}
+         - if: always()
+           run: for f in $(find ~/.cache/verify-kurowire -name unreached.txt); do echo "== $f"; grep "^NEW" "$f" || echo "nothing new"; done

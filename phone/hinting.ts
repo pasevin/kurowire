@@ -4,6 +4,7 @@
 import type { Camera, Point } from "../geometry.ts";
 import type { Scene } from "../grid/scene.ts";
 import { peek } from "./pager.tsx";
+import { raise } from "./world.ts";
 
 interface Beat {
 	readonly ms: number;
@@ -187,14 +188,14 @@ export function holdsOf(card: HTMLElement, rect: DOMRectReadOnly, one: Light): r
 	return [
 		{ ms: COMES, draw: (part) => one.comes({ x, y }, part) },
 		{ ms: HOLD.ms, draw: (part) => one.holds(part) },
-		{ ms: HOLD.lifts, draw: () => card.setAttribute("data-held", "") },
+		{ ms: HOLD.lifts, draw: () => raise(card, "data-held") },
 		{ ms: HOLD.up, draw: carry },
 		{ ms: HOLD.stays },
 		{ ms: HOLD.down, draw: (part) => carry(1 - part) },
 		{
 			ms: COMES,
 			draw: (part) => {
-				card.removeAttribute("data-held");
+				raise(card, "data-held", false);
 				one.holds(1 - part);
 				one.leaves(part);
 			},
@@ -204,7 +205,7 @@ export function holdsOf(card: HTMLElement, rect: DOMRectReadOnly, one: Light): r
 }
 /** What a hint had moved of `card` goes back to its place, wherever that was. */
 export function putBack(card: HTMLElement): void {
-	card.removeAttribute("data-held");
+	raise(card, "data-held", false);
 	const { transform } = card.style;
 	if (transform !== "") {
 		card.style.transform = "";

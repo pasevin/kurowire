@@ -35,16 +35,11 @@
 	box-shadow: none;
 }
 .cell[data-selected] {
-	z-index: 2;
 	border-color: var(--hue);
 	box-shadow:
 		0 0 0 calc(1.5px * var(--kurowire-unzoom, 1)) var(--hue),
 		0 0 34px color-mix(in srgb, var(--hue) calc(var(--kurowire-glow, 0%) * 1.4), transparent),
 		var(--lift-high);
-}
-/* One of them is read: it lies over its neighbours for as long. */
-.cell[data-reads] {
-	z-index: 3;
 }
 .cell[data-target] {
 	border-color: var(--hue);

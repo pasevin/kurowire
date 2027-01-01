@@ -3,6 +3,7 @@
 import { type MouseEvent, useState } from "react";
 import { type Box, boundsOf, type Placed } from "../geometry.ts";
 import { doing, type Kurowire, useKurowire } from "../kurowire.ts";
+import { TINTS, type Tint } from "../shapes.ts";
 import styles from "./more.module.css";
 
 /** The room around the cards, in the grid's own units. */
@@ -34,24 +35,27 @@ function pieceOf({ x, y, w, h }: Box, round: number): string {
 	return `M${x + round} ${y}h${across}${turn(1, 1)}v${down}${turn(-1, 1)}h${-across}${turn(-1, -1)}v${-down}${turn(1, -1)}z`;
 }
 
-/** The cards of one state each as one shape. */
+/** The cards of one state or of one tint each as one shape. */
 function shapesOf(
 	kurowire: Kurowire,
 	all: readonly Placed[],
 	round: number,
-): readonly (readonly [tone: string, path: string])[] {
-	const agents = new Set<string>(kurowire.data.agents.map(({ id }) => id));
-	const cells = new Set<string>(kurowire.data.cells.map(({ id }) => id));
-	const toneOf = ({ id }: Placed): string => {
-		if (agents.has(id)) {
-			return doing(kurowire, id).tone;
-		}
-		return cells.has(id) ? "cell" : "note";
-	};
-	return [...Map.groupBy(all, toneOf)].map(([tone, those]) => [
-		tone,
-		those.map((one) => pieceOf(one, round)).join(""),
+): readonly { readonly tone: string; readonly tint: Tint | undefined; readonly path: string }[] {
+	const { agents, cells, groups, pins } = kurowire.data;
+	const tones = new Map<string, string>([
+		...agents.map(({ id }): [string, string] => [id, doing(kurowire, id).tone]),
+		...cells.map(({ id }): [string, string] => [id, "cell"]),
 	]);
+	const tints = new Map<string, Tint | undefined>([...pins, ...groups].map(({ id, tint }) => [id, tint]));
+	const same = Map.groupBy(all, ({ id }) => tones.get(id) ?? tints.get(id) ?? "note");
+	return [...same].map(([tone, those]) => {
+		const tint = TINTS.find((each) => each === tone);
+		return {
+			tone: tint === undefined ? tone : "note",
+			tint,
+			path: those.map((one) => pieceOf(one, round)).join(""),
+		};
+	});
 }
 
 export function SectorMap({ onGo }: { readonly onGo: () => void }) {
@@ -96,8 +100,8 @@ export function SectorMap({ onGo }: { readonly onGo: () => void }) {
 				preserveAspectRatio="xMidYMid meet"
 				viewBox={`${drawn.x} ${drawn.y} ${drawn.w} ${drawn.h}`}
 			>
-				{shapes.map(([tone, path]) => (
-					<path d={path} data-tone={tone} key={tone} />
+				{shapes.map(({ tone, tint, path }) => (
+					<path d={path} data-tint={tint} data-tone={tone} key={tint ?? tone} />
 				))}
 				{frame === undefined ? null : (
 					<rect

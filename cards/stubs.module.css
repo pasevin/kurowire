@@ -21,7 +21,7 @@
 	max-block-size: 236px;
 	overflow-y: auto;
 }
-:is([data-kurowire-card], [data-kurowire-cell]):has(> .stubs[data-all]) {
+[data-kurowire-stand]:has(> :is([data-kurowire-card], [data-kurowire-cell]) > .stubs[data-all]) {
 	z-index: 4;
 }
 .stub {

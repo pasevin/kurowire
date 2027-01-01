@@ -7,6 +7,20 @@
 	syntax: "*";
 	inherits: false;
 }
+/* Where one stands on the stage (`stand.tsx`). Those above others: who is selected, or read in. */
+.stand {
+	position: absolute;
+}
+.stand[data-above="selected"] {
+	z-index: 2;
+}
+.stand[data-above="read"] {
+	z-index: 3;
+}
+/* On the move it is a picture of its own: it is carried along, and neither it nor what it passes over is painted anew. */
+.stand[data-lifted] {
+	will-change: translate;
+}
 .card {
 	--shine: transparent;
 	position: absolute;
@@ -29,6 +43,18 @@
 	from {
 		opacity: 0;
 		scale: 0.96;
+	}
+}
+
+/* One on its way into a group or a cell (`leaving.tsx`), for as long as that takes (`stores/glides.ts`). */
+.card.leaves {
+	pointer-events: none;
+	animation: leave 600ms ease-in both;
+}
+@keyframes leave {
+	to {
+		opacity: 0;
+		scale: 0.3;
 	}
 }
 
@@ -103,7 +129,6 @@
 	border-color: color-mix(in srgb, var(--good) 70%, var(--line));
 }
 .card[data-selected] {
-	z-index: 2;
 	border-color: var(--accent);
 	box-shadow:
 		0 0 0 calc(1.5px * var(--kurowire-unzoom, 1)) var(--accent),

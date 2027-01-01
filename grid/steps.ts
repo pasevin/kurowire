@@ -60,7 +60,7 @@ export function stepsOf(scene: Scene) {
 	const undo = (one?: Step) => ask("undo", one);
 	const redo = () => ask("redo");
 
-	/** Puts cards where they were dragged, for good; shown there meanwhile. */
+	/** Puts cards where they were dragged, for good; they are there meanwhile. Tidied up one sees them go. */
 	const place = async (
 		to: readonly Placed[],
 		from: readonly Placed[],
@@ -83,7 +83,11 @@ export function stepsOf(scene: Scene) {
 			);
 		// Back at the size it had by itself, a note grows on.
 		const growing = new Set(now().data.pins.flatMap(({ id, grows }) => (grows ? [id] : [])));
-		boxes.drag(to);
+		if (label === "Tidy up") {
+			boxes.go(to);
+		} else {
+			boxes.drag(to);
+		}
 		await step({
 			label,
 			on: () => to.map(({ id }) => `at ${id}`),
@@ -94,7 +98,8 @@ export function stepsOf(scene: Scene) {
 				to.map(({ id }) => id),
 			),
 		});
-		boxes.drop(to.map(({ id }) => id));
+		// One that was moved on meanwhile, as by an arrow held down, stays where that has it.
+		boxes.drop(to.flatMap((box) => (boxes.of(box.id) === box ? [box.id] : [])));
 	};
 
 	/**

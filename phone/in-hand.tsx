@@ -11,7 +11,7 @@ import { useNow } from "../stores/now.ts";
 import { Signal } from "../stores/signal.ts";
 import styles from "./in-hand.module.css";
 import { isStill } from "./motion.ts";
-import { elementOf } from "./world.ts";
+import { ABOVE, elementOf, raise } from "./world.ts";
 
 /** How far the words stand from the card they are about, and from the edge of the screen, in pixels. */
 const OFF = { card: 24, edge: 8 };
@@ -66,14 +66,19 @@ export function landing(
 		if (isStill() || card === undefined || to === undefined) {
 			return;
 		}
-		const placed = ({ x, y }: Point) => `${x * camera.value.zoom}px ${y * camera.value.zoom}px`;
-		const begins = { translate: placed(from), scale: SMALL, zIndex: 5 };
+		// It stands where it belongs already, so it comes from so far off that.
+		const off = ({ x, y }: Point) => `${(x - to.x) * camera.value.zoom}px ${(y - to.y) * camera.value.zoom}px`;
+		const begins = { translate: off(from), scale: SMALL };
+		const stand = card.parentElement;
+		const above = { zIndex: ABOVE["data-held"] };
 		if (stays) {
-			card.animate([begins, { translate: placed(to), scale: 1, zIndex: 5 }], SETTLE);
+			stand?.animate([above, above], SETTLE);
+			card.animate([begins, { translate: off(to), scale: 1 }], SETTLE);
 			return;
 		}
 		const middle = { x: other.x + (other.w - from.w) / 2, y: other.y + (other.h - from.h) / 2 };
-		const goes = card.animate([begins, { translate: placed(middle), scale: 0.3, opacity: 0, zIndex: 5 }], {
+		stand?.animate([above, above], INTO_MS);
+		const goes = card.animate([begins, { translate: off(middle), scale: 0.3, opacity: 0 }], {
 			duration: INTO_MS,
 			easing: "ease-in",
 			fill: "forwards",
@@ -107,7 +112,7 @@ export function InHand({
 		if (card === undefined || other === undefined || target === undefined) {
 			return;
 		}
-		other.setAttribute("data-takes", "");
+		raise(other, "data-takes");
 		card.setAttribute("data-goes", "");
 		const place = () => {
 			const [box, words] = [scene.boxes.of(target), pill.current];
@@ -124,7 +129,7 @@ export function InHand({
 		const leave = scene.camera.subscribe(place);
 		return () => {
 			leave();
-			other.removeAttribute("data-takes");
+			raise(other, "data-takes", false);
 			card.removeAttribute("data-goes");
 		};
 	}, [scene, id, target]);

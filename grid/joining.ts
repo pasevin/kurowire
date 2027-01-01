@@ -57,7 +57,7 @@ export class JoinTarget {
 		const { groups, pins } = now().data;
 		const all = new Set([...pins, ...groups].map(({ id }) => id));
 		const isOne = ({ id }: Placed) => all.has(id);
-		const others = boxes.all().filter(({ id }) => !this.#which.has(id));
+		const others = boxes.drawn().filter(({ id }) => !this.#which.has(id));
 		const on = others.findLast((box) => inside(box, at));
 		if (on !== undefined) {
 			return isOne(on) ? on.id : undefined;

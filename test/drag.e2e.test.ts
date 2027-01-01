@@ -22,7 +22,7 @@ describe("what one drags", { skip: BROWSER_SKIP }, () => {
 			const was = at();
 			let times = 0;
 			const seen = new MutationObserver((all) => { times += all.filter((one) => one.attributeName === "style").length; });
-			seen.observe(item, { attributes: true });
+			seen.observe(item.closest("[data-kurowire-stand]"), { attributes: true });
 			for (let n = 1; n <= 12; n++) {
 				stage.dispatchEvent(new PointerEvent("pointermove", {
 					bubbles: true, pointerId: 1, buttons: 1, altKey: true, clientX: ${from.x} + n * 5, clientY: ${from.y} + n * 3,
@@ -79,7 +79,7 @@ describe("what one drags", { skip: BROWSER_SKIP }, () => {
 	it("is a picture of its own while it is carried, with all that goes along, and no longer than that", async () => {
 		await h.select("Ann", "Bob");
 		const at = await take(head("Ann"));
-		assert.equal(await h.count(`${SELECTED}[data-lifted]`), 2);
+		assert.equal(await h.count(`[data-lifted]:has(> ${SELECTED})`), 2);
 		assert.equal(await h.count("[data-lifted]"), 2, "nothing else is");
 		await h.drop(at);
 		await h.gone("[data-lifted]");

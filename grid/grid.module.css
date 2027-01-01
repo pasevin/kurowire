@@ -47,11 +47,6 @@
 	block-size: 0;
 	transform-origin: 0 0;
 }
-/* What is on the move is a picture of its own: it is carried along, and neither it nor what it passes over is painted anew. */
-.world > [data-lifted] {
-	will-change: transform;
-	transition: none;
-}
 /* A widget keeps the wheel to itself: none gets it while a swipe moves the grid. */
 .stage[data-swiping] iframe {
 	pointer-events: none;
@@ -252,7 +247,6 @@
 
 /* What a finger holds: a little larger than it is, and above the others until it is let go. */
 .stage [data-held] {
-	z-index: 5;
 	outline: calc(6px * var(--kurowire-unzoom, 1)) solid color-mix(in srgb, var(--accent) 45%, transparent);
 	outline-offset: calc(1px * var(--kurowire-unzoom, 1));
 }

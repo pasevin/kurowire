@@ -68,6 +68,10 @@
 
 /* ---- A card ---- */
 
+.stand {
+	position: absolute;
+}
+
 .card {
 	/* As round as the theme has it, as much smaller as the card is: so it goes along as one comes nearer. Never less than 3,
 	   where the theme has that. */
@@ -78,7 +82,6 @@
 	box-sizing: border-box;
 	inline-size: calc(var(--w) * var(--z) * 1px);
 	block-size: calc(var(--h) * var(--z) * 1px);
-	translate: calc(var(--x) * var(--z) * 1px) calc(var(--y) * var(--z) * 1px);
 	border: 1px solid var(--line);
 	border-radius: var(--corner);
 	background: var(--paper);
@@ -116,7 +119,17 @@
 	border-color: color-mix(in srgb, var(--note) 34%, var(--line));
 }
 .card:is([data-kind="pin"], [data-kind="group"])[data-tint] {
-	--paper: color-mix(in oklab, var(--tinted) var(--kurowire-note-tint, 14%), var(--semantic-color-background-surface));
+	--note-gentle: color-mix(
+		in oklab,
+		var(--tinted) var(--kurowire-note-tint, 14%),
+		var(--semantic-color-background-surface)
+	);
+	--away: 0;
+	--paper: var(--note-paper);
+}
+/* All of them change what they say at once here, as the view rests. */
+.card[data-tint][data-far] {
+	--away: 1;
 }
 /* It lies on two more sheets, whose edges look out above it (`groups/stack.module.css`): it is as much lower in its place, and
    they are drawn beyond its own edge. */
@@ -141,7 +154,6 @@
 }
 /* Held: it comes off the ground, under the finger. */
 .card[data-held] {
-	z-index: 5;
 	scale: 1.06;
 	box-shadow: var(--lift-high);
 	opacity: 0.94;
@@ -157,7 +169,6 @@
 /* Let go now, and the two are one: the lower one comes up around the card in the hand, which gets small on it, as if it went
    in. */
 .card[data-takes] {
-	z-index: 4;
 	border-color: var(--accent);
 	scale: 1.1;
 	box-shadow:

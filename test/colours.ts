@@ -100,6 +100,11 @@ function labOf(colour: Light): Lab {
 		0.025_904_037_1 * long + 0.782_771_766_2 * middle - 0.808_675_766 * short,
 	];
 }
-/** The same `in oklab`. */
+/** How far apart the eye sees two colours: it just tells 0.02. */
+export const apart = (one: Light, other: Light): number => {
+	const [a, b] = [labOf(one), labOf(other)];
+	return Math.hypot(...a.map((part, at) => part - (b[at] ?? 0)));
+};
+/** `percent` of `colour` over `ground`, `in oklab`. */
 export const overSeen = (colour: Light, percent: string, ground: Light): Light =>
 	seen(mixed(labOf(colour), shareOf(percent), labOf(ground)));

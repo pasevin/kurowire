@@ -412,6 +412,34 @@ describe("the keys after a press on a message box", { skip: BROWSER_SKIP }, () =
 		await h.there(`${card("Bob")}[data-selected]`);
 		await h.gridKey("Escape");
 	});
+	it("are the grid's on a card Tab came to, also once its conversation is drawn", async () => {
+		// Somebody is with her: then it is Pi's own, whose box takes the caret as it comes.
+		await h.click(composer("Ann"));
+		await h.write("Hello");
+		await h.key("Enter");
+		await h.says(card("Ann"), "Done.");
+		await h.gridKey("Escape");
+		await h.fit();
+		await h.away(card("Ann"), "name");
+		await h.focus(STAGE);
+		const isOnIt = `${found(card("Ann"))} === document.activeElement`;
+		for (let n = 0; n < 14 && !(await h.js<boolean>(isOnIt)); n++) {
+			await h.key("Tab");
+		}
+		assert.ok(await h.js(isOnIt), "Tab never came to her card");
+		for (let n = 0; n < 12 && !(await h.has(composer("Ann"))); n++) {
+			await h.key("=");
+			await nap(60);
+		}
+		await h.there(composer("Ann"));
+		await nap(900);
+		await h.key("/");
+		await h.there(dialog("find"));
+		await h.key("Escape");
+		await h.gone(dialog("find"));
+		await h.gridKey("Escape");
+		await h.fit();
+	});
 	it("go into it though the page is slow, and gives it the caret late", async () => {
 		await h.js(`document.addEventListener("mousedown", () => {
 			for (const until = performance.now() + 900; performance.now() < until; );

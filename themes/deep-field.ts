@@ -88,7 +88,7 @@ const night: Theme = {
 		liftHigh: "0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 42%)",
 	},
 	uplink: { glows: false, pace: "1.2s steps(24)", wide: [2, 3], fills: false },
-	tint: { edge: "26%", cell: "4%", operator: "11%", note: "12%" },
+	tint: { edge: "26%", cell: "4%", operator: "11%", note: "12%", far: "50%" },
 	words: {
 		spacing: "-0.011em",
 		heading: { font: `500 12px/1.5 ${UI}`, colour: "#9498a3", spacing: "-0.005em", case: "none" },

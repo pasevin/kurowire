@@ -89,7 +89,7 @@ export const loud: Theme = {
 		liftHigh: "12px 12px 0 #ff00aa",
 	},
 	uplink: { glows: true, pace: "900ms steps(18)", wide: [4, 8], fills: true },
-	tint: { edge: "100%", cell: "30%", operator: "35%", note: "40%" },
+	tint: { edge: "100%", cell: "30%", operator: "35%", note: "40%", far: "80%" },
 	words: {
 		spacing: "0.02em",
 		heading: { font: `700 14px/1.3 ${SPOKEN}`, colour: "#d6006f", spacing: "0.2em", case: "uppercase" },

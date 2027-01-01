@@ -2,17 +2,18 @@
 // Too narrow for both, it shows the list, and a note over it with a way back. A note in it has no card of its own: pulled
 // out, it gets that again.
 
-import { type MouseEvent, memo, type PointerEvent, useRef, useSyncExternalStore } from "react";
+import { type CSSProperties, type MouseEvent, memo, type PointerEvent, useRef, useSyncExternalStore } from "react";
 import { BOTH } from "../board/groups.ts";
 import cards from "../cards/cards.module.css";
 import { Rim } from "../cards/rim.tsx";
 import { isPlainAt, useReached } from "../cards/shell.tsx";
+import { Stand } from "../cards/stand.tsx";
 import cells from "../cells/cells.module.css";
 import { onCollapse, readIn } from "../collapsed.ts";
 import { type Still, useLook, useStill } from "../kurowire.ts";
 import { onPress } from "../press.ts";
 import type { Group, Pin } from "../shapes.ts";
-import { useSize, useStands } from "../stores/boxes.ts";
+import { useSize } from "../stores/boxes.ts";
 import { STACK } from "../stores/levels.ts";
 import { useLive } from "../stores/live.ts";
 import { useNow } from "../stores/now.ts";
@@ -54,50 +55,59 @@ export const GroupCard = memo(function GroupCardView({ group, notes, target, bef
 	const { open, isNear, isSeen, isPlain, isHeld } = useOpened({ group, notes }, both, kept);
 	const reached = useReached(id, isPlain || !isNear);
 	const element = useRef<HTMLElement>(null);
-	useStands(boxes, id, element, size !== undefined);
 	useUnzoom(isBare ? camera.resting : camera.unzoom, element, size !== undefined);
 	if (size === undefined) {
 		return null;
 	}
 	const onGrab = (event: PointerEvent) => acts.grab({ kind: "move", id }, event);
 	return (
-		<section
-			aria-label={`${name}, a group of ${counted(notes.length, "note")}`}
-			className={`${cells.cell} ${styles.group}`}
-			data-far={isNear ? undefined : level}
-			data-kurowire-group={id}
-			data-kurowire-group-name={name}
-			data-narrow={both ? undefined : ""}
-			data-selected={selected ? "" : undefined}
-			data-target={target ? "" : undefined}
-			data-tint={group.tint}
-			{...onPress((event) => selectPressed(event, id, { acts, now }))}
-			{...(isPlain ? { onPointerDown: onGrab } : {})}
-			{...reached}
-			ref={element}
-			style={{ width: size.w, height: size.h - STACK, marginBlockStart: STACK }}
-		>
-			<Stack onGrab={isPlain ? undefined : onGrab} />
-			{/* Always in the same place here, so that what is open in it is the very same near and from afar. */}
-			{isHeld ? (
-				<Inside
-					before={before}
-					both={both}
-					group={group}
-					isSeen={isSeen}
-					notes={notes}
-					onGrab={onGrab}
-					open={open}
-					target={target}
-				/>
-			) : null}
-			{isPlain ? null : (
-				<>
-					{isNear ? null : <FarGroup group={group} isBrief={level === "name"} notes={notes} onGrab={onGrab} />}
-					<Edge id={id} name={name} />
-				</>
-			)}
-		</section>
+		<Stand above={selected ? "selected" : "none"} id={id}>
+			<section
+				aria-label={`${name}, a group of ${counted(notes.length, "note")}`}
+				className={`${cells.cell} ${styles.group}`}
+				data-far={isNear ? undefined : level}
+				data-kurowire-group={id}
+				data-kurowire-group-name={name}
+				data-narrow={both ? undefined : ""}
+				data-selected={selected ? "" : undefined}
+				data-target={target ? "" : undefined}
+				data-tint={group.tint}
+				{...onPress((event) => selectPressed(event, id, { acts, now }))}
+				{...(isPlain ? { onPointerDown: onGrab } : {})}
+				{...reached}
+				ref={element}
+				style={
+					{
+						width: size.w,
+						height: size.h - STACK,
+						marginBlockStart: STACK,
+						"--w": size.w,
+						"--h": size.h,
+					} as CSSProperties
+				}
+			>
+				<Stack onGrab={isPlain ? undefined : onGrab} />
+				{/* Always in the same place here, so that what is open in it is the very same near and from afar. */}
+				{isHeld ? (
+					<Inside
+						before={before}
+						both={both}
+						group={group}
+						isSeen={isSeen}
+						notes={notes}
+						onGrab={onGrab}
+						open={open}
+						target={target}
+					/>
+				) : null}
+				{isPlain ? null : (
+					<>
+						{isNear ? null : <FarGroup group={group} isBrief={level === "name"} notes={notes} onGrab={onGrab} />}
+						<Edge id={id} name={name} />
+					</>
+				)}
+			</section>
+		</Stand>
 	);
 }, isSame);
 

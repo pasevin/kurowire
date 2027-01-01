@@ -171,6 +171,7 @@ export class Pointer {
 
 	#putDown(): void {
 		this.#lifted?.removeAttribute("data-held");
+		standOf(this.#lifted)?.style.removeProperty("z-index");
 		this.#lifted = undefined;
 	}
 
@@ -181,6 +182,7 @@ export class Pointer {
 		// A row in a card has it from nobody.
 		this.#lifted?.style.setProperty("--kurowire-unzoom", this.#scene.camera.unzoom.value);
 		this.#lifted?.setAttribute("data-held", "");
+		standOf(this.#lifted)?.style.setProperty("z-index", HELD);
 	}
 	#lifted: HTMLElement | undefined;
 	#finger: Finger | undefined;
@@ -230,12 +232,12 @@ export class Pointer {
 	};
 
 	#start(grab: Grab, event: PointerEvent): Gesture | undefined {
-		const { boxes, now, setSelected } = this.#scene;
+		const { now, setSelected } = this.#scene;
 		switch (grab.kind) {
 			case "link":
 				return drawUplink(this.#scene, this.#steps, grab);
 			case "size":
-				return resize(this.#scene, this.#steps, event, sure(boxes.of(grab.id)));
+				return resize(this.#scene, this.#steps, event, grab.id);
 			case "take":
 			case "pull":
 			case "move": {
@@ -359,6 +361,9 @@ export class Pointer {
 	}
 }
 
+/** How far above all others a card stands that a finger holds. */
+const HELD = "5";
+const standOf = (card: HTMLElement | undefined) => card?.closest<HTMLElement>("[data-kurowire-stand]");
 /** How large what a finger holds is shown at least, on the screen: it would lie under the finger. */
 const FINGER = 56;
 

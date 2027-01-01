@@ -147,6 +147,7 @@ export const partsOf = (theme: Theme): Named =>
 		"cell-edge": theme.tint.edge,
 		"cell-tint": theme.tint.cell,
 		"note-tint": theme.tint.note,
+		"note-far": theme.tint.far,
 		...named("tint-", theme.tints),
 		wire: theme.lines.wire,
 		"wire-glow": theme.uplink.glows ? "inline" : "none",

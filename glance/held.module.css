@@ -24,7 +24,7 @@
 .head > svg {
 	inline-size: var(--sign);
 	block-size: var(--sign);
-	color: var(--hue, var(--note-sign, var(--note)));
+	color: var(--note-sign, var(--hue, var(--note)));
 }
 .head > strong {
 	overflow: hidden;

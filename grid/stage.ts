@@ -81,7 +81,12 @@ export function useSight({ boxes, camera, now, sight, stage }: Scene, selected: 
 			}
 			sight.look();
 		};
-		const heard = [camera.rests.subscribe(onRest), camera.subscribe(onMove), boxes.subscribe(onBoxes)];
+		const heard = [
+			camera.rests.subscribe(onRest),
+			camera.subscribe(onMove),
+			boxes.subscribe(onBoxes),
+			boxes.arrives.subscribe(onBoxes),
+		];
 		sight.look();
 		return () => {
 			for (const leave of heard) {

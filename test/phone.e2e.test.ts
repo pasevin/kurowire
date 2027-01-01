@@ -44,6 +44,9 @@ describe("the grid on a phone", { skip: BROWSER_SKIP }, () => {
 	const address = () => h.js<string>("location.pathname");
 	/** Holds card `name` near its corner, and carries it until its middle is on that of `over`. The finger stays down. */
 	const carries = async (name: string, over: string) => {
+		// Put back by an undo they may be on their way still.
+		await h.at(onMap(name));
+		await h.at(onMap(over));
 		const [box, to] = [await h.box(onMap(name)), await middle(onMap(over))];
 		const from = { x: box.right - 8, y: box.bottom - 8 };
 		const by = { x: to.x - box.left - box.width / 2, y: to.y - box.top - box.height / 2 };
@@ -58,6 +61,7 @@ describe("the grid on a phone", { skip: BROWSER_SKIP }, () => {
 	};
 	/** Where card `name` stands beside Ann's: at the edge the map itself goes along with what is in the hand. */
 	const besideAnn = async (name: string): Promise<Point> => {
+		await h.at(onMap(name));
 		const [one, ann] = [await middle(onMap(name)), await middle(onMap("Ann"))];
 		return { x: one.x - ann.x, y: one.y - ann.y };
 	};

@@ -97,7 +97,15 @@ export function useShown(
 		const box = boxes.find((each) => !isHere(each));
 		return { drawn: boxes.filter(isHere), aside: box === undefined ? undefined : { ...box, ...ASIDE } };
 	}, [cards, cellViews, groupViews, collapses, sector, kept]);
-	return { cards, cellViews, groupViews, drawn, aside };
+	const within = useMemo(
+		() =>
+			new Map<string, string>([
+				...agents.flatMap(({ id, cell }): [string, string][] => (cell === null ? [] : [[id, cell]])),
+				...groups.flatMap(({ id, notes }) => notes.map((note): [string, string] => [note, id])),
+			]),
+		[agents, groups],
+	);
+	return { cards, cellViews, groupViews, drawn, aside, within };
 }
 
 /**

@@ -123,12 +123,16 @@ export interface Theme {
 		/** Whether what goes over it is said on its colour, or on paper. */
 		readonly fills: boolean;
 	};
-	/** How much of its hue a cell has in its edge and its paper, an operator's card of its colour, and a note of its tint. */
+	/**
+	 * How much of its hue a cell has in its edge and its paper, an operator's card of its colour, and a note of its tint; `far`: a note
+	 * that is seen from so far that it is little more than its surface. Its name can be read on that still.
+	 */
 	readonly tint: {
 		readonly edge: `${number}%`;
 		readonly cell: `${number}%`;
 		readonly operator: `${number}%`;
 		readonly note: `${number}%`;
+		readonly far: `${number}%`;
 	};
 	/** The letters of all, of headings, and of what is said on an uplink. */
 	readonly words: {

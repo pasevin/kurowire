@@ -37,7 +37,7 @@ The grid is a surface without edges. A project can have several grids.
 - **Select:** drag over empty space, or Shift-click. ⌘A selects everything in the sector.
 - **Move:** drag a card's head. It aligns with its neighbours; hold Alt to move freely. Drop it on a sector to move the
   agent there, or on a cell to join it.
-- **Tidy up** (⇧T) lays the whole sector out anew.
+- **Tidy up** (⇧T) lays the whole sector out anew. The cards glide there, so you see what went where.
 - **Names:** agents call agents and cells by their names, so each name is on a grid once, whichever of the two has it. Type one
   that is taken, and the dialog says so before anything is saved. A cell nobody named, or one that comes with a protocol or
   back by Undo, gets one that is free. A grid from before may have two cells of one name: agents are told so when they use

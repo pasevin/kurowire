@@ -3,7 +3,7 @@
 import { type CSSProperties, useRef, useSyncExternalStore } from "react";
 import type { Box, Guide, Point } from "../geometry.ts";
 import { useKurowire } from "../kurowire.ts";
-import { useBox } from "../stores/boxes.ts";
+import { useDrawn } from "../stores/boxes.ts";
 import type { CameraStore } from "../stores/camera.ts";
 import { Signal } from "../stores/signal.ts";
 import { useUnzoom } from "../stores/unzoom.ts";
@@ -165,7 +165,7 @@ const RING = 92;
 /** Around the card an uplink let go now would end at, or a note would join. */
 function TargetRing({ id, byFinger = false }: { readonly id: string; readonly byFinger?: boolean }) {
 	const { boxes, camera } = useKurowire();
-	const box = useBox(boxes, id);
+	const box = useDrawn(boxes).find((each) => each.id === id);
 	if (box === undefined) {
 		return null;
 	}

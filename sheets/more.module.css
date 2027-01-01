@@ -21,6 +21,9 @@
 .map path[data-tone="note"] {
 	--tone: color-mix(in srgb, var(--quiet) 22%, var(--paper));
 }
+.map path[data-tint] {
+	--tone: var(--note-strong);
+}
 .map path:is([data-tone="working"], [data-tone="waiting"]) {
 	--tone: var(--accent);
 }

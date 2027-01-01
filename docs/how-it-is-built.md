@@ -21,6 +21,10 @@ A file is about one thing, and says in its first lines which.
   writes in it keeps the caret. The stage and what holds the cards never get a style or a variable
   that is handed down and changes while one moves: every open conversation would be styled anew. What has to know how far away
   one is has it for itself (`stores/unzoom.ts`).
+- **Where a card stands** is in `stores/boxes.ts`: the grid has its new place at once, and `stores/glides.ts` has it drawn on its way
+  there, picture by picture, where somebody else or an undo put it. What a press hits and what the uplinks go to is where it is drawn
+  (`drawn`); what the view is moved to is where it belongs (`all`). Each card stands in an element that moves and does nothing else
+  (`cards/stand.tsx`): a card has colours and edges by the dozen, and whenever its own style changes Chrome works out all of them anew.
 - **On a phone** (`phone/form.ts` says when) `phone/phone.tsx` stands in for the desk, with the same grid, cards and steps under
   it. The map is `map.tsx`, its fingers `hand.ts`, and `world.ts` has it follow the view: cards are laid out as large as they are
   shown, so a move shifts one layer. Inside a card is `inside.tsx`: `pager.tsx` has the cards side by side in the browser's own

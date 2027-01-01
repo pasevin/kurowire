@@ -7,6 +7,7 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { type MouseEvent, memo, type PointerEvent, useMemo, useRef, useSyncExternalStore } from "react";
 import { Rim } from "../cards/rim.tsx";
 import { isPlainAt, useReached } from "../cards/shell.tsx";
+import { Stand } from "../cards/stand.tsx";
 import { Stubs } from "../cards/stubs.tsx";
 import { onCollapse, readIn } from "../collapsed.ts";
 import { GlanceFeed } from "../glance/feed.tsx";
@@ -14,7 +15,7 @@ import { useLook, useStill } from "../kurowire.ts";
 import { flag } from "../parts/flag.ts";
 import { onPress } from "../press.ts";
 import type { Agent, Cell, Pin } from "../shapes.ts";
-import { useSize, useStands } from "../stores/boxes.ts";
+import { useSize } from "../stores/boxes.ts";
 import type { Level } from "../stores/levels.ts";
 import { useNow } from "../stores/now.ts";
 import { useUnzoom } from "../stores/unzoom.ts";
@@ -71,7 +72,6 @@ export const CellCard = memo(function CellCardView({ cell, members, notes, targe
 	const reading = members.find((agent) => agent.id === reads);
 	const reached = useReached(id, isBare || level !== "near");
 	const element = useRef<HTMLElement>(null);
-	useStands(boxes, id, element, size !== undefined);
 	useUnzoom(isBare ? camera.resting : camera.unzoom, element, size !== undefined);
 	if (size === undefined) {
 		return null;
@@ -90,40 +90,43 @@ export const CellCard = memo(function CellCardView({ cell, members, notes, targe
 			acts.select([pressed]);
 		}
 	};
+	const above = selected ? "selected" : "none";
 	return (
-		<section
-			aria-label={`${name}, a cell of ${counted(members.length, "agent")}`}
-			className={styles.cell}
-			data-empty={flag(members.length === 0)}
-			data-far={isNear ? undefined : level}
-			data-hint={flag(hinted)}
-			data-hue={cell.hue}
-			data-kurowire-cell={id}
-			data-kurowire-cell-name={name}
-			data-reads={flag(reading !== undefined)}
-			data-selected={flag(selected)}
-			data-target={flag(target)}
-			data-tone={does.tone}
-			{...onPress(onDown)}
-			{...(isPlain ? { onPointerDown: onGrab } : {})}
-			{...reached}
-			ref={element}
-			style={{ width: size.w, height: size.h }}
-		>
-			{isPlain ? null : (
-				<Inside
-					cell={cell}
-					does={does}
-					ids={ids}
-					isSeen={!isBare}
-					level={level}
-					members={members}
-					notes={notes}
-					onGrab={onGrab}
-					reading={reading}
-				/>
-			)}
-		</section>
+		<Stand above={reading === undefined ? above : "read"} id={id}>
+			<section
+				aria-label={`${name}, a cell of ${counted(members.length, "agent")}`}
+				className={styles.cell}
+				data-empty={flag(members.length === 0)}
+				data-far={isNear ? undefined : level}
+				data-hint={flag(hinted)}
+				data-hue={cell.hue}
+				data-kurowire-cell={id}
+				data-kurowire-cell-name={name}
+				data-reads={flag(reading !== undefined)}
+				data-selected={flag(selected)}
+				data-target={flag(target)}
+				data-tone={does.tone}
+				{...onPress(onDown)}
+				{...(isPlain ? { onPointerDown: onGrab } : {})}
+				{...reached}
+				ref={element}
+				style={{ width: size.w, height: size.h }}
+			>
+				{isPlain ? null : (
+					<Inside
+						cell={cell}
+						does={does}
+						ids={ids}
+						isSeen={!isBare}
+						level={level}
+						members={members}
+						notes={notes}
+						onGrab={onGrab}
+						reading={reading}
+					/>
+				)}
+			</section>
+		</Stand>
 	);
 }, isSame);
 

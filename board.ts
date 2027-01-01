@@ -201,6 +201,11 @@ export function reached(board: Board, from: string, to: string): { me: Agent; ta
 
 export const membersOf = (board: Pick<OnGrid, "agents">, cell: string) =>
 	board.agents.filter((agent) => agent.cell === cell);
-/** The notes a cell reads. */
-export const notesOf = (board: Pick<OnGrid, "pins" | "links" | "groups">, cell: string) =>
-	board.pins.filter((pin) => board.links.some((link) => sameLink(link, linkedAs(board, pin.id), cell)));
+/** What an uplink from any of `ends` leads to. */
+export const linkedFrom = ({ links }: Pick<OnGrid, "links">, ends: readonly (string | null)[]): ReadonlySet<string> =>
+	new Set(links.flatMap(({ a, b }) => [...(ends.includes(a) ? [b] : []), ...(ends.includes(b) ? [a] : [])]));
+/** The notes a cell reads. The uplinks are gone through once: of hundreds of cards it is asked at every change. */
+export function notesOf(board: Pick<OnGrid, "pins" | "links" | "groups">, cell: string) {
+	const linked = linkedFrom(board, [cell]);
+	return linked.size === 0 ? [] : board.pins.filter(({ id }) => linked.has(linkedAs(board, id)));
+}
