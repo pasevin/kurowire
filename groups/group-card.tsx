@@ -17,7 +17,7 @@ import { useSize } from "../stores/boxes.ts";
 import { STACK } from "../stores/levels.ts";
 import { useLive } from "../stores/live.ts";
 import { useNow } from "../stores/now.ts";
-import { useUnzoom } from "../stores/unzoom.ts";
+import { useCardUnzoom } from "../stores/unzoom.ts";
 import { counted } from "../words.ts";
 import styles from "./groups.module.css";
 import { FarGroup, Head } from "./head.tsx";
@@ -44,7 +44,8 @@ const isSame = (one: Shown, other: Shown) =>
 	one.notes.every((note, at) => note === other.notes[at]);
 
 export const GroupCard = memo(function GroupCardView({ group, notes, target, before }: Shown) {
-	const { acts, boxes, camera, now } = useStill();
+	const still = useStill();
+	const { acts, boxes, now } = still;
 	const { id, name } = group;
 	const size = useSize(boxes, id);
 	/** The note in it that one writes in. */
@@ -55,7 +56,7 @@ export const GroupCard = memo(function GroupCardView({ group, notes, target, bef
 	const { open, isNear, isSeen, isPlain, isHeld } = useOpened({ group, notes }, both, kept);
 	const reached = useReached(id, isPlain || !isNear);
 	const element = useRef<HTMLElement>(null);
-	useUnzoom(isBare ? camera.resting : camera.unzoom, element, size !== undefined);
+	useCardUnzoom(still, { id, tint: group.tint, isBare, there: size !== undefined }, element);
 	if (size === undefined) {
 		return null;
 	}

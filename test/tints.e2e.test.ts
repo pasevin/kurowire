@@ -46,6 +46,32 @@ const LOOK = `(() => {
 		return seen;
 	};
 })()`;
+/** `glideFar(name)`: what each tinted card but `name` is like in each picture as the view goes off from that, until it rests. */
+const GLIDE = `(() => {
+	${KEPT}
+	const canvas = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+	const shown = (colour) => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+	window.glideFar = async (name) => {
+		const camera = studioKept((one) => typeof one.zoomBy === "function");
+		const boxes = studioKept((one) => typeof one.sizeOf === "function");
+		const all = [...document.querySelectorAll("${STAGE} [data-kurowire-card][data-tint]")];
+		const at = (zoom) => {
+			const box = boxes.of(all.find((each) => each.dataset.kurowireName === name).dataset.kurowireCard);
+			return { x: box.x + box.w / 2 - camera.size.width / 2 / zoom, y: box.y + box.h / 2 - camera.size.height / 2 / zoom, zoom };
+		};
+		camera.jump(at(1.2));
+		await new Promise((done) => setTimeout(done, 700));
+		const bare = all.filter((each) => each.matches("[data-bare]"));
+		const seen = bare.map(() => []);
+		let isOn = true;
+		const look = () => { bare.forEach((each, n) => seen[n].push(shown(getComputedStyle(each).backgroundColor))); if (isOn) requestAnimationFrame(look); };
+		requestAnimationFrame(look);
+		camera.glide(at(0.09), 1700);
+		await new Promise((done) => setTimeout(done, 2900));
+		isOn = false;
+		return seen;
+	};
+})()`;
 const where = ({ wide, high, step, zoom }: Seen) =>
 	`${Math.round(wide)} × ${Math.round(high)} (${step}, zoom ${zoom.toFixed(2)})`;
 
@@ -109,5 +135,28 @@ for (const phone of [false, true]) {
 			assert.deepEqual(all.filter(({ paper }) => apart(paper, near) > 0.004).map(where), []);
 		});
 		it("wrote no error to the page", () => noErrors(h));
+		// A phone lays all of them out anew as the view rests, and nothing on the way.
+		if (phone) {
+			return;
+		}
+		it("gets stronger on the way on those that only come into view by that, too", async () => {
+			for (let n = 0; n < 24; n++) {
+				const [x, y] = [(n % 6) * 360 - 900, 1400 + Math.floor(n / 6) * 360];
+				await d.w.as(({ edit }, ctx) =>
+					edit.addNote({ name: `Far ${n}`, text: "x", x, y, w: 300, h: 300, tint: "blue" }, ctx),
+				);
+			}
+			await h.there(`${STAGE} [data-kurowire-name="Far 23"]`);
+			await h.js(GLIDE);
+			const all = await h.js<readonly (readonly Light[])[]>(`glideFar("Green")`);
+			assert.ok(all.length >= 20, `${all.length} had nothing on them`);
+			const steps = all.map((papers) => {
+				const whole = apart(sure(papers[0]), sure(papers.at(-1)));
+				assert.ok(whole > 0.08, "one didn't change");
+				return Math.max(...papers.slice(1).map((paper, n) => apart(paper, sure(papers[n])))) / whole;
+			});
+			assert.ok(Math.max(...steps) < 0.75, `one changed by ${Math.max(...steps).toFixed(2)} of it at once`);
+			await noErrors(h);
+		});
 	});
 }

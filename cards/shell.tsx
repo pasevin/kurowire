@@ -25,7 +25,7 @@ import type { Size } from "../stores/boxes.ts";
 import type { Live } from "../stores/live.ts";
 import { useNow } from "../stores/now.ts";
 import type { Look } from "../stores/sight.ts";
-import { useUnzoom } from "../stores/unzoom.ts";
+import { useCardUnzoom, useUnzoom } from "../stores/unzoom.ts";
 import styles from "./cards.module.css";
 import { Rim } from "./rim.tsx";
 import { Stand } from "./stand.tsx";
@@ -106,14 +106,15 @@ export function Shell({
 	/** What stands below the card. */
 	readonly after?: ReactNode;
 }) {
-	const { camera, now } = useStill();
+	const still = useStill();
+	const { now } = still;
 	const kept = useNow(now, (value) => value.kept === id);
 	const selected = useNow(now, (value) => value.selected.has(id));
 	const hinted = useNow(now, (value) => value.hinted.has(id));
 	const [isPointed, setPointed] = useState(false);
 	const card = useRef<HTMLElement>(null);
 	const { level, isBare } = useSeen(look, isReady);
-	useUnzoom(isBare ? camera.resting : camera.unzoom, card);
+	useCardUnzoom(still, { id, tint, isBare }, card);
 	const { isNear, isPlain, isHeld } = holdsAt({ level, isBare }, keeps, staysAfar);
 	useReading(id, collapsed, kept || (look.level === "near" && !look.isBare));
 	const reached = useReached(id, isPlain || !isNear);
