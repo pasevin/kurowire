@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.20.0]
+
+**See what your agents move, and find your notes by their colour.**
+
+- **Cards glide to their new place** when an operator arranges the grid, when you press **Tidy up**, or when you undo either. So you
+  see what went where. Uplinks go along, and notes go into the group they are put in. What you move yourself stays in your hand.
+- **Zoom out, and a tinted note shows its colour strongly.** Near it is as gentle as before. Groups do the same, and the small map
+  has the tints, too.
+
+**Also better:**
+
+- **What you type in a note lands in the note.** A `-`, `=` or `0` zoomed the grid instead and was lost, and on a German keyboard `ß`
+  and `´` did too. `⌘/Ctrl` with `-`, `=` and `0` still zooms the grid while you write. Thanks to
+  [@forresto](https://github.com/forresto) for the report.
+- **A grid with hundreds of cards no longer stands still when many are moved at once.** With 300 agents that took up to 0.4 seconds
+  each time, and three times as long on a slow phone.
+- An uplink goes along when an operator moves its card while you move another one. It stayed where the card had been until you let
+  go of yours.
+- A new card comes in its place. Far from the middle of the grid it flew in from the side.
+
 ## [0.19.0]
 
 **Zoom out, and every card still has something to tell you.** On your phone and on your desk a card uses the room it has, nothing
