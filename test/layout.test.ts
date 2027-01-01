@@ -6,6 +6,7 @@ import {
 	type Camera,
 	centreOf,
 	fitted,
+	inside,
 	isLookedAt,
 	overlapping,
 	type Placed,
@@ -187,6 +188,23 @@ describe("a grid's lines, from one look to the next", () => {
 		const rests = cards.with(0, { ...at, x: at.x + 1800, y: at.y + 1200 });
 		const settled = router.routes(rests, wires, undefined, Number.POSITIVE_INFINITY);
 		assert.deepEqual(settled, routed(rests, wires), "and around the cards again as it rests");
+	});
+	it("go to where a card is that was put elsewhere while another one is on the move", () => {
+		const router = new Router();
+		const { cards, wires } = crowd();
+		router.routes(cards, wires, undefined, Number.POSITIVE_INFINITY);
+		const at = 10;
+		const put = { ...sure(cards[at]), x: 9000, y: 9000 };
+		const now = router.routes(cards.with(at, put), wires, new Set([sure(cards[0]).id]));
+		const ends = now.flatMap(({ points }, n) => {
+			const { a, b } = sure(wires[n]);
+			return [...(a === put.id ? [sure(points[0])] : []), ...(b === put.id ? [sure(points.at(-1))] : [])];
+		});
+		assert.ok(ends.length > 1);
+		assert.deepEqual(
+			ends.filter((end) => !inside(put, end)),
+			[],
+		);
 	});
 });
 

@@ -86,17 +86,14 @@ const NONE: ReadonlySet<string> = new Set();
 const isSameEnd = (a: End, b: End): boolean => a.side === b.side && a.at.x === b.at.x && a.at.y === b.at.y;
 const isSameBox = (a: Box, b: Box): boolean => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
-/** Where cards stood in `before` that stand elsewhere in `now`, and where they do; those that came and went too. */
-function changedIn(before: ReadonlyMap<string, Box>, now: ReadonlyMap<string, Box>): readonly Box[] {
-	const isKept = (id: string, box: Box, other: ReadonlyMap<string, Box>) => {
-		const there = other.get(id);
-		return there !== undefined && isSameBox(box, there);
-	};
-	return [
-		...[...before].filter(([id, box]) => !isKept(id, box, now)),
-		...[...now].filter(([id, box]) => !isKept(id, box, before)),
-	].map(([, box]) => box);
+/** Whether card `id` stands in the same place in both. */
+function hasStayed(id: string, before: ReadonlyMap<string, Box>, now: ReadonlyMap<string, Box>): boolean {
+	const [was, is] = [before.get(id), now.get(id)];
+	return was !== undefined && is !== undefined && isSameBox(was, is);
 }
+/** Where cards stood in `before` that stand elsewhere in `now`, and where they do; those that came and went too. */
+const changedIn = (before: ReadonlyMap<string, Box>, now: ReadonlyMap<string, Box>): readonly Box[] =>
+	[...before, ...now].filter(([id]) => !hasStayed(id, before, now)).map(([, box]) => box);
 
 /** How long ways are searched for at one go, in milliseconds: so much of a picture is left for that. */
 const A_GO = 8;
@@ -122,9 +119,11 @@ export class Router {
 		const boxes = new Map<string, Box>(placed.map((box) => [box.id, box]));
 		const ports = portsOf(boxes, wires);
 		if (moving.size > 0) {
+			/** One that is there before the others, or was put elsewhere while the person moves one, has left its way as well. */
+			const isMoved = (id: string) => moving.has(id) || !hasStayed(id, this.#stood, boxes);
 			return wires.flatMap(({ key, a, b }) => {
 				const ends = ports.get(key);
-				const before = moving.has(a) || moving.has(b) ? undefined : this.#found.get(key)?.route;
+				const before = isMoved(a) || isMoved(b) ? undefined : this.#found.get(key)?.route;
 				return ends === undefined ? [] : [before ?? routeOf(key, elbow(...ends))];
 			});
 		}
