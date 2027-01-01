@@ -98,6 +98,9 @@ function changedIn(before: ReadonlyMap<string, Box>, now: ReadonlyMap<string, Bo
 	].map(([, box]) => box);
 }
 
+/** How long ways are searched for at one go, in milliseconds: so much of a picture is left for that. */
+const A_GO = 8;
+
 /**
  * Finds the routes of a grid's wires, and keeps them: a search around the cards is dear, and most of what happens on a grid
  * changes the way of a few. One is searched for again once its ends, or a card within its reach, stand elsewhere.
@@ -106,12 +109,16 @@ export class Router {
 	#found: ReadonlyMap<string, Found> = new Map();
 	/** The cards as they stood for those. */
 	#stood: ReadonlyMap<string, Box> = new Map();
+	/** Whether some take the direct elbow only until they are searched for, by asking once more: hundreds at one go held the page. */
+	isLate = false;
 
 	/**
 	 * The routes of `wires` over `placed`. As long as cards are on the move (`moving`), their wires take the direct elbow
-	 * and all others stay as they are, whatever is moved over them: as it rests, each goes its way around again.
+	 * and all others stay as they are, whatever is moved over them: as it rests, each goes its way around again. `ms`: how long is
+	 * searched now.
 	 */
-	routes(placed: readonly Placed[], wires: readonly Wire[], moving = NONE): Route[] {
+	routes(placed: readonly Placed[], wires: readonly Wire[], moving = NONE, ms = A_GO): Route[] {
+		this.isLate = false;
 		const boxes = new Map<string, Box>(placed.map((box) => [box.id, box]));
 		const ports = portsOf(boxes, wires);
 		if (moving.size > 0) {
@@ -122,16 +129,25 @@ export class Router {
 			});
 		}
 		const changed = changedIn(this.#stood, boxes);
+		const until = performance.now() + ms;
 		const found = new Map<string, Found>();
-		for (const { key } of wires) {
+		const routes = wires.flatMap(({ key }) => {
 			const ends = ports.get(key);
-			if (ends !== undefined) {
-				const before = this.#found.get(key);
-				found.set(key, isStill(before, ends, changed) ? before : foundFor(key, ends, placed));
+			if (ends === undefined) {
+				return [];
 			}
-		}
+			const before = this.#found.get(key);
+			const isKept = isStill(before, ends, changed);
+			if (!isKept && performance.now() >= until) {
+				this.isLate = true;
+				return [routeOf(key, elbow(...ends))];
+			}
+			const now = isKept ? before : foundFor(key, ends, placed);
+			found.set(key, now);
+			return [now.route];
+		});
 		[this.#found, this.#stood] = [found, boxes];
-		return [...found.values()].map(({ route }) => route);
+		return routes;
 	}
 }
 
@@ -150,7 +166,7 @@ function foundFor(key: string, ends: Found["ends"], placed: readonly Placed[]): 
 
 /** The routes of `wires` over `placed`, for once. */
 export const routed = (placed: readonly Placed[], wires: readonly Wire[]): Route[] =>
-	new Router().routes(placed, wires);
+	new Router().routes(placed, wires, NONE, Number.POSITIVE_INFINITY);
 
 export function routeOf(key: string, points: readonly Point[]): Route {
 	return { key, points, path: rounded(points), middle: middleOf(points) };

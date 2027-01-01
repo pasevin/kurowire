@@ -146,13 +146,33 @@ describe("a grid's lines, from one look to the next", () => {
 			if (some(3) === 0) {
 				wires = [...wires.toSpliced(some(wires.length), 1), wire(sure(cards[some(12)]).id, sure(cards.at(-1)).id)];
 			}
-			assert.deepEqual(router.routes(cards, wires), routed(cards, wires), `look ${look}`);
+			assert.deepEqual(
+				router.routes(cards, wires, undefined, Number.POSITIVE_INFINITY),
+				routed(cards, wires),
+				`look ${look}`,
+			);
 		}
+	});
+	it("are looked for some at a time where there are many, and go straight until then", () => {
+		const router = new Router();
+		const { cards, wires } = crowd();
+		const all = routed(cards, wires);
+		const first = router.routes(cards, wires, undefined, 0);
+		assert.ok(router.isLate && first.length === all.length);
+		assert.ok(
+			first.every((route) => right(route) && route.points.length <= 4),
+			"one wasn't straight",
+		);
+		assert.deepEqual(router.routes(cards, wires, undefined, Number.POSITIVE_INFINITY), all);
+		assert.equal(router.isLate, false);
+		// Found once, they are there at once.
+		assert.deepEqual(router.routes(cards, wires, undefined, 0), all);
+		assert.equal(router.isLate, false);
 	});
 	it("stay as they are while a card is moved over them, but for its own, which go straight there", () => {
 		const router = new Router();
 		const { cards, wires } = crowd();
-		const before = router.routes(cards, wires);
+		const before = router.routes(cards, wires, undefined, Number.POSITIVE_INFINITY);
 		const [one] = cards;
 		const at = sure(one);
 		const isIts = ({ a, b }: { a: string; b: string }) => a === at.id || b === at.id;
@@ -165,7 +185,8 @@ describe("a grid's lines, from one look to the next", () => {
 			assert.ok(own.length > 0 && own.every((route) => right(route) && route.points.length <= 4));
 		}
 		const rests = cards.with(0, { ...at, x: at.x + 1800, y: at.y + 1200 });
-		assert.deepEqual(router.routes(rests, wires), routed(rests, wires), "and around the cards again as it rests");
+		const settled = router.routes(rests, wires, undefined, Number.POSITIVE_INFINITY);
+		assert.deepEqual(settled, routed(rests, wires), "and around the cards again as it rests");
 	});
 });
 

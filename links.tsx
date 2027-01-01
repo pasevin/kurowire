@@ -2,8 +2,9 @@
 // who does it, with the work's name on it; a message runs along as a pulse. A press on a link shows what went over it
 // last and takes it off.
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isCollapsed, useCollapses } from "./collapsed.ts";
+import type { Placed } from "./geometry.ts";
 import shared from "./kurowire.module.css";
 import { useKurowire } from "./kurowire.ts";
 import { Line, originOf } from "./links/line.tsx";
@@ -12,7 +13,7 @@ import styles from "./links/links.module.css";
 import { Pulses, PulseWords, SHOWS } from "./links/pulses.tsx";
 import { flowsOf, type Lit, type Wiring, wiresOf, wiringOf } from "./links/wires.ts";
 import { useFresh } from "./parts/fresh.ts";
-import { type Route, Router } from "./routing.ts";
+import { type Route, Router, type Wire } from "./routing.ts";
 import { useBoxes, useStanding } from "./stores/boxes.ts";
 import { useCamera } from "./stores/camera.ts";
 import { useUnzoom } from "./stores/unzoom.ts";
@@ -35,7 +36,6 @@ export function Links({
 	const placed = useBoxes(boxes);
 	const standing = useStanding(boxes);
 	const { dragging } = boxes;
-	const [router] = useState(() => new Router());
 	const pulses = useFresh(data.traffic, SHOWS);
 	const wiring = useMemo(() => wiringOf(agents, cells), [agents, cells]);
 	const open = useMemo(() => tasks.filter((task) => task.state === "open"), [tasks]);
@@ -43,10 +43,7 @@ export function Links({
 		() => wiresOf(links, [...open, ...pulses], standing, wiring),
 		[links, open, pulses, standing, wiring],
 	);
-	const routes = useMemo(
-		() => router.routes(placed, [...wires.values()], dragging),
-		[router, placed, wires, dragging],
-	);
+	const routes = useRoutes(placed, wires, dragging);
 	const flows = useMemo(() => flowsOf(open, wiring), [open, wiring]);
 	const leads = useMemo(() => new Set<string>(agents.flatMap(({ id, operator }) => (operator ? [id] : []))), [agents]);
 	const names = useMemo(
@@ -89,6 +86,29 @@ export function Links({
 			)}
 		</>
 	);
+}
+
+/** The ways of `wires` among the cards. Of many that have to be looked for some are, in each picture: the others go straight until then. */
+function useRoutes(
+	placed: readonly Placed[],
+	wires: ReadonlyMap<string, Wire>,
+	moving: ReadonlySet<string>,
+): readonly Route[] {
+	const [router] = useState(() => new Router());
+	const first = useMemo(() => router.routes(placed, [...wires.values()], moving), [router, placed, wires, moving]);
+	/** What was found for the same since then. */
+	const [later, setLater] = useState({ first, routes: first });
+	const routes = later.first === first ? later.routes : first;
+	useEffect(() => {
+		if (!router.isLate) {
+			return;
+		}
+		const next = requestAnimationFrame(() =>
+			setLater({ first, routes: router.routes(placed, [...wires.values()], moving) }),
+		);
+		return () => cancelAnimationFrame(next);
+	});
+	return routes;
 }
 
 /** The name of the work on each line it goes over. */
