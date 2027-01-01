@@ -30,6 +30,7 @@
 	"runs.e2e.test.ts": 31,
 	"sectors.e2e.test.ts": 63,
 	"settings.e2e.test.ts": 68,
+	"sheet-rows.e2e.test.ts": 91,
 	"sheets.e2e.test.ts": 91,
 	"shown.e2e.test.ts": 34,
 	"sidebar.e2e.test.ts": 58,
