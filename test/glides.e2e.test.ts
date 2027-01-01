@@ -49,7 +49,7 @@ for (const phone of [false, true]) {
 			steps.asAgent(boss, (use, ctx) =>
 				use.arrange({ kind: "place", items: [{ id: sure(ids.get(name)), x, y }] }, ctx),
 			);
-		/** Notes where `what` is in each picture, in the grid's own units, until `seen` is called. */
+		/** Notes where `what` is in each picture until `seen` is called; there is a first one by the time it returns. */
 		const watch = (what: string) =>
 			h.js(`(() => {
 				const all = []; let isOn = true;
@@ -73,8 +73,8 @@ for (const phone of [false, true]) {
 					if (at !== undefined) all.push({ x: at.x, y: at.y, spot, off: Math.min(...ends().map((end) => far(at, end))) });
 					if (isOn) requestAnimationFrame(look);
 				};
-				requestAnimationFrame(look);
 				globalThis.seen = () => { isOn = false; return all; };
+				return new Promise((done) => requestAnimationFrame(() => { look(); done(); }));
 			})()`);
 		const seen = () => h.js<readonly Seen[]>("globalThis.seen()");
 		/** In how many places `all` of them are that are neither the first nor the last. */
@@ -232,7 +232,6 @@ for (const phone of [false, true]) {
 			await h.focus(STAGE);
 			await nap(80);
 			await watch(on(card("Ann")));
-			await nap(60);
 			// As from a key held down: the next before the grid has the last.
 			await Promise.all(Array.from({ length: 6 }, () => h.key("ArrowRight")));
 			await nap(WAY);
