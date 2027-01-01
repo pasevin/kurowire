@@ -5,6 +5,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { setTimeout as nap } from "node:timers/promises";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { BROWSER_SKIP } from "@earendil-works/pi-roam/v1/testing";
+import { UNIT } from "../geometry.ts";
 import { sure } from "../sure.ts";
 import { type Desk, desk } from "./desk.ts";
 import { CELL, card, STAGE } from "./elements.ts";
@@ -204,10 +205,12 @@ for (const phone of [false, true]) {
 		});
 		it("are there at once where the person nudges them, however fast", async () => {
 			await h.select("Ann");
+			await h.focus(STAGE);
+			await nap(80);
 			await watch(on(card("Ann")));
-			for (let n = 0; n < 6; n += 1) {
-				await h.gridKey("ArrowRight");
-			}
+			await nap(60);
+			// As from a key held down: the next before the grid has the last.
+			await Promise.all(Array.from({ length: 6 }, () => h.key("ArrowRight")));
 			await nap(WAY);
 			const all = await seen();
 			const places = all.filter(({ x }, n) => n === 0 || Math.abs(x - sure(all[n - 1]).x) > 0.5);
@@ -217,6 +220,7 @@ for (const phone of [false, true]) {
 				[],
 				"it went back",
 			);
+			assert.equal(named(await w.agents(), "Ann").x, 520 + 6 * UNIT, "one was lost");
 		});
 		it("are pressed where they are on their way, and go on", async () => {
 			await h.gridKey("Escape");
