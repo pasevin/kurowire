@@ -85,6 +85,26 @@ export function writeIn(box: Element, text = ""): boolean {
 /** Whether one has the caret in the box of the conversation one is in, not in another field there. */
 export const writesInBox = (): boolean => writes() && focused()?.closest("[data-main-foot]") !== null;
 
+/**
+ * Leaves a key that writes a character to a field in a tree of its own, a note's editor. Pi leaves it to a field it can
+ * see; this one it can't, and would take `-`, or `ß` where `-` lies elsewhere, for a command's.
+ */
+export function useKeysOfHiddenField(): void {
+	useEffect(() => {
+		const keep = (event: KeyboardEvent) => {
+			const { key, altKey, ctrlKey, metaKey } = event;
+			// A dead key, as a German ´, is the beginning of one.
+			const isTyped = (key.length === 1 || key === "Dead") && !(altKey || ctrlKey || metaKey);
+			if (isTyped && focused() !== document.activeElement && writes()) {
+				event.stopPropagation();
+			}
+		};
+		// After the editor has had it, before Pi's commands.
+		document.addEventListener("keydown", keep);
+		return () => document.removeEventListener("keydown", keep);
+	}, []);
+}
+
 /** `is`: what counts for writing. It is asked again each time the caret moves. */
 export function useWriting(is = writes): boolean {
 	const [writing, setWriting] = useState(is);

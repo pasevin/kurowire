@@ -4,7 +4,8 @@ description: "Every key and every command of the grid, and how to change them."
 ---
 
 Every key can be changed in Pi's own settings, and every command is in ⌘K under "Kurowire".
-While you write in a card or a note, the keys are that field's: Undo and Select all too.
+While you write in a card or a note, the keys are that field's: Undo and Select all too. Only zooming by
+`⌘/Ctrl` with `=`, `-` or `0` still zooms the grid.
 
 ## Every command
 

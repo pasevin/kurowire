@@ -9,7 +9,7 @@ import type { Acts, Data, Dialog, Tool } from "../kurowire.ts";
 import { flipTheme } from "../look.ts";
 import { ZOOM_STEP } from "../stores/camera.ts";
 import { sure } from "../sure.ts";
-import { useWriting } from "../writing.ts";
+import { useKeysOfHiddenField, useWriting } from "../writing.ts";
 import type { Hands } from "./acts.ts";
 import { isCaretAwaited } from "./caret.ts";
 import { NONE, type Scene } from "./scene.ts";
@@ -42,6 +42,7 @@ function useKey(command: Parameters<typeof useCommand>[0], run: (() => void) | u
 }
 
 export function useGridKeys(scene: Scene, hands: Hands, now: KeysNow): void {
+	useKeysOfHiddenField();
 	useDialogKeys(scene, now);
 	useToolKeys(scene, hands, now);
 	useSelectionKeys(scene, hands, now);
