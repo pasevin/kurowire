@@ -27,10 +27,14 @@ describe("the hints of a phone", { skip: BROWSER_SKIP }, () => {
 			const { current } = await ctx.get(MyPreferences, { key: SeenHints.name });
 			await until(current, ({ value }) => JSON.stringify(value) === JSON.stringify(hints), within("the hints", ctx));
 		});
-	/** As a phone's browser does with a page that stands in another one, once it is quit: nothing is left but who one is. */
+	/**
+	 * As a phone's browser does with a page that stands in another one, once it is quit: nothing is left but who one is, and what
+	 * `verify coverage` counts there.
+	 */
 	const forgets = async () => {
+		const stays = JSON.stringify([SIGN_IN_STORAGE, "kurowire-ran"]);
 		await h.js(
-			`for (const key of Object.keys(localStorage)) if (key !== ${JSON.stringify(SIGN_IN_STORAGE)}) localStorage.removeItem(key)`,
+			`for (const key of Object.keys(localStorage)) if (!${stays}.includes(key)) localStorage.removeItem(key)`,
 		);
 		await h.page.browser.reload();
 	};
