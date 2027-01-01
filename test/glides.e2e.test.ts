@@ -16,6 +16,8 @@ import { STEPS, stepsIn } from "./steps.ts";
 interface Seen {
 	readonly x: number;
 	readonly y: number;
+	/** Where it stands on the grid, as its style has it: the view may move as well. */
+	readonly spot: string;
 	/** How far the nearest end of its uplink is from its edge. */
 	readonly off: number;
 }
@@ -40,7 +42,7 @@ for (const phone of [false, true]) {
 		const watch = (what: string) =>
 			h.js(`(() => {
 				const all = []; let isOn = true;
-				const box = () => document.querySelector(${JSON.stringify(what)})?.getBoundingClientRect();
+				const card = () => document.querySelector(${JSON.stringify(what)});
 				const ends = () => [...document.querySelectorAll("${STAGE} svg path")].flatMap((path) => {
 					const to = path.getScreenCTM();
 					// A phone has all of them in one path: each begins with an M.
@@ -55,8 +57,9 @@ for (const phone of [false, true]) {
 					return dx + dy > 0 ? Math.hypot(dx, dy) : Math.max(0, inside);
 				};
 				const look = () => {
-					const at = box();
-					if (at !== undefined) all.push({ x: at.x, y: at.y, off: Math.min(...ends().map((end) => far(at, end))) });
+					const at = card()?.getBoundingClientRect();
+					const spot = card()?.closest("[data-kurowire-stand]").style.translate;
+					if (at !== undefined) all.push({ x: at.x, y: at.y, spot, off: Math.min(...ends().map((end) => far(at, end))) });
 					if (isOn) requestAnimationFrame(look);
 				};
 				requestAnimationFrame(look);
@@ -65,9 +68,8 @@ for (const phone of [false, true]) {
 		const seen = () => h.js<readonly Seen[]>("globalThis.seen()");
 		/** In how many places `all` of them are that are neither the first nor the last. */
 		const between = (all: readonly Seen[]) => {
-			const [first, last] = [sure(all[0]), sure(all.at(-1))];
-			const isAt = (one: Seen, other: Seen) => Math.hypot(one.x - other.x, one.y - other.y) < 1;
-			return all.filter((one) => !(isAt(one, first) || isAt(one, last))).length;
+			const ends = new Set([sure(all[0]).spot, sure(all.at(-1)).spot]);
+			return all.filter(({ spot }) => !ends.has(spot)).length;
 		};
 		const moved = (all: readonly Seen[]) =>
 			Math.hypot(sure(all.at(-1)).x - sure(all[0]).x, sure(all.at(-1)).y - sure(all[0]).y);
@@ -166,6 +168,23 @@ for (const phone of [false, true]) {
 			const first = sure(all[0]);
 			assert.ok(first.x >= group.left - 1 && first.y <= group.bottom, `it began at ${first.x}, ${first.y}`);
 			assert.ok(between(all) >= 5, `it was seen in ${between(all)} places on its way`);
+		});
+		it("go there as the person tidies up, too", async () => {
+			await put("Ann", 520, 1300);
+			await nap(WAY);
+			await watch(on(card("Ann")));
+			await h.gridKey("T", { shift: true });
+			await nap(2 * WAY);
+			const all = await seen();
+			assert.notEqual(sure(all[0]).spot, sure(all.at(-1)).spot, "it is where it was");
+			assert.ok(between(all) >= 5, `it was seen in ${between(all)} places on its way`);
+			const off = Math.max(...all.map((one) => one.off));
+			assert.ok(off < 2, `its uplink was ${off} pixels away from it`);
+			await h.gridKey("z", { meta: true });
+			await w.settled("agents", (agents) => named(agents, "Ann").y === 1300);
+			// It had moved the view.
+			await h.fit();
+			await nap(WAY);
 		});
 		it("wrote no error to the page", () => noErrors(h));
 
