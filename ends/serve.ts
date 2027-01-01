@@ -3,7 +3,6 @@
 
 import {
 	allow,
-	type Context,
 	constant,
 	deny,
 	epochOf,
@@ -21,7 +20,6 @@ import { mainOf, runNow } from "../transcript.ts";
 import { Ends } from "./contract.ts";
 import { endOf } from "./shape.ts";
 import { EndStore } from "./store.ts";
-import { inLine } from "./turns.ts";
 
 export function serveEnds(host: PluginHost): void {
 	host.serve(
@@ -41,8 +39,7 @@ export function serveEnds(host: PluginHost): void {
 					return store.put({ session, end }, ctx);
 				},
 				read: async (_none, ctx) => {
-					const read = (root: Root) => inTurn((limited) => readEnd(session, root, limited), root);
-					await runAsServer(runtime.value.host, read, ctx);
+					await runAsServer(runtime.value.host, (root) => oneByOne(() => readEnd(session, root)), ctx);
 					return null;
 				},
 			};
@@ -66,13 +63,18 @@ export function serveEnds(host: PluginHost): void {
 
 const NOT_YOURS = deny("kurowire: this session isn't given to you");
 
-const inTurn = inLine();
+/** What was asked for last, done or not. */
+let last: Promise<unknown> = Promise.resolve();
 
-/**
- * Keeps what session `session` came to, read from it, unless that is known by now or it is at work. `limited`: until when. Now and
- * then Pi never has the conversation after it was started anew.
- */
-async function readEnd(session: SessionId, root: Root, limited: Context): Promise<void> {
+/** Does `read` once all that was asked for before is done: each may start a process. */
+function oneByOne<T>(read: () => Promise<T>): Promise<T> {
+	const mine = last.then(read);
+	last = mine.catch(() => undefined);
+	return mine;
+}
+
+/** Keeps what session `session` came to, read from it, unless that is known by now or it is at work. */
+async function readEnd(session: SessionId, root: Root): Promise<void> {
 	const { ends, put } = await root.get(EndStore, {});
 	const [run, { items }] = await Promise.all([runNow(session, root), ends.of.page({ session }, 1, root)]);
 	const since = Math.max(run.touchedAt, run.answeredAt);
@@ -86,7 +88,7 @@ async function readEnd(session: SessionId, root: Root, limited: Context): Promis
 	if (feed === undefined) {
 		return;
 	}
-	const view = (await until(feed.view, (now) => now !== null, limited)) as ConversationView;
+	const view = (await until(feed.view, (now) => now !== null, root)) as ConversationView;
 	const failed = run.state === "failed" ? run.reason : undefined;
 	const end = endOf(view, { conversation, failed, isWhole: view.before === undefined });
 	// As new as what Pi says of it: it isn't read again for that.

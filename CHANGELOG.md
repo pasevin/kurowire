@@ -19,8 +19,6 @@
 - An uplink goes along when an operator moves its card while you move another one. It stayed where the card had been until you let
   go of yours.
 - A new card comes in its place. Far from the middle of the grid it flew in from the side.
-- On a grid that began before 0.18, one sleeping agent whose last words can't be read no longer keeps those of all the others from
-  being shown until Pi is started anew.
 - On a phone, going back closes a sheet also after a question was open over it, as in Daemons or Settings. It stayed open, and going
   back once more could lead out of the grid.
 
