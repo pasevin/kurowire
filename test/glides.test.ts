@@ -1,6 +1,6 @@
 // Cards on their way to where they were put: where the grid has them at once, and where they are drawn meanwhile.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { Box, Placed } from "../geometry.ts";
 import { BoxStore } from "../stores/boxes.ts";
 import { sure } from "../sure.ts";
@@ -21,10 +21,12 @@ describe("cards that were put elsewhere", () => {
 		given.cancelAnimationFrame = (id: number) => {
 			waiting[id - 1] = () => undefined;
 		};
+		mock.method(performance, "now", () => clock);
 	});
 	afterEach(() => {
 		given.requestAnimationFrame = before.requestAnimationFrame;
 		given.cancelAnimationFrame = before.cancelAnimationFrame;
+		mock.restoreAll();
 	});
 	/** Draws pictures for `ms`, each 20 after the last. */
 	const pass = (ms: number) => {
@@ -37,10 +39,11 @@ describe("cards that were put elsewhere", () => {
 			}
 		}
 	};
-	/** Cards on a grid of which one sees all, or so much. */
+	/** Cards that have been on a grid for a while, of which one sees all, or so much. */
 	const stand = (boxes: readonly Placed[], sees: (way: Box) => boolean = () => true) => {
 		const store = new BoxStore(sees);
 		store.base(boxes);
+		pass(2000);
 		return store;
 	};
 	const at = (store: BoxStore, id: string) => sure(store.drawnOf(id)).x;
@@ -146,6 +149,21 @@ describe("cards that were put elsewhere", () => {
 		assert.deepEqual([at(store, "a"), ids()], [550, []]);
 		pass(700);
 		assert.equal(at(store, "a"), -500);
+	});
+	it("are there at once where they have only just come, and were put where they belong", () => {
+		const store = stand([card("a", 0)]);
+		store.base([card("a", 0), card("b", 400)]);
+		pass(300);
+		store.base([card("a", 0), card("b", 2000)]);
+		assert.deepEqual([at(store, "b"), store.moving.size], [2000, 0]);
+		pass(1200);
+		store.base([card("a", 0), card("b", 0)]);
+		assert.equal(at(store, "b"), 2000, "it isn't new any more");
+		// Gone and back, it is again.
+		store.base([card("a", 0)]);
+		store.base([card("a", 0), card("b", 400)]);
+		store.base([card("a", 0), card("b", 2000)]);
+		assert.deepEqual([at(store, "b"), store.moving.size], [2000, 0]);
 	});
 	it("are gone at once where they were taken off the grid", () => {
 		const store = stand([card("a", 0), card("b", 0)]);

@@ -24,6 +24,12 @@ interface Around {
 const onto = (card: Box | undefined, box: Placed): Placed | undefined =>
 	card && { ...box, x: card.x + (card.w - box.w) / 2, y: card.y + (card.h - box.h) / 2 };
 
+/**
+ * For how long a card is new, in milliseconds: it stands at once where it is put then. An undo, or an operator, often has it come
+ * somewhere, and puts it where it belongs a moment later.
+ */
+const NEW = 1000;
+
 /** Where every card is: as the grid has it, and over that as the pointer drags it. Where it is drawn may be on its way there. */
 export class BoxStore extends Signal {
 	#base: ReadonlyMap<string, Placed> = new Map();
@@ -35,6 +41,8 @@ export class BoxStore extends Signal {
 	#leaving = new Map<string, Placed>();
 	/** Those of them that are still to be seen: one list while it is the same ones. */
 	#left: readonly Placed[] = [];
+	/** When each came that came from nowhere. */
+	readonly #came = new Map<string, number>();
 	/** Where every card is now: one list while none changes, so what is worked out from it is worked out once. */
 	#all: readonly Placed[] = [];
 	#drawn: readonly Placed[] = [];
@@ -85,11 +93,14 @@ export class BoxStore extends Signal {
 		for (const [id, was] of before) {
 			if (!this.#base.has(id)) {
 				this.#leave(was, onto(this.#base.get(this.#within.get(id) ?? ""), was));
+				this.#came.delete(id);
 			}
 		}
 		for (const [id, box] of this.#base) {
 			const was = before.get(id) ?? onto(before.get(wasWithin.get(id) ?? ""), box);
-			if (was !== undefined && was !== box && !this.#held.has(id)) {
+			if (was === undefined) {
+				this.#came.set(id, performance.now());
+			} else if (was !== box && !this.#held.has(id)) {
 				this.#send(was, box);
 			}
 		}
@@ -111,8 +122,10 @@ export class BoxStore extends Signal {
 		if (was.x === box.x && was.y === box.y) {
 			return;
 		}
-		const from = this.#glides.at.get(id) ?? was;
-		if (this.#over.size === 0 && this.#sees(sure(boundsOf([{ x: from.x, y: from.y, w, h }, box])))) {
+		const at = this.#glides.at.get(id);
+		const from = at ?? was;
+		const isNew = at === undefined && performance.now() - (this.#came.get(id) ?? Number.NEGATIVE_INFINITY) < NEW;
+		if (!isNew && this.#over.size === 0 && this.#sees(sure(boundsOf([{ x: from.x, y: from.y, w, h }, box])))) {
 			this.#glides.send(id, from, box);
 		} else {
 			this.#glides.stop([id]);

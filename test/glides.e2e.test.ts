@@ -170,6 +170,20 @@ for (const phone of [false, true]) {
 			assert.ok(first.x >= group.left - 1 && first.y <= group.bottom, `it began at ${first.x}, ${first.y}`);
 			assert.ok(between(all) >= 5, `it was seen in ${between(all)} places on its way`);
 		});
+		it("stand where a second call puts them, those that have only just come", async () => {
+			await watch(on(card("Newt")));
+			await w.as(async ({ edit }, ctx) => {
+				const { id } = await edit.addNote({ name: "Newt", text: "x", x: 0, y: 1300, w: 300, h: 300 }, ctx);
+				await nap(120);
+				await edit.place({ boxes: [{ id, x: 1560, y: 1300 }] }, ctx);
+			});
+			await nap(WAY);
+			const all = await seen();
+			assert.ok(all.length > 10 && between(all) === 0, `it was seen in ${between(all)} places on its way`);
+			await w.as(async ({ edit }, ctx) => {
+				await edit.remove({ ids: [named(await w.settled("pins"), "Newt").id], archive: true }, ctx);
+			});
+		});
 		it("go there as the person tidies up, too", async () => {
 			await put("Ann", 520, 1300);
 			await nap(WAY);
