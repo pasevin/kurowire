@@ -14,6 +14,8 @@ import { named } from "./lists.ts";
 import { STEPS, stepsIn } from "./steps.ts";
 
 const TOAST = "[data-kurowire-toast]";
+/** Where the card of `name` stands on the stage. */
+const stand = (name: string) => `[data-kurowire-stand]:has(> ${card(name)})`;
 interface Shown {
 	readonly person: string;
 	readonly moved: boolean;
@@ -123,7 +125,7 @@ describe("an operator beside a person", { skip: BROWSER_SKIP }, () => {
 		await at(...was);
 		// It goes on at once with another card: that is another step, said and taken back by itself.
 		await runs(`await grid.place({ items: [{ name: "Ann", at: { x: 520, y: 900 } }] });`);
-		await h.see(`document.querySelector(${JSON.stringify(card("Ann"))}).style.transform.includes("900px")`);
+		await h.see(`document.querySelector(${JSON.stringify(stand("Ann"))}).style.translate.endsWith(" 900px")`);
 		await h.gridKey("z", { meta: true });
 		await at(...was);
 		await h.gone(text(TOAST, "Boss arranged"));
@@ -146,7 +148,7 @@ describe("an operator beside a person", { skip: BROWSER_SKIP }, () => {
 		await says("Boss arranged");
 		const { id } = await w.agent("Bob");
 		await w.as(({ edit }, ctx) => edit.place({ boxes: [{ id, x: 1040, y: 0 }] }, ctx));
-		await h.see(`document.querySelector(${JSON.stringify(card("Bob"))}).style.transform.includes("0px)")`);
+		await h.see(`document.querySelector(${JSON.stringify(stand("Bob"))}).style.translate === "1040px"`);
 		await nap(200);
 		await h.gridKey("z", { meta: true });
 		await says("Nothing to undo");

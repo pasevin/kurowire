@@ -20,13 +20,14 @@ import { useStill } from "../kurowire.ts";
 import { flag } from "../parts/flag.ts";
 import { onPress, twiceIn } from "../press.ts";
 import type { Tint } from "../shapes.ts";
-import { type Size, useStands } from "../stores/boxes.ts";
+import type { Size } from "../stores/boxes.ts";
 import type { Live } from "../stores/live.ts";
 import { useNow } from "../stores/now.ts";
 import type { Look } from "../stores/sight.ts";
 import { useUnzoom } from "../stores/unzoom.ts";
 import styles from "./cards.module.css";
 import { Rim } from "./rim.tsx";
+import { Stand } from "./stand.tsx";
 
 /** Whether nothing is on a card: it is there itself to be pressed and carried. */
 export const isPlainAt = ({ level, isBare }: Pick<Look, "level" | "isBare">): boolean => isBare || level === "mark";
@@ -104,54 +105,55 @@ export function Shell({
 	/** What stands below the card. */
 	readonly after?: ReactNode;
 }) {
-	const { boxes, camera, now } = useStill();
+	const { camera, now } = useStill();
 	const kept = useNow(now, (value) => value.kept === id);
 	const selected = useNow(now, (value) => value.selected.has(id));
 	const hinted = useNow(now, (value) => value.hinted.has(id));
 	const [isPointed, setPointed] = useState(false);
 	const card = useRef<HTMLElement>(null);
 	const { level, isBare } = useSeen(look, isReady);
-	useStands(boxes, id, card);
 	useUnzoom(isBare ? camera.resting : camera.unzoom, card);
 	const { isNear, isPlain, isHeld } = holdsAt({ level, isBare }, keeps, staysAfar);
 	useReading(id, collapsed, kept || (look.level === "near" && !look.isBare));
 	const reached = useReached(id, isPlain || !isNear);
 	const { drags, onDown } = useHands({ id, isRead: kind === "agent" && !collapsed && isNear });
 	return (
-		<section
-			aria-label={isPlain ? `${name}: ${says}` : name}
-			className={styles.card}
-			data-bare={flag(isPlain)}
-			data-collapsed={flag(collapsed)}
-			data-far={isNear ? undefined : level}
-			data-hint={flag(hinted)}
-			data-kind={kind}
-			data-kurowire-card={id}
-			data-kurowire-name={name}
-			data-operator={flag(leads)}
-			data-selected={flag(selected)}
-			data-tint={tint}
-			data-tone={tone}
-			// Nothing may come under a finger: Safari would take its tap for pointing, and press nothing.
-			onPointerEnter={({ pointerType }) => setPointed(pointerType !== "touch")}
-			onPointerLeave={() => setPointed(false)}
-			{...onPress(onDown)}
-			{...(isPlain ? drags : {})}
-			{...reached}
-			ref={card}
-			style={{ width: size.w, height: size.h }}
-			title={level === "mark" ? `${name}: ${says}` : undefined}
-		>
-			{/* Always the first here, so that it is the very same one near and from afar. */}
-			{isHeld ? near(drags) : null}
-			{isPlain ? null : (
-				<>
-					{isNear ? null : afar(drags)}
-					<Edge collapsed={collapsed} id={id} isThere={isNear || isPointed || selected} name={name} />
-					{after}
-				</>
-			)}
-		</section>
+		<Stand above={selected ? "selected" : "none"} id={id}>
+			<section
+				aria-label={isPlain ? `${name}: ${says}` : name}
+				className={styles.card}
+				data-bare={flag(isPlain)}
+				data-collapsed={flag(collapsed)}
+				data-far={isNear ? undefined : level}
+				data-hint={flag(hinted)}
+				data-kind={kind}
+				data-kurowire-card={id}
+				data-kurowire-name={name}
+				data-operator={flag(leads)}
+				data-selected={flag(selected)}
+				data-tint={tint}
+				data-tone={tone}
+				// Nothing may come under a finger: Safari would take its tap for pointing, and press nothing.
+				onPointerEnter={({ pointerType }) => setPointed(pointerType !== "touch")}
+				onPointerLeave={() => setPointed(false)}
+				{...onPress(onDown)}
+				{...(isPlain ? drags : {})}
+				{...reached}
+				ref={card}
+				style={{ width: size.w, height: size.h }}
+				title={level === "mark" ? `${name}: ${says}` : undefined}
+			>
+				{/* Always the first here, so that it is the very same one near and from afar. */}
+				{isHeld ? near(drags) : null}
+				{isPlain ? null : (
+					<>
+						{isNear ? null : afar(drags)}
+						<Edge collapsed={collapsed} id={id} isThere={isNear || isPointed || selected} name={name} />
+						{after}
+					</>
+				)}
+			</section>
+		</Stand>
 	);
 }
 

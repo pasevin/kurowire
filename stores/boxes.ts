@@ -107,25 +107,25 @@ export const useBox = (store: BoxStore, id: string) => useSyncExternalStore(stor
 /** How large card `id` is; `undefined`: it doesn't stand here. What reads it renders as that changes, not as it is moved. */
 export const useSize = (store: BoxStore, id: string) => useSyncExternalStore(store.subscribe, () => store.sizeOf(id));
 
-/** Keeps `element` where card `id` stands. `there`: whether it is drawn at all. */
-export function useStands(store: BoxStore, id: string, element: RefObject<HTMLElement | null>, there = true): void {
+/** Keeps `element` where card `id` stands. */
+export function useStands(store: BoxStore, id: string, element: RefObject<HTMLElement | null>): void {
 	useLayoutEffect(() => {
 		const { current } = element;
-		if (current === null || !there) {
+		if (current === null) {
 			return;
 		}
 		let last: Placed | undefined;
 		const stand = () => {
 			const box = store.of(id);
-			if (box !== undefined && box !== last) {
+			if (box !== undefined && (box.x !== last?.x || box.y !== last.y)) {
 				last = box;
-				current.style.setProperty("transform", `translate(${box.x}px, ${box.y}px)`);
+				current.style.setProperty("translate", `${box.x}px ${box.y}px`);
 			}
 			current.toggleAttribute("data-lifted", store.isLifted(id));
 		};
 		stand();
 		return store.subscribe(stand);
-	}, [store, id, element, there]);
+	}, [store, id, element]);
 }
 
 export const useStanding = (store: BoxStore): ReadonlySet<string> =>

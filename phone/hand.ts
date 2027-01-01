@@ -10,7 +10,7 @@ import type { Scene } from "../grid/scene.ts";
 import { did } from "./known.ts";
 import { isStill } from "./motion.ts";
 import { abreastAt, atCard, HIT, nearest, pastEnd, rangeOf, readingAt, restOf, softly, TOUGH } from "./sizes.ts";
-import { elementOf } from "./world.ts";
+import { elementOf, raise } from "./world.ts";
 
 /** What a finger is on. */
 const CARD = ":is([data-kurowire-card], [data-kurowire-cell], [data-kurowire-group])";
@@ -233,7 +233,7 @@ export class Hand {
 		did("hold");
 		const held = this.#told.lift(on, event as unknown as ReactPointerEvent, this.#aimsOf(on, from));
 		this.#told.hold(on);
-		this.#cardOf(on)?.setAttribute("data-held", "");
+		raise(this.#cardOf(on), "data-held");
 		this.#doing = { kind: "lift", id: on, from, held, moved: false };
 	}
 	/** From the finger to the middle of the card: the finger hides what is under it, so one aims with the card. */
@@ -254,7 +254,7 @@ export class Hand {
 			this.#doing.held.drop?.();
 			this.#scene.boxes.drop();
 			this.#scene.mark(NO_MARKS);
-			this.#cardOf(this.#doing.id)?.removeAttribute("data-held");
+			raise(this.#cardOf(this.#doing.id), "data-held", false);
 			this.#told.hold(undefined);
 		}
 		this.#doing = { kind: "none" };
@@ -367,7 +367,7 @@ export class Hand {
 			case "lift":
 				if (doing.moved) {
 					this.#told.land(doing.id, () => doing.held.end(event as unknown as ReactPointerEvent));
-					this.#cardOf(doing.id)?.removeAttribute("data-held");
+					raise(this.#cardOf(doing.id), "data-held", false);
 					// At the edge it went along, and a little too far.
 					if (this.#past.x !== 0 || this.#past.y !== 0) {
 						this.#settle();

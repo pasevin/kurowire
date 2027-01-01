@@ -68,6 +68,10 @@
 
 /* ---- A card ---- */
 
+.stand {
+	position: absolute;
+}
+
 .card {
 	/* As round as the theme has it, as much smaller as the card is: so it goes along as one comes nearer. Never less than 3,
 	   where the theme has that. */
@@ -78,7 +82,6 @@
 	box-sizing: border-box;
 	inline-size: calc(var(--w) * var(--z) * 1px);
 	block-size: calc(var(--h) * var(--z) * 1px);
-	translate: calc(var(--x) * var(--z) * 1px) calc(var(--y) * var(--z) * 1px);
 	border: 1px solid var(--line);
 	border-radius: var(--corner);
 	background: var(--paper);
@@ -141,7 +144,6 @@
 }
 /* Held: it comes off the ground, under the finger. */
 .card[data-held] {
-	z-index: 5;
 	scale: 1.06;
 	box-shadow: var(--lift-high);
 	opacity: 0.94;
@@ -157,7 +159,6 @@
 /* Let go now, and the two are one: the lower one comes up around the card in the hand, which gets small on it, as if it went
    in. */
 .card[data-takes] {
-	z-index: 4;
 	border-color: var(--accent);
 	scale: 1.1;
 	box-shadow:

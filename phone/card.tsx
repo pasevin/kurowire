@@ -93,8 +93,9 @@ function Frame({ id, kind, name, says, tone, tint, hue, leads = false, children 
 	const { level, isBare } = look;
 	const isPicked = useNow(now, (value) => value.selected.has(id));
 	const wide = useWide(id);
+	const stand = useRef<HTMLDivElement>(null);
 	const element = useRef<HTMLDivElement>(null);
-	useStandsOn(boxes, id, element, size !== undefined);
+	useStandsOn(boxes, id, stand, size !== undefined);
 	useFades(element, look, wide);
 	if (size === undefined) {
 		return null;
@@ -112,28 +113,30 @@ function Frame({ id, kind, name, says, tone, tint, hue, leads = false, children 
 		}
 	};
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: what is in it is more than a button may hold.
-		<div
-			aria-label={`${name}, ${says}`}
-			className={styles.card}
-			data-far={level === "near" ? undefined : level}
-			data-hue={hue}
-			data-kind={kind}
-			data-kurowire-name={name}
-			data-operator={flag(leads)}
-			data-selected={flag(isPicked)}
-			data-tint={tint}
-			data-tone={tone}
-			onClick={onClick}
-			onKeyDown={onKey}
-			ref={element}
-			role="button"
-			style={{ "--w": size.w, "--h": size.h } as CSSProperties}
-			tabIndex={0}
-			{...markOf({ id, kind })}
-		>
-			{kind === "group" ? <Stack /> : null}
-			{isBare || level === "mark" ? null : children()}
+		<div className={styles.stand} data-kurowire-stand="" ref={stand}>
+			{/* biome-ignore lint/a11y/useSemanticElements: what is in it is more than a button may hold. */}
+			<div
+				aria-label={`${name}, ${says}`}
+				className={styles.card}
+				data-far={level === "near" ? undefined : level}
+				data-hue={hue}
+				data-kind={kind}
+				data-kurowire-name={name}
+				data-operator={flag(leads)}
+				data-selected={flag(isPicked)}
+				data-tint={tint}
+				data-tone={tone}
+				onClick={onClick}
+				onKeyDown={onKey}
+				ref={element}
+				role="button"
+				style={{ "--w": size.w, "--h": size.h } as CSSProperties}
+				tabIndex={0}
+				{...markOf({ id, kind })}
+			>
+				{kind === "group" ? <Stack /> : null}
+				{isBare || level === "mark" ? null : children()}
+			</div>
 		</div>
 	);
 }
