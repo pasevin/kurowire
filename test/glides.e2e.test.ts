@@ -7,7 +7,7 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { BROWSER_SKIP } from "@earendil-works/pi-roam/v1/testing";
 import { UNIT } from "../geometry.ts";
 import { sure } from "../sure.ts";
-import { type Desk, desk } from "./desk.ts";
+import { addressOf, type Desk, desk } from "./desk.ts";
 import { CELL, card, STAGE } from "./elements.ts";
 import { type Hands, noErrors, type Point } from "./hands.ts";
 import type { World } from "./kit.ts";
@@ -380,6 +380,59 @@ it("comes in its place, a new card far from the grid's middle", { skip: BROWSER_
 			Math.abs(came.x - first.x - 400 * scale) < 1 && Math.abs(came.y - first.y) < 1,
 			JSON.stringify({ came, first, scale }),
 		);
+	} finally {
+		await d.close();
+	}
+});
+
+it("has each uplink go around the cards in the end, however few are looked for in a picture", {
+	skip: BROWSER_SKIP,
+}, async () => {
+	const d = await desk();
+	try {
+		const { h, w } = d;
+		const boss = await w.add("Boss", ["ok"], { operator: true, x: 0, y: 1200 });
+		for (let n = 0; n < 6; n++) {
+			await w.add(`Agent ${n}`, ["ok"], { x: 1800, y: n * 600, linkTo: [boss] });
+			await w.as(({ edit }, ctx) =>
+				edit.addNote({ name: `Note ${n}`, text: "x", x: 900, y: n * 600 + 100, w: 300, h: 380 }, ctx),
+			);
+		}
+		const lines = `[...document.querySelectorAll("${STAGE} [data-kurowire-link]")].map((line) => line.getAttribute("d"))`;
+		await h.see(`${lines}.length === 6`);
+		await h.fit();
+		// A clock that goes on by itself with each look at it: there is time for one of them in a picture.
+		await h.js(`(() => {
+			const { now } = performance;
+			let more = 0;
+			performance.now = () => now.call(performance) + (more += 5);
+			globalThis.states = [];
+			const look = () => {
+				const state = ${lines}.join("|");
+				if (globalThis.states.at(-1) !== state) globalThis.states.push(state);
+				requestAnimationFrame(look);
+			};
+			requestAnimationFrame(look);
+		})()`);
+		await w.as(({ edit }, ctx) => edit.place({ boxes: [{ id: boss, x: 0, y: 1700 }] }, ctx));
+		await nap(2 * WAY);
+		const [states, found] = [
+			await h.js<readonly string[]>("globalThis.states"),
+			await h.js<readonly string[]>(lines),
+		];
+		await h.page.open(addressOf(w));
+		await h.see(`${lines}.length === 6`);
+		await nap(WAY);
+		assert.deepEqual(
+			found.toSorted(),
+			(await h.js<readonly string[]>(lines)).toSorted(),
+			"as a page that is opened anew",
+		);
+		// Straight at first, as it arrives, and then one more around the cards in each picture.
+		const last = new Set(sure(states.at(-1)).split("|"));
+		const around = states.map((state) => state.split("|").filter((line) => last.has(line)).length);
+		assert.ok(new Set(around).size >= 4, `so many were as in the end, one picture after the other: ${around.join()}`);
+		await noErrors(h);
 	} finally {
 		await d.close();
 	}

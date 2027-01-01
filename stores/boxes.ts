@@ -64,7 +64,7 @@ export class BoxStore extends Signal {
 	readonly onDrawn = listenTo([this, this.#moves]);
 
 	/** `sees`: whether one would see a card go all over `way`. Any other is there at once. */
-	constructor(sees: (way: Box) => boolean = () => false) {
+	constructor(sees: (way: Box) => boolean) {
 		super();
 		this.#sees = sees;
 	}
