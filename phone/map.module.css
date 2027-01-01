@@ -119,7 +119,17 @@
 	border-color: color-mix(in srgb, var(--note) 34%, var(--line));
 }
 .card:is([data-kind="pin"], [data-kind="group"])[data-tint] {
-	--paper: color-mix(in oklab, var(--tinted) var(--kurowire-note-tint, 14%), var(--semantic-color-background-surface));
+	--note-gentle: color-mix(
+		in oklab,
+		var(--tinted) var(--kurowire-note-tint, 14%),
+		var(--semantic-color-background-surface)
+	);
+	--away: 0;
+	--paper: var(--note-paper);
+}
+/* All of them change what they say at once here, as the view rests. */
+.card[data-tint][data-far] {
+	--away: 1;
 }
 /* It lies on two more sheets, whose edges look out above it (`groups/stack.module.css`): it is as much lower in its place, and
    they are drawn beyond its own edge. */

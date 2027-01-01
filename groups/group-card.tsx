@@ -2,7 +2,7 @@
 // Too narrow for both, it shows the list, and a note over it with a way back. A note in it has no card of its own: pulled
 // out, it gets that again.
 
-import { type MouseEvent, memo, type PointerEvent, useRef, useSyncExternalStore } from "react";
+import { type CSSProperties, type MouseEvent, memo, type PointerEvent, useRef, useSyncExternalStore } from "react";
 import { BOTH } from "../board/groups.ts";
 import cards from "../cards/cards.module.css";
 import { Rim } from "../cards/rim.tsx";
@@ -76,7 +76,15 @@ export const GroupCard = memo(function GroupCardView({ group, notes, target, bef
 				{...(isPlain ? { onPointerDown: onGrab } : {})}
 				{...reached}
 				ref={element}
-				style={{ width: size.w, height: size.h - STACK, marginBlockStart: STACK }}
+				style={
+					{
+						width: size.w,
+						height: size.h - STACK,
+						marginBlockStart: STACK,
+						"--w": size.w,
+						"--h": size.h,
+					} as CSSProperties
+				}
 			>
 				<Stack onGrab={isPlain ? undefined : onGrab} />
 				{/* Always in the same place here, so that what is open in it is the very same near and from afar. */}

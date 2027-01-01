@@ -22,13 +22,14 @@
 	position: absolute;
 	inset: 0 calc(2 * var(--in));
 	box-sizing: border-box;
-	border: var(--thin, 1px) solid color-mix(in srgb, var(--of) 38%, var(--line));
+	border: var(--thin, 1px) solid color-mix(in srgb, var(--of) calc(38% + 30% * var(--far, 0)), var(--line));
 	border-block-end: 0;
 	border-radius: var(--corner) var(--corner) 0 0;
-	background: color-mix(in oklab, var(--of) 18%, var(--semantic-color-background-surface));
+	/* Seen from afar they are as much stronger as the card on them. */
+	background: color-mix(in oklab, var(--of) calc(18% + 40% * var(--far, 0)), var(--semantic-color-background-surface));
 }
 .stack > i + i {
 	inset: var(--step) var(--in) 0;
-	border-color: color-mix(in srgb, var(--of) 46%, var(--line));
-	background: color-mix(in oklab, var(--of) 13%, var(--semantic-color-background-surface));
+	border-color: color-mix(in srgb, var(--of) calc(46% + 30% * var(--far, 0)), var(--line));
+	background: color-mix(in oklab, var(--of) calc(13% + 30% * var(--far, 0)), var(--semantic-color-background-surface));
 }

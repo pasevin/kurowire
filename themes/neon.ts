@@ -86,7 +86,7 @@ export const neon: Theme = {
 		liftHigh: "0 0 34px rgb(53 220 255 / 22%), 0 20px 60px rgb(0 0 0 / 70%)",
 	},
 	uplink: { glows: true, pace: "900ms steps(18)", wide: [3, 7], fills: true },
-	tint: { edge: "75%", cell: "12%", operator: "14%", note: "12%" },
+	tint: { edge: "75%", cell: "12%", operator: "14%", note: "12%", far: "43%" },
 	words: {
 		spacing: "normal",
 		heading: { font: `600 12px/1.4 ${CODE}`, colour: "#35dcff", spacing: "0.16em", case: "uppercase" },

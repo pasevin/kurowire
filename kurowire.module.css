@@ -106,15 +106,42 @@
 [data-tint] {
 	--note: color-mix(in srgb, var(--tinted) 84%, var(--semantic-color-text-primary));
 	/* Its icon: by day the lightest of them would be lost on their own paper. */
-	--note-sign: light-dark(color-mix(in srgb, var(--tinted) 65%, var(--semantic-color-text-primary)), var(--note));
-	--note-paper: color-mix(
+	--note-icon: light-dark(color-mix(in srgb, var(--tinted) 65%, var(--semantic-color-text-primary)), var(--note));
+	--note-sign: var(--note-icon);
+	--note-gentle: color-mix(
 		in srgb,
 		var(--tinted) var(--kurowire-note-tint, 14%),
 		var(--semantic-color-background-surface)
 	);
+	/* Where one sees no more of it than its surface: as strong as its name can be read on. */
+	--note-strong: light-dark(
+		color-mix(in oklab, var(--tinted) var(--kurowire-note-far, 56%), var(--semantic-color-background-surface)),
+		color-mix(in oklab, var(--tinted) var(--kurowire-note-far, 48%), var(--semantic-color-background-surface))
+	);
+	--note-paper: var(--note-gentle);
 	/* The faintest letters there are would be lost on it. */
 	--semantic-color-text-code-comment: var(--semantic-color-text-secondary);
 	--semantic-color-text-code-punctuation: var(--semantic-color-text-secondary);
+}
+
+/* How far away a card is that is tinted: 1 where it is a mark, and 0 from where words have room on it, evenly in between (`FROM` in
+   `stores/levels.ts` has the same numbers). Near enough to show what it holds, a card on a desk is never so far. */
+@property --far {
+	syntax: "<number>";
+	inherits: true;
+	initial-value: 0;
+}
+[data-tint]:is([data-kurowire-card], [data-kurowire-group], [data-kurowire-leaves]) {
+	--far: calc(
+		var(--away, clamp(0, (var(--kurowire-unzoom, 1) - 2.1) * 2, 1)) *
+		max(
+			clamp(0, (84 - var(--w) * var(--z, 1) / var(--kurowire-unzoom, 1)) / 38, 1),
+			clamp(0, (41 - var(--h) * var(--z, 1) / var(--kurowire-unzoom, 1)) / 19, 1)
+		)
+	);
+	--note-paper: color-mix(in oklab, var(--note-strong) calc(100% * var(--far)), var(--note-gentle));
+	/* On a strong one its icon is in the colour of its letters: in its own it would be lost. */
+	--note-sign: color-mix(in oklab, var(--semantic-color-text-primary) calc(100% * var(--far)), var(--note-icon));
 }
 
 .muted {

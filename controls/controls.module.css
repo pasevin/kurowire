@@ -176,6 +176,12 @@
 .map rect[data-pin] {
 	fill: color-mix(in srgb, var(--quiet) 25%, transparent);
 }
+.map [data-tint] {
+	fill: var(--note-strong);
+}
+.map [data-tint] > rect {
+	fill: inherit;
+}
 .map rect:is([data-tone="working"], [data-tone="waiting"]),
 .map rect[data-selected] {
 	fill: var(--accent);

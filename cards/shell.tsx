@@ -4,6 +4,7 @@
 
 import { IconButton } from "@earendil-works/elanor-react";
 import {
+	type CSSProperties,
 	type FocusEvent,
 	type MouseEvent,
 	type PointerEvent,
@@ -140,7 +141,7 @@ export function Shell({
 				{...(isPlain ? drags : {})}
 				{...reached}
 				ref={card}
-				style={{ width: size.w, height: size.h }}
+				style={{ width: size.w, height: size.h, "--w": size.w, "--h": size.h } as CSSProperties}
 				title={level === "mark" ? `${name}: ${says}` : undefined}
 			>
 				{/* Always the first here, so that it is the very same one near and from afar. */}

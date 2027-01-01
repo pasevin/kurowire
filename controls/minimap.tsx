@@ -1,6 +1,6 @@
 // A map of the sector: every card as a mark in the colour of how its agent does, and the view, which goes where one points.
 
-import type { PointerEvent } from "react";
+import { type PointerEvent, useMemo } from "react";
 import { type Box, boundsOf, centreOf } from "../geometry.ts";
 import { doing, useKurowire } from "../kurowire.ts";
 import { useBoxesCalmly } from "../stores/boxes.ts";
@@ -15,6 +15,11 @@ export function Minimap() {
 	const kurowire = useKurowire();
 	const { boxes, camera, selected, data, statuses } = kurowire;
 	const all = useBoxesCalmly(boxes);
+	const { pins, groups } = data;
+	const tints = useMemo(
+		() => new Map<string, string | undefined>([...pins, ...groups].map(({ id, tint }) => [id, tint])),
+		[pins, groups],
+	);
 	useStatuses(statuses);
 	useCamera(camera, ({ value }) => value);
 	useCamera(camera, ({ size }) => size);
@@ -55,15 +60,20 @@ export function Minimap() {
 			}}
 			width={MAP.w}
 		>
-			{all.map((box) => (
-				<rect
-					{...at(box)}
-					data-pin={agents.has(box.id) ? undefined : ""}
-					data-selected={selected.has(box.id) ? "" : undefined}
-					data-tone={agents.has(box.id) ? doing(kurowire, box.id).tone : "idle"}
-					key={box.id}
-					rx={1.5}
-				/>
+			{/* Those of a tint together have it from around them: on each of hundreds it would be worked out anew as one moves. */}
+			{[...Map.groupBy(all, ({ id }) => tints.get(id))].map(([tint, those]) => (
+				<g data-tint={tint} key={tint ?? ""}>
+					{those.map((box) => (
+						<rect
+							{...at(box)}
+							data-pin={agents.has(box.id) ? undefined : ""}
+							data-selected={selected.has(box.id) ? "" : undefined}
+							data-tone={agents.has(box.id) ? doing(kurowire, box.id).tone : "idle"}
+							key={box.id}
+							rx={1.5}
+						/>
+					))}
+				</g>
 			))}
 			<rect className={styles.mapView} {...at(view)} rx={2} />
 		</svg>

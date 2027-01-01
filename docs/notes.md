@@ -51,7 +51,9 @@ only **Delete…** deletes them, and names each before.
 
 ## Tint it
 
-Right-click a note, several that are selected, or a group: a row of eight tints. The whole card takes it on, gently. What is kept
+Right-click a note, several that are selected, or a group: a row of eight tints. The whole card takes it on, gently. Zoom out, and
+it gets stronger until there are no more words on the card than its name: so you see from far away which notes belong together. The
+small map has the same tints. What is kept
 is the tint's name, and each [theme](themes.md) has its own idea of it, so a red note is red in all of them and fits each. In a
 group a note keeps its tint, at its icon in the list.
 
