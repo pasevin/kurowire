@@ -119,6 +119,33 @@ describe("the sheets of a phone", { skip: BROWSER_SKIP }, () => {
 		await h.there("[data-kurowire-thumb]");
 		await noErrors(h);
 	});
+	it("go by the phone's own way back, one after the other, after one that was open over them, too", async () => {
+		const bob = (await w.agent("Bob")).id;
+		await w.as(({ edit }, ctx) =>
+			edit.putDaemon({ name: "Rounds", prompt: "Go round.", to: bob, rule: { kind: "every", minutes: 600 } }, ctx),
+		);
+		await more();
+		await tap(row("more", "Daemons"));
+		const daemon = `${sheet("daemons")} [data-kurowire-daemon="Rounds"]`;
+		// Gone by the way back itself, and by a press in it.
+		await tap(daemon);
+		await h.there(sheet("daemon"));
+		await nap(300);
+		await goesBack();
+		await h.gone(sheet("daemon"));
+		await h.there(sheet("daemons"));
+		await tap(daemon);
+		await tap(row("daemon", "Delete…"));
+		await tap(row("delete", "Cancel"));
+		await h.gone(sheet("delete"));
+		await nap(300);
+		await goesBack();
+		await h.gone(SHEET);
+		await nap(300);
+		assert.equal(await h.has(SHEET), false, "it came back");
+		await h.there("[data-kurowire-thumb]");
+		await noErrors(h);
+	});
 	it("take no second tap of the one that opened them", async () => {
 		const many = (await w.agents()).length;
 		for (const pause of [40, 200, 350]) {

@@ -23,7 +23,7 @@ Preconditions:
 
 - `verify doctor` is good. The page is a phone's, 390 pixels wide. A keyboard is a page that gets lower.
 
-- **Come and go.** Run `verify prove "come up from below as wide as the screen, and go by Close, by a pull and by the phone's own way back"`. The sheet is as wide as the page, and the map is there again after each. Run `verify prove "take no second tap of the one that opened them"`. Nobody is spawned by it.
+- **Come and go.** Run `verify prove "come up from below as wide as the screen, and go by Close, by a pull and by the phone's own way back"`. The sheet is as wide as the page, and the map is there again after each. Run `verify prove "go by the phone's own way back, one after the other, after one that was open over them, too"`. Run `verify prove "take no second tap of the one that opened them"`. Nobody is spawned by it.
 - **Write.** Run `verify prove "has what one writes and the button that sends it over the keyboard, both"`. Run `verify prove "keeps what was begun in New, from part to part and until it is sent"`. The agent gets its first message; the field isn't empty as one comes back to it.
 - **Find and go.** Run `verify prove "lists who is here and who asks something, finds them by name, and goes inside at a tap"`. The bar has the name of whom one tapped.
 - **Find among many.** Run `verify prove "has each in its place however far one scrolls, says what they are at, and finds them"`. The list has a row for each of the 46, all as high, and nothing is put in or taken out as one scrolls. Who asks meanwhile says so in its row.
