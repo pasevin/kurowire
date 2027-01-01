@@ -128,6 +128,24 @@ describe("an answer on its way back", () => {
 });
 
 describe("a task", () => {
+	it("and the answers to an agent reach it while subagents of it are at something else", async () => {
+		const ann = await w.add("Ann", [assign([task("Lead", "Look")]), "Asked.", "Noted."], operator);
+		await w.add("Bob", [sleeps(3), "Bob's part."]);
+		const spawns = `try { return await tools.pi__subagents__tools__spawn({ name: "side", task: "go" }); } catch { return await tools.bash({ command: "sleep 60" }); }`;
+		const lead = await w.add(
+			"Lead",
+			[script(spawns), "Side is at it.", assign([task("Bob", "Part")]), "Asked Bob.", "Looked.", "Noted."],
+			operator,
+		);
+		await w.tell(lead, "Have side do the long one");
+		await w.heard(lead, /Side is at it\./u);
+		await w.tell(lead, "And ask Bob");
+		await w.heard(lead, /Asked Bob\./u);
+		await w.tell(ann, "Go");
+		assert.equal((await over("Look")).result, "Looked.");
+		await w.heard(lead, /Bob's part\./u);
+	});
+
 	it("is answered with what its agent says once its subagent has reported", async () => {
 		const lead = await w.add(
 			"Lead",

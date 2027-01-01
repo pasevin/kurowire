@@ -13,7 +13,7 @@ import { STOPPED } from "./board/matters.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import { Queue } from "./queue-contract.ts";
 import type { PluginHost } from "./root.ts";
-import { awaitsSubagent, type Entry, standOf, timeOf } from "./stands.ts";
+import { type Entry, standOf, timeOf } from "./stands.ts";
 import { sure } from "./sure.ts";
 
 const AUTHOR = { kind: "plugin", plugin: kurowirePlugin.name, name: "Kurowire" } as const;
@@ -160,13 +160,14 @@ interface Words {
 	readonly author: InputAuthor;
 	readonly text: string;
 	readonly alone: boolean;
+	readonly behind: readonly string[];
 	readonly since: number | null;
 	readonly wakes: boolean;
 }
 
 /** Says something in conversation `id`; `say` in `contract.ts` tells how. */
 async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words: Words, ctx: Context) {
-	const { request, author, text, alone, since, wakes } = words;
+	const { request, author, text, alone, behind, since, wakes } = words;
 	const conversation = sure(await durable.conversation(id, ctx));
 	const said = await durable.commit(async (tx) => {
 		if ((await tx.submissionByRequest(id, request)) !== undefined) {
@@ -176,7 +177,7 @@ async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words:
 		if (run === undefined && !wakes && runFailure?.reason === "aborted" && !(await isOperators(tx, id))) {
 			return "stopped";
 		}
-		if (alone && (run === undefined ? await awaitsSubagent(tx) : !(await beganBefore(tx, run.first, since)))) {
+		if (alone && (run === undefined ? await isAtOneOf(tx, id, behind) : !(await beganBefore(tx, run.first, since)))) {
 			return "busy";
 		}
 		// Kept through a stop: it is read as soon as the agent works again.
@@ -194,6 +195,17 @@ async function sayIn(durable: OpenHarness["durable"], id: ConversationId, words:
 	}
 	const isKnown = await durable.commit(async (tx) => (await standOf(tx, id, request)) !== undefined, ctx);
 	return isKnown ? "said" : "lost";
+}
+
+/** Whether conversation `id` isn't through with something it was told under one of `requests`: a subagent is at it. */
+async function isAtOneOf(tx: Tx, id: ConversationId, requests: readonly string[]): Promise<boolean> {
+	for (const request of requests) {
+		// biome-ignore lint/performance/noAwaitInLoops: a commit reads one thing at a time.
+		if ((await standOf(tx, id, request))?.kind === "waits") {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Whether the run whose first entry is `first` began before `since`. */
