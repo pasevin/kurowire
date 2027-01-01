@@ -104,6 +104,7 @@ export async function goOn(session: SessionId, has: Has, { isThere, stoppedAt }:
 	const isNew = (at: EpochMs | null) => stoppedAt === undefined || (at ?? 0) > stoppedAt;
 	/** Answers it won't read, as a person stopped it. They stay, for when it works again. */
 	const kept = new Set<string>();
+	const alone = has.backs.length > 0 && (await hasBegun(there, root));
 	await inTurn(has.backs, async (batch) => {
 		const at = sure(batch[0]);
 		const tasks = batch.map(({ task }) => task);
@@ -111,7 +112,7 @@ export async function goOn(session: SessionId, has: Has, { isThere, stoppedAt }:
 			return;
 		}
 		const wakes = tasks.some(({ endedAt }) => isNew(endedAt));
-		if ((await bringBack(at, tasks, { alone: there.length > 0, wakes }, root)) === "stopped") {
+		if ((await bringBack(at, tasks, { alone, wakes }, root)) === "stopped") {
 			for (const { id } of tasks) {
 				kept.add(id);
 			}
@@ -125,6 +126,16 @@ export async function goOn(session: SessionId, has: Has, { isThere, stoppedAt }:
 		}
 	}
 	return isAtOne;
+}
+
+/** Whether one of `tasks`, all of one taker, was given to it: somebody waits for what it says. */
+async function hasBegun(tasks: readonly OnBoard[], root: Root): Promise<boolean> {
+	const [first] = tasks;
+	if (first === undefined) {
+		return false;
+	}
+	const queue = await root.get(Queue, { session: first.task.to });
+	return (await queue.stands({ requests: tasks.map(({ task }) => requestsOf(task).task) }, root)).length > 0;
 }
 
 /** Gives the taker of `one` that task, if it does nothing else; whether that is over without. */

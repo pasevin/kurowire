@@ -128,6 +128,23 @@ describe("an answer on its way back", () => {
 });
 
 describe("a task", () => {
+	it("that waits for its turn keeps no answer from who is at work", async () => {
+		const ann = await w.add("Ann", [assign([task("Lead", "Look")]), "Asked.", "Noted."], operator);
+		await w.add("Bob", [sleeps(5), "Bob's part."]);
+		const lead = await w.add(
+			"Lead",
+			[assign([task("Bob", "Part")]), "Asked Bob.", sleeps(10), "The long one is done.", "Looked."],
+			operator,
+		);
+		await w.tell(lead, "Ask Bob");
+		await w.heard(lead, /Asked Bob\./u);
+		await w.tell(lead, "Now the long one");
+		await atWork(lead);
+		await w.tell(ann, "Go");
+		assert.equal((await over("Look")).result, "Looked.");
+		assert.match(await w.spoken(lead), /Bob's part\..*The long one is done\..*\] Look/su);
+	});
+
 	it("and the answers to an agent reach it while subagents of it are at something else", async () => {
 		const ann = await w.add("Ann", [assign([task("Lead", "Look")]), "Asked.", "Noted."], operator);
 		await w.add("Bob", [sleeps(3), "Bob's part."]);

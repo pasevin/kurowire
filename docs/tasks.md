@@ -33,7 +33,7 @@ also hears when the agent was stopped, or its run failed.
 
 - **Several tasks for one agent:** it gets them one at a time, the next one once it does nothing else, so each has an answer
   of its own. Until then they wait on the grid, not in its conversation: the activity (**I**) lists them with those it is at.
-  So does an answer the agent waits for, while it is at something else.
+  So does an answer the agent waits for, while it is at another task.
 - **An agent you stopped** isn't started again by a task or an answer that waited for it. Whoever gave such a task is told; an
   answer is there for it when you have it work again.
 - **Take a task back:** in the activity (**I**), after a question. An agent that hasn't started on it never sees it. One at
