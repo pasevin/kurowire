@@ -9,6 +9,7 @@ import {
 	Cell,
 	CORE,
 	Daemon,
+	DaemonV1,
 	Group,
 	Link,
 	OPEN_SETTINGS,
@@ -28,7 +29,7 @@ const partsOf = <C, S, P>(cell: Schema<C>, settings: Schema<S>, pin: Schema<P>) 
 	links: arr(Link),
 	/** Pairs a person took a link off: an operator doesn't put it back. */
 	severed: arr(Link),
-	daemons: arr(Daemon),
+	daemons: arr(DaemonV1),
 	settings,
 });
 /** A grid as stored before operators arranged one. */
@@ -53,8 +54,12 @@ const PARTS_V10 = { ...PARTS, agents: arr(Agent), sectors: arr(Sector) };
 /** A grid as stored before notes were grouped and tinted. */
 export const BoardV10 = obj(PARTS_V10);
 
+const PARTS_V11 = { ...PARTS_V10, pins: arr(Pin), groups: arr(Group) };
+/** A grid as stored before a daemon could look first. */
+export const BoardV11 = obj(PARTS_V11);
+
 /** A grid as stored. Which notes are global isn't said here but in the one list there is of them (`store.ts`). */
-export const Board = obj({ ...PARTS_V10, pins: arr(Pin), groups: arr(Group) });
+export const Board = obj({ ...PARTS_V11, daemons: arr(Daemon) });
 export type Board = Static<typeof Board>;
 
 export const emptyBoard = (at: EpochMs): Board => ({

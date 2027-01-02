@@ -164,6 +164,13 @@ export class Iphone {
 	async swipe(x: number, y: number, toX: number, toY: number): Promise<void> {
 		await this.#ask({ do: "hold", x, y, ms: 20, toX, toY, speed: 1200 });
 	}
+	/**
+	 * A finger for each of `ways`, along its points: where, and when it is there, in ms. Two at one place: it rests there. It goes
+	 * evenly between them, so name only the corners: what is shorter than a picture is left out.
+	 */
+	async path(...ways: readonly (readonly (readonly [x: number, y: number, ms: number])[])[]): Promise<void> {
+		await this.#ask({ do: "path", ways: ways.map((way) => way.map(([x, y, ms]) => [x, y, ms / 1000])) });
+	}
 	/** Two fingers: 2 is twice as large, 0.5 half. */
 	async pinch(by: number): Promise<void> {
 		await this.#ask({ do: "pinch", by });

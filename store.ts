@@ -43,7 +43,7 @@ import {
 	scoped,
 	sized,
 } from "./board/versions.ts";
-import { agentOf, Board, BoardV7, BoardV8, BoardV9, BoardV10, emptyBoard } from "./board.ts";
+import { agentOf, Board, BoardV7, BoardV8, BoardV9, BoardV10, BoardV11, emptyBoard } from "./board.ts";
 import { kurowirePlugin } from "./plugin.ts";
 import type { PluginHost, Root } from "./root.ts";
 import { Task, Traffic } from "./shapes.ts";
@@ -61,7 +61,7 @@ const GivenRow = obj({ id: str(), from: SessionId, to: SessionId, at: EpochMs, b
 export type Given = Static<typeof GivenRow>;
 
 /** The versions a stored board may be of, by what came with each. */
-const WITH = { cards: 3, limits: 4, scopes: 5, locks: 6, arranged: 7, over: 8, counted: 9, plans: 10 };
+const WITH = { cards: 3, limits: 4, scopes: 5, locks: 6, arranged: 7, over: 8, counted: 9, plans: 10, groups: 11 };
 
 /** A board as version 4 had it. A row is brought there from whichever version it was written in, in one step. */
 function toV4(old: unknown, from: number): Static<typeof BoardV4> {
@@ -84,6 +84,8 @@ const toV9 = (old: unknown, from: number): Static<typeof BoardV9> =>
 	from === WITH.counted ? (old as Static<typeof BoardV9>) : toV8(old, from);
 const toV10 = (old: unknown, from: number): Static<typeof BoardV10> =>
 	from === WITH.plans ? (old as Static<typeof BoardV10>) : toV9(old, from);
+const toV11 = (old: unknown, from: number): Static<typeof BoardV11> =>
+	from === WITH.groups ? (old as Static<typeof BoardV11>) : groupless(toV10(old, from));
 
 /** The tables under the name of plugin `by`: this one's, or the one's it was before (`former.ts`). */
 export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
@@ -149,8 +151,13 @@ export function tablesOf(by: Pick<typeof kurowirePlugin, "table">) {
 	);
 
 	/** Version 11: notes can be grouped on one card, and tinted. None that was stored before is. */
-	const Boards = evolveTable(BoardsV10, (t) =>
-		t.json("board", json(Board, { version: 11, migrate: (old, from) => groupless(toV10(old, from)) })),
+	const BoardsV11 = evolveTable(BoardsV10, (t) =>
+		t.json("board", json(BoardV11, { version: 11, migrate: (old, from) => groupless(toV10(old, from)) })),
+	);
+
+	/** Version 12: a daemon can look first. None that was stored before does. */
+	const Boards = evolveTable(BoardsV11, (t) =>
+		t.json("board", json(Board, { version: 12, migrate: (old, from) => toV11(old, from) })),
 	);
 
 	/** `live`: open, or ended with its answer not brought back yet. */

@@ -29,7 +29,9 @@ What there is to verify is in `features/README.md`, one file for each feature. R
 
 - One thing changed: `prove` its feature, then `afar` for all the others (`prove all` does the same on this machine, for half an hour or more).
 - How tasks or answers go round changed (`ops/turns.ts`, `queue.ts`, `stands.ts`, `deliver.ts`, `board/answers.ts`): `storm` too, 20 rounds or more, half a minute each.
-- What is stored changed (`shapes.ts`, `contract.ts`, `store.ts`, `role-store.ts`, `board/versions.ts`): `upgrade` too.
+- What is stored changed (`shapes.ts`, `contract.ts`, `store.ts`, `role-store.ts`, `board/versions.ts`): `upgrade` too. What a failed
+  one said is in its proof's folder, and what it waited for is the last line there. One that Pi cut off as it restarted, about one in a
+  hundred, says so and is tried once more.
 - What agents are told changed (`briefing.ts`, a tool's words in `tools/`): a crew on a real model too, see "What this can't prove".
 - What is drawn, followed or moved on the grid changed: `speed`, before and after. See below.
 - Before a release, or an update of the plugin in a Pi people use: `coverage`, then `prove all --installed`, then `webkit`, then look at the pictures.

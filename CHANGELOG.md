@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.21.0]
+
+**Ask an agent only when there is something to ask.** A daemon can look first, and wakes its agent only when that is worth it.
+
+- **Give a daemon a command,** such as one that lists the open issues or looks how full the disk is. The clock runs it without a
+  model. Your agent is asked only if it says something new, with what it said. While nothing is new, that costs nothing.
+- **Try it** in the form shows what the command says now, and asks nobody. The list of daemons shows the command and how the last
+  look ended, in red if it went wrong. After three times in a row its agent is told once.
+- **A command that an agent wrote waits for your Allow.** Your yes is for this command, this agent and the folder it works in. If one
+  of them changes, you are asked again.
+- [Three commands to copy](https://www.kurowire.com/docs/daemons/#three-to-copy) are in the documentation.
+
+**Mended:**
+
+- **A merge that a hook refuses no longer deletes what you staged meanwhile.** A new file you had added in the project while the hook
+  ran was gone from your disk. Now only what the merge itself had begun is taken back. Where you changed the same files, nothing is
+  touched, and Kurowire tells you what may still be staged.
+- **What you type goes to the agent you opened large.** With Pi 1.12 the keys stayed with the grid after `F`, a double click or **Open
+  large**: a message that began with a `t` opened a new sector, one with an `n` a note, and the agent got nothing. Now the caret is in
+  the message box from the first letter on. Escape closes the large agent while nothing is written there.
+- **Paths and links in an agent's question can be pressed,** as in an answer: a file opens over the grid,
+  a page in a tab of its own.
+- **A window you have just opened no longer closes by itself.** If you left a window while it was still making something, such as a new
+  sector, it closed whatever you had opened since, with what you had begun to write.
+- **The name on a collapsed card is whole from every distance.** Zoomed out to about 30 to 40 percent, only the tops of its letters
+  were there.
+- **On a phone, Tidy up can be taken back.** It moves every card of the sector, and there was no way to undo it without a keyboard.
+  Now it says so, with **Undo** beside it.
+- **On Android, whoever you pick in the list is whom you come to.** If they stood right beside the agent you were with, you often stayed
+  where you were.
+- **Git in a large repository** has half an hour for what changes something, and where it never ends, your project and its branches are
+  as they were before. A look that gets no answer within a minute says so.
+- In the window that exports notes, only the folder opens the picker for it. A press on the title did, too.
+
 ## [0.20.0]
 
 **See what your agents move, and find your notes by their colour.**

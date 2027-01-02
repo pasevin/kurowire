@@ -7,7 +7,7 @@ import { Actions, Frame } from "../dialogs/frame.tsx";
 import shared from "../kurowire.module.css";
 import { useKurowire } from "../kurowire.ts";
 import { isRunning, nameIn } from "../runs/book.ts";
-import { RunEnds, useAllRuns } from "../runs/ends.tsx";
+import { LooksEnd, RunEnds, useAllRuns } from "../runs/ends.tsx";
 import { firstOf } from "../words.ts";
 import { OneAgent } from "./agent-row.tsx";
 import { LongList } from "./long.tsx";
@@ -16,7 +16,7 @@ import styles from "./running.module.css";
 
 export function RunningSheet({ onClose }: { readonly onClose: () => void }) {
 	const { acts, book, data } = useKurowire();
-	const { working, everybody, also, setAlso, isNothing, end } = useAllRuns();
+	const { working, looking, everybody, also, setAlso, isNothing, end } = useAllRuns();
 	const behind = data.runs.filter(isRunning);
 	const { frozen } = data.settings;
 	const done = (then: () => void) => () => {
@@ -54,6 +54,7 @@ export function RunningSheet({ onClose }: { readonly onClose: () => void }) {
 				)}
 			</Rows>
 			<RunEnds also={also} ids={everybody} onAlso={setAlso} />
+			<LooksEnd daemons={looking} />
 			<p className={`${shared.muted} ${styles.ways}`}>
 				{frozen ? (
 					<>
@@ -77,7 +78,7 @@ export function RunningSheet({ onClose }: { readonly onClose: () => void }) {
 				</Button>
 				<Button
 					data-kurowire-kill=""
-					disabled={isNothing || (working.length === 0 && behind.length === 0)}
+					disabled={isNothing || working.length + behind.length + looking.length === 0}
 					hierarchy="secondary"
 					iconStart={<Does.Stop />}
 					onClick={done(end)}

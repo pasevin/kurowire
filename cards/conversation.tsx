@@ -17,6 +17,7 @@ import { backTo, useSide } from "../shown/side.ts";
 import { writeIn } from "../writing.ts";
 import { AboveBox } from "./above-box.tsx";
 import styles from "./cards.module.css";
+import { FromAgents } from "./from-agents.tsx";
 
 export const Conversation = memo(function ConversationView({ id }: { readonly id: SessionId }) {
 	const { statuses } = useStill();
@@ -73,6 +74,7 @@ const Talk = memo(function TalkView({
 		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the field in it is what takes the keys.
 		// biome-ignore lint/a11y/noStaticElementInteractions: the field in it is what takes the keys.
 		<div className={styles.talk} onClickCapture={onClick} onMouseDown={writeAt}>
+			<FromAgents id={id} main={main} />
 			<SessionSideProvider value={side}>
 				<Transcript conversation={main} session={id} {...(onShown === undefined ? {} : { onShown })} />
 				<QuestionDock id={id} />

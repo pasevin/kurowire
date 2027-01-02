@@ -1,0 +1,74 @@
+/* The command a daemon looks with, and what it says. */
+
+/* Below all of its row, as wide as that is. */
+.looks {
+	flex: 0 0 100%;
+	min-inline-size: 0;
+}
+/* One line, and more as it gets longer. */
+.write {
+	max-block-size: 10em;
+	field-sizing: content;
+}
+.command {
+	box-sizing: border-box;
+	max-inline-size: 100%;
+	/* Five lines whole; of more one sees that it goes on. */
+	max-block-size: calc(5lh + 12px);
+	margin: 4px 0;
+	overflow: auto;
+	padding: 6px 10px;
+	border-radius: var(--kurowire-round-part, 8px);
+	background: var(--semantic-color-background-fill-secondary);
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.whole {
+	max-block-size: none;
+}
+.wrong {
+	margin: 0;
+	color: var(--bad);
+	font: var(--semantic-typography-ui-tertiary);
+	overflow-wrap: anywhere;
+}
+.ask,
+.beside {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.ask {
+	margin-block: 4px;
+	font: var(--semantic-typography-ui-secondary);
+}
+.ask > button,
+.beside > button {
+	flex: none;
+}
+/* A folder can have a long name. */
+.ask > span {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-inline-size: 0;
+}
+/* As high without the button as with it: what one is about to press stays where it is. */
+.beside {
+	min-block-size: 32px;
+}
+.tried:empty {
+	display: none;
+}
+
+/* For a thumb. */
+[data-kurowire-sheet] :is(.ask, .beside) > button {
+	min-block-size: 44px;
+	min-inline-size: 72px;
+}

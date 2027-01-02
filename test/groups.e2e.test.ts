@@ -333,6 +333,17 @@ describe("notes on one card, by hand", { skip: BROWSER_SKIP }, () => {
 		await h.says(LARGE, "Words of Draft");
 		await h.key("Escape");
 		await h.gone(LARGE);
+		// Further out a press brings nothing near, and two do the same.
+		await h.gridKey("Escape");
+		for (const key of ["-", "-"]) {
+			await h.gridKey(key);
+			await nap(420);
+		}
+		await h.there(`${GROUP}[data-far="glance"] [data-row]`);
+		await h.twice(text(`${GROUP} [data-row] strong`, "Draft"));
+		await h.says(LARGE, "Words of Draft");
+		await h.key("Escape");
+		await h.gone(LARGE);
 		await h.away(GROUP, "name");
 		assert.equal(await h.has(`${GROUP} [data-of="notes"]`), false);
 		await h.fit();
@@ -422,6 +433,9 @@ describe("notes on one card, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.choose("Export");
 			await h.there(dialog("export"));
 			await h.says(dialog("export"), "Work/Plan.md and Work/Draft.md");
+			await h.click(`${dialog("export")} [data-kurowire-files]`);
+			await nap(300);
+			assert.equal(await h.count('[role="dialog"]'), 1, "a press beside the folder opened the picker for it");
 		};
 		await out();
 		await h.click(submit("export"));

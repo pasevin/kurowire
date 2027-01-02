@@ -17,7 +17,7 @@ import { atWork, type Loaded, loaded, seeded } from "../../../../test/speed.ts";
 import { job } from "../../../../test/speed-model.ts";
 import { runNow } from "../../../../transcript.ts";
 import { PI, PROOFS, REPO, version } from "./bench.ts";
-import { type Act, acted, goTo, inSight, move, opened, press, pressed, spentBy } from "./speed/acts.ts";
+import { type Act, acted, goIn, goOn, goTo, inSight, move, opened, press, pressed, spentBy } from "./speed/acts.ts";
 import { draggedRows, dragsOf } from "./speed/drag.ts";
 import { DESKTOP, type Device, PHONE, SAFARI, SAFARI_PHONE, Watching } from "./speed/page.ts";
 import { profiled, type Spending } from "./speed/profile.ts";
@@ -185,18 +185,29 @@ async function acts(
 }
 
 /** Goes to 50 places far from each other; how long each took until it could be read, and what was held after it. */
-async function places(watching: Watching, agents: number): Promise<{ readonly took: readonly number[] }> {
+async function places(
+	watching: Watching,
+	{ seed }: Loaded,
+	agents: number,
+): Promise<{ readonly took: readonly number[] }> {
+	const { device, page } = watching;
 	await watching.start(true);
+	if (device.phone) {
+		await goIn(watching);
+	}
+	const go = device.phone ? goOn : goTo;
 	const took: number[] = [];
 	for (let n = 0; n < 50; n++) {
 		// One with a card of its own: neither an operator nor in a cell.
 		const crew = (n * 7) % Math.max(1, Math.floor(agents / 12));
-		const at = crew * 12 + 1 + (n % 7);
+		// To the page right beside, a phone glides: that is no place far off.
+		const at = crew * 12 + 1 + ((device.phone ? n * 3 : n) % 7);
 		const from = performance.now();
-		await goTo(watching, at);
-		await watching.page
+		await go(watching, at);
+		// Its card at a desk; on a phone its page, and not one that waits beside another.
+		await page
 			.locator(
-				`[data-kurowire-name="Agent ${at + 1}"] [data-shows="shown"] :is([data-row-key], [data-kurowire-rows] > *)`,
+				`[data-kurowire-card="${seed.agents[at]}"]:not([inert]) [data-shows="shown"] :is([data-row-key], [data-kurowire-rows] > *)`,
 			)
 			.first()
 			.waitFor({ timeout: 60_000 });
@@ -294,7 +305,7 @@ async function timed(folder: string, agents: number, device: Device) {
 	if (watching.hasTools) {
 		holds["before 50 places"] = await memoryOf(watching);
 	}
-	const { took } = words.includes("short") ? { took: [] } : await places(watching, agents);
+	const { took } = words.includes("short") ? { took: [] } : await places(watching, here, agents);
 	const sorted = took.toSorted((a, b) => a - b);
 	say(`been to ${took.length} places`);
 	if (watching.hasTools) {

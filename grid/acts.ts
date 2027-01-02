@@ -4,6 +4,7 @@
 import { BACKGROUND_CONTEXT, type SessionId, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
 import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import type { PointerEvent } from "react";
+import { isWaiting } from "../board/daemons.ts";
 import type { Point } from "../geometry.ts";
 import { type Acts, type Doing, doing } from "../kurowire.ts";
 import { pressUndrawn, putOnQuestion } from "./caret.ts";
@@ -107,9 +108,15 @@ async function freeze(scene: Scene, frozen: boolean): Promise<void> {
 /** Shows the next agent that waits for the person, after the one selected. */
 function showNext(scene: Scene, { show }: View): void {
 	const { now, say, statuses } = scene;
-	const { data, selected } = now();
+	const { data, edit, selected } = now();
 	const waiting = data.agents.filter(({ id }) => WAITS.has(doing({ data, statuses }, id).tone));
 	const at = waiting.findIndex(({ id }) => selected.has(id));
+	if (at === waiting.length - 1 && edit !== undefined && data.daemons.some(isWaiting)) {
+		// After the last of them, what a daemon waits for; then the first again.
+		scene.setSelected(NONE);
+		scene.setDialog({ kind: "daemons" });
+		return;
+	}
 	const next = waiting[(at + 1) % waiting.length];
 	if (next === undefined) {
 		say("No agent needs you now");

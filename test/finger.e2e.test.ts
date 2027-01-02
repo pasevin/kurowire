@@ -457,4 +457,17 @@ describe("one finger on the grid", { skip: BROWSER_SKIP }, () => {
 		);
 	});
 	it("wrote no error to the page", () => noErrors(h));
+	it("leaves a link under a finger that is held to the grid, and to a mouse the browser's own way with it", async () => {
+		// The browser would carry it, and take the finger for that. No browser here begins such a drag by a touch.
+		const isKept = () =>
+			h.js<boolean>(
+				`!document.querySelector('${card("Ann")}').dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true }))`,
+			);
+		const at = await middle(head("Ann"));
+		await h.fingers("touchStart", at);
+		assert.equal(await isKept(), true);
+		await lifts();
+		await h.point(at);
+		assert.equal(await isKept(), false);
+	});
 });

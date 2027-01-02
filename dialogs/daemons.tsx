@@ -5,7 +5,7 @@ import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
 import { Does } from "../action-icons.tsx";
-import { cameOf, DAYS, ruleWords, WEEKDAYS } from "../board/daemons.ts";
+import { cameOf, DAYS, isWaiting, ruleWords, WEEKDAYS } from "../board/daemons.ts";
 import shared from "../kurowire.module.css";
 import { useKurowire } from "../kurowire.ts";
 import { Sign } from "../parts/sign.tsx";
@@ -16,6 +16,7 @@ import { Beside, Row, Rows } from "../sheets/row.tsx";
 import { DeleteDaemon } from "./delete.tsx";
 import styles from "./dialogs.module.css";
 import { Actions, Choice, Form, Frame, Refusal, Submit, useCalls, useCaretFirst } from "./frame.tsx";
+import { LookField, Looks, lineOnPhone, lookedWords, useRunNow } from "./looking.tsx";
 
 export function DaemonsDialog({ onClose, to }: { readonly onClose: () => void; readonly to: SessionId | undefined }) {
 	const { data } = useKurowire();
@@ -88,20 +89,25 @@ interface Given {
 function useDaemon({ daemon, run, send }: Given) {
 	const { data } = useKurowire();
 	const { id, name, prompt, to, rule, skipBusy, on, last } = daemon;
-	const agent = data.agents.find((each) => each.id === to);
+	const agent = data.agents.find((each) => each.id === to)?.name ?? "?";
+	const looked = lookedWords(daemon, agent);
+	const goesNow = useRunNow(daemon, agent);
 	const change = (next: boolean) =>
 		void run((edit, ctx) => edit.putDaemon({ id, name, prompt, to, rule, skipBusy, on: next }, ctx), { stay: true });
 	return {
 		name,
 		prompt,
-		line: (
-			<>
-				{[agent?.name ?? "?", ruleWords(rule), ...(last === null ? [] : ["last"])].join(" · ")}{" "}
-				{last === null ? null : <TimeAgo at={last} />}
-				{CAME[cameOf(daemon)]}
-			</>
-		),
-		onRun: () => void send((edit, ctx) => edit.runDaemon({ id }, ctx), { stay: true, say: "Sent" }),
+		line:
+			looked === undefined ? (
+				<>
+					{[agent, ruleWords(rule), ...(last === null ? [] : ["last"])].join(" · ")}{" "}
+					{last === null ? null : <TimeAgo at={last} />}
+					{CAME[cameOf(daemon)]}
+				</>
+			) : (
+				[agent, ruleWords(rule), looked].join(" · ")
+			),
+		onRun: () => void send(goesNow, { stay: true }),
 		turns: (
 			<Switch.Root aria-label={`${name} on`} checked={on} onCheckedChange={change}>
 				<Switch.Thumb />
@@ -113,16 +119,17 @@ function useDaemon({ daemon, run, send }: Given) {
 function Item(given: Given) {
 	const { name, line, onRun, turns } = useDaemon(given);
 	return (
-		<li>
+		<li data-kurowire-daemon={name}>
 			<div>
 				<strong>{name}</strong>
 				<small>{line}</small>
 			</div>
 			<span>
-				<Sign Icon={Does.Run} label="Run now" of={name} onClick={onRun} />
+				<Sign disabled={isWaiting(given.daemon)} Icon={Does.Run} label="Run now" of={name} onClick={onRun} />
 				<Sign ends={true} Icon={Does.Delete} label="Delete…" of={name} onClick={given.onDelete} />
 			</span>
 			{turns}
+			<Looks daemon={given.daemon} />
 		</li>
 	);
 }
@@ -130,6 +137,7 @@ function Item(given: Given) {
 /** One row, and one press: it opens what one can do with it. */
 function ItemOnPhone(given: Given) {
 	const { name, prompt, line, onRun, turns } = useDaemon(given);
+	const { daemon } = given;
 	const [isOpen, setOpen] = useState(false);
 	const close = () => setOpen(false);
 	const does = (then: () => void) => () => {
@@ -139,13 +147,20 @@ function ItemOnPhone(given: Given) {
 	return (
 		<>
 			<Beside end={turns}>
-				<Row handle={{ "data-kurowire-daemon": name }} line={line} name={name} onPress={() => setOpen(true)} />
+				<Row
+					handle={{ "data-kurowire-daemon": name }}
+					line={lineOnPhone(daemon, line)}
+					name={name}
+					onPress={() => setOpen(true)}
+				/>
 			</Beside>
 			{isOpen ? (
 				<Frame low={true} name="daemon" onClose={close} title={name}>
 					<p className={shared.muted}>{prompt}</p>
+					{daemon.look === undefined ? null : <p className={shared.muted}>{line}</p>}
+					<Looks daemon={daemon} />
 					<Rows>
-						<Row icon={<Does.Run />} name="Run now" onPress={does(onRun)} />
+						<Row disabled={isWaiting(daemon)} icon={<Does.Run />} name="Run now" onPress={does(onRun)} />
 						<Row ends={true} icon={<Does.Delete />} name="Delete…" onPress={does(given.onDelete)} />
 					</Rows>
 				</Frame>
@@ -172,6 +187,7 @@ function NewDaemon({
 	const [agent, setAgent] = useState(to ?? data.agents[0]?.id);
 	const [called, setCalled] = useState("");
 	const [written, setPrompt] = useState("");
+	const [look, setLook] = useState("");
 	const [when, setWhen] = useState<When>(DEFAULT);
 	const prompt = written.trim();
 	const rule = ruleOf(when);
@@ -180,7 +196,11 @@ function NewDaemon({
 			return;
 		}
 		const name = called.trim() || prompt.slice(0, TITLE);
-		if (await run((edit, ctx) => edit.putDaemon({ name, prompt, to: agent, rule }, ctx), { say: "Daemon started" })) {
+		if (
+			await run((edit, ctx) => edit.putDaemon({ name, prompt, to: agent, rule, look }, ctx), {
+				say: "Daemon started",
+			})
+		) {
 			void acts.look();
 		}
 	};
@@ -219,11 +239,15 @@ function NewDaemon({
 			value={written}
 		/>
 	);
+	const asked = data.agents.find(({ id }) => id === agent);
+	const looks =
+		asked === undefined ? null : <LookField name={asked.name} onChange={setLook} to={asked.id} value={look} />;
 	return (
 		<Form onSend={() => void start()} ready={ready}>
 			{isPhone ? (
 				<>
 					<Named words="What should it do?">{what}</Named>
+					<Named words="Look first (it can be left out)">{looks}</Named>
 					<Named words="Name (it can wait)">{its}</Named>
 					<Named words="Agent">{whom}</Named>
 					<Named words="When">
@@ -238,6 +262,7 @@ function NewDaemon({
 						{its}
 					</div>
 					{what}
+					{looks}
 					<WhenFields onChange={setWhen} when={when} />
 				</>
 			)}

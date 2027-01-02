@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs scripts/issues.ts on the Node here, or on the one Pi's app brought along: it has to read TypeScript, as 22.18 does.
+here=$(cd "$(dirname "$0")" && pwd)
+new() { "$1" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=18)?0:1)' 2>/dev/null; }
+for node in "${NODE_BIN:-node}" "$HOME/Library/Application Support/Pi/runtime/"*/node/bin/node; do
+	if new "$node"; then
+		exec "$node" --disable-warning=ExperimentalWarning "$here/scripts/issues.ts" "$@"
+	fi
+done
+echo "Node 22.18 or newer is needed (NODE_BIN=<path>)" >&2
+exit 1

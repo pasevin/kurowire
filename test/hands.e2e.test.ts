@@ -689,6 +689,24 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await rm(hook);
 			assert.equal(await readFile(join(w.folder, "slow.txt"), "utf8"), "slow\n");
 		});
+		it("leaves the next window open, though one went out of the first while its sector was still being made", async () => {
+			const hook = join(w.folder, ".git/hooks/post-checkout");
+			await mkdir(dirname(hook), { recursive: true });
+			await writeFile(hook, "#!/bin/sh\nsleep 1.5\n", { mode: 0o755 });
+			await h.gridKey("t");
+			await h.click(field("sector"));
+			await h.write("Late");
+			await h.click(submit("sector"));
+			await h.there(`${submit("sector")}[aria-busy="true"]`);
+			await h.click(text(`${dialog("sector")} button`, "Cancel"));
+			await h.gone(dialog("sector"));
+			await h.gridKey("a");
+			await h.fill(field("name"), "Otto");
+			// Now it is made, and shown.
+			await h.there(`${sectorRow("Late")}[aria-current="true"]`);
+			await rm(hook);
+			assert.equal(await h.js(`document.querySelector('${field("name")}')?.value`), "Otto");
+		});
 		it("opens one that shares the project's folder", async () => {
 			const sector = await open("Shared", () => h.click(text(`${dialog("sector")} button`, "The project's folder")));
 			assert.deepEqual([sector.kind, sector.folder], ["shared", ""]);
@@ -931,6 +949,8 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 	});
 
 	describe("a card collapsed", () => {
+		/** As long as the view takes to go one step away. */
+		const GLIDES = 350;
 		const job = (name: string, words: string) => h.says(`${card(name)} [data-kurowire-job]`, words);
 		const timeOf = (name: string) => `${card(name)} [data-kurowire-time]`;
 		const sizeOf = (name: string) =>
@@ -987,6 +1007,47 @@ describe("by hand", { skip: BROWSER_SKIP }, () => {
 			await nap(400);
 			assert.equal(await h.js(`document.activeElement === ${found(STAGE)}`), true);
 			await h.calm();
+		});
+		it("has its name whole from every distance", async () => {
+			/** Of which names how many pixels lie beyond their card, by the letters themselves and not by the line they stand in. */
+			const beyond = `(() => {
+				const draws = new OffscreenCanvas(1, 1).getContext("2d");
+				return [...document.querySelectorAll("${CARD}[data-collapsed]")].flatMap((each) => {
+					const { top, bottom } = each.getBoundingClientRect();
+					return [...each.querySelectorAll("strong")].filter((name) => name.checkVisibility()).flatMap((name) => {
+						const range = document.createRange();
+						range.selectNodeContents(name);
+						const line = range.getClientRects()[0];
+						const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(name);
+						draws.font = [fontStyle, fontWeight, fontSize, fontFamily].join(" ");
+						const is = draws.measureText(name.textContent);
+						const zoom = line.height / (is.fontBoundingBoxAscent + is.fontBoundingBoxDescent);
+						const foot = line.top + is.fontBoundingBoxAscent * zoom;
+						const much = Math.max(
+							top - (foot - is.actualBoundingBoxAscent * zoom),
+							foot + is.actualBoundingBoxDescent * zoom - bottom,
+						);
+						return much > 1 ? [name.textContent + ": " + much.toFixed(1)] : [];
+					});
+				});
+			})()`;
+			await h.gridKey("a", { meta: true });
+			await h.gridKey("c");
+			await h.thereAre(4, `${CARD}[data-collapsed]`);
+			await h.gridKey("Escape");
+			await h.fit();
+			const cut: string[] = [];
+			for (let steps = 0; steps < 12; steps++) {
+				await nap(GLIDES);
+				cut.push(...(await h.js<readonly string[]>(beyond)).map((each) => `${each} after ${steps} steps away`));
+				await h.gridKey("-");
+			}
+			await h.fit();
+			await h.gridKey("a", { meta: true });
+			await h.gridKey("c");
+			await h.thereAre(0, `${CARD}[data-collapsed]`);
+			await h.gridKey("Escape");
+			assert.deepEqual(cut, []);
 		});
 		it("says how its agent does as it goes: ready, running with what it uses and for how long, done", async () => {
 			await h.click(head("Bob"));

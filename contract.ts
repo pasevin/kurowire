@@ -26,6 +26,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { DAEMON_CHANGE, DAEMON_LOOKS, DAEMON_METHODS } from "./daemon-methods.ts";
 import { messages } from "./messages.ts";
 import { GROUP_BACK, NOTE_METHODS, NoteChange } from "./note-methods.ts";
 import { kurowirePlugin } from "./plugin.ts";
@@ -43,7 +44,6 @@ import {
 	Cell,
 	Coordinate,
 	Daemon,
-	DaemonRule,
 	Desk,
 	Extent,
 	GitState,
@@ -263,20 +263,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 			}),
 			obj({ id: Id }),
 		),
-		putDaemon: method(
-			obj({
-				id: opt(Id),
-				name: Name,
-				prompt: Words,
-				to: SessionId,
-				rule: DaemonRule,
-				on: opt(bool()),
-				skipBusy: opt(bool()),
-			}),
-			obj({ id: Id }),
-		),
-		removeDaemon: method(obj({ id: Id })),
-		runDaemon: method(obj({ id: Id })),
+		...DAEMON_METHODS,
 		takeBack: method(obj({ id: Id })),
 		/**
 		 * Ends the runs of agents, `ids` theirs or their cells'. `left`: whose run an operator may not end, and why
@@ -292,6 +279,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		),
 
 		// A person's alone.
+		...DAEMON_LOOKS,
 		/** Puts a session of the project's on the grid: it works in its sector's folder from its next step. */
 		adopt: method(obj(Adopted)),
 		/** Refuses what `adopt` would, asked while the session is still in another project. */
@@ -429,18 +417,7 @@ export const GridKind = kurowirePlugin.thing("grid", {
 		/** The tasks of the grid, newest first, in short; `id`: this one, whole. */
 		seeTasks: method(obj({ id: opt(Id) }), arr(SeenTask)),
 		overview: method(obj({}), Overview),
-		/** Changes what is given of a daemon; the rest stays, its clock too. */
-		changeDaemon: method(
-			obj({
-				id: Id,
-				name: opt(Name),
-				prompt: opt(Words),
-				to: opt(SessionId),
-				rule: opt(DaemonRule),
-				on: opt(bool()),
-				skipBusy: opt(bool()),
-			}),
-		),
+		...DAEMON_CHANGE,
 		/** Shows a thing of the project by its id alone: what it is, and whether it may be shown, the server finds out. */
 		showThing: method(
 			obj({
@@ -591,6 +568,9 @@ export const GridKind = kurowirePlugin.thing("grid", {
 				"putDaemon",
 				"removeDaemon",
 				"runDaemon",
+				"allowLook",
+				"tryLook",
+				"stopLooks",
 				"takeBack",
 				"adopt",
 				"checkAdopt",

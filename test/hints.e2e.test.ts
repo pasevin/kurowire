@@ -9,6 +9,7 @@ import { BROWSER_SKIP, within } from "@earendil-works/pi-roam/v1/testing";
 import { SeenHints } from "../phone/seen-hints.ts";
 import { type Desk, desk } from "./desk.ts";
 import { type Hands, noErrors } from "./hands.ts";
+import { SHEET } from "./thumb.ts";
 
 const onMap = (name: string) => `[data-kurowire-stage] [data-kurowire-name="${name}"]`;
 const HINT = "[data-kurowire-hint]";
@@ -85,6 +86,70 @@ describe("the hints of a phone", { skip: BROWSER_SKIP }, () => {
 		await h.there(onMap("Ann"));
 		await nap(LATE);
 		assert.equal(await h.has(HINT), false, "one on the map is shown again");
+		await noErrors(h);
+	});
+});
+
+describe("a hint nobody touches", { skip: BROWSER_SKIP }, () => {
+	let d: Desk;
+	let h: Hands;
+	const view = () => h.view();
+	const start = async () => {
+		d = await desk({ phone: true, hints: true });
+		({ h } = d);
+		await d.w.add("Ann", ["Here."], { x: 0, y: 0 });
+		await d.w.add("Bob", ["Here."], { x: 520, y: 0 });
+		await h.there(onMap("Bob"));
+	};
+	const calls = (value: string) =>
+		h.page.browser.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+	after(() => d?.close());
+
+	it("plays to its end and goes by itself, with the map and the card where they were", async () => {
+		await start();
+		await h.there('[data-kurowire-hint="move"]');
+		const was = await view();
+		await h.see(`document.querySelector("[data-kurowire-stage] > div").style.transform !== ${JSON.stringify(was)}`);
+		await h.gone(HINT);
+		assert.equal(await view(), was);
+		// Once one was inside a card the map has one more to show.
+		await h.tap(await h.at(onMap("Ann")));
+		await h.says(NAME, "Ann");
+		await h.there('[data-kurowire-hint="swipe"]');
+		await h.gone(HINT);
+		await h.says(NAME, "Ann");
+		assert.equal((await h.box("[data-kurowire-page]:not([inert])")).left, 0, "the page is off its place");
+		await h.tap(await h.at("[data-kurowire-back]"));
+		await h.there('[data-kurowire-hint="hold"]');
+		const stood = (await d.w.agents()).map(({ name, x, y }) => [name, x, y]);
+		const places = async () => [(await h.box(onMap("Ann"))).top, (await h.box(onMap("Bob"))).top];
+		await h.there("[data-held]");
+		await h.gone(HINT);
+		await h.gone("[data-held]");
+		const now = await places();
+		assert.ok(Math.abs(Number(now[0]) - Number(now[1])) < 1, `one of them hangs: ${now.join()}`);
+		assert.deepEqual(
+			(await d.w.agents()).map(({ name, x, y }) => [name, x, y]),
+			stood,
+		);
+		assert.equal(await h.has(SHEET), false, "it asks what to do with the card");
+		await noErrors(h);
+	});
+	it("stands still for who wants less motion, and a touch ends it as well", async () => {
+		await d.close();
+		d = await desk({ phone: true, hints: true });
+		({ h } = d);
+		await calls("reduce");
+		await d.w.add("Ann", ["Here."], { x: 0, y: 0 });
+		await h.there('[data-kurowire-hint="move"]');
+		const was = await view();
+		await nap(600);
+		assert.equal(await view(), was);
+		await h.there(HINT);
+		await h.tap({ x: 195, y: 700 });
+		await h.gone(HINT);
+		await nap(LATE);
+		assert.equal(await h.has(HINT), false, "it came again");
 		await noErrors(h);
 	});
 });

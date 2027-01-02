@@ -52,7 +52,7 @@ Where you keep adding agents to yourself, `spawn_agent`, `run_protocol`, `protoc
 | --- | --- |
 | `roster` | Every agent it reaches, and every sector with what was last reported there. |
 | `check` | What one agent does now, whom it waits for, its newest answer, its model and effort. |
-| `overview` | Every uplink, cell, note and daemon on the grid, and whom it can bring back. |
+| `overview` | Every uplink, cell, note and daemon on the grid, with how its last turn ended, and whom it can bring back. |
 | `tasks` | The tasks on the grid, anyone's, newest first, with their answers. With an id: that one whole. |
 | `take_back` | Takes back a task it gave, before it is answered. |
 
@@ -110,8 +110,8 @@ Where you keep adding agents to yourself, `spawn_agent`, `run_protocol`, `protoc
 | `roles` | Lists the roles, or one of them whole. |
 | `save_role` | Makes or changes a role, if you ask for it. |
 | `delete_role` | Deletes a role, if you ask for it. You can put it back for a while. |
-| `start_daemon` | Starts a daemon for an agent or for itself. |
-| `change_daemon` | Changes or pauses a daemon, or sends its prompt now. |
+| `start_daemon` | Starts a daemon for an agent or for itself. With `look`, a command that runs first: the agent is asked only if it says something. You have to allow the command. |
+| `change_daemon` | Changes or pauses a daemon, or has it go now and answers what came of it. Another command, or another agent for it, waits for your **Allow** again. |
 | `end_daemon` | Ends a daemon. |
 
 Every agent can write a note it sees to a file: it reads the document and writes the file in one script, and the text doesn't

@@ -157,6 +157,11 @@ export function useLostField(): void {
 			last.current = undefined;
 		};
 		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				// One is through with it: what goes by that is gone as one wanted.
+				forget();
+				return;
+			}
 			const { field, at } = last.current ?? {};
 			if (writes() || look() !== null || field === undefined || at === undefined) {
 				return;

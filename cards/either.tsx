@@ -14,7 +14,8 @@ import { useStatus } from "../stores/statuses.ts";
 import { answersPi, writesOnScreen } from "../writing.ts";
 import styles from "./cards.module.css";
 import { Conversation } from "./conversation.tsx";
-import { hasAll } from "./onward.ts";
+import { WithOpened } from "./from-agent.tsx";
+import { hasAll, twinOf } from "./onward.ts";
 import { StillConversation } from "./still.tsx";
 
 type Way = "alive" | "still";
@@ -203,9 +204,12 @@ export function Either({
 			// It is the one in front from here on: only that may have the caret (`grid/focus.ts`).
 			next.current?.removeAttribute("data-behind");
 			carryCaret(now.current, next.current);
-			// What has the keys in the one that goes takes them along: they are the grid's then.
+			// What has the keys in the one that goes takes them along: they are the grid's then, but for a line that is in both.
 			if (now.current?.contains(document.activeElement) === true) {
-				now.current.closest<HTMLElement>("[data-kurowire-stage]")?.focus({ preventScroll: true });
+				const keeps =
+					twinOf(document.activeElement, now.current, next.current) ??
+					now.current.closest<HTMLElement>("[data-kurowire-stage]");
+				keeps?.focus({ preventScroll: true });
 			}
 			setFront(wanted);
 			if (wanted === "alive") {
@@ -241,26 +245,28 @@ export function Either({
 			</div>
 		) : null;
 	return (
-		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: it only hears that somebody is there.
-		// biome-ignore lint/a11y/noStaticElementInteractions: as above.
-		<div
-			className={styles.either}
-			onCompositionEnd={() => {
-				composes.current = false;
-			}}
-			onCompositionStart={() => {
-				composes.current = true;
-			}}
-			onKeyDown={onGo}
-			onPointerDown={onGo}
-		>
-			{body(
-				"still",
-				<StillConversation id={id} isAll={isAll} onAll={onAll} onLost={onLost}>
-					{children}
-				</StillConversation>,
-			)}
-			{body("alive", <Conversation id={id} />)}
-		</div>
+		<WithOpened>
+			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: it only hears that somebody is there. */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: as above. */}
+			<div
+				className={styles.either}
+				onCompositionEnd={() => {
+					composes.current = false;
+				}}
+				onCompositionStart={() => {
+					composes.current = true;
+				}}
+				onKeyDown={onGo}
+				onPointerDown={onGo}
+			>
+				{body(
+					"still",
+					<StillConversation id={id} isAll={isAll} onAll={onAll} onLost={onLost}>
+						{children}
+					</StillConversation>,
+				)}
+				{body("alive", <Conversation id={id} />)}
+			</div>
+		</WithOpened>
 	);
 }

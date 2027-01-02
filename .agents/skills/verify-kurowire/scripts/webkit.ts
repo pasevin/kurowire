@@ -8,6 +8,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as nap } from "node:timers/promises";
 import { webkit } from "playwright-core";
+import { say as tells } from "../../../../deliver.ts";
 import { sure } from "../../../../sure.ts";
 import { desk, WINDOW } from "../../../../test/desk.ts";
 import {
@@ -217,10 +218,11 @@ await step("answers what an agent asks, at the end of what scrolls", async () =>
 	await w.tell(gil, "Work");
 	await w.heard(gil, WORKED);
 	await w.tell(gil, "Go");
-	// Before that nobody needs one, and the key goes nowhere.
-	await page.locator("[data-kurowire-next]").waitFor();
-	await press(".");
+	// Before that nobody needs one, and the key goes nowhere. "1 for you" alone may still be what it answered before.
 	const form = page.locator(`${card("Gil")} [data-kurowire-questions]`);
+	await form.waitFor();
+	await page.locator(`${card("Gil")}[data-tone="needs"]`).waitFor();
+	await press(".");
 	await form.locator("input:focus").waitFor();
 	// Its last words as still text, or its own conversation: whichever of the two is in front.
 	const scroller = page.locator(talk("Gil"));
@@ -471,6 +473,51 @@ await step("shows an agent's plan in its cell, all its steps in line, and a file
 	await page.keyboard.press("Escape");
 	await page.locator(dialog("shown")).waitFor({ state: "detached" });
 	assert.equal(await plan.locator("li").count(), 3);
+});
+const { id: heard } = await w.as(({ edit }, ctx) => edit.openSector({ name: "Heard", kind: "shared" }, ctx));
+const hal = await w.add("Hal", ["Heard one.", "Heard two."], { sector: heard, x: 0, y: 0, h: 560 });
+const POINTS = Array.from({ length: 60 }, (_, n) => `- Point ${n} of **all** there is to say about it`).join("\n");
+for (const [at, text] of [
+	`[Task a1b2c3d4] The long one\n\n${POINTS}`,
+	"The **short** one.\n\n- one\n- two",
+].entries()) {
+	await w.asServer((ctx) =>
+		tells(
+			{
+				to: hal,
+				text,
+				author: { kind: "agent", session: ann, name: "Ann" },
+				requestId: `hal:${at}`,
+				whenBusy: "steer",
+			},
+			ctx,
+		),
+	);
+	await w.heard(hal, at === 0 ? /Heard one/u : /Heard two/u);
+}
+await step("opens what another agent said where its line stands, asleep and awake", async () => {
+	await page.locator(sectorRow("Heard")).click();
+	await page.locator(card("Hal")).waitFor();
+	await press("Shift+!");
+	await calm();
+	const line = (words: string) =>
+		page.locator(`${card("Hal")} [data-way]:not([data-behind]) [data-kurowire-line]`, { hasText: words });
+	const whole = (words: string) =>
+		page.locator(`${card("Hal")} [data-way]:not([data-behind]) article li`, { hasText: words });
+	for (const [words, last] of [
+		["The short one", "two"],
+		["The long one", "Point 59 of"],
+	] as const) {
+		const was = sure(await line(words).boundingBox()).y;
+		await line(words).click();
+		await whole(last).waitFor();
+		await nap(600);
+		const is = sure(await line(words).boundingBox()).y;
+		assert.ok(Math.abs(is - was) < 2, `${words} went from ${was} to ${is}`);
+		await line(words).click();
+		await whole(last).waitFor({ state: "detached" });
+		await nap(300);
+	}
 });
 await step("wrote no error to the page", async () => assert.ok(errors.length === 0, errors.join(" | ")));
 await browser.close();

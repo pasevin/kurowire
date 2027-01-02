@@ -78,7 +78,7 @@ Eight **protocols** come with Kurowire as ideas. Start from one, change what you
 | Research desk | Three agents dig into a question and compare notes. One writes it up. | Operator, cell |
 | Parallel sectors | Several features at the same time, each on its own branch. | Operator, git worktrees |
 
-A **daemon** sends an agent a prompt on a schedule.
+A **daemon** sends an agent a prompt on a schedule, or only when a command finds something new.
 It starts in Pi's own look. Pick a [theme](docs/themes.md) in **Settings → Look**, and all of Pi wears it, or **Only the
 grid**. **⇧N** goes between Pi's own look and the theme you had last.
 
@@ -107,8 +107,8 @@ You need [Pi Roam](https://pi.dev/roam) 1.10 or newer, which is in public alpha,
 2. In a project, choose **New → Kurowire grid**.
 3. Say what you want, start from a protocol, or spawn your first agent.
 
-It is on npm too, as `npm:kurowire`. To stay on one version, add it: `git:github.com/pasevin/kurowire@v0.20.0` or
-`npm:kurowire@0.20.0`.
+It is on npm too, as `npm:kurowire`. To stay on one version, add it: `git:github.com/pasevin/kurowire@v0.21.0` or
+`npm:kurowire@0.21.0`.
 
 > [!NOTE]
 > Like any Pi plugin, Kurowire runs with access to your Pi's data. Its agents have a shell, as in every Pi session, and use

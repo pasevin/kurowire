@@ -7,6 +7,7 @@ import "./proof.ts";
 import type { Data } from "../kurowire.ts";
 import { doing } from "../kurowire.ts";
 import { makerOf, modelWords } from "../makers.ts";
+import { linkedLines } from "../paths.ts";
 import { StatusStore } from "../stores/statuses.ts";
 import { lasted } from "../time.ts";
 import { toolWords, usingOf } from "../tool-words.ts";
@@ -268,5 +269,53 @@ describe("what an agent waits on", () => {
 		assert.equal(does("boss", ["boss", "ann"], ["boss", "cy"], ["boss", "dee"]), "Waiting on 3 agents");
 		assert.equal(does("cy", ["boss", "cy"]), "Next: For cy");
 		assert.equal(does("dee"), "Ready");
+	});
+});
+
+describe("what leads somewhere in a question's words", () => {
+	/** The words, with what leads somewhere as `<words|where>`. */
+	const of = (markdown: string) =>
+		linkedLines(markdown)
+			.map((piece) => {
+				if (typeof piece === "string") {
+					return piece;
+				}
+				const { words, to } = piece;
+				return `<${words}|${"web" in to ? to.web : [to.file, ...(to.line === undefined ? [] : [to.line])].join(" ")}>`;
+			})
+			.join("");
+	it("is a path and a link, in signs or as they stand, and the sentence around them stays", () => {
+		const all = [
+			["Is `docs/a.md` right?", "Is <docs/a.md|docs/a.md> right?"],
+			["See /Users/ann/shop/plan.md, then say.", "See </Users/ann/shop/plan.md|/Users/ann/shop/plan.md>, then say."],
+			["Open ~/notes.md or ./src/a.ts:12.", "Open <~/notes.md|~/notes.md> or <./src/a.ts:12|./src/a.ts 12>."],
+			["(docs/a.md#L3-L9)", "(<docs/a.md#L3-L9|docs/a.md 3>)"],
+			["Like [this **one**](https://example.com/a_(b))?", "Like <this one|https://example.com/a_(b)>?"],
+			["Like [`a.ts`](src/a.ts)?", "Like <a.ts|src/a.ts>?"],
+			[
+				"At https://example.com/x?y=1. (Or https://a.b/c)",
+				"At <https://example.com/x?y=1|https://example.com/x?y=1>. (Or <https://a.b/c|https://a.b/c>)",
+			],
+			["**Which** folder: `src/`?\nOr not", "Which folder: <src/|src/>?\nOr not"],
+		] as const;
+		for (const [markdown, said] of all) {
+			assert.equal(of(markdown), said);
+		}
+	});
+	it("is nothing else: what has none of it reads as before", () => {
+		for (const words of [
+			"Ship and/or wait, 1/2 of it, TCP/IP?",
+			"Use `npm run check` or /new?",
+			"## A heading\n- **one**\n- snake_case_name",
+			"Is origin/main the one? At 9:30, e.g. today...",
+			"See [the plan](#here) or javascript:alert(1)",
+			"A [bad one](javascript:alert(1)) too",
+		]) {
+			assert.deepEqual(linkedLines(words).join(""), plainLines(words));
+			assert.ok(
+				linkedLines(words).every((piece) => typeof piece === "string"),
+				words,
+			);
+		}
 	});
 });

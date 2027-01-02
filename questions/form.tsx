@@ -15,6 +15,7 @@ import { usePhone } from "../phone/form.ts";
 import { plainLines } from "../words.ts";
 import { useReply } from "./held.ts";
 import { type Asked, isSaid, type Matter, NOTHING, type One, picked, type Reply, replied, type Said } from "./kept.ts";
+import { Linked, namesFile } from "./linked.tsx";
 import { bringIntoSight } from "./place.ts";
 import styles from "./questions.module.css";
 
@@ -119,21 +120,27 @@ export function MatterForm({
 		>
 			<div className={styles.scroll}>
 				<About matter={matter} others={others} session={asked.session} />
-				<ol className={styles.questions}>
-					{open.map(({ at, one, said }, n) => (
-						<Question
-							at={at}
-							disabled={disabled}
-							isNamed={isNamed && !many}
-							key={at}
-							many={many}
-							one={one}
-							onNext={() => (many ? focusOn(form.current, open[n + 1]?.at) : void onSend())}
-							onSay={(what) => onSay(at, what)}
-							said={said}
-						/>
-					))}
-				</ol>
+				<WithFiles
+					isNeeded={questions.some(({ question, because = "" }) => namesFile(question) || namesFile(because))}
+					session={asked.session}
+				>
+					<ol className={styles.questions}>
+						{open.map(({ at, one, said }, n) => (
+							<Question
+								at={at}
+								disabled={disabled}
+								isNamed={isNamed && !many}
+								key={at}
+								many={many}
+								one={one}
+								onNext={() => (many ? focusOn(form.current, open[n + 1]?.at) : void onSend())}
+								onSay={(what) => onSay(at, what)}
+								said={said}
+								session={asked.session}
+							/>
+						))}
+					</ol>
+				</WithFiles>
 				{open.length > 1 ? (
 					<Words
 						disabled={disabled}
@@ -150,6 +157,17 @@ export function MatterForm({
 		</form>
 	);
 }
+
+/** Has Pi's links to files in what it holds, where that names one: they ask where the session works. */
+const WithFiles = ({
+	isNeeded,
+	session,
+	children,
+}: {
+	readonly isNeeded: boolean;
+	readonly session: Asked["session"];
+	readonly children: ReactNode;
+}): ReactNode => (isNeeded ? <FileLinks session={session}>{children}</FileLinks> : children);
 
 /** `what` where it belongs: right here, or in `place`. */
 const placed = (what: ReactNode, place: HTMLElement | null | undefined): ReactNode =>
@@ -329,6 +347,7 @@ function Question({
 	many,
 	isNamed,
 	disabled,
+	session,
 	onSay,
 	onNext,
 }: {
@@ -340,6 +359,7 @@ function Question({
 	readonly many: boolean;
 	readonly isNamed: boolean;
 	readonly disabled: boolean;
+	readonly session: Asked["session"];
 	readonly onSay: (said: Said) => void;
 	readonly onNext: () => void;
 }) {
@@ -373,9 +393,14 @@ function Question({
 			<fieldset aria-labelledby={id} onKeyDown={onKeyDown}>
 				<p className={isNamed ? styles.unseen : styles.words} id={id}>
 					{many && !isPhone ? <span className={styles.number}>{at + 1}</span> : null}
-					<span>{plainLines(question)}</span>
+					{/* Where Pi says it over the form, nobody sees it here: there is nothing to press. */}
+					<span>{isNamed ? plainLines(question) : <Linked session={session} words={question} />}</span>
 				</p>
-				{because === undefined || because === "" ? null : <p className={styles.because}>{plainLines(because)}</p>}
+				{because === undefined || because === "" ? null : (
+					<p className={styles.because}>
+						<Linked session={session} words={because} />
+					</p>
+				)}
 				{several ? <p className={styles.because}>Pick as many as you like.</p> : null}
 				<div className={styles.choices}>
 					{choices?.map((choice, n) => (

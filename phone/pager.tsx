@@ -152,9 +152,13 @@ function useSwipes(pager: RefObject<HTMLDivElement | null>, index: number, onInd
 		const heard = new AbortController();
 		const { signal } = heard;
 		const settle = () => {
+			const wasSent = isSent.current;
 			isSent.current = false;
 			const now = Math.round(scroller.scrollLeft / pitchOf(scroller));
-			if (now !== at.current) {
+			if (wasSent && now !== at.current) {
+				// No finger took it off its way: the browser stopped it there, and nobody wants to be back at the last one.
+				go(scroller, at.current, "instant");
+			} else if (now !== at.current) {
 				at.current = now;
 				did("swipe");
 				told.current(now);

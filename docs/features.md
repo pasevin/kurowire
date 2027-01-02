@@ -67,7 +67,7 @@ More: [On a phone](phone.md)
 - Guardrails for spawning, merging, pushing and global notes
 - Limits on agents and on messages an hour
 - Freeze and kill switch
-- [Daemons](daemons.md) that wake an agent by the clock
+- [Daemons](daemons.md) that wake an agent by the clock, or only when a command finds something
 - Read-only access for viewers
 
 More: [Guardrails](guardrails.md)

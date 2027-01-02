@@ -4,11 +4,13 @@
 import { Button } from "@earendil-works/elanor-react";
 import { AutoAwesomeIcon, HistoryIcon, LayersIcon, MonitoringIcon, SettingsIcon } from "@earendil-works/pi-roam/v1/web";
 import { Does } from "../action-icons.tsx";
+import { isWaiting } from "../board/daemons.ts";
 import { Frame } from "../dialogs/frame.tsx";
 import { useKurowire } from "../kurowire.ts";
 import { isRunning } from "../runs/book.ts";
 import { useAllRuns } from "../runs/ends.tsx";
 import type { Daemon } from "../shapes.ts";
+import { clockAt } from "../time.ts";
 import { SectorMap } from "./map.tsx";
 import styles from "./more.module.css";
 import { Row, Rows } from "./row.tsx";
@@ -138,21 +140,18 @@ function RunningRow() {
 	);
 }
 
-const DAY = 86_400_000;
-/** When one is due: the time alone if that is within a day. */
-const dueAt = (at: number): string =>
-	new Date(at).toLocaleString(undefined, {
-		hour: "2-digit",
-		minute: "2-digit",
-		...(at - Date.now() > DAY ? { weekday: "short" } : {}),
-	});
-
-/** How many of them are on, and when the next one goes. */
+/** Which wait for the person, or how many of them are on and when the next one goes. */
 function daemonWords(daemons: readonly Daemon[]): string {
+	const waiting = daemons.filter(isWaiting).length;
+	if (waiting > 0) {
+		return waiting === 1
+			? "One waits for you to allow its command"
+			: `${waiting} wait for you to allow their commands`;
+	}
 	const on = daemons.filter((daemon) => daemon.on);
 	if (on.length === 0) {
 		return daemons.length === 0 ? "Prompts sent to an agent by the clock" : "None is on";
 	}
 	const times = on.flatMap(({ next }) => (next === null ? [] : [next]));
-	return `${on.length} on${times.length === 0 ? "" : `, the next at ${dueAt(Math.min(...times))}`}`;
+	return `${on.length} on${times.length === 0 ? "" : `, the next at ${clockAt(Math.min(...times))}`}`;
 }

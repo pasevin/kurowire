@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { say } from "../../../../deliver.ts";
 import { inTurn } from "../../../../lists.ts";
 import { call, run, type World } from "../../../../test/kit.ts";
 
@@ -102,6 +103,9 @@ const TOGETHER = [
 	["Nothing yet", ""],
 ] as const;
 
+/** What one agent says to another, as long as they are. */
+const SAID = `The feed of pier 3 is read every minute, and **it says nothing at night**.\n\n${page("docs/daemons.md")}`;
+
 /** Makes all of it on the grid of `w`. */
 export async function harbour(w: World): Promise<void> {
 	await writeFile(join(w.folder, "today.ts"), CODE);
@@ -138,4 +142,8 @@ export async function harbour(w: World): Promise<void> {
 			await w.tell(of(name), asked);
 		}
 	});
+	const author = { kind: "agent", session: of("Vesper"), name: "Vesper" } as const;
+	await w.asServer((ctx) =>
+		say({ to: of("Mira"), text: SAID.slice(0, 1400), author, requestId: "harbour:said", whenBusy: "steer" }, ctx),
+	);
 }

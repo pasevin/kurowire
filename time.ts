@@ -16,3 +16,11 @@ export function lasted(ms: number): string {
 	}
 	return all < DAY ? `${Math.floor(all / HOUR)}h ${Math.floor((all % HOUR) / MINUTE)}m` : `${Math.floor(all / DAY)}d`;
 }
+
+/** When something is or was: the time alone within a day, and else with the day of the week. */
+export const clockAt = (at: number, now = Date.now()): string =>
+	new Date(at).toLocaleString(undefined, {
+		hour: "2-digit",
+		minute: "2-digit",
+		...(Math.abs(at - now) > DAY ? { weekday: "short" } : {}),
+	});

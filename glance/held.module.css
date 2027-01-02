@@ -67,6 +67,12 @@
 .head[data-brief] > strong {
 	margin-inline-end: calc(var(--edge) / -2);
 }
+/* A card as low as a line has that in its middle: below its usual edge there is no room for all of it. */
+.head[data-flat] {
+	flex: 1;
+	align-content: center;
+	padding-block: 0;
+}
 /* Its sign and what is at its end stand in the first of its lines. */
 .head[data-wraps] {
 	align-items: start;

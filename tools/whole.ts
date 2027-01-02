@@ -4,9 +4,10 @@ import { arr, bool, described, obj, opt, str } from "@earendil-works/pi-roam/v1"
 import type { HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { folded } from "../board/names.ts";
 import { Overview, SeenTask } from "../seen.ts";
-import { DaemonRule, type Desk, Name, Words } from "../shapes.ts";
+import { DaemonRule, type Desk, Name, Outcome, Words } from "../shapes.ts";
 import { AgentName, agentNamed, targetNamed } from "./names.ts";
-import { done, gridTool, type Held, NOTHING, scripted } from "./on-grid.ts";
+import { gridTool, type Held, scripted } from "./on-grid.ts";
+import { LOOK } from "./protocols.ts";
 
 /** An agent or a cell by its name, the calling one too: that it can't stop itself is the server's to say. */
 const anyNamed = (desk: Desk, name: string): string =>
@@ -37,7 +38,7 @@ export const wholeTools = (held: Held): HarnessTool[] => [
 		...scripted("change_daemon"),
 		description:
 			"Changes a daemon, by its `id`: only what you give. `on: false` pauses it, `on: true` has it go on, and `sendNow` sends its prompt " +
-			"once now, on or not, busy or not.",
+			"once now, on or not, busy or not. One with a `look` looks first, by the same rules; `came` says what came of it.",
 		parameters: obj({
 			id: str({ min: 1, max: 80 }),
 			name: opt(Name),
@@ -46,13 +47,14 @@ export const wholeTools = (held: Held): HarnessTool[] => [
 			rule: opt(described(DaemonRule, "As in `start_daemon`.")),
 			skipBusy: opt(bool()),
 			on: opt(bool()),
+			look: opt(LOOK),
 			sendNow: opt(bool()),
 		}),
-		answers: NOTHING,
+		answers: obj({ came: opt(Outcome) }),
 		run: async ({ id, agent, sendNow, ...change }, { use, desk, ctx }) => {
 			const to = agent === undefined ? {} : { to: agentNamed(desk, agent) };
 			await use.changeDaemon({ id, ...change, ...to }, ctx);
-			return sendNow === true ? done(use.runDaemon({ id }, ctx)) : {};
+			return sendNow === true ? use.runDaemon({ id }, ctx) : {};
 		},
 	}),
 	gridTool(held, {

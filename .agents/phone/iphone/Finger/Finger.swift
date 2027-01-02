@@ -99,6 +99,9 @@ final class Finger: XCTestCase {
 					thenHoldForDuration: number("rest", 0) / 1000
 				)
 			}
+		case "path":
+			let ways = (wish["ways"] as? [[[NSNumber]]] ?? []).map { $0.map { $0.map(\.doubleValue) } }
+			return Self.goes(ways) ? [:] : ["error": "this Xcode knows no such path"]
 		case "pinch":
 			let scale = number("by", 2)
 			app.webViews.firstMatch.pinch(withScale: scale, velocity: scale > 1 ? 1.5 : -1.5)
@@ -119,6 +122,61 @@ final class Finger: XCTestCase {
 			return ["error": "it can't do that"]
 		}
 		return [:]
+	}
+	/**
+	 * A finger for each of `ways`, along its points: x, y, and when it is there, in seconds. It rests where two follow each other at
+	 * one place. Apple's own finger can only rest at its end; what it is made of can do this, and is asked for by its name.
+	 */
+	private static func goes(_ ways: [[[Double]]]) -> Bool {
+		typealias Begins = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Unmanaged<AnyObject>
+		typealias Moves = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
+		typealias Lifts = @convention(c) (AnyObject, Selector, Double) -> Void
+		typealias Records = @convention(c) (AnyObject, Selector, NSString, Int) -> Unmanaged<AnyObject>
+		typealias Adds = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+		typealias Does = @convention(c) (AnyObject, Selector, UnsafeMutableRawPointer?) -> Bool
+		let alloc = NSSelectorFromString("alloc")
+		func how<How>(_ one: AnyObject, _ name: String, _: How.Type) -> (Selector, How)? {
+			let what = NSSelectorFromString(name)
+			guard one.responds(to: what), let does = one.method(for: what) else {
+				return nil
+			}
+			return (what, unsafeBitCast(does, to: How.self))
+		}
+		guard
+			let paths = NSClassFromString("XCPointerEventPath") as? NSObject.Type,
+			let records = NSClassFromString("XCSynthesizedEventRecord") as? NSObject.Type,
+			let raw = records.perform(alloc)?.takeUnretainedValue(),
+			let records = how(raw, "initWithName:interfaceOrientation:", Records.self)
+		else {
+			return false
+		}
+		let record = records.1(raw, records.0, "path", 1).takeUnretainedValue()
+		for way in ways {
+			guard
+				let first = way.first, let last = way.last,
+				let raw = paths.perform(alloc)?.takeUnretainedValue(),
+				let begins = how(raw, "initForTouchAtPoint:offset:", Begins.self)
+			else {
+				return false
+			}
+			let path = begins.1(raw, begins.0, CGPoint(x: first[0], y: first[1]), first[2]).takeUnretainedValue()
+			guard
+				let moves = how(path, "moveToPoint:atOffset:", Moves.self),
+				let lifts = how(path, "liftUpAtOffset:", Lifts.self),
+				let adds = how(record, "addPointerEventPath:", Adds.self)
+			else {
+				return false
+			}
+			for point in way.dropFirst() {
+				moves.1(path, moves.0, CGPoint(x: point[0], y: point[1]), point[2])
+			}
+			lifts.1(path, lifts.0, last[2] + 0.01)
+			adds.1(record, adds.0, path)
+		}
+		guard let does = how(record, "synthesizeWithError:", Does.self) else {
+			return false
+		}
+		return does.1(record, does.0, nil)
 	}
 	/** What is called `name`, or has that in it: a word one sees, or one that is read out. */
 	@MainActor

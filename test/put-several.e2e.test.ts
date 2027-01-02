@@ -10,6 +10,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type FolderPath,
 	type SessionId,
+	until,
 	Workspace,
 	type WorkspaceId,
 	withTicks,
@@ -17,7 +18,7 @@ import {
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { BROWSER_SKIP, person } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP, person, within } from "@earendil-works/pi-roam/v1/testing";
 import { sure } from "../sure.ts";
 import { type Desk, desk } from "./desk.ts";
 import { card, dialog, found, onMessage, SELECTED, submit, text } from "./elements.ts";
@@ -50,10 +51,12 @@ describe("putting several sessions on a grid", { skip: BROWSER_SKIP }, () => {
 		);
 		return { workspace, folder };
 	};
-	const parentOf = (session: SessionId) =>
-		w.asServer(
-			async (ctx) => (await ctx.get(Workspace, { workspace: session as string as WorkspaceId })).info.value.parent,
-		);
+	/** Waits until session `session` is in `workspace`: whoever asks Pi right after a move may hear where it was. */
+	const comesTo = (session: SessionId, workspace: WorkspaceId) =>
+		w.asServer(async (ctx) => {
+			const { info } = await ctx.get(Workspace, { workspace: session as string as WorkspaceId });
+			await until(info, ({ parent }) => parent === workspace, within(`it in ${workspace}`, ctx));
+		});
 	const list = async () => {
 		await h.click("[data-kurowire-more]");
 		await h.choose("Add something already here");
@@ -227,15 +230,16 @@ describe("putting several sessions on a grid", { skip: BROWSER_SKIP }, () => {
 			await put();
 			await h.gone(PUT);
 			await w.settled("agents", (all) => all.length === 4);
-			assert.deepEqual([await parentOf(sure(one)), await parentOf(sure(two))], [w.home, w.home]);
+			await Promise.all([comesTo(sure(one), w.home), comesTo(sure(two), w.home)]);
 			await h.click(onMessage("3 sessions on the grid"));
 			await h.says(dialog("remove"), "move back there");
 			await h.agree("remove");
 			await h.there(text("[data-kurowire-toast]", "Undone"));
-			assert.deepEqual(
-				[await parentOf(sure(one)), await parentOf(sure(two)), await parentOf(sure(bea))],
-				[blog.workspace, blog.workspace, w.home],
-			);
+			await Promise.all([
+				comesTo(sure(one), blog.workspace),
+				comesTo(sure(two), blog.workspace),
+				comesTo(sure(bea), w.home),
+			]);
 			assert.equal(sure(await w.worksIn(sure(one))).folder, blog.folder);
 		});
 
@@ -279,7 +283,7 @@ describe("putting several sessions on a grid", { skip: BROWSER_SKIP }, () => {
 			await h.agree("remove");
 			await h.there(text("[data-kurowire-toast]", "Undone, but not all of them moved back to where they were"));
 			await w.settled("agents", (all) => all.length === 3);
-			assert.equal(await parentOf(sure(ids.get("Post one"))), w.home);
+			await comesTo(sure(ids.get("Post one")), w.home);
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

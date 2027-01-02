@@ -45,7 +45,7 @@ also hears when the agent was stopped, or its run failed.
 Press **I**. **Tasks** lists what was given, to whom, and how it ended. **Everything** has each thing that went between agents, and who deleted a note.
 
 Titles and lines are in plain words, without Markdown's signs. Press a task, and you read all of it and of its answer, as
-the agents wrote them, signs included. A message from another agent looks like that in a conversation, too: Pi draws it as text.
+the agents wrote them, signs included. In a conversation each of them is [one line until you open it](cards.md#what-other-agents-say).
 
 ![The activity beside the grid: tasks, each with who gave it to whom.](media/activity.webp)
 

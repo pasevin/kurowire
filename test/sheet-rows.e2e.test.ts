@@ -13,22 +13,14 @@ import { BROWSER_SKIP } from "@earendil-works/pi-roam/v1/testing";
 import { GridKind } from "../contract.ts";
 import { CORE } from "../shapes.ts";
 import { type Desk, desk } from "./desk.ts";
-import { found, text, type What } from "./elements.ts";
+import { found, text } from "./elements.ts";
 import { type Hands, noErrors } from "./hands.ts";
 import { call, run, type World } from "./kit.ts";
 import { stepsIn } from "./steps.ts";
+import { onMap, row, SECTOR, SHEET, sheet, TOAST, thumbOf, WHO, yes } from "./thumb.ts";
 
-const SHEET = "[data-kurowire-sheet][data-kurowire-dialog]";
-const sheet = (name: string) => `[data-kurowire-sheet][data-kurowire-dialog="${name}"]`;
-/** A row or a button of sheet `name`, by how its words begin. */
-const row = (name: string, words: string) => text(`${sheet(name)} button`, words);
-const yes = (name: string) => `${sheet(name)} [data-kurowire-submit]`;
-const WHO = '[data-kurowire-bar] [data-place="0"]';
-const SECTOR = "[data-kurowire-sector-name]";
-const TOAST = "[data-kurowire-toast]";
 const UNDO = text(`${TOAST} button`, "Undo");
 const sorted = (all: readonly string[]) => all.toSorted((a, b) => a.localeCompare(b));
-const onMap = (name: string) => `[data-kurowire-stage] [data-kurowire-name="${name}"]`;
 
 describe("the rows of a phone's sheets", { skip: BROWSER_SKIP }, () => {
 	let d: Desk;
@@ -38,61 +30,7 @@ describe("the rows of a phone's sheets", { skip: BROWSER_SKIP }, () => {
 	const idOf = (name: string) => ids.get(name) as SessionId;
 	const { isAtWork, atWork } = stepsIn(() => w);
 
-	const tap = async (what: What) => {
-		await h.reach(what);
-		await h.tap(await h.at(what));
-	};
-	/** Says yes in sheet `name`, once that can be pressed. */
-	const agrees = async (name: string) => {
-		const button = found(yes(name));
-		await h.see(`${button}?.disabled === false && ${button}.ariaBusy !== "true"`);
-		await tap(yes(name));
-		await h.gone(sheet(name));
-	};
-	/** Thinks again in sheet `name`. */
-	const cancels = async (name: string) => {
-		await tap(row(name, "Cancel"));
-		await h.gone(sheet(name));
-	};
-	const sectors = async () => {
-		// Who has just come back to the map isn't heard there: it may be the second tap on the arrow.
-		await nap(550);
-		await tap(SECTOR);
-		await h.there(`${sheet("where")} [data-kurowire-show-sector]`);
-	};
-	const goesTo = async (sector: string) => {
-		await sectors();
-		await tap(`${sheet("where")} [data-kurowire-show-sector="${sector}"]`);
-		await h.gone(SHEET);
-		await h.says(SECTOR, sector);
-	};
-	/** Goes inside card `name` of the sector shown, by the list of what is there. */
-	const enters = async (name: string) => {
-		await sectors();
-		await tap('[data-kurowire-where="here"]');
-		await tap(row("where", name));
-		await h.gone(SHEET);
-		await h.says(`${WHO} strong`, name);
-		await nap(420);
-	};
-	/** Presses the row that begins with `words` in the sheet of the card one is with. */
-	const does = async (words: string) => {
-		await tap("[data-kurowire-about]");
-		await h.there(sheet("card"));
-		await tap(row("card", words));
-	};
-	/** The same in the sheet of sector `name`. */
-	const doesWith = async (name: string, words: string) => {
-		await sectors();
-		await tap(`${sheet("where")} [data-kurowire-sector-menu="${name}"]`);
-		await h.says(sheet("card"), name);
-		await tap(row("card", words));
-	};
-	const more = async (words: string) => {
-		await tap('[aria-label="Everything else"]');
-		await h.there(sheet("more"));
-		await tap(row("more", words));
-	};
+	const { tap, agrees, cancels, goesTo, enters, does, doesWith, more } = thumbOf(() => h);
 	const movesTo = (sector: string) => tap(`${sheet("to-sector")} [data-kurowire-show-sector="${sector}"]`);
 	const sectorsToPick = () =>
 		h.js<string[]>(
@@ -429,10 +367,7 @@ describe("the row of a phone's settings that deletes the grid", { skip: BROWSER_
 				const { list } = await ctx.get(ThingsList, { workspace: w.home, kind: GridKind.name, from: "here" });
 				return sorted((await until(list, () => true, ctx)).rows.map(({ thing }) => thing as string));
 			});
-		const tap = async (what: What) => {
-			await h.reach(what);
-			await h.tap(await h.at(what));
-		};
+		const { tap } = thumbOf(() => h);
 		const both = sorted([w.grid, second]);
 		assert.deepEqual(await grids(), both);
 		await h.there(onMap("Ann"));

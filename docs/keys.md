@@ -27,9 +27,9 @@ While you write in a card or a note, the keys are that field's: Undo and Select 
 | Undo on the grid | `undo` | `⌘/Ctrl` `Z` |
 | Redo on the grid | `redo` | `⌘/Ctrl` `⇧` `Z`, `⌘/Ctrl` `Y` |
 | Select everything in the sector | `select-all` | `⌘/Ctrl` `A` |
-| Clear the grid's selection | `clear` | `Esc` |
+| Close the large agent while nothing is written there, or clear the grid's selection | `clear` | `Esc` |
 | Remove the selection from the grid | `remove` | `Backspace`, `Delete` |
-| Open the selected agent large | `focus` | `F` |
+| Open the selected agent large, and write to it | `focus` | `F` |
 | Write to the selected agent | `write` | `Enter` |
 | Fit the sector in the view | `fit` | `⇧` `1` |
 | Zoom to the selection on the grid | `fit-selection` | `⇧` `2` |

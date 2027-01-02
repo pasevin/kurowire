@@ -46,11 +46,11 @@ export const shortened = (words: string, most: number): string =>
 	words.length <= most ? words : `${words.slice(0, most).replace(LAST_WORD, "")}…`;
 
 const FENCED = /```[\s\S]*?(?:```|$)/gu;
-const CODE = /(?<!`)(?<ticks>`{1,2})(?!`)(?<code>.+?)(?<!`)\k<ticks>(?!`)/gu;
+export const CODE = /(?<!`)(?<ticks>`{1,2})(?!`)(?<code>.+?)(?<!`)\k<ticks>(?!`)/gu;
 /** Where a piece of code stood while the signs around it go: letters nobody writes. */
 const HELD = /\uE000(?<at>\d+)\uE001/gu;
 /** An address may have brackets of its own, as those of Wikipedia do. */
-const LINK = /!?\[(?<words>[^\]]*)\]\((?<address>(?:[^()\s]|\([^()\s]*\))*)(?:\s[^)]*)?\)/gu;
+export const LINK = /!?\[(?<words>[^\]]*)\]\((?<address>(?:[^()\s]|\([^()\s]*\))*)(?:\s[^)]*)?\)/gu;
 /** A sign that is meant as it stands: the stroke before it goes, and it stays. */
 const MEANT = /\\(?<meant>[*_`~#[\]])/gu;
 /** What becomes of Markdown's signs in running words, one after the other. A sign within a word or a path is none. */

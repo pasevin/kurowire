@@ -19,6 +19,7 @@ description: "Agent, uplink, cell, sector, note and the other words of Kurowire,
 | **[Group](notes.md#several-on-one-card)** | Several notes on one card. It has one uplink and is seen as one. A group of agents is a cell. |
 | **[Protocol](protocols.md)** | A saved arrangement: agents with their roles and models, cells, notes and uplinks. Every grid offers it. Eight come with Kurowire as examples, which you can change and delete. |
 | **[Daemon](daemons.md)** | A prompt sent to an agent by the clock, while Pi runs. A turn that was due while Pi was off or the grid frozen is missed, and one is skipped while the agent is busy; the list of daemons says which. |
+| **[Look first](daemons.md#look-first)** | A command a daemon runs before it asks its agent, without a model. Only if it says something is the agent asked. |
 | **[Freeze](guardrails.md#stop-everything)** | Holds everything the agents send each other. The **kill switch** ends their runs. |
 
 Two words are Pi's: a **session** is one conversation with an agent, in a **project**. See

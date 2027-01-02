@@ -143,6 +143,10 @@
 .pick > b {
 	font-weight: 600;
 }
+/* Pi's row takes a press as far as what is around it goes: that is the row, and not the window. */
+.place {
+	position: relative;
+}
 .counted {
 	display: inline-flex;
 	align-items: center;
@@ -464,12 +468,13 @@
 }
 .daemons li {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 14px;
+	gap: 6px 14px;
 	padding-block: 10px;
 	border-block-end: 1px solid var(--line);
 }
-.daemons li > div {
+.daemons li > div:first-child {
 	display: flex;
 	flex: 1;
 	flex-direction: column;

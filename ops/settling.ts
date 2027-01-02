@@ -23,6 +23,7 @@ import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { placedLocation } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
+import { movedTo } from "../board/daemons.ts";
 import { agentOf, sectorOf } from "../board.ts";
 import { isOnFormer } from "../former.ts";
 import { type Guest, GuestStore } from "../guests.ts";
@@ -136,6 +137,15 @@ async function comeIn(session: SessionId, grid: ThingId, guest: Guest | null, ro
 	// One whose folder a person chose since it was put there stays where it is.
 	if (folder !== undefined && !(isSame(now, folder) || isSame(work, folder))) {
 		await relocated(session, folder, root);
+		// What its daemons look with was allowed where it worked before.
+		await edit(
+			grid,
+			(on) => ({
+				...on,
+				daemons: on.daemons.map((one) => (one.to === session ? { ...one, ...movedTo(one, folder) } : one)),
+			}),
+			root,
+		);
 	}
 	await guests.write(as({ fence: closed, work: folder ?? null }), root);
 }
@@ -398,7 +408,7 @@ async function agentIn(session: SessionId, root: Root) {
 }
 
 /** Where session `session` works now; `null`: nowhere. */
-async function placeOf(session: SessionId, root: Root): Promise<Location | null> {
+export async function placeOf(session: SessionId, root: Root): Promise<Location | null> {
 	const agent = await agentIn(session, root);
 	await until(agent.main, (key) => key !== null, root);
 	return until(agent.location, () => true, root);

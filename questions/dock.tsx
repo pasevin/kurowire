@@ -24,7 +24,7 @@ import { counted, plainLines, plainWords } from "../words.ts";
 import { MatterForm } from "./form.tsx";
 import { useAsked, useBegun, useSeen } from "./held.ts";
 import { type Asked, draftText, type Matter, type QuestionsRequest, type Reply } from "./kept.ts";
-import { type End, followEnd, isAtBottom, STANDS, showForm, stickFoot, useEnd, wasAtEnd } from "./place.ts";
+import { BY_HAND, type End, followEnd, isAtBottom, STANDS, showForm, stickFoot, useEnd, wasAtEnd } from "./place.ts";
 import styles from "./questions.module.css";
 
 const NOBODY: readonly string[] = [];
@@ -291,8 +291,8 @@ const GONE_MS = 60;
 const SETTLES_MS = 900;
 /** How long it is waited for on a phone: on a slow way its head comes first, and what it asks a good while later. */
 const LOADS_MS = 8000;
-/** What a person moves a conversation by; and it is where another one was that they read. */
-const MOVES = ["wheel", "touchmove", "pointerdown", "keydown", STANDS] as const;
+/** A person moved it, or it is where another one was that they read. */
+const MOVES = [...BY_HAND, STANDS] as const;
 
 /**
  * Whether the form is out of sight, one having scrolled away. As it comes, one who is at the end sees it from its beginning;

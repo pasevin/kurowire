@@ -1,11 +1,11 @@
 // The caret on its way to an agent's message box that takes none yet: it was pressed while the view moves, asked for with
-// Enter, or one wrote in the card shown large, which is closed. Until it is there the keys are nobody's: the grid does
-// nothing at them, and letters go into the box as soon as it takes them.
+// Enter, the agent was opened large, or one wrote in the card shown large, which is closed. Until it is there the keys are
+// nobody's: the grid does nothing at them, and letters go into the box as soon as it takes them.
 
-import { type MouseEvent, useEffect } from "react";
+import { type MouseEvent, type RefObject, useEffect } from "react";
 import type { Point } from "../geometry.ts";
 import { bringIntoSight } from "../questions/place.ts";
-import { PIS_FORM, writeIn, writes } from "../writing.ts";
+import { hasKeysOnScreen, PIS_FORM, writeIn, writes } from "../writing.ts";
 import type { Scene } from "./scene.ts";
 
 /** How long it is waited for: a conversation may only now be loaded. */
@@ -29,35 +29,71 @@ const cardWith = (id: string): string => {
 	return document.querySelector(open) === null ? card : open;
 };
 
-/** Puts the caret in the message box of agent `id` as soon as that takes it; with `at`, only if the box is at that place in the card. */
-export function putCaret({ intent, live }: Pick<Scene, "intent" | "live">, id: string, at?: Point): void {
+/** The message box in `place`, once it is to be seen: under its cover, or far away, it is there and takes no focus. */
+function boxIn(place: Element | null): HTMLElement | undefined {
+	const box = place?.querySelector<HTMLElement>("[data-composer-field]:not([data-behind] *)");
+	return box?.checkVisibility() === true ? box : undefined;
+}
+
+/** Has the caret on its way: `arrives` is asked in each picture, and says whether that is over. What ends it sooner. */
+function awaits(arrives: (mine: Awaited) => boolean): () => void {
 	const mine = new Awaited();
 	awaited = mine;
-	live.hurry(id);
-	const isOver = (): boolean => {
-		const card = document.querySelector<HTMLElement>(cardWith(id));
-		const box = card?.querySelector<HTMLElement>("[data-composer-field]:not([data-behind] *)");
-		// Under its cover, or far away, it is there and takes no focus.
-		if (!card || box?.checkVisibility() !== true) {
-			return performance.now() > mine.until;
-		}
-		if (at !== undefined && !isAt(box, card, at)) {
-			return true;
-		}
-		intent.current = { at: performance.now(), card: id, stays: true };
-		return writeIn(box, mine.typed) || performance.now() > mine.until;
-	};
 	const look = () => {
 		if (awaited !== mine) {
 			return;
 		}
-		if (isOver()) {
+		if (arrives(mine) || performance.now() > mine.until) {
 			awaited = undefined;
 		} else {
 			requestAnimationFrame(look);
 		}
 	};
 	look();
+	return () => {
+		awaited = awaited === mine ? undefined : awaited;
+	};
+}
+
+/** Puts the caret in the message box of agent `id` as soon as that takes it; with `at`, only if the box is at that place in the card. */
+export function putCaret({ intent, live }: Pick<Scene, "intent" | "live">, id: string, at?: Point): void {
+	live.hurry(id);
+	awaits(({ typed }) => {
+		const card = document.querySelector<HTMLElement>(cardWith(id));
+		const box = boxIn(card);
+		if (!(card && box)) {
+			return false;
+		}
+		if (at !== undefined && !isAt(box, card, at)) {
+			return true;
+		}
+		intent.current = { at: performance.now(), card: id, stays: true };
+		return writeIn(box, typed);
+	});
+}
+
+/**
+ * Has the caret in the message box of agent `of`, opened in `place`, from the first key on. Pi puts it there only where
+ * nothing was pressed since the page came (since 1.12), and here somebody always has: the grid would take for its own keys
+ * what they write. Not where a keyboard would come up on the screen for it.
+ */
+export function useCaretIn(place: RefObject<HTMLElement | null>, of: string | undefined): void {
+	useEffect(() => {
+		if (of === undefined || hasKeysOnScreen()) {
+			return;
+		}
+		const end = awaits(({ typed }) => {
+			const box = boxIn(place.current);
+			return box !== undefined && writeIn(box, typed);
+		});
+		return () => {
+			end();
+			// What had the keys went with it: they are the grid's again, unless they are on their way to somebody.
+			if (awaited === undefined && document.activeElement === document.body) {
+				document.querySelector<HTMLElement>("[data-kurowire-stage]")?.focus({ preventScroll: true });
+			}
+		};
+	}, [place, of]);
 }
 
 /** Puts the keys on the first question of agent `id` as soon as its card is there, open or collapsed. */

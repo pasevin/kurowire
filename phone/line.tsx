@@ -2,6 +2,7 @@
 
 import { AddIcon, ChevronRightIcon, MoreHorizIcon } from "@earendil-works/pi-roam/v1/web";
 import { useMemo } from "react";
+import { isWaiting } from "../board/daemons.ts";
 import { FaceOf } from "../glance/face.tsx";
 import { Kuro } from "../kuro.tsx";
 import { type Data, type Doing, doing, useKurowire } from "../kurowire.ts";
@@ -71,20 +72,22 @@ export function ThumbLine({
 	/** Begins to go round among those who have something for one, with the first of them. */
 	readonly onRound: (id: string) => void;
 }) {
-	const { acts, mayEdit } = useKurowire();
+	const { acts, data, mayEdit } = useKurowire();
 	const [first] = forYou;
+	const commands = mayEdit ? data.daemons.filter(isWaiting).length : 0;
 	return (
 		<div className={styles.line} data-gone={flag(isGone)} data-kurowire-foot="" data-kurowire-thumb="">
-			{first === undefined ? null : (
+			{first === undefined && commands === 0 ? null : (
 				<button
 					className={styles.forYou}
 					data-kurowire-next=""
 					data-kurowire-solid=""
-					onClick={() => onRound(first.agent.id)}
+					// Once nobody is left, what daemons wait for.
+					onClick={() => (first === undefined ? acts.open({ kind: "daemons" }) : onRound(first.agent.id))}
 					type="button"
 				>
 					<Kuro mood="calls" />
-					{forYou.length} for you
+					{forYou.length + commands} for you
 				</button>
 			)}
 			<span className={styles.tools} data-kurowire-solid="">

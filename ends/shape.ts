@@ -20,6 +20,7 @@ import {
 import { ConversationKey, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import type { AssistantMessage, ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
 import { TOOLS } from "../briefing.ts";
+import { beginningOf, isFromAgent } from "../gist.ts";
 import { answerIn, glimpseOf, PAST, toldIn } from "../glimpses.ts";
 
 /** The most letters that are kept of one text that was asked, from its beginning; and of all texts, from the end. */
@@ -95,6 +96,9 @@ export type SoFar = Static<typeof SoFar>;
 /** Where a line that opens or closes a piece of code begins. */
 const FENCE = /^\s*(?:`{3,}|~{3,})/u;
 
+/** What is kept of a `text` that was said to an agent. */
+const keptOf = (text: string): string => (text.length > ASKED ? beginningOf(text, ASKED) : text);
+
 /** The lines of `text`: where each begins, whether a paragraph, a list or code does there, and what opened the code it is in. */
 function linesOf(text: string) {
 	let at = 0;
@@ -123,7 +127,7 @@ export function endOfText(text: string, most: number): { readonly text: string; 
 	return { text: from.open + text.slice(from.at), more: true };
 }
 
-/** What was done stands in a line: it takes the room of so many letters. */
+/** What was done stands in a line, and so does what another agent said: it takes the room of so many letters. */
 const LINE = 60;
 
 /**
@@ -140,7 +144,8 @@ export function endOfRows(
 		if (left <= 0) {
 			return { rows: end, isCut: true };
 		}
-		const long = "text" in row ? row.text.length : 0;
+		const isLine = row.kind === "asked" && isFromAgent(row.by, row.text);
+		const long = "text" in row && !isLine ? row.text.length : 0;
 		const cut = row.kind === "said" ? Math.floor((long - left) / most) * most : 0;
 		if (row.kind === "said" && cut > 0) {
 			return { rows: [{ ...row, ...endOfText(row.text, long - cut) }, ...end], isCut: true };
@@ -223,7 +228,7 @@ class Rows {
 		} else if (by !== undefined && told !== undefined) {
 			this.#flush();
 			const { text, at } = told;
-			this.all.push({ kind: "asked", at: epochOf(at), by, text: text.slice(0, ASKED), more: text.length > ASKED });
+			this.all.push({ kind: "asked", at: epochOf(at), by, text: keptOf(text), more: text.length > ASKED });
 		} else if (ANEW.test(entry.kind)) {
 			this.#flush();
 			this.all.length = 0;
@@ -354,24 +359,37 @@ export function endOf(
 type Waiting = SoFar["waits"][number];
 /** What Pi keeps of something said to an agent that it hasn't read yet. */
 interface Queued {
+	readonly id?: number;
 	readonly mode: string;
 	readonly content?: string | readonly { readonly type: string; readonly text?: string }[];
 	readonly entry?: EntryRecord;
 }
 
+/** All that `one` says. */
+const wordsIn = ({ content = "", entry }: Queued): string =>
+	(typeof content === "string"
+		? content
+		: saidParts(content, entry)
+				.map(({ text = "" }) => text)
+				.join("")
+	).trim();
+
 /** What `one` says, and who said it; nothing for what isn't said to the agent. */
-function waitingIn({ mode, content, entry }: Queued): readonly Waiting[] {
+function waitingIn(one: Queued): readonly Waiting[] {
+	const { mode, content, entry } = one;
 	const by = mode === "write" || entry === undefined ? undefined : byOf(entry);
 	if (by === undefined || content === undefined) {
 		return [];
 	}
-	const said =
-		typeof content === "string"
-			? content
-			: saidParts(content, entry)
-					.map(({ text = "" }) => text)
-					.join("");
-	return [{ by, text: said.trim().slice(0, ASKED), more: said.length > ASKED }];
+	const said = wordsIn(one);
+	return [{ by, text: keptOf(said), more: said.length > ASKED }];
+}
+const queuedIn = (docs: ConversationView["docs"]): readonly Queued[] =>
+	(docs["pi.inbox"] as { readonly items?: readonly Queued[] } | undefined)?.items ?? [];
+/** All that the one of id `id` says which waits until the agent reads it. */
+export function queuedWords({ docs }: Pick<ConversationView, "docs">, id: number): string | undefined {
+	const one = queuedIn(docs).find((each) => each.id === id);
+	return one && wordsIn(one);
 }
 
 /** What was said and done so far in a conversation in which its agent works, the answer it writes just now too. */
@@ -384,6 +402,5 @@ export function soFarOf({ docs, entries, before }: Pick<ConversationView, "docs"
 		all.add(entry);
 	}
 	all.answer(live?.generation?.message as AssistantMessage | undefined, false);
-	const waiting = (docs["pi.inbox"] as { readonly items?: readonly Queued[] } | undefined)?.items ?? [];
-	return { ...all.end(), waits: waiting.flatMap(waitingIn) };
+	return { ...all.end(), waits: queuedIn(docs).flatMap(waitingIn) };
 }

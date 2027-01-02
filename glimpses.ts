@@ -6,6 +6,7 @@ import { arr, bool, int, num, str } from "@earendil-works/pi-roam/v1";
 import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import type { AssistantMessage, ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
 import { askedOf } from "./briefing.ts";
+import { TASK } from "./gist.ts";
 import { startOf } from "./starts/words.ts";
 import { toolWords, Using, usingOf } from "./tool-words.ts";
 import { plainWords, shortened } from "./words.ts";
@@ -83,7 +84,6 @@ function saidIn(answers: readonly AssistantMessage[]): string {
 
 /** What comes back by itself. */
 const COMES_BACK = /^(?:\[(?:Answer to|No answer to|Cancelled:|Over:) |\[Stopped\] |All \d+ tasks of this batch)/u;
-const TASK = /^\[Task [^\]]+\] (?<title>.*)/u;
 
 /**
  * What entry `entry` asks of the agent: a person's words, a daemon's prompt, a task by its title. An answer that comes

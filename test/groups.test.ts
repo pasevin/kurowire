@@ -175,7 +175,7 @@ describe("notes on one card", () => {
 	});
 	it("are none on a grid from before there were groups: each note keeps its card, untinted", () => {
 		const { groups: _none, ...old } = plain;
-		const now = groupless({ ...old, pins: old.pins.map(({ tint: _tint, ...pin }) => pin) });
+		const now = groupless({ ...old, daemons: [], pins: old.pins.map(({ tint: _tint, ...pin }) => pin) });
 		assert.deepEqual([now.groups, loosePins(now).length, now.pins, now.links], [[], 4, plain.pins, plain.links]);
 	});
 });

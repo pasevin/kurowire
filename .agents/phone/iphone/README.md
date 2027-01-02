@@ -35,7 +35,8 @@ picture /tmp/box.png
 | `picture <file>`, `film <file>`, `cut` | 1320 × 2868 pixels. A film shows what lasts for three pictures |
 | `wait <ms>` | |
 
-What depends on where something is, is better a script: `withIphone(async (iphone) => { … })` of `iphone.ts` has the same as functions.
+What depends on where something is, is better a script: `withIphone(async (iphone) => { … })` of `iphone.ts` has the same as functions,
+and `iphone.path([[405, 640, 0], [130, 640, 320], [130, 640, 620], [40, 640, 840]])` for a finger that rests on the way and goes on, or for two.
 
 **It is a load for the Mac** (on 30 December 2026 it was part of what brought it down), so the rules are in it: it comes only when nobody
 has touched the Mac for ten minutes, or between 23:00 and 7:00. There is one, for whoever is first. It goes when somebody comes back,

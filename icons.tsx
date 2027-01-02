@@ -39,6 +39,20 @@ export const CellIcon = () => (
 export const AgentIcon = ({ color }: { readonly color?: string }) => (
 	<Icon holes={true} path={GLYPH} viewBox="-2 -4.500 38 38" {...(color === undefined ? {} : { color })} />
 );
+/**
+ * All of Kuro in lines, as thin as the letters beside it: for an agent's name in a line. Half a pixel lower in the 16 it has
+ * there, where the lines fall on whole pixels.
+ */
+export const KuroLineIcon = () => (
+	<svg aria-hidden="true" fill="none" height={SIZE} viewBox="0 -.625 20 20" width={SIZE}>
+		<path
+			d="M3.250 2.250h13.500v7h-13.500ZM10 9.250V12.500M1.500 12.500h17M4.300 14.600L2.600 18M8.200 14.600L7.500 18M11.800 14.600L12.500 18M15.700 14.600L17.400 18"
+			stroke="currentColor"
+			strokeWidth="1.5"
+		/>
+		<path d="M5.900 4.750h2v2h-2ZM12.100 4.750h2v2h-2Z" fill="currentColor" />
+	</svg>
+);
 /** An agent that may spawn others and open sectors. */
 export const OperatorIcon = () => <AgentIcon color="var(--kurowire-operator)" />;
 

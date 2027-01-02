@@ -28,7 +28,7 @@ Preconditions:
 
 - `verify doctor` is good. Each test opens a Pi of its own with an empty git project, a grid and scripted models.
 
-- **Open.** Run `verify prove "opens a sector by hand, renames it, and moves an agent there by dropping it on it"`. Run `verify prove "opens a sector on a branch of its own, works there, and merges it"`. Run `verify prove "opens one that shares the project's folder"`. Run `verify prove "opens one with a protocol on it"`. Run `verify prove "opens one from the folded list, on a branch and from a commit one names"`. `git worktree list` has it.
+- **Open.** Run `verify prove "opens a sector by hand, renames it, and moves an agent there by dropping it on it"`. Run `verify prove "opens a sector on a branch of its own, works there, and merges it"`. Run `verify prove "opens one that shares the project's folder"`. Run `verify prove "opens one with a protocol on it"`. Run `verify prove "opens one from the folded list, on a branch and from a commit one names"`. Run `verify prove "leaves the next window open, though one went out of the first while its sector was still being made"`. `git worktree list` has it.
 - **Another name.** Run `verify prove "takes another name while it is opened, none while it is closed, none another has, and Core keeps its own"`. Run `verify prove "is found by its name before another's branch of that name"`. Run `verify prove "is renamed and merged from its menu, who still works there named"`. A name that is taken is refused with a toast as one is renamed, and the row keeps its own; one that is opened by a taken name gets a number: "Login 2".
 - **Its branch.** Run `verify prove "starts a branch from the commit one names, and takes along what isn't committed"`. The worktree has the file.
 - **No commit yet.** Run `verify prove "gets an empty first one where a sector is opened, once one says so"`. Git's log has an empty first commit, and nobody made it unasked.
@@ -52,6 +52,8 @@ Preconditions:
 - **Close.** Run `verify prove "keeps what wasn't merged under a recovery ref, uncommitted files too"`. `git show-ref` has the recovery ref.
 - **Its grid deleted meanwhile.** Run `verify prove "may be deleted while something on it is still being read, and Pi goes on"`. No error in the server: one there ends Pi.
 - **What goes wrong.** Run `verify prove "a sector git won't let go of stays, says why, and closes once it can"`. Run `verify prove "a project that is under git no more says so for each sector"`. The sector is still there and says why.
+- **Git that takes long.** Run `verify prove "merges for longer than a look may take"`. Run `verify prove "leaves the project as it was where a merge or a commit never ends, and nothing of it running"`. Run `verify prove "leaves no worktree and no branch where one never gets ready"`. Run `verify prove "takes what git couldn't say in time for no answer: work that is there would seem not to be"`. `git status` is empty, no lock is left, and nothing of it runs on.
+- **A hook refuses a merge.** Run `verify prove "keeps what somebody staged meanwhile"`. Run `verify prove "keeps it where it is merged as one commit"`. Run `verify prove "keeps what somebody wrote in a file of the merge, and says that it is half there"`. What was staged or written in the project while the hook ran is there as it was.
 - **After a reload.** Run `verify prove "is as it was after the page is loaded again"`. The same sector, the same view.
 
 ## Gotchas

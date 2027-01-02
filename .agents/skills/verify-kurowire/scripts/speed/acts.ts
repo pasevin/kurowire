@@ -204,17 +204,37 @@ export async function acted(watching: Watching, name: string, act: () => Promise
 	return { name, ...smoothOf(pictures), script: each("script"), style: each("style"), layout: each("layout") };
 }
 
-/** Goes to agent number `n` as one who looks for it does. */
+/** Goes to agent number `n` as one who looks for it does at a desk. On a phone its card comes into sight, and no more. */
 export async function goTo({ page }: Watching, n: number): Promise<void> {
 	await page.locator("[data-kurowire-stage]").focus();
 	await nap(60);
 	await page.keyboard.press("/");
 	const field = page.locator('[data-kurowire-dialog="find"] input');
 	await field.waitFor();
+	// A phone gives no field the keys by itself.
+	await field.focus();
 	await page.keyboard.insertText(`Agent ${n + 1}`);
 	await page.keyboard.press("Enter");
 	await field.waitFor({ state: "detached" });
 }
+
+/** Into the page of the first agent, wherever the map stands: on a phone there is nothing to read from outside. */
+export async function goIn(watching: Watching): Promise<void> {
+	await goTo(watching, 0);
+	await watching.page.locator('[data-kurowire-stage] [data-kurowire-name="Agent 1"]').tap();
+	await watching.page.locator(NAME_ABOVE).waitFor();
+}
+
+/** From there to the page of agent number `n`, as one who looks for it does on a phone: in the list behind the name above. */
+export async function goOn({ page }: Watching, n: number): Promise<void> {
+	await page.locator(NAME_ABOVE).tap();
+	const field = page.locator('[data-kurowire-dialog="where"] [data-kurowire-field="where"]');
+	await field.tap();
+	await page.keyboard.insertText(`Agent ${n + 1}`);
+	await page.locator(`[data-kurowire-dialog="where"] [data-kurowire-here="Agent ${n + 1}"]`).tap();
+	await field.waitFor({ state: "detached" });
+}
+const NAME_ABOVE = "[data-kurowire-names]";
 
 /** Presses a key of the grid's. */
 export async function press({ page }: Watching, key: string): Promise<void> {

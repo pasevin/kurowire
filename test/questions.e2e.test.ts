@@ -186,6 +186,53 @@ describe("questions of agents", { skip: BROWSER_SKIP }, () => {
 			await h.there(text(`${card("Dee")} [data-kurowire-dock] header`, "Rings"));
 		});
 
+		it("have their paths and links to press, in what is asked and in why, and nothing is answered by that", async () => {
+			const gus = await asker("Gus", {
+				about: "The plan",
+				questions: [
+					{
+						question: "Is `a.txt` the right one, or what https://example.com/plan says?",
+						because:
+							"All of it stands in ~/plans/one.md and [the notes](a.txt:1), as [drawn](https://example.com/drawn).",
+						choices: ["The file", "The page"],
+						suggested: ["The file"],
+					},
+				],
+			});
+			await h.gridKey("/");
+			await h.write("Gus");
+			await h.key("Enter");
+			await h.gone("[data-kurowire-dialog]");
+			const its = form("Gus");
+			await h.there(`${its} a[href="https://example.com/plan"][target="_blank"]`);
+			await h.there(`${its} a[href="https://example.com/drawn"]`);
+			await h.says(its, "Is a.txt the right one, or what https://example.com/plan says?");
+			await h.says(its, "and the notes, as drawn.");
+			// Pi's own links know no `~`.
+			await h.there(`${its} [data-kurowire-file^="/"][data-kurowire-file$="/plans/one.md"]`);
+			await h.shot("question-links");
+			await presses(`${its} [data-question] p:nth-of-type(2) [data-kurowire-file="a.txt"]`);
+			await h.there("[data-kurowire-dialog]");
+			await h.see(
+				`[...document.querySelectorAll("[data-kurowire-dialog]")].some((each) => /a\\.txt/.test(each.innerText))`,
+			);
+			await h.shot("question-link-opened");
+			await h.key("Escape");
+			await h.gone("[data-kurowire-dialog]");
+			await presses(`${its} [data-question] p:first-of-type [data-kurowire-file="a.txt"]`);
+			await h.there("[data-kurowire-dialog]");
+			await h.key("Escape");
+			await h.gone("[data-kurowire-dialog]");
+			// By the keys, too.
+			await h.focus(`${its} [data-question] p:first-of-type [data-kurowire-file="a.txt"]`);
+			await h.key("Enter");
+			await h.there("[data-kurowire-dialog]");
+			await h.key("Escape");
+			await h.gone("[data-kurowire-dialog]");
+			assert.equal(await h.js(filled(its)), "");
+			await w.as(({ edit }, ctx) => edit.remove({ ids: [gus], archive: true }, ctx));
+		});
+
 		it("take one's own words by a press, and a word on all of it", async () => {
 			const fay = await asker("Fay", ROLES, "Thanks.");
 			await h.gridKey("/");
@@ -567,6 +614,24 @@ describe("questions of agents", { skip: BROWSER_SKIP }, () => {
 			await h.there(`${card("Cy")}[data-far="glance"] [data-kurowire-answer]`);
 			assert.equal(await h.has(far("Cy")), false);
 			await h.there(text(far("Dee", "[data-kurowire-answer]"), "More"));
+		});
+		it("are picked by the arrows and sent by Enter, and none of these keys is the grid's meanwhile", async () => {
+			const pick = (words: string) => far("Dee", `[data-kurowire-choice="${words}"]`);
+			await h.click(pick("New is good"));
+			await h.there(`${pick("New is good")}[data-picked]`);
+			const { left, top } = await h.box(card("Dee"));
+			await h.key("ArrowDown");
+			await h.there(`${pick("Still choppy")}[data-picked]`);
+			// It collapses a card, and the arrows move one.
+			await h.key("c");
+			await nap(300);
+			const now = await h.box(card("Dee"));
+			assert.deepEqual([now.left, now.top], [left, top]);
+			assert.equal(await h.has(`${card("Dee")}[data-collapsed]`), false);
+			await h.there(far("Dee", "[data-kurowire-send]:enabled"));
+			await h.key("Enter");
+			await w.heard(sure(ids.get("Dee")), /Is the right one smoother\? Still choppy/u);
+			await h.gone(far("Dee"));
 		});
 		it("wrote no error to the page", () => noErrors(h));
 	});

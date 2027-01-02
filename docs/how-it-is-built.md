@@ -9,7 +9,8 @@ A file is about one thing, and says in its first lines which.
 - **Roles**: `roles/`, what counts where (`here.ts`), the box, the list and the window. `role-store.ts` keeps them,
   `ops/roles.ts` changes them.
 - **On the server**: `server.ts` and `server/` answer each call. `ops/` does it, `git.ts` for sectors on git. `engine.ts` has
-  agents go on, `ops/turns.ts` with their tasks and the answers to those they gave, and sends daemons. `runs/` finds what goes on
+  agents go on, `ops/turns.ts` with their tasks and the answers to those they gave, and `ops/daemons.ts` sends daemons. `looking/` runs the
+  command one looks with first, where its agent works, and says what comes of what it said. `runs/` finds what goes on
   behind the agents. `deliver.ts` puts the
   words, and `queue.ts` and `stands.ts` on a session's worker say them there and read what came of them. `store.ts` keeps it.
 - **For the agents**: `briefing.ts` is what they are told, `worker.ts` and `tools/` are their tools. `lock.ts` guards global
@@ -51,6 +52,11 @@ A file is about one thing, and says in its first lines which.
   same of what it did so far, once a second and only to who looks (`ends/at-work.ts`). `cards/either.tsx` changes one for the
   other within one picture. What is drawn on a card or a row must hold nothing else of the session's own process:
   `test/looked-at.e2e.test.ts` finds what does.
+- **What another agent said** is a line on both (`cards/from-agent.tsx`), with the words `gist.ts` has for it, which knows the
+  heads `deliver.ts` writes. Pi's conversation has no place for it, so `cards/from-agents.tsx` puts it into Pi's row, and a
+  stylesheet hides Pi's own message only while a line stands there: where ours fails or comes late, that is there.
+  All of it can be read once it is open (`cards/heard.tsx`): `letters.ts` counts the letters of each block as written and as shown,
+  and one that would hide any stands as it was written. `unseen.ts` names the signs nobody sees.
 - **What a note begins with**, for a card seen from afar, is worked out on the server from the document's text and told to who
   may read that (`starts/`), so no page loads a whole text to show its first lines. Only a card that has room for them asks. It is
   Markdown still: the page takes it apart with Pi's own parser (`starts/blocks.ts`), an agent's answer as well, and sets as many

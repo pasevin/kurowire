@@ -117,7 +117,7 @@ function useDue({
 }
 
 /** Shows `hint` with the fingers `one` and `two`, and says `end` once it is over; answers what ends it before. */
-function show(hint: Hint, seen: Seen, [one, two]: readonly [Light, Light], end: () => void): () => void {
+function show(hint: Hint, seen: Seen, [one, two]: readonly [Light, Light], end: () => void): (() => void) | undefined {
 	// The hint before may have been broken off with both of them down.
 	one.leaves(1);
 	two.leaves(1);
@@ -140,7 +140,7 @@ function show(hint: Hint, seen: Seen, [one, two]: readonly [Light, Light], end: 
 		}
 		case "hold": {
 			if (card === undefined || rect === undefined) {
-				return () => undefined;
+				return undefined;
 			}
 			const stop = play(holdsOf(card, rect, one), ROUNDS, end);
 			return () => {

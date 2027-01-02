@@ -232,6 +232,48 @@ describe("the rest, by hand", { skip: BROWSER_SKIP }, () => {
 			await h.key("Escape");
 			await h.gone(dialog("daemons"));
 		});
+		it("has the keys in the message box of an agent opened large, from the first one on", async () => {
+			const box = `${LARGE} [data-composer-field]`;
+			const sectors = (await w.settled("sectors")).length;
+			/** Types as a person does: each letter is a key the grid has something for. */
+			const types = async (words: string) => {
+				for (const letter of words) {
+					await h.key(letter);
+				}
+			};
+			const opens = [
+				async () => {
+					await h.click(head("Bob"));
+					await h.gridKey("f");
+				},
+				() => onCard("Bob", "Open large"),
+				() => h.twice(head("Bob")),
+			];
+			for (const open of opens) {
+				await open();
+				// At once, though its conversation may only now come.
+				await types("tab in. ");
+				await h.there(box);
+				await types("nail");
+				await h.says(box, "tab in. nail");
+				assert.equal(await h.has("[data-kurowire-dialog]"), false, "a letter opened something");
+				await h.see(`${found(box)}.contains(document.activeElement)`);
+				// With something written there Escape leaves it, and closes it once the box is empty.
+				await h.key("Escape");
+				assert.ok(await h.has(LARGE));
+				for (const _letter of "tab in. nail") {
+					await h.key("Backspace");
+				}
+				await h.key("Escape");
+				await h.gone(LARGE);
+			}
+			assert.equal((await w.settled("sectors")).length, sectors);
+			// Closed, the keys are the grid's again.
+			await h.key("/");
+			await h.there(dialog("find"));
+			await h.key("Escape");
+			await h.gone(dialog("find"));
+		});
 		it("makes an agent an operator in its dialog, and none again", async () => {
 			for (const operator of [true, false]) {
 				await onCard("Cy", "Edit role and name");

@@ -2,7 +2,7 @@
 
 import { callerKeyOf, epochNow, forbidden, invalid, type SessionId, sleep } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
-import { reached } from "../machine.ts";
+import { END, reached } from "../machine.ts";
 import type { Site } from "../ops/site.ts";
 import type { Root } from "../root.ts";
 import type { Change, Kept } from "../runs/shape.ts";
@@ -12,15 +12,6 @@ import { sure } from "../sure.ts";
 import { SECOND } from "../time.ts";
 import { sessionOfAgent } from "./callers.ts";
 import type { Calls, Members } from "./calls.ts";
-
-/** Asks `$@`, processes and groups of them, to end; whatever hasn't after a moment is ended. */
-const END = `[ $# -gt 0 ] || exit 0
-kill -TERM "$@" 2>/dev/null
-for i in 1 2 3 4 5 6 7 8 9 10; do
-	left=; for t; do kill -0 "$t" 2>/dev/null && left=1; done
-	[ -n "$left" ] || exit 0; sleep 0.3
-done
-kill -KILL "$@" 2>/dev/null; exit 0`;
 
 const known = async ({ grid, root }: Site, id: string): Promise<Kept> => {
 	const kept = (await runsOf(grid, root)).find(({ run }) => run.id === id);

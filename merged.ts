@@ -2,7 +2,7 @@
 // git shows is said, so a branch nobody committed on isn't merged, though all of it is there.
 
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
-import { git, type Shell, stateOf } from "./git.ts";
+import { git, gitDoes, type Shell, stateOf } from "./git.ts";
 import type { GitState } from "./shapes.ts";
 import { SECOND } from "./time.ts";
 
@@ -24,7 +24,7 @@ export async function keepMerged(
 	shell: Shell,
 	{ root, branch, tip, commit, at }: { root: string; branch: string; tip: string } & Merged,
 ): Promise<void> {
-	await git(shell, root, ["config", keyOf(branch), [tip, commit, at ?? ""].join(" ")]);
+	await gitDoes(shell, root, ["config", keyOf(branch), [tip, commit, at ?? ""].join(" ")]);
 }
 
 async function kept(

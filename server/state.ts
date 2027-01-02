@@ -12,7 +12,7 @@ import { ASKED_MAX, AskedStore } from "../questions/store.ts";
 import { counting } from "../roles/here.ts";
 import { RUNS_SHOWN, RunStore } from "../runs/store.ts";
 import type { DeletedNote } from "../seen.ts";
-import { type Desk, OPEN_SETTINGS, type Task, type TaskLine, type Traffic } from "../shapes.ts";
+import { type Daemon, type Desk, OPEN_SETTINGS, type Task, type TaskLine, type Traffic } from "../shapes.ts";
 import { GLOBALS_MAX, KurowireStore, TASKS_SHOWN, TRAFFIC_GOING, TRAFFIC_SHOWN, taskOn } from "../store.ts";
 import type { Calls, Members, Served } from "./calls.ts";
 import { Eyes } from "./eyes.ts";
@@ -32,6 +32,13 @@ function lineOf(task: Task): TaskLine {
 	lines.set(task, line);
 	return line;
 }
+
+/** A daemon as everybody here may see it: what its command said is its agent's to read. */
+const shownOf = (daemon: Daemon): Daemon => ({
+	...daemon,
+	...(daemon.look === undefined ? {} : { look: { ...daemon.look, heard: "" } }),
+	...(daemon.unsaid === undefined ? {} : { unsaid: { ...daemon.unsaid, text: "" } }),
+});
 
 /** What of what an agent asked is open, as it is told. */
 const openOf = (asked: readonly Asked[]): Desk["asks"] =>
@@ -63,7 +70,7 @@ export function gridState({ thing: grid, workspace, caller, self }: Served) {
 		cells: () => of((board) => board.cells, []),
 		sectors: () => of((board) => board.sectors, []),
 		links: () => of((board) => board.links, []),
-		daemons: () => of((board) => board.daemons, []),
+		daemons: () => of((board) => board.daemons.map(shownOf), []),
 		arranged: () => of((board) => board.arranged, []),
 		asked: () => self.get(Eyes, { grid }).asked,
 		ownWords: () => self.derive([texts], ([{ rows }]) => rows[0]?.text ?? ""),

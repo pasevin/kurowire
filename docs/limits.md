@@ -24,3 +24,5 @@ description: "What Kurowire needs, what it can't do, and the largest sizes it ta
 | Tasks an agent gives in one call | 50 |
 | Questions in one form | 6, with 6 choices each |
 | A daemon's interval | A week. At least a minute |
+| The command it looks with | 4,000 characters, and 60 seconds |
+| What its agent is told of what that said | 8,000 characters |

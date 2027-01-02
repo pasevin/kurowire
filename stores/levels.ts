@@ -23,6 +23,8 @@ const FROM = {
 const LARGEST = 1.6;
 /** From so wide on a name stands beside its sign, and what a card holds in rows below that. */
 const WIDE = 130;
+/** On one that isn't as wide it stands below its face, and both have room from so high on: also on its way away (`STAYS`). */
+const NARROW = 60;
 /**
  * From how much of the grid's own size on a desk shows what a card holds, however large that is: from where that has letters as large
  * as the card had until then. In rows they are smaller. A picture is seen from half of that size on, a board or a widget; and so
@@ -51,7 +53,8 @@ export function levelOn({ w, h }: Size, { zoom, letters, was }: Distance): Level
 	const has = (level: keyof typeof FROM): boolean => {
 		// Larger letters need more room, as if the card were that much smaller.
 		const by = (isAsFar(was, level) ? STAYS : 1) * (level === "near" ? Math.min(letters, LARGEST) : letters);
-		return w * zoom >= FROM[level].w * by && h * zoom >= FROM[level].h * by;
+		const high = level === "glance" && w * zoom < WIDE * letters ? NARROW : FROM[level].h;
+		return w * zoom >= FROM[level].w * by && h * zoom >= high * by;
 	};
 	return (["near", "glance", "name"] as const).find(has) ?? "mark";
 }

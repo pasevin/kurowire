@@ -162,7 +162,7 @@ function overviewOf(
 			scope,
 			sector: sectorName(board.pins.find((pin) => pin.id === id)?.sector ?? ""),
 		})),
-		daemons: board.daemons.map(({ id, name, to, prompt, rule, on, skipBusy, next, last, outcome }) => ({
+		daemons: board.daemons.map(({ id, name, to, prompt, rule, on, skipBusy, next, last, outcome, look }) => ({
 			id,
 			name,
 			agent: nameOf(board, to),
@@ -173,6 +173,7 @@ function overviewOf(
 			next: timeOf(next),
 			last: timeOf(last),
 			outcome: cameOf({ last, outcome }),
+			...(look && { look: { command: look.command, allowed: look.allowed, moved: look.moved, error: look.error } }),
 		})),
 		dismissed: dismissed.map(({ at, card: { agent } }) => ({
 			name: agent.name,

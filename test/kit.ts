@@ -336,7 +336,7 @@ export async function world(
 	const worksIn = (id: SessionId) =>
 		asServer(async (ctx) => until((await sessionThing(id, ctx)).location, (at) => at !== null, ctx));
 	/** Has session `id` work somewhere else, as a person does in Pi. */
-	const workIn = (id: SessionId, at: { readonly machine: MachineId; readonly folder: string }) =>
+	const workIn = (id: SessionId, at: { readonly machine: MachineId; readonly folder: string } | null) =>
 		link.root(async (ctx) => {
 			const thing = await sessionThing(id, ctx);
 			const conversation = sure(await until(sure(thing.main), (key) => key !== null, ctx));

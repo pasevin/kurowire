@@ -88,16 +88,16 @@ export function stepsOf(scene: Scene) {
 		} else {
 			boxes.drag(to);
 		}
-		await step({
+		const ids = to.map(({ id }) => id);
+		const one: Step = {
 			label,
-			on: () => to.map(({ id }) => `at ${id}`),
+			on: () => ids.map((id) => `at ${id}`),
 			redo: () => put(to),
 			undo: () => put(from, growing),
-			isOver: areGone(
-				scene,
-				to.map(({ id }) => id),
-			),
-		});
+			isOver: areGone(scene, ids),
+		};
+		// A phone has no key that takes it back.
+		await step(one, label === "Tidy up" && now().isPhone ? () => "Tidied up" : undefined);
 		// One that was moved on meanwhile, as by an arrow held down, stays where that has it.
 		boxes.drop(to.flatMap((box) => (boxes.of(box.id) === box ? [box.id] : [])));
 	};

@@ -54,6 +54,8 @@ const STATES: readonly State[] = [
 		leave: all,
 	},
 	{ name: "plan", go: () => near("Tomas") },
+	{ name: "said", go: () => near("Mira") },
+	{ name: "said-open", go: () => h.click(`${card("Mira")} [data-kurowire-line]`) },
 	{
 		name: "notes",
 		go: async () => {

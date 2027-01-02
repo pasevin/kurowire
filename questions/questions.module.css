@@ -75,6 +75,16 @@
 	inline-size: 16px;
 	block-size: 16px;
 }
+/* In the middle of a sentence: as an answer has its links. */
+.link {
+	color: var(--semantic-color-text-link);
+	cursor: pointer;
+	overflow-wrap: anywhere;
+	text-decoration: none;
+}
+.link:hover {
+	text-decoration: underline;
+}
 .questions {
 	display: flex;
 	flex-direction: column;

@@ -3,6 +3,7 @@
 // said. Chrome keeps a row in place by itself, but not everywhere; Safari doesn't at all before 27.
 
 import { type RefObject, useEffect, useRef } from "react";
+import { BY_HAND, STANDS } from "../questions/place.ts";
 
 /** This close to the end one is at it, and stays there. */
 const NEAR = 40;
@@ -34,6 +35,13 @@ const underIn = (scroller: HTMLElement, part: Element): number => {
 	return (part.getBoundingClientRect().top - all.top) / (all.width / scroller.offsetWidth || 1);
 };
 
+const readAt = (scroller: HTMLElement, part: Element): Read => ({
+	part,
+	says: saysOf(part),
+	under: underIn(scroller, part),
+	at: scroller.scrollTop,
+});
+
 /** What is in the middle of `scroller`; `undefined`: one is at the end. */
 function readIn(scroller: HTMLElement): Read | undefined {
 	if (scroller.scrollTop > -NEAR) {
@@ -45,7 +53,7 @@ function readIn(scroller: HTMLElement): Read | undefined {
 		const box = each.getBoundingClientRect();
 		return box.height > 0 && box.top <= top + height / 2;
 	});
-	return part && { part, says: saysOf(part), under: underIn(scroller, part), at: scroller.scrollTop };
+	return part && readAt(scroller, part);
 }
 
 /** How far what one `read` was moved by something else than one's own scrolling. */
@@ -68,13 +76,18 @@ export function useStays(): RefObject<HTMLDivElement | null> {
 		}
 		// One is at the end as it comes. To ask here would have the browser lay it all out for each card.
 		let read: Read | undefined;
+		/** What one opened something at, until one moves on. */
+		let opened: Element | undefined;
+		const look = () => {
+			read = opened?.isConnected === true ? readAt(box, opened) : readIn(box);
+		};
 		// By a scroll as well: something may have come right before it.
 		const stay = () => {
 			const moved = movedIn(box, read);
 			if (Math.abs(moved) >= 1) {
 				box.scrollTop += moved;
 			}
-			read = readIn(box);
+			look();
 		};
 		const sized = new ResizeObserver(stay);
 		const observe = () => {
@@ -90,10 +103,25 @@ export function useStays(): RefObject<HTMLDivElement | null> {
 		});
 		parts.observe(box, { childList: true });
 		box.addEventListener("scroll", stay, { passive: true });
+		const stands = (event: Event) => {
+			opened = event instanceof CustomEvent ? (event.detail as Element) : undefined;
+			look();
+		};
+		const moves = () => {
+			opened = undefined;
+		};
+		box.addEventListener(STANDS, stands);
+		for (const move of BY_HAND) {
+			box.addEventListener(move, moves, { passive: true });
+		}
 		return () => {
 			sized.disconnect();
 			parts.disconnect();
 			box.removeEventListener("scroll", stay);
+			box.removeEventListener(STANDS, stands);
+			for (const move of BY_HAND) {
+				box.removeEventListener(move, moves);
+			}
 		};
 	}, []);
 	return scroller;

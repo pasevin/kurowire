@@ -38,7 +38,7 @@ export const answersPi = (box: Element | null): boolean =>
 	);
 
 /** Whether one points with a finger, and so writes on keys the browser shows while a field has the caret. */
-const hasKeysOnScreen = (): boolean => matchMedia("(pointer: coarse)").matches;
+export const hasKeysOnScreen = (): boolean => matchMedia("(pointer: coarse)").matches;
 
 /** Whether somebody writes in `box` on keys on the screen: they would go down as the caret is taken to another field. */
 export const writesOnScreen = (box: Element | null): boolean =>

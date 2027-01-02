@@ -82,6 +82,7 @@ export function HeldHead({
 			data-alone={flag(isAlone)}
 			data-below={flag(isBelow)}
 			data-brief={flag(isBrief)}
+			data-flat={flag(isFlat)}
 			data-holds={flag(holds && !isBrief)}
 			data-plain={flag(isPlain)}
 			data-wraps={flag(named > 1 && isWide && !isBrief)}

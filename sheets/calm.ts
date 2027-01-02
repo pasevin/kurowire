@@ -8,7 +8,8 @@ const PRESSES = ["pointerdown", "mousedown", "touchstart", "click"] as const;
 
 /** Has `view` take no press for as long as that: what came in the place of a button one may tap twice. */
 export function calmsDown(view: HTMLElement): void {
-	setTimeout(keepsCalm(view) ?? (() => undefined), COMES_MS);
+	const ends = keepsCalm(view);
+	setTimeout(() => ends?.(), COMES_MS);
 }
 
 /** As the `ref` of a sheet's view. */

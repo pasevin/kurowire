@@ -258,12 +258,22 @@ describe("two fingers on the grid's page", { skip: BROWSER_SKIP }, () => {
 	it("zoom by a trackpad too, about the pointer, and what rolls on after it moves nothing", async () => {
 		const at = await h.at(composer("Ann"));
 		const was = await under(at);
+		await h.js(`(() => {
+			const hear = ({ deltaY }) => { globalThis.turned += deltaY; };
+			if (globalThis.turned === undefined) addEventListener("wheel", hear, { capture: true, passive: true });
+			globalThis.turned = 0;
+		})()`);
+		/** Until so much was turned in all. A page that draws slowly gets fewer of them and late, but all of what they add up to. */
+		const comes = async (down: number) => {
+			await h.see(`Math.abs(globalThis.turned - ${down}) < 0.5`);
+			await nap(60);
+		};
 		// As close on each other as they come: no wait for the page in between.
 		await Promise.all([
 			...Array.from({ length: 10 }, () => h.wheel(at, { down: -4 }, { ctrl: true })),
 			...[30, 24, 16, 10, 6, 2].map((down) => h.wheel(at, { down })),
 		]);
-		await nap(60);
+		await comes(48);
 		const now = await under(at);
 		assert.ok(Math.abs(now.zoom / was.zoom - Math.exp(0.4)) < 0.03, `${was.zoom} became ${now.zoom}`);
 		isAt(now, was, "under the pointer");
@@ -272,12 +282,12 @@ describe("two fingers on the grid's page", { skip: BROWSER_SKIP }, () => {
 			...Array.from({ length: 4 }, () => h.wheel(at, { down: -4 }, { ctrl: true })),
 			...[3, 2, 9, 18, 26].map((down) => h.wheel(at, { down })),
 		]);
-		await nap(60);
+		await comes(90);
 		const moved = await under(at);
 		assert.ok(moved.y > now.y + 10, `it swallowed a swipe: ${JSON.stringify([now, moved])}`);
 		await nap(300);
 		await h.wheel(await h.bare(), { down: 30 });
-		await nap(60);
+		await comes(120);
 		assert.ok((await under(at)).y > moved.y + 5);
 	});
 	it("wrote no error to the page", () => noErrors(h));

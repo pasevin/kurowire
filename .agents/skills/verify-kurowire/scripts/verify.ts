@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afar } from "./afar.ts";
 import { COPY, environment, fail, git, installed, isInUse, NODE, PI, PROOFS, REPO, SKILL, version } from "./bench.ts";
-import { coverage } from "./coverage.ts";
+import { COUNTS, coverage, pageless, reached } from "./coverage.ts";
 import { doctor } from "./doctor.ts";
 import { launch, tell } from "./live.ts";
 import { features, tests } from "./map.ts";
@@ -139,10 +139,15 @@ const VERBS: Readonly<Record<string, Verb>> = {
 	themes: (words, pi) => ends(themes(proofOf("themes", pi), words)),
 	speed: (words, pi) => ends(speed(proofOf("speed", pi), words)),
 	storm: (words) => ends(storm(words)),
-	upgrade: (words, pi) => ends(upgrade(words.length === 0 ? releases() : words, { pi })),
+	upgrade: (words, pi) => ends(upgrade(words.length === 0 ? releases() : words, { pi }, proofOf("upgrade", pi))),
 	afar: async ([commit]) => ends(await afar(commit)),
-	share: ([machine, count, to]) =>
-		ends(share(Number(machine), Number(count), to ?? fail("verify share <machine> <of> <folder>"))),
+	share: ([machine, count, to, counted], pi) => {
+		const proof = to ?? fail("verify share <machine> <of> <folder> [counted]");
+		const counts = counted === undefined ? undefined : join(proof, COUNTS);
+		ends(share(Number(machine), Number(count), proof, { pi, counts }));
+	},
+	pageless: ([to], pi) => ends(pageless(to ?? fail("verify pageless <folder>"), pi)),
+	reached: ([from]) => ends(reached(from ?? fail("verify reached <folder>"))),
 	summary: ([from, count]) => ends(summary(from ?? fail("verify summary <folder> <of>"), Number(count))),
 	launch,
 	do: tell,

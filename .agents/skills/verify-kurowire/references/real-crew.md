@@ -34,6 +34,7 @@ One request after the other in Boss's card, as they stand here, each once the on
 | 17 | Move Clio back here and close Draft. | `move_agent`, `close_sector` | Clio is in Core and at rest, the worktree is gone |
 | 18 | Tell Ann, just so that she knows, that lunch is at noon. | `message_agent` | It is in Ann's conversation, and no task is under way |
 | 19 | Have Ann say "tick" every hour. Then pause that. Then end it for good. | `start_daemon`, `change_daemon`, `end_daemon` | Daemons is empty, and was paused on the way |
+| 19b | Every ten minutes, Ann is to tell me when a file named stop.txt is in the project's folder. Spend nothing while it isn't. | `start_daemon` | One daemon with a command of its own and not only a prompt; Boss tells you that you have to allow it. After Allow nobody is asked until you make the file |
 | 20 | Which saved crews are there? Save Ann and Bo as one named Two of a kind, and put it on the grid. | `protocols`, `save_protocol`, `run_protocol` | It is in the library with both, and two new agents are there |
 | 21 | Dismiss the two that just came. Then bring one of them back. | `dismiss`, `bring_back` | The very same card, with its conversation; Ann and Bo weren't touched |
 | 22 | Have Ann run `sleep 120` and then tell you she is through. Don't wait for her. | `assign_task` | Ann works |

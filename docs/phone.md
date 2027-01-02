@@ -30,7 +30,7 @@ code for your phone to scan.
 | Hold the ground | Something new, right there |
 | Tap the name at the top | The [sectors](sectors.md), or inside a card everybody who is here |
 
-What letting go would do stands over the other card, and **Undo** takes it back.
+What letting go would do stands over the other card, and **Undo** takes it back. **Tidy up**, in **⋯**, has its Undo too.
 
 At the foot, **3 for you** goes to those who need you, one after the other. **⋯** has everything else, and **+** makes
 something new.

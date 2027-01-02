@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Toggle } from "../dialogs/frame.tsx";
 import { doing, type Edit, useKurowire } from "../kurowire.ts";
 import { usePhone } from "../phone/form.ts";
+import type { Daemon } from "../shapes.ts";
 import { useStatuses } from "../stores/statuses.ts";
 import { firstOf } from "../words.ts";
 import { useRunning } from "./book.ts";
@@ -67,6 +68,15 @@ export function useEndRuns(ids: readonly string[]) {
 	};
 }
 
+/** That the commands of `daemons` end too. */
+export const LooksEnd = ({ daemons }: { readonly daemons: readonly Pick<Daemon, "name">[] }): ReactNode =>
+	daemons.length === 0 ? null : (
+		<p>
+			{firstOf(daemons.map(({ name }) => name))} {daemons.length === 1 ? "runs its command" : "run their commands"}{" "}
+			now, and {daemons.length === 1 ? "that ends" : "those end"} too.
+		</p>
+	);
+
 /** All that goes on on the grid: who is at work, whose runs there are behind them, and the way to end every one. */
 export function useAllRuns() {
 	const kurowire = useKurowire();
@@ -74,6 +84,7 @@ export function useAllRuns() {
 	useStatuses(statuses);
 	const working = data.agents.filter(({ id }) => doing(kurowire, id).tone === "working");
 	const everybody = data.runs.map(({ session }) => session);
+	const looking = data.daemons.filter(({ look }) => look !== undefined && look.since !== null);
 	// It is there to end everything: what goes on behind them too.
 	const [also, setAlso] = useState(true);
 	const endRuns = useEndRuns(everybody);
@@ -85,11 +96,14 @@ export function useAllRuns() {
 		also,
 		setAlso,
 		/** Whether there is nothing to end, as it is set. */
-		isNothing: working.length === 0 && !also,
+		isNothing: working.length === 0 && looking.length === 0 && !also,
+		/** The daemons whose commands run. */
+		looking,
 		end: () =>
 			void acts.run(async (edit, ctx) => {
 				await (working.length === 0 ? undefined : edit.stop({ ids: working.map(({ id }) => id) }, ctx));
 				await (also ? endRuns(edit, ctx) : undefined);
+				await edit.stopLooks({}, ctx);
 			}, "Every run ended"),
 	};
 }

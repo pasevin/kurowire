@@ -6,17 +6,28 @@
 import { invalid } from "@earendil-works/pi-roam/v1";
 import { firstOf, inTurn } from "./lists.ts";
 import type { GitState } from "./shapes.ts";
-import { MINUTE } from "./time.ts";
+import { HOUR } from "./time.ts";
 
 /** Runs a command on the project's machine, in `cwd`: never a shell line, always its arguments. */
 export type Shell = (
 	argv: readonly string[],
 	cwd: string,
-	options?: { readonly timeoutMs?: number },
+	options?: ShellOptions,
 ) => Promise<{ readonly code: number; readonly out: string; readonly err: string }>;
+interface ShellOptions {
+	/** How long it may take: a minute, where that isn't said. */
+	readonly timeoutMs?: number;
+	/** Whether it is asked to end once it took that long, and has a moment to leave all as it found it. */
+	readonly gently?: boolean;
+}
 
-/** How long git may take where it writes many files, or a hook of the project's runs. */
-const SLOW = 10 * MINUTE;
+/** The code of a command that took too long, as `timeout` has it. */
+export const LATE = 124;
+/**
+ * For what changes something, or is a part of that: git may write many files, and a hook of the project's may run.
+ * Nobody waits that long in earnest, and broken off halfway it would be worse than slow.
+ */
+const CHANGES: ShellOptions = { timeoutMs: HOUR / 2, gently: true };
 
 /** What a project's own tools write anew: a sector builds its own, so two dev servers never share a cache. */
 const BUILT = new Set([
@@ -41,12 +52,21 @@ const LAST_SLASH = /\/$/u;
 
 const refused = (words: string) => invalid("args", `kurowire: ${words}`);
 
-export const git = (shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number) =>
-	shell(["git", "-c", "core.quotepath=off", ...args], cwd, timeoutMs === undefined ? {} : { timeoutMs });
+/** Asks git. What it couldn't answer in time is refused: taken for an answer, work that is there would seem not to be. */
+export async function git(shell: Shell, cwd: string, args: readonly string[]) {
+	const said = await shell(["git", "-c", "core.quotepath=off", ...args], cwd);
+	if (said.code === LATE) {
+		throw refused(`git ${args[0]} gave no answer: ${said.err}. Nothing was changed; try it again`);
+	}
+	return said;
+}
+/** Has git change something. */
+export const gitDoes = (shell: Shell, cwd: string, args: readonly string[]) =>
+	shell(["git", "-c", "core.quotepath=off", ...args], cwd, CHANGES);
 
 /** What git answers, to the letter; refused with its words when it fails. */
-async function answered(shell: Shell, cwd: string, args: readonly string[], timeoutMs?: number): Promise<string> {
-	const { code, out, err } = await git(shell, cwd, args, timeoutMs);
+async function answered(shell: Shell, cwd: string, args: readonly string[], by = git): Promise<string> {
+	const { code, out, err } = await by(shell, cwd, args);
 	if (code !== 0) {
 		throw refused(`git ${args[0]} failed: ${inShort(err || out)}`);
 	}
@@ -54,6 +74,8 @@ async function answered(shell: Shell, cwd: string, args: readonly string[], time
 }
 
 const must = async (...asked: Parameters<typeof answered>) => (await answered(...asked)).trim();
+/** The same of what changes something. */
+const mustDo = (shell: Shell, cwd: string, args: readonly string[]) => must(shell, cwd, args, gitDoes);
 
 /** As much of what git says as a refusal repeats. */
 const SAID = { lines: 4, letters: 600 };
@@ -83,7 +105,7 @@ const HOOK_SAID = 300;
 
 /** Gives a repository without a commit an empty first one. */
 export async function commitEmpty(shell: Shell, root: string): Promise<void> {
-	const { code, err } = await shell(["git", "commit", "--allow-empty", "-m", "Initial commit"], root);
+	const { code, err } = await gitDoes(shell, root, ["commit", "--allow-empty", "-m", "Initial commit"]);
 	if (code !== 0) {
 		throw refused(`git couldn't make a first commit: ${err.trim().slice(0, HOOK_SAID)}`);
 	}
@@ -164,12 +186,27 @@ export async function addWorktree(shell: Shell, { repository, branch, base, carr
 	const { root, below } = repository;
 	await checkNew(shell, root, branch, base);
 	const folder = worktreeFolder(root, branch);
-	await must(shell, root, ["worktree", "add", "-b", branch, folder, base ?? "HEAD"], SLOW);
-	const bring = await bringer(shell, root, folder);
-	const ignored = await others(shell, root, ["--ignored", "--directory"]);
-	const lost = await bring(ignored.filter((path) => !path.split("/").some((part) => BUILT.has(part))));
-	if (carry) {
-		lost.push(...(await stashed(shell, root, folder)), ...(await bring(await others(shell, root, []))));
+	const { code, err } = await gitDoes(shell, root, ["worktree", "add", "-b", branch, folder, base ?? "HEAD"]);
+	if (code !== 0 && code !== LATE) {
+		throw refused(`git worktree failed: ${inShort(err)}`);
+	}
+	const lost: string[] = [];
+	try {
+		if (code === LATE) {
+			throw refused(`git worktree was broken off: ${err}`);
+		}
+		const bring = await bringer(shell, root, folder);
+		const ignored = await others(shell, root, ["--ignored", "--directory"]);
+		lost.push(...(await bring(ignored.filter((path) => !path.split("/").some((part) => BUILT.has(part))))));
+		if (carry) {
+			lost.push(...(await stashed(shell, root, folder)), ...(await bring(await others(shell, root, []))));
+		}
+	} catch (error) {
+		// Both are new, and nobody was in there yet.
+		await gitDoes(shell, root, ["worktree", "remove", "--force", folder]);
+		await gitDoes(shell, root, ["worktree", "prune"]);
+		await gitDoes(shell, root, ["branch", "-D", branch]);
+		throw error;
 	}
 	return {
 		folder,
@@ -191,12 +228,12 @@ async function checkNew(shell: Shell, root: string, branch: string, base: string
 
 /** The files of `root` git doesn't know, or with `--ignored` those it leaves alone. */
 const others = async (shell: Shell, root: string, which: readonly string[]) =>
-	listed((await git(shell, root, ["ls-files", "-z", "--others", "--exclude-standard", ...which], SLOW)).out);
+	listed(await answered(shell, root, ["ls-files", "-z", "--others", "--exclude-standard", ...which], gitDoes));
 
 /** Puts the uncommitted changes of `root` in `folder` too; what couldn't be. */
 async function stashed(shell: Shell, root: string, folder: string): Promise<readonly string[]> {
-	const stash = await must(shell, root, ["stash", "create"]);
-	const applied = stash === "" || (await git(shell, folder, ["stash", "apply", stash], SLOW)).code === 0;
+	const stash = await mustDo(shell, root, ["stash", "create"]);
+	const applied = stash === "" || (await gitDoes(shell, folder, ["stash", "apply", stash])).code === 0;
 	return applied ? [] : ["your uncommitted changes"];
 }
 
@@ -207,10 +244,16 @@ async function bringer(shell: Shell, root: string, folder: string) {
 	const copy = async (path: string): Promise<boolean> => {
 		const clean = path.replace(LAST_SLASH, "");
 		const parent = clean.includes("/") ? `${folder}/${clean.slice(0, clean.lastIndexOf("/"))}` : folder;
-		await shell(["mkdir", "-p", parent], root);
+		await shell(["mkdir", "-p", parent], root, CHANGES);
 		const by = async (way: readonly string[]) =>
-			(await shell([...way, `${root}/${clean}`, `${parent}/`], root, { timeoutMs: SLOW })).code === 0;
-		return (await by(clone)) || (await by(["cp", "-Rp"]));
+			(await shell([...way, `${root}/${clean}`, `${parent}/`], root, CHANGES)).code;
+		const cloned = await by(clone);
+		const code = cloned === 0 || cloned === LATE ? cloned : await by(["cp", "-Rp"]);
+		if (code === LATE) {
+			// Half of it would pass for all of it.
+			await shell(["rm", "-rf", `${folder}/${clean}`], root, CHANGES);
+		}
+		return code === 0;
 	};
 	return async (paths: readonly string[]): Promise<string[]> => {
 		const lost: string[] = [];
@@ -224,11 +267,11 @@ async function bringer(shell: Shell, root: string, folder: string) {
 }
 
 export async function commitAll(shell: Shell, folder: string, message: string): Promise<string> {
-	await must(shell, folder, ["add", "--all"], SLOW);
+	await mustDo(shell, folder, ["add", "--all"]);
 	if ((await git(shell, folder, ["diff", "--cached", "--quiet"])).code === 0) {
 		throw refused("there is nothing to commit in this sector");
 	}
-	await must(shell, folder, ["commit", "-m", message], SLOW);
+	await mustDo(shell, folder, ["commit", "-m", message]);
 	return must(shell, folder, ["rev-parse", "--short", "HEAD"]);
 }
 
@@ -249,6 +292,26 @@ export async function conflictsOf(shell: Shell, root: string, branch: string): P
 
 /** How many files a refusal names. */
 const NAMED = 5;
+
+const LEFT_THERE =
+	"What it had begun may still be staged in the project, as somebody staged or changed something there meanwhile. Look at git status";
+
+/**
+ * Takes back what a merge of `tip` that was refused left staged: an untracked file in the way, or a hook. As git goes from
+ * one commit to another: what somebody staged or changed since stays, and where that are the same files all of it does.
+ * Whether it was taken back.
+ */
+async function undone(shell: Shell, root: string, tip: string): Promise<boolean> {
+	const [merged = ""] = (await git(shell, root, ["merge-tree", "--write-tree", "HEAD", tip])).out.split("\n");
+	const isStaged = (await git(shell, root, ["diff", "--cached", "--quiet"])).code !== 0;
+	const isBack = !isStaged || (await gitDoes(shell, root, ["read-tree", "-m", "-u", merged, "HEAD"])).code === 0;
+	if (isBack) {
+		await gitDoes(shell, root, ["merge", "--quit"]);
+		// Git would have it as the words of the next commit.
+		await shell(["rm", "-f", await must(shell, root, ["rev-parse", "--git-path", "SQUASH_MSG"])], root, CHANGES);
+	}
+	return isBack;
+}
 
 /**
  * Merges `branch` into the branch checked out in `root`. Refused, changing nothing, with uncommitted work on either
@@ -294,19 +357,12 @@ export async function merge(
 		);
 	}
 	const merged = squash
-		? await git(shell, root, ["merge", "--squash", tip], SLOW)
-		: await git(shell, root, ["merge", "--no-ff", "-m", message, tip], SLOW);
-	if (merged.code !== 0) {
-		// An untracked file in the way, a hook: back to where it was.
-		if (squash) {
-			await git(shell, root, ["reset", "--merge"]);
-		} else {
-			await git(shell, root, ["merge", "--abort"]);
-		}
-		throw refused(`git couldn't merge: ${inShort(merged.err || merged.out)}`);
-	}
-	if (squash) {
-		await must(shell, root, ["commit", "-m", message], SLOW);
+		? await gitDoes(shell, root, ["merge", "--squash", tip])
+		: await gitDoes(shell, root, ["merge", "--no-ff", "-m", message, tip]);
+	const done = squash && merged.code === 0 ? await gitDoes(shell, root, ["commit", "-m", message]) : merged;
+	if (done.code !== 0) {
+		const why = `git couldn't merge: ${inShort(done.err || done.out)}`;
+		throw refused((await undone(shell, root, tip)) ? why : `${why}. ${LEFT_THERE}`);
 	}
 	return { commit: await must(shell, root, ["rev-parse", "--short", "HEAD"]), into, tip };
 }
@@ -339,32 +395,27 @@ export async function removeWorktree(
 	let recovery = "";
 	if (files.length > 0 || (commits > 0 && !squashed)) {
 		if (files.length > 0) {
-			await must(shell, folder, ["add", "--all"], SLOW);
-			await must(
-				shell,
-				folder,
-				[
-					"-c",
-					"user.name=Kurowire",
-					"-c",
-					"user.email=kurowire@localhost",
-					"commit",
-					"--no-verify",
-					"-m",
-					"Uncommitted work when the sector closed",
-				],
-				SLOW,
-			);
+			await mustDo(shell, folder, ["add", "--all"]);
+			await mustDo(shell, folder, [
+				"-c",
+				"user.name=Kurowire",
+				"-c",
+				"user.email=kurowire@localhost",
+				"commit",
+				"--no-verify",
+				"-m",
+				"Uncommitted work when the sector closed",
+			]);
 		}
 		const stamp = new Date().toISOString().replace(/[-:]/gu, "").slice(0, STAMP);
 		recovery = `refs/kurowire/closed/${branch}-${stamp}`;
-		await must(shell, root, ["update-ref", recovery, branch]);
+		await mustDo(shell, root, ["update-ref", recovery, branch]);
 	}
 	if (there) {
-		await must(shell, root, ["worktree", "remove", "--force", folder], SLOW);
+		await mustDo(shell, root, ["worktree", "remove", "--force", folder]);
 	}
-	await git(shell, root, ["worktree", "prune"]);
-	await git(shell, root, ["branch", "-D", branch]);
+	await gitDoes(shell, root, ["worktree", "prune"]);
+	await gitDoes(shell, root, ["branch", "-D", branch]);
 	return recovery;
 }
 

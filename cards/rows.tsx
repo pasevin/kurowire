@@ -1,10 +1,7 @@
 // What was said in a conversation and done between, as still text (`still.tsx`): each row as Pi's transcript draws it, from
 // the same parts.
 
-import { githubTags } from "@earendil-works/elanor-markdown/core";
-import { Markdown, type MarkdownHeadingProps } from "@earendil-works/elanor-markdown/react";
-import { CopyButton, FileCard, Heading, Marker, Message, Notice, Ticker } from "@earendil-works/elanor-react";
-import { formatTime } from "@earendil-works/pi-roam/v1";
+import { CopyButton, FileCard, Marker, Message, Notice, Ticker } from "@earendil-works/elanor-react";
 import {
 	BuildIcon,
 	ChevronRightIcon,
@@ -24,10 +21,13 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ComponentProps, memo } from "react";
 import type { By, Deed, Row } from "../ends/shape.ts";
+import { isFromAgent } from "../gist.ts";
 import { QuestionsRequest } from "../questions/kept.ts";
-import { DAY, lasted, SECOND } from "../time.ts";
+import { lasted, SECOND } from "../time.ts";
 import { counted } from "../words.ts";
-import { CodeOrFile } from "./chips.tsx";
+import { FromAgent } from "./from-agent.tsx";
+import { Prose, WITH_FILES } from "./prose.tsx";
+import { timeOf } from "./said-at.ts";
 import styles from "./still.module.css";
 
 /** Which conversation the rows are of. */
@@ -50,7 +50,7 @@ export const RowView = memo(function RowViewView({
 		case "request":
 			return <OfPi at={{ ...at, entry: row.entry }} request={row.request} />;
 		case "asked":
-			return <Asked {...row} text={row.more ? `${row.text}…` : row.text} />;
+			return <Asked {...row} />;
 		case "did":
 			return <Did {...row} />;
 		case "said":
@@ -93,8 +93,22 @@ const senderOf = ({ kind, name }: By): MessageSender => {
 };
 
 /** What was said to the agent; without `at`: it hasn't read it yet, without `by`: this moment, by the person here. */
-export function Asked({ text, by, at }: { readonly text: string; readonly by?: By; readonly at?: number }) {
+export function Asked({
+	text,
+	by,
+	at,
+	more = false,
+}: {
+	readonly text: string;
+	readonly by?: By;
+	readonly at?: number;
+	/** There was more of it than is kept. */
+	readonly more?: boolean;
+}) {
 	const me = useMe();
+	if (by !== undefined && isFromAgent(by, text)) {
+		return <FromAgent at={at} isCut={more} kind={by.kind} name={by.name} text={text} />;
+	}
 	const isOwn = by === undefined || (by.kind === "person" && me?.kind === "person" && by.id === me.person);
 	const time = at === undefined ? undefined : timeOf(at);
 	return (
@@ -102,7 +116,7 @@ export function Asked({ text, by, at }: { readonly text: string; readonly by?: B
 			<Message.Bubble className={styles.bubble}>
 				{isOwn || by === undefined ? null : <SenderLine sender={senderOf(by)} />}
 				<Message.Text showLessLabel="Show less" showMoreLabel="Show more">
-					<p className={styles.words}>{text}</p>
+					<p className={styles.words}>{`${text}${more ? "…" : ""}`}</p>
 				</Message.Text>
 				{time === undefined ? null : (
 					<Message.Info>
@@ -178,26 +192,12 @@ function Did({ tools, inside, steps, failed, from, to }: DidRow) {
 	);
 }
 
-/** Headings as Pi has them in an answer: they begin below the page's own, and are smaller. */
-const LEVEL = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 6 } as const;
-const SIZE = { 1: 4, 2: 5, 3: 6, 4: 6, 5: 6, 6: 6 } as const;
-const PARTS = {
-	heading: ({ depth, children }: MarkdownHeadingProps) => (
-		<Heading dir="auto" level={LEVEL[depth]} size={SIZE[depth]}>
-			{children}
-		</Heading>
-	),
-	inlineCode: CodeOrFile,
-};
-
 function Said({ text, at, final, grows }: Extract<Row, { kind: "said" }> & { readonly grows: boolean }) {
 	const time = timeOf(at);
 	const copy = <CopyButton aria-label="Copy answer" density="compact" value={text} />;
 	return (
 		<article className={styles.answer}>
-			<div className={styles.prose}>
-				<Markdown allowedTags={githubTags} breaks={true} components={PARTS} text={text} writing={grows} />
-			</div>
+			<Prose grows={grows} parts={WITH_FILES} text={text} />
 			{final === true ? (
 				<AnswerFoot
 					answer={{ key: String(at), markdown: text }}
@@ -224,29 +224,3 @@ const PlainFoot = ({ copy, timeNode }: AnswerFootProps) => (
 		{timeNode}
 	</>
 );
-
-const CLOCK = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
-const WEEKDAY = { weekday: "long" } as const;
-const DATE = { day: "numeric", month: "short" } as const;
-const DATE_IN_YEAR = { ...DATE, year: "numeric" } as const;
-const DAYS_IN_WEEK = 7;
-const dayOf = (at: Date): number => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
-
-/** On what day `at` was, before its time of day; nothing for today. */
-function dayAt(at: Date): string {
-	const now = new Date();
-	const days = Math.round((dayOf(now) - dayOf(at)) / DAY);
-	if (days <= 1) {
-		return days === 1 ? "Yesterday " : "";
-	}
-	if (days < DAYS_IN_WEEK) {
-		return `${formatTime(at.getTime(), WEEKDAY)} `;
-	}
-	return `${formatTime(at.getTime(), at.getFullYear() === now.getFullYear() ? DATE : DATE_IN_YEAR)}, `;
-}
-
-/** When something was said, as Pi has it. */
-function timeOf(at: number): { readonly label: string; readonly dateTime: string } {
-	const date = new Date(at);
-	return { label: dayAt(date) + formatTime(at, CLOCK), dateTime: date.toISOString() };
-}

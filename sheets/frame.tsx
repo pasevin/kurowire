@@ -16,6 +16,7 @@ import {
 import dialogs from "../dialogs/dialogs.module.css";
 import { flag } from "../parts/flag.ts";
 import { useKeyboardUp } from "../phone/keyboard.ts";
+import { sure } from "../sure.ts";
 import { keepsCalm } from "./calm.ts";
 import { keepsInSight } from "./in-sight.ts";
 import { useLeaves } from "./leaves.ts";
@@ -42,9 +43,9 @@ export interface FrameProps {
 	readonly parts?: ReactNode;
 }
 
-const CloseContext = createContext<() => unknown>(() => undefined);
+const CloseContext = createContext<(() => unknown) | undefined>(undefined);
 /** Closes the sheet one is in. */
-export const useCloseSheet = (): (() => unknown) => useContext(CloseContext);
+export const useCloseSheet = (): (() => unknown) => sure(useContext(CloseContext));
 
 /** Something that is open within a sheet: its name stands in the place of the title, with the way back to what led to it. The phone's own way back goes there too. */
 interface Step {

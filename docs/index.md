@@ -35,6 +35,7 @@ Not sure yet? [Why a grid](why.md), [questions people ask](faq.md), and [everyth
 | Keep what the project knows, group notes on one card, tint or export them | [Notes](notes.md) |
 | Work on several branches at once, and see which are merged | [Sectors, worktrees and merging](sectors.md) |
 | Send a prompt every night | [Daemons](daemons.md) |
+| Ask an agent only when something is new | [Look first](daemons.md#look-first) |
 | Decide what agents may do without you | [Guardrails](guardrails.md) |
 | Change how it looks | [Themes](themes.md) |
 | Know what an agent can do on the grid | [What agents can do](tools.md) |

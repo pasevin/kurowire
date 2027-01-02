@@ -58,13 +58,14 @@ type Kept = Pick<SoFar, "rows" | "before"> & Partial<Pick<SoFar, "waits">>;
 export function useKept(id: SessionId, status: Status) {
 	const { end, last, state, ...may } = useEnd(id, status, true);
 	const soFar = useSoFar(id, status);
-	const [stood, setStood] = useState<Kept>();
-	const next = soFar ?? (status.runs || end === undefined ? stood : undefined);
-	if (next !== stood) {
-		setStood(next);
-	}
+	/** What stood there last, and of which conversation. */
+	const [stood, setStood] = useState<{ readonly main: Status["main"]; readonly rows: Kept }>();
 	const now: Kept | undefined = status.runs ? (soFar ?? undefined) : end;
-	const stands = now ?? stood ?? last;
+	if (now !== undefined && now !== stood?.rows) {
+		setStood({ main: status.main, rows: now });
+	}
+	// A short run is over before its process could say anything of it, and what it came to isn't told yet.
+	const stands = now ?? (stood?.main === status.main ? stood?.rows : undefined) ?? last;
 	const { asks } = status;
 	return {
 		kept: useMemo(() => stands && withAsked(stands, asks), [stands, asks]),
@@ -317,7 +318,7 @@ function Rows({
 						{waits.map(({ by, text, more }, at) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: they are read in order, the first one first.
 							<div className={styles.row} data-kurowire-waits="" key={at}>
-								<Asked by={by} text={more ? `${text}…` : text} />
+								<Asked by={by} more={more} text={text} />
 							</div>
 						))}
 						{waits.length === 0 ? null : <p className={styles.waits}>Not read yet</p>}

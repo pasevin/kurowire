@@ -31,7 +31,17 @@ export function useCalls(onDone?: () => void) {
 	const { acts } = useKurowire();
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string>();
-	/** Does `call`, and closes the dialog unless it is to `stay`. Whether it was done. */
+	const isThere = useRef(true);
+	useEffect(() => {
+		isThere.current = true;
+		return () => {
+			isThere.current = false;
+		};
+	}, []);
+	/**
+	 * Does `call`, and closes the dialog unless it is to `stay`: this one, never the next that was opened after somebody left
+	 * it while the call went on. Whether it was done.
+	 */
 	const run = async (
 		call: (edit: Edit, context: Context) => Promise<unknown>,
 		{ stay = false, say }: { readonly stay?: boolean; readonly say?: string } = {},
@@ -53,7 +63,7 @@ export function useCalls(onDone?: () => void) {
 		setPending(false);
 		if (!done) {
 			setError(worded(refusal));
-		} else if (!stay) {
+		} else if (!stay && isThere.current) {
 			onDone?.();
 		}
 		return done;

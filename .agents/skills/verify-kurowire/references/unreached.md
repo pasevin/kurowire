@@ -36,6 +36,11 @@ What is done when Pi itself refuses or fails in the middle of something. Each on
 - `former.ts stopped`: the server stops while they are brought over; the next start goes on where it was, by the same keys.
 - `server/roles.ts me.value.host, bringOldRoles, ctx).catch()`: roles of before 0.16 that can't be brought over; it is reported, and the next start tries again.
 - `questions/held.ts ep({ id, reply: now.reply }, ctx)).catch()`: what one filled in can't be kept; it is on the page still, and is kept with the next letter.
+- `ends/held.ts  .catch()`: the end of a conversation can't be read from its session, as Pi is out of reach. The conversation itself comes then, which is proven ("has the conversation itself come where its end can't be had").
+- `ends/store.ts asServer(forgetGone).catch()`: what those who are gone said last can't be forgotten just now; it is reported, and tried again ten minutes later.
+- `past.ts adTask({ id }, BACKGROUND_CONTEXT).catch()`: the words of a task can't be read, as Pi is out of reach; the activity says so in their place.
+- `phone/known.ts known().all }, BACKGROUND_CONTEXT).catch()`: Pi can't keep which hints somebody has had. This device knows it, and the next page says it again.
+- `questions/by-pi.ts read.then()`: who asks by Pi's own way can't be read just now; what is known stays, and the next change reads it anew.
 
 ## Never run by how they are made
 
@@ -46,6 +51,8 @@ What is done when Pi itself refuses or fails in the middle of something. Each on
 - `grid/view.ts requestAnimationFrame()`: a card that is asked for before the page has drawn it is waited for. On a machine that keeps up it is there already.
 - `grid/guided.ts requestAnimationFrame()`: the same, for a card an operator shows.
 - `questions/store.ts migrate`: questions as they were first stored. No release had that, only a Pi in which they were tried; `verify upgrade` goes from release to release.
+- `cards/still-footer.tsx Plain`: Pi calls for it only where another plugin draws the row below the message box itself and leaves the rest to this.
+- `cards/rows.tsx PlainFoot`: the same, for the row below an answer.
 
 ## Not here
 

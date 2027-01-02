@@ -27,8 +27,9 @@ Whom an operator may stop is in [Operators](operators.md#whom-it-may-stop).
 ![Freeze and the kill switch, at the top right while agents run.](media/kill.webp)
 
 - **Freeze** lets agents finish, and holds what they send each other until you unfreeze the grid. Operators spawn nobody meanwhile,
-  and daemons send nothing. You can still write to every agent.
-- **The kill switch** ends every run now. It asks first, and offers to end what runs [in the background](background.md) too.
+  and daemons send nothing and run no command. You can still write to every agent.
+- **The kill switch** ends every run now. It asks first, and offers to end what runs [in the background](background.md) too. The
+  command a daemon runs at that moment ends with them.
 
 Both are behind the count of running agents at the top right.
 
@@ -45,6 +46,7 @@ takes Editor in the project.
 | Merging with the grid's tool | Keeping to the sector's folder |
 | Messages an hour | What their role says |
 | Editing global notes with Pi's tools | |
+| Your **Allow** for a [daemon's command](daemons.md#look-first) that an agent wrote | |
 
 An agent has a shell. With it, it could run `git merge` or `git push` itself, whatever is set. If that matters, take away what
 the shell could use, such as your sign-in to the remote.

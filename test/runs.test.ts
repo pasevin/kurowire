@@ -224,7 +224,7 @@ describe("what goes on behind an agent", () => {
 
 	it("is on the grid by itself, with its name, its folder and its last line, and is over once it is", async () => {
 		const id = await w.add("Ann", [
-			call("bash", { command: "nohup /bin/bash -c 'echo hello; sleep 8; echo bye' >run.log 2>&1 &" }),
+			call("bash", { command: "nohup /bin/bash -c 'echo hello; sleep 16; echo bye' >run.log 2>&1 &" }),
 			"Done.",
 		]);
 		await w.tell(id, "Go");
@@ -232,7 +232,7 @@ describe("what goes on behind an agent", () => {
 		const [run] = await w.settled("runs", (all) => all.length > 0);
 		assert.deepEqual([run?.session, run?.state, run?.endedAt], [id, "running", null]);
 		const [said] = await words();
-		assert.equal(said?.command, "echo hello; sleep 8; echo bye");
+		assert.equal(said?.command, "echo hello; sleep 16; echo bye");
 		assert.deepEqual([said?.folder, said?.log], [w.folder, join(w.folder, "run.log")]);
 		await nap(2500);
 		assert.equal((await words())[0]?.line, "hello");

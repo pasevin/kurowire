@@ -141,7 +141,9 @@ export function ExportDialog({ ids, onClose }: { readonly ids: readonly string[]
 				<p className={shared.muted}>As Markdown files. The notes stay where they are.</p>
 				<section className={styles.pick}>
 					<b>Into the folder</b>
-					<LocationPicker look="row" onChange={setPicked} value={at} workspace={workspace} />
+					<div className={styles.place}>
+						<LocationPicker look="row" onChange={setPicked} value={at} workspace={workspace} />
+					</div>
 				</section>
 				<div className={styles.explained}>
 					<ul data-kurowire-files="">

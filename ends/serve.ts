@@ -67,7 +67,7 @@ const NOT_YOURS = deny("kurowire: this session isn't given to you");
 let last: Promise<unknown> = Promise.resolve();
 
 /** Does `read` once all that was asked for before is done: each may start a process. */
-function oneByOne<T>(read: () => Promise<T>): Promise<T> {
+export function oneByOne<T>(read: () => Promise<T>): Promise<T> {
 	const mine = last.then(read);
 	last = mine.catch(() => undefined);
 	return mine;

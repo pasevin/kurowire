@@ -9,6 +9,7 @@ choices, the one the agent suggests, and what to look at first.
 - **It stands at the end of the conversation** and scrolls with it, as the last message. Scroll up to read what was said
   before: you stay there, and **1 question ↓** leads back.
 - **Answer** with a press, in your own words, or both. You can send some answers now: the rest stays open.
+- **A path or a link** in what it asks, or in why, can be pressed as in an answer. Nothing is answered by that.
 - **The light** marks what the agent would take. **All as suggested** fills in what the agent would take. Nothing goes out before you press Send.
 - **Skip** tells the agent that no answer comes. That is neither a yes nor a no, and neither is silence.
 - **By the keys:** **.** goes to the next agent that needs you. There a number picks, Enter goes on, a letter begins your own

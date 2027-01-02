@@ -1,0 +1,117 @@
+# The full list before a release, but for the page tests on the Pi this is built with (check-page.yml, on the same branch) and what
+# needs a machine of one's own or a person. `issues full` starts it by a branch called try/full-<commit>-on-<Pi's version>, waits
+# for it, and makes one page of it all: a job belongs to the check its name begins with.
+name: The full list
+on:
+   push:
+      branches: ["try/full-**"]
+permissions:
+   contents: read
+env:
+   MACHINES: 8
+   # Where Pi's app has it on a Mac: `--installed` looks there.
+   APP: Library/Application Support/Pi/runtime/app/pi-roam
+jobs:
+   checks:
+      uses: ./.github/workflows/check.yml
+   installed:
+      name: installed ${{ matrix.machine }}
+      runs-on: ubuntu-latest
+      timeout-minutes: 40
+      strategy:
+         fail-fast: false
+         matrix:
+            machine: [1, 2, 3, 4, 5, 6, 7, 8]
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - run: npm install --prefix "$HOME/$APP" --no-audit --no-fund "@earendil-works/pi-roam@${GITHUB_REF_NAME##*-on-}"
+         - run: npx playwright-core install chromium-headless-shell
+         - run: .agents/skills/verify-kurowire/verify share ${{ matrix.machine }} "$MACHINES" "$RUNNER_TEMP/share" counted --installed
+         - uses: actions/upload-artifact@v7
+           if: always()
+           with:
+              name: installed-${{ matrix.machine }}
+              path: ${{ runner.temp }}/share
+              retention-days: 7
+   upgrade:
+      name: upgrade
+      runs-on: ubuntu-latest
+      timeout-minutes: 75
+      steps:
+         - uses: actions/checkout@v7
+           with:
+              fetch-depth: 0
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - run: npm install --prefix "$HOME/$APP" --no-audit --no-fund "@earendil-works/pi-roam@${GITHUB_REF_NAME##*-on-}"
+         - run: .agents/skills/verify-kurowire/verify pageless "$RUNNER_TEMP/share" --installed
+         - uses: actions/upload-artifact@v7
+           if: always()
+           with:
+              name: installed-pageless
+              path: ${{ runner.temp }}/share
+              retention-days: 7
+   reached:
+      name: reached
+      needs: [installed, upgrade]
+      if: always()
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - uses: actions/download-artifact@v8
+           with:
+              pattern: installed-*
+              path: ${{ runner.temp }}/shares
+         - run: .agents/skills/verify-kurowire/verify reached "$RUNNER_TEMP/shares"
+   storm:
+      name: storm
+      runs-on: ubuntu-latest
+      timeout-minutes: 40
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - run: .agents/skills/verify-kurowire/verify storm 20
+   pictures:
+      # On a Mac, for its letters and its WebKit. What it draws is there to be looked at.
+      name: ${{ matrix.what }}
+      runs-on: macos-latest
+      timeout-minutes: 60
+      strategy:
+         fail-fast: false
+         matrix:
+            what: [webkit, themes, themes loud]
+      steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: npm
+         - run: npm ci
+         - run: npx playwright-core install chromium-headless-shell webkit
+         - run: .agents/skills/verify-kurowire/verify ${{ matrix.what }}
+           env:
+              KUROWIRE_PROOFS: ${{ runner.temp }}/proofs
+         - uses: actions/upload-artifact@v7
+           if: always()
+           with:
+              name: pictures-${{ matrix.what }}
+              path: ${{ runner.temp }}/proofs
+              retention-days: 7

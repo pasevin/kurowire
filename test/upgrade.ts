@@ -22,7 +22,7 @@ import { MessagesKind } from "@earendil-works/pi-roam/v1/agent-to-agent";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { TEST_MODEL_PROVIDER, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import { TEST_MODEL_PROVIDER, type TestServer, testServer, within as waited } from "@earendil-works/pi-roam/v1/testing";
 import { GridKind, LibraryKind, Roles } from "../contract.ts";
 import { dismissedBy } from "../dismissed.ts";
 import { Ends } from "../ends/contract.ts";
@@ -35,6 +35,20 @@ import { assign, call, type GridRef, gridAs, pluginCopy, talksOn, type World } f
 import { named } from "./lists.ts";
 
 const [commit = "HEAD"] = process.argv.slice(2);
+/** What is waited for. Nothing ends Pi's waits outside a test, so this does, and says which one it was. */
+let awaited = "the version before";
+const PATIENCE = 180_000;
+/** How often a card's last words are looked for. */
+const LOOKS = 30;
+const giveUp = () => {
+	console.error(`gave up after ${PATIENCE / 1000} seconds, waiting for ${awaited}`);
+	process.exit(1);
+};
+setTimeout(giveUp, PATIENCE).unref();
+const within: typeof waited = (what, ctx) => {
+	awaited = what;
+	return waited(what, ctx);
+};
 /** Where the history is: a copy of the repository to run in has none. */
 const history = { cwd: process.env.KUROWIRE_REPO ?? process.cwd() };
 /** The repository as it was at the commit, but for the folders `without`, in a folder of its own. */
@@ -84,6 +98,7 @@ await w.as(async ({ edit }, ctx) => {
 	await edit.makeCell({ name: "Old cell", members: [cid] }, ctx);
 	const { id: note } = await edit.addNote({ name: "Old note", text: "Kept." }, ctx);
 	await edit.link({ a: note, b: ann }, ctx);
+	await edit.putDaemon({ name: "Old daemon", prompt: "Look.", to: ann, rule: { kind: "every", minutes: 600 } }, ctx);
 	await edit.saveProtocol({ name: "Old crew", description: "", ids: [ann, bob, cid, note] }, ctx);
 });
 // And one whose sector was closed: its session is in Pi's Archive, and nothing says that it was on a grid.
@@ -288,13 +303,25 @@ await as(async ({ read }, ctx) => {
 	const agents = await until(read.agents, (all) => all.some(({ plan }) => plan !== undefined), within("a plan", ctx));
 	assert.deepEqual(named(agents, "Bob").plan?.steps, ["One", "Two"]);
 });
+// Its daemon goes on as it did, and looks at nothing first.
+await as(async ({ read }, ctx) => {
+	const [daemon] = await until(read.daemons, (all) => all.length === 1, within("the daemon", ctx));
+	const { name, prompt, to, on, outcome, look } = sure(daemon);
+	assert.deepEqual([name, prompt, to, on, outcome, look], ["Old daemon", "Look.", ann, true, "none", undefined]);
+});
 // The other tables are read too: Pi says that one can't be only as it is asked for.
 assert.deepEqual(await server.host.root((root) => dismissedBy(ann, sure(moved).thing as never, root), context), []);
 // What Ann said last is there as that version kept it (since 0.18); before that nobody kept it, and it is read from her session.
 const isKept = existsSync(join(helpers, "ends/store.ts"));
 await (await server.client(w.owner, context)).root(async (ctx) => {
 	const ends = await ctx.get(Ends, { session: ann });
-	await (isKept || ends.read({}, ctx));
+	// Right after its start Pi may say of her still that she works: then nothing is read, and a card looks again. So does this.
+	if (!isKept) {
+		for (let looks = 0; looks < LOOKS && (await until(ends.end, () => true, ctx)) === null; looks++) {
+			await ends.read({}, ctx);
+			await nap(500);
+		}
+	}
 	const end = await until(ends.end, (one) => isKept || one !== null, within("what Ann said last", ctx));
 	assert.match(JSON.stringify(sure(end).rows), /Asked again/u);
 }, context);

@@ -37,6 +37,12 @@ Preconditions:
 - **A sector's row.** Run `verify prove "rename the sector whose row is pressed, and no other"`. Run `verify prove "lead to merging the sector whose row is pressed, and merge that one alone"`. Run `verify prove "lead to closing the sector whose row is pressed, and close that one with who is in it once one says so"`.
 - **Uplink several.** Run `verify prove "uplink those one picked, each with the others, and nobody else"`.
 - **See what goes on.** Run `verify prove "shows a plan by its line, holds what goes on and ends it"`. The plan's sheet has every step; Freeze holds the grid, and the kill switch leaves nobody at work.
+- **Ways that lead elsewhere.** Run `verify prove "open a card from what one can do with it, and a sector from the same of that"`. Run `verify prove "find somebody in another sector by the name, and lead there"`. Run `verify prove "change who the agent is that one is with, and lead to its session"`. Run `verify prove "lead from New to a sector of one's own and to the protocols"`.
+- **Uplinks.** Run `verify prove "list all one can be linked with, those who are first, and a cell, a group and a sector away too"`. What is linked stands first, a note is offered no note, and a tick is an uplink on the grid.
+- **What goes on, and what went by.** Run `verify prove "show what an agent is at, and what it left running, from its card, its plan and what runs"`. Run `verify prove "show the tasks between the agents and all that went by, each with its words once it is pressed"`.
+- **Daemons, roles and protocols.** Run `verify prove "start a daemon beside those there are, with a way back to them"`. Run `verify prove "copy a role into one of its own, and leave the first as it is"`. Run `verify prove "take a role away from a new agent again, and write one for it on the spot"`. Run `verify prove "put the crew of a protocol in the sector by what opens at a press on it, and nothing before that"`. Run `verify prove "rename, set back and delete the protocol that was pressed, each once one says so"`.
+- **Who may only look.** Run `verify prove "says so with a card, and offers nothing that would change it"`.
+- **A keyboard nobody tells of.** Run `verify prove "has what one writes and what sends it in the upper half of the screen, until it does say so"`. As in a page that stands in another one, in Safari.
 
 ## Gotchas
 

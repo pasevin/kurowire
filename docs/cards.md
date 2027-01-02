@@ -59,6 +59,23 @@ make it how all agents start, those here now and every new one; any card still o
 conversation large without opening the card. It is yours alone, kept on your device. Zoomed out, every card shows the same
 in letters that can still be read, as long as there is room for it.
 
+## What other agents say
+
+A message from another agent, a task it was given and an answer that comes back stand in one line each: who it is from, whether
+it is a task or an answer, how it begins and when it came. Press the line, or press Enter on it, and all of it opens below, with
+its headings, lists and links. Press it again to close it. The line stays where it is, so you don't lose your place.
+
+- **You can read every letter the agent read.** A link says where it leads, and a picture is its address and isn't fetched. Where
+  headings and lists would hide something, such as a tag, a comment or a definition, that part stands as it was written. Signs
+  nobody can see stand there by their code: ⟨U+200B⟩.
+- **Several answers that come back together** are one line, with the title of each task.
+- **A long one** of an agent at rest takes a moment: more than 1,500 letters aren't kept on the grid, so the agent's own
+  conversation comes first. That asks no model anything.
+- **What you write, what the agent answers and what it asks you** stay as they were. So do the prompts of daemons, and messages
+  with pictures.
+
+That is so wherever you read an agent on the grid, also in one you opened large. In its session in Pi, each message is there as Pi draws it.
+
 ## Open what an agent names
 
 ![A Markdown file open over the grid, drawn as Pi draws it, with a cross to close it.](media/file.webp)
@@ -98,5 +115,6 @@ data.
   everything that opens from a conversation: files, folders, pictures, steps and terminals. And its parser for Markdown, which
   takes an answer apart for the short view from afar.
 - **Kurowire adds:** the window over the grid in which those open, the face, the plan, the state in a word, that short view, and
-  folding.
+  folding. And the line for what another agent says, made of the parts of Pi's own line for a thought: Pi draws each message
+  itself, so Kurowire puts the line into its place.
 - **Without Kurowire:** each session opens in Pi as always, with files beside its conversation.

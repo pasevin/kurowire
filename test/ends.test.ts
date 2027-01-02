@@ -15,6 +15,7 @@ import {
 import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { person } from "@earendil-works/pi-roam/v1/testing";
 import { Ends } from "../ends/contract.ts";
+import { oneByOne } from "../ends/serve.ts";
 import { type End, endFrom, endOf, endOfRows, endOfText, type Row } from "../ends/shape.ts";
 import { EndStore, forgetGone } from "../ends/store.ts";
 import type { Root } from "../root.ts";
@@ -264,6 +265,23 @@ describe("what an agent came to last", () => {
 		await stops();
 		await read();
 		assert.deepEqual(await running(), [], "it was read a second time");
+	});
+	it("is read one after the other, and one that fails keeps nobody waiting", async () => {
+		const done: string[] = [];
+		const reads = (what: string, fails = false) =>
+			oneByOne(async () => {
+				done.push(`${what} begins`);
+				await nap(20);
+				done.push(`${what} ends`);
+				if (fails) {
+					throw new Error(`${what} can't be read`);
+				}
+				return what;
+			});
+		const [first, second] = [reads("Ann", true), reads("Bob")];
+		await assert.rejects(first, /Ann can't be read/u);
+		assert.equal(await second, "Bob");
+		assert.deepEqual(done, ["Ann begins", "Ann ends", "Bob begins", "Bob ends"]);
 	});
 	it("is for nobody who may not read the session, and nobody but the session says it", async () => {
 		const [ann] = (await w.agents()).map(({ id }) => id) as [SessionId];

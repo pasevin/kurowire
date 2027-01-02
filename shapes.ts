@@ -376,8 +376,7 @@ export const DaemonRule = union([
 ]);
 export type DaemonRule = Static<typeof DaemonRule>;
 
-/** A prompt sent to an agent by the clock. */
-export const Daemon = obj({
+const DAEMON = {
 	id: Id,
 	name: Name,
 	prompt: Words,
@@ -391,6 +390,45 @@ export const Daemon = obj({
 	last: orNull(EpochMs),
 	/** What came of the last turn. `none`: there was none yet, or it was missed (`cameOf`). */
 	outcome: oneOf("none", "sent", "skipped", "failed"),
+};
+/** As grids had it before one could look first. */
+export const DaemonV1 = obj(DAEMON);
+
+/** A command a daemon runs; where one may be left out, `""` is none. */
+const COMMAND_MAX = 4000;
+export const Command = str({ min: 1, max: COMMAND_MAX });
+export const MaybeCommand = str({ max: COMMAND_MAX });
+/** What a daemon runs first: its agent is asked only where that says something (`looking/`). */
+export const LookFirst = obj({
+	command: Command,
+	/** Whether a person wrote this very one for this agent and this place, or allowed it. */
+	allowed: bool(),
+	/** Where its agent works: what is allowed, or waits for that, is allowed there. */
+	place: obj({ machine: str(), folder: str() }),
+	/** Whether it was allowed, and its agent works somewhere else since. */
+	moved: bool(),
+	/** Since when it runs, once it took more than a moment; `null`: it doesn't. */
+	since: orNull(EpochMs),
+	/** What went wrong the last time; `""`: nothing. And how many times in a row something did. */
+	error: str({ max: 300 }),
+	failures: int({ min: 0 }),
+	/** What tells what it said last from anything else, `""`: it said nothing since. */
+	heard: str({ max: 64 }),
+});
+export type LookFirst = Static<typeof LookFirst>;
+/**
+ * What came of a daemon's last turn. Of one that looks first also: `quiet`: it found nothing; `same`: what it told
+ * before; `broke`: the command failed; `stopped`: it was ended before it was through.
+ */
+export const Outcome = oneOf("none", "sent", "skipped", "failed", "quiet", "same", "broke", "stopped");
+export type Outcome = Static<typeof Outcome>;
+/** A prompt sent to an agent by the clock. */
+export const Daemon = obj({
+	...DAEMON,
+	outcome: Outcome,
+	look: opt(LookFirst),
+	/** What a look found and nobody was told yet, as of when it was: for whoever has the daemon then. */
+	unsaid: opt(obj({ at: EpochMs, text: str() })),
 });
 export type Daemon = Static<typeof Daemon>;
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as nap } from "node:timers/promises";
 import { BACKGROUND_CONTEXT as context, type SessionId, until, withTicks } from "@earendil-works/pi-roam/v1";
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { person } from "@earendil-works/pi-roam/v1/testing";
 import { AtWork } from "../ends/contract.ts";
@@ -122,6 +123,13 @@ describe("an agent at work", () => {
 			);
 			await until(soFar, (one) => one?.waits.length === 0, root);
 			await until(glimpse, (one) => one?.now === "", root);
+		});
+	});
+	it("says nothing of a conversation its session doesn't have", async () => {
+		await asOwner(async (root) => {
+			const none = await root.get(AtWork, { session: ann, conversation: conversationKey(999_999 as never) });
+			const { glimpse, soFar } = sure(withTicks(none, "read"));
+			assert.deepEqual([await until(glimpse, () => true, root), await until(soFar, () => true, root)], [null, null]);
 		});
 	});
 	it("tells nobody who may not read its session", async () => {

@@ -15,6 +15,7 @@ import { agentCalls } from "./agents.ts";
 import { arrangingCalls } from "./arranging.ts";
 import { callsOf } from "./calls.ts";
 import { cellCalls } from "./cells.ts";
+import { daemonCalls } from "./daemons.ts";
 import { groupCalls } from "./groups.ts";
 import { protocolCalls } from "./protocols.ts";
 import { roleCalls } from "./roles.ts";
@@ -57,6 +58,7 @@ export function serveGrid(host: PluginHost): void {
 				...groupCalls(calls),
 				...sectorCalls(calls),
 				...protocolCalls(calls),
+				...daemonCalls(calls),
 				...taskCalls(calls),
 				...askCalls(calls),
 				...arrangingCalls(calls),

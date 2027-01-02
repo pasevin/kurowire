@@ -6,6 +6,7 @@
 // browser keeps no row in place (Safari before 27) it stands on its head: its first child is the last on the page.
 
 import { type RefObject, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import styles from "./questions.module.css";
 
 const STILL = "[data-kurowire-still]";
@@ -106,8 +107,35 @@ export function moveBy(scroller: HTMLElement, top: number): void {
 	scroller.scrollBy({ top, behavior: "instant" });
 }
 
-/** Told to what scrolls once it was put where it is for good, as by a person: a question that settles moves it no more. */
+/**
+ * Told to what scrolls once it was put where it is for good, as by a person: a question that settles moves it no more. With the
+ * line one opened something at: that stays where it is until one moves on, also where its letters come late (`cards/stays.ts`).
+ */
 export const STANDS = "kurowire-stands";
+/** What a person moves a conversation by. */
+export const BY_HAND = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+
+/**
+ * Does `change`, which opens or closes what belongs to the line `part` of a conversation, right below it. The line stays where
+ * it is, though that conversation stands on its end. What opened below one in the lower half of the view would be out of
+ * sight: that one goes up as far as it must, to the middle at most.
+ */
+export function openAt(part: HTMLElement, change: () => void): void {
+	const scroller = part.closest<HTMLElement>(SCROLLER);
+	if (scroller === null) {
+		change();
+		return;
+	}
+	const before = placeIn(scroller, part).top;
+	const high = part.offsetHeight;
+	flushSync(change);
+	const { top, bottom } = placeIn(scroller, part);
+	const { clientHeight } = scroller;
+	const hidden =
+		part.offsetHeight > high ? Math.min(before + bottom - top - clientHeight, before - clientHeight / 2) : 0;
+	moveBy(scroller, top - before + Math.max(0, hidden));
+	scroller.dispatchEvent(new CustomEvent(STANDS, { detail: part }));
+}
 
 /** Shows the form from its beginning, or all of it where there is room. `isSmooth`: as one asked for it, not by itself. */
 export function showForm({ scroller, last }: Pick<End, "scroller" | "last">, isSmooth = false): void {

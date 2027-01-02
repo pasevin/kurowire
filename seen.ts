@@ -46,8 +46,16 @@ export const Overview = obj({
 			skipBusy: bool(),
 			next: str(),
 			last: str(),
-			/** What came of the last turn. `skipped`: its agent was busy; `missed`: Pi was off then, or the grid frozen. */
-			outcome: oneOf("none", "sent", "skipped", "missed", "failed"),
+			/**
+			 * What came of the last turn. `skipped`: its agent was busy; `missed`: Pi was off then, or the grid frozen. Of one
+			 * that looks first: `quiet`: nothing was said; `same`: what was told before; `broke`: see `error`; `stopped`: ended.
+			 */
+			outcome: oneOf("none", "sent", "skipped", "missed", "failed", "quiet", "same", "broke", "stopped"),
+			/**
+			 * The command it runs first; until it is `allowed` by a person it doesn't go at all. `moved`: it was, and its agent
+			 * works somewhere else since.
+			 */
+			look: opt(obj({ command: str(), allowed: bool(), moved: bool(), error: str() })),
 		}),
 	),
 	/** Whom the operator dismissed itself and can bring back, the latest first. */

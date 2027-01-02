@@ -1,0 +1,38 @@
+/* What another agent said, in a line; the line itself is Pi's (`still.module.css`). */
+
+.from[data-pending] {
+	opacity: var(--semantic-number-opacity-message-pending);
+}
+/* However long it is, there is room for what was said. */
+.name {
+	display: inline-block;
+	max-inline-size: 45%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: top;
+}
+/* As the chevron of a thought that opens in place (`rows/rows.module.css` in Pi's transcript). */
+.fold {
+	transition: transform var(--semantic-transition-movement-disclosure);
+}
+[aria-expanded="true"] .fold {
+	transform: rotate(180deg);
+}
+.whole {
+	user-select: text;
+}
+/* A part of it that stands as it was written. */
+.written {
+	white-space: pre-wrap;
+}
+
+/* In Pi's own conversation: the message as Pi draws it goes only where the line stands. */
+.place:empty {
+	display: none;
+}
+[data-kurowire-looked]:has(> .place:not(:empty)) {
+	display: block;
+}
+[data-kurowire-looked]:has(> .place:not(:empty)) > :not(.place) {
+	display: none;
+}

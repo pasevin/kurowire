@@ -41,6 +41,21 @@ describe("what a card says", () => {
 		);
 		assert.deepEqual(low, ["name", "glance"]);
 	});
+	it("shows its face with its name below that only where both have room, on a card collapsed too", () => {
+		const COLLAPSED = { w: 300, h: 140 };
+		// What is clear above and below them at a usual corner, and the two of them.
+		const TAKES = 56;
+		const isCut = (zoom: number, was?: Level) =>
+			levelOn(COLLAPSED, usual(zoom, was)) === "glance" && COLLAPSED.w * zoom < 130 && COLLAPSED.h * zoom < TAKES;
+		assert.deepEqual(
+			ZOOMS.filter((zoom) => isCut(zoom) || isCut(zoom, "glance") || isCut(zoom, "name")),
+			[],
+		);
+		assert.deepEqual(
+			[0.302, 0.45].map((zoom) => levelOn(COLLAPSED, usual(zoom, "glance"))),
+			["name", "glance"],
+		);
+	});
 	it("is what it holds on a desk once that has letters as large as those before, and sooner for the one that is chosen", () => {
 		const near = (which: Which) => ZOOMS.find((zoom) => levelAtDesk(CARD, usual(zoom), which) === "near") ?? 0;
 		const from = (["chosen", "picture", "one", "several"] as const).map((which) => Math.round(near(which) * 20) / 20);

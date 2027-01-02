@@ -134,10 +134,11 @@ class Riding {
 	/** Once what rides has arrived, `then`; not where it was sent elsewhere meanwhile. */
 	#arrived(then: () => void): void {
 		const rides = this.#rides;
-		void Promise.all(rides.map((each) => each.finished)).then(
-			() => (this.#rides === rides ? then() : undefined),
-			() => undefined,
-		);
+		void Promise.allSettled(rides.map((each) => each.finished)).then(() => {
+			if (this.#rides === rides) {
+				then();
+			}
+		});
 	}
 
 	/** The page as high as it is, with a keyboard of `height` or none, whatever the phone makes of it on the way. */

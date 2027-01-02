@@ -39,6 +39,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Start a grid](./start.md) covers the goal, a protocol, a single agent, and what the start page promises.
 - [Agents on the grid](./agents.md) covers spawning, editing, models, writing, moving, removing and undo.
 - [What an agent names](./shown.md) covers files, folders, pictures, steps and terminals opened from a conversation on the grid.
+- [What another agent said](./from-agents.md) covers its line, opening it in place, and that it is alike in both conversations of a card.
 - [An agent's plan](./plans.md) covers its steps in the card, in short elsewhere, how it ends and gets old.
 - [Questions of agents](./questions.md) covers what an agent asks a person, answering it anywhere, and what that means for its task.
 - [Put a session on a grid](./put-on.md) covers a session that is there already, its folder, and its move from another project.
@@ -62,4 +63,5 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Grids in Pi's sidebar](./sidebar.md) covers grids as folders in Pi's sidebar, on a phone too.
 - [Themes, faces, and who may only look](./looks.md) covers themes, Kuro, roles, viewers and two grids.
 - [The website's visits](./site.md) covers what the site counts, and that no visit is lost.
+- [From an issue to a release](./issues.md) covers the scripts that watch GitHub, run the full list and make a release.
 - [The documentation](./docs.md) covers that it says what there is, and how it is built.

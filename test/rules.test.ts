@@ -259,7 +259,7 @@ describe("a note", () => {
 	});
 	it("stays with those it was linked to on a grid from before notes had a scope", () => {
 		const { scope: _scope, ...old } = pin("Spec");
-		const now = groupless(sized(locked(scoped({ ...on, pins: [old] }))));
+		const now = groupless(sized(locked(scoped({ ...on, daemons: [], pins: [old] }))));
 		assert.deepEqual([told("Ann", [], known, now), told("Cy", [], known, now)], [["Spec: linked"], []]);
 	});
 	it("is the person's to change while it is global, unless they let the grid's agents do it", () => {
@@ -397,6 +397,7 @@ describe("a cell", () => {
 		const { goal: _goal, spawner: _spawner, ...framed } = cell;
 		const old = {
 			...empty,
+			daemons: [],
 			pins: [],
 			agents: [
 				agent("Boss", { operator: true, x: -600 }),
@@ -685,7 +686,7 @@ describe("a note's size", () => {
 	});
 	it("stays what it was on a grid from before", () => {
 		const { grows: _grows, ...old } = { ...note, w: 777, h: 555 };
-		const [now] = sized({ ...empty, pins: [old] }).pins;
+		const [now] = sized({ ...empty, daemons: [], pins: [old] }).pins;
 		assert.deepEqual([now?.w, now?.h, now?.grows], [777, 555, false]);
 	});
 });
@@ -948,7 +949,7 @@ describe("the guardrails", () => {
 		);
 	});
 	it("stand open where a grid from before had none, what a person had set kept", () => {
-		const old = { ...on, pins: [], settings: { frozen: false, operatorsMerge: true, hourly: 9 } };
+		const old = { ...on, daemons: [], pins: [], settings: { frozen: false, operatorsMerge: true, hourly: 9 } };
 		const { settings } = sized(locked(scoped(guarded(old))));
 		assert.deepEqual(settings, {
 			frozen: false,

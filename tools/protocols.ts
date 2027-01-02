@@ -3,11 +3,20 @@
 import { arr, bool, described, obj, opt, str } from "@earendil-works/pi-roam/v1";
 import type { HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { folded } from "../board/names.ts";
-import { DaemonRule, Name, Words } from "../shapes.ts";
+import { DaemonRule, MaybeCommand, Name, Words } from "../shapes.ts";
 import { AgentName, agentNamed, SectorName, sectorNamed } from "./names.ts";
 import { done, gridTool, type Held, NOTHING, scripted } from "./on-grid.ts";
 
 const isNamed = ({ name }: { readonly name: string }, as: string) => folded(name) === folded(as);
+
+/** What a daemon runs first. */
+export const LOOK = described(
+	MaybeCommand,
+	'A shell command that is run first, in the agent\'s folder, for a minute at most; "": none. Let it say how things stand, the same each time ' +
+		"while nothing has changed, and nothing while there is nothing to do; it must change nothing and end with 0. The agent gets the prompt with " +
+		"what it said below, and isn't asked while it says nothing or the same as before. The person has to allow it on the grid, under Daemons, " +
+		"before the daemon goes at all, and anew once the agent works in another folder: tell them.",
+);
 
 /** All of it in scripts. */
 export const protocolTools = (held: Held): HarnessTool[] => [
@@ -57,13 +66,15 @@ export const protocolTools = (held: Held): HarnessTool[] => [
 		...scripted("start_daemon"),
 		description:
 			"Starts a daemon, which sends an agent, or you, a prompt by the clock: `every` so many `minutes`, `weekly` on `days` (0 Sunday to 6 Saturday) `at` " +
-			'"09:00", or `once` `at` a time in milliseconds. Answers its `id`.',
+			'"09:00", or `once` `at` a time in milliseconds. Instead of asking an agent by the clock whether something is new, give a command ' +
+			"that finds out (`look`): it costs nothing, and the agent is asked only when there is something. Answers its `id`.",
 		parameters: obj({
 			name: Name,
 			prompt: Words,
 			agent: AgentName,
 			rule: DaemonRule,
 			skipBusy: opt(described(bool(), "Left out while the agent works (true when not given).")),
+			look: opt(LOOK),
 		}),
 		answers: obj({ id: str() }),
 		run: ({ agent, ...daemon }, { use, desk, ctx }) => use.putDaemon({ ...daemon, to: agentNamed(desk, agent) }, ctx),

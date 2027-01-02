@@ -1,7 +1,7 @@
 // What goes on without anyone asking: agents get their next task and the answers to those they gave (`ops/turns.ts`), and
-// daemons go off by the clock. The engine follows the sessions that have a task or gave one (their rows' run state, which
-// their workers report) and looks again every few seconds, so nothing depends on one event; all it needs is in the store,
-// so it goes on after a restart where it was.
+// daemons go off by the clock (`ops/daemons.ts`). The engine follows the sessions that have a task or gave one (their rows'
+// run state, which their workers report) and looks again every few seconds, so nothing depends on one event; all it needs
+// is in the store, so it goes on after a restart where it was.
 
 import {
 	type Context,
@@ -11,17 +11,16 @@ import {
 	reportError,
 	type SessionId,
 	sleep,
-	type ThingId,
 	untilAborted,
 	Workspace,
 	withCancel,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
+import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { runAsServer } from "./as-server.ts";
-import { nextTime } from "./board/daemons.ts";
-import { kurowireAuthor, say } from "./deliver.ts";
-import { inTurn } from "./lists.ts";
+import { looksEnd } from "./looking/running.ts";
+import { looksGo, runDaemons } from "./ops/daemons.ts";
 import { settleAll, settleBack } from "./ops/settling.ts";
 import { goOn, hasNow, isOpen, LIVE_MAX, type Live, newsOf } from "./ops/turns.ts";
 import { kurowirePlugin } from "./plugin.ts";
@@ -29,20 +28,17 @@ import { closeOver } from "./questions/closing.ts";
 import type { Asked } from "./questions/kept.ts";
 import { ASKED_MAX, AskedStore } from "./questions/store.ts";
 import type { PluginHost, Root } from "./root.ts";
-import type { Daemon } from "./shapes.ts";
-import { edit, everyBoard, KurowireStore } from "./store.ts";
-import { MINUTE } from "./time.ts";
+import { KurowireStore } from "./store.ts";
 import { runNow, runOf } from "./transcript.ts";
 import { problemOf } from "./words.ts";
 
 /** How often everything open is looked at again, and the clock read. */
 const LOOK_MS = 5000;
-/** A turn missed by longer than this (the Pi was off) is left out. */
-const LATE_MS = 10 * MINUTE;
 
 export function serveEngine(host: PluginHost): void {
 	contribute(host, kurowirePlugin.id("engine"), (self) => {
 		const runtime = self.registry(ServerRuntime);
+		const connections = self.registry(MachineConnections);
 		const live = self.liveQuery(self.get(KurowireStore, {}).tasks.live, {}, { first: LIVE_MAX });
 		const asked = self.liveQuery(self.get(AskedStore, {}).asked.live, {}, { first: ASKED_MAX });
 		self.onLive(async (ctx) => {
@@ -54,12 +50,19 @@ export function serveEngine(host: PluginHost): void {
 			);
 			const watch = await live.watch(ctx);
 			const answers = await asked.watch(ctx);
+			looksGo({
+				asServer: (run) => runAsServer(runtime.value.host, run, ctx),
+				keep: () => connections.value,
+				isOver: () => ctx.abortSignal?.aborted === true,
+			});
 			engine.sync();
 			watch.start(async () => engine.sync());
 			answers.start(async () => engine.sync());
 			try {
 				await engine.run();
 			} finally {
+				await looksEnd();
+				looksGo(undefined);
 				engine.stop();
 				await watch.stop();
 				await answers.stop();
@@ -238,68 +241,4 @@ class Engine {
 			}
 		}
 	}
-}
-
-/** Sends every daemon whose time has come. */
-async function runDaemons(root: Root): Promise<void> {
-	const now = epochNow();
-	const due = (await everyBoard(root)).flatMap(({ grid, board }) =>
-		board.settings.frozen
-			? []
-			: board.daemons.flatMap((daemon) =>
-					daemon.on && daemon.next !== null && daemon.next <= now
-						? [{ grid, daemon, late: now - daemon.next > LATE_MS }]
-						: [],
-				),
-	);
-	await inTurn(due, ({ grid, daemon, late }) => fire(grid, daemon, { late }, root));
-}
-
-/** Sends `daemon` now and sets its next time; left out while its agent works, or when its time is long past. */
-export async function fire(
-	grid: ThingId,
-	daemon: Daemon,
-	{ late, asked = false }: { readonly late: boolean; readonly asked?: boolean },
-	root: Root,
-): Promise<void> {
-	const now = epochNow();
-	const write = (change: Partial<Daemon>) =>
-		edit(
-			grid,
-			(board) => ({
-				...board,
-				daemons: board.daemons.map((each) => (each.id === daemon.id ? { ...each, ...change } : each)),
-			}),
-			root,
-		);
-	// Its next time is written first, so a failure on the way never sends it twice.
-	const next = asked ? daemon.next : (nextTime(daemon.rule, now) as EpochMs | null);
-	const then = { next, ...(next === null && !asked ? { on: false } : {}) };
-	if (late) {
-		// Missed: nothing came of it when it was due (`cameOf`).
-		await write({ ...then, last: daemon.next, outcome: "none" });
-		return;
-	}
-	await write({ ...then, last: now, outcome: "sent" });
-	let outcome: Daemon["outcome"] = "sent";
-	try {
-		if (daemon.skipBusy && !asked && (await runNow(daemon.to, root)).state === "working") {
-			outcome = "skipped";
-		} else {
-			await say(
-				{
-					to: daemon.to,
-					text: daemon.prompt,
-					author: kurowireAuthor(`Daemon: ${daemon.name}`),
-					requestId: `kurowire:daemon:${daemon.id}:${now}`,
-					whenBusy: "followUp",
-				},
-				root,
-			);
-		}
-	} catch (error) {
-		outcome = "failed";
-		reportError(`kurowire: daemon ${daemon.name}`, error, root);
-	}
-	await write({ outcome });
 }

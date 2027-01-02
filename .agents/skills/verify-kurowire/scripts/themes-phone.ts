@@ -115,6 +115,8 @@ const STATES: readonly State[] = [
 			await back();
 		},
 	},
+	{ name: "said", go: () => enters("Mira") },
+	{ name: "said-open", go: () => tap(`${HERE} [data-kurowire-line]`), leave: back },
 	{ name: "at-work", go: () => enters("Tomas") },
 	{ name: "plan", go: () => tap(`${HERE} [data-kurowire-plan="goes"]`), leave: back },
 	{ name: "uplinks", go: () => tap("[data-kurowire-about]").then(() => tap(button(sheet("card"), "Uplinks"))) },

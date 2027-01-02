@@ -66,7 +66,7 @@ function unsaid(from: string, to: string): readonly string[] {
 }
 
 /** Sends what is at `commit` to a branch called `branch`. */
-function sends(commit: string, branch: string): void {
+export function sends(commit: string, branch: string): void {
 	git("fetch", "--quiet", "origin", "main");
 	const base = git("merge-base", "origin/main", commit);
 	// One commit: what one tried on the way there is nobody's business.

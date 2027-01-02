@@ -3,11 +3,12 @@
 import { Button, IconButton, Popover } from "@earendil-works/elanor-react";
 import { DockToRightIcon, SearchIcon, SettingsIcon } from "@earendil-works/pi-roam/v1/web";
 import { Does } from "../action-icons.tsx";
+import { isWaiting } from "../board/daemons.ts";
 import { StopEnds } from "../dialogs/ends.tsx";
 import shared from "../kurowire.module.css";
 import { type Doing, doing, useKurowire } from "../kurowire.ts";
 import { isRunning } from "../runs/book.ts";
-import { RunEnds, useAllRuns } from "../runs/ends.tsx";
+import { LooksEnd, RunEnds, useAllRuns } from "../runs/ends.tsx";
 import { RunSign } from "../runs/line.tsx";
 import { useStatuses } from "../stores/statuses.ts";
 import styles from "./controls.module.css";
@@ -26,8 +27,10 @@ export function TopControls({
 	useStatuses(kurowire.statuses);
 	const { data, acts, mayEdit } = kurowire;
 	const tones = data.agents.map(({ id }) => ({ id, tone: doing(kurowire, id).tone }));
-	const needs = tones.filter(({ tone }) => ASKS.has(tone)).length;
+	const commands = mayEdit ? data.daemons.filter(isWaiting).length : 0;
+	const needs = tones.filter(({ tone }) => ASKS.has(tone)).length + commands;
 	const isWorking = tones.some(({ tone }) => tone === "working");
+	const isLooking = data.daemons.some(({ look }) => look !== undefined && look.since !== null);
 	const behind = data.runs.filter(isRunning).length;
 	const runs = data.runs.filter(({ state }) => state === "running").length;
 	return (
@@ -49,7 +52,7 @@ export function TopControls({
 					</Button>
 				</Hint>
 			) : null}
-			{(isWorking || behind > 0) && mayEdit ? <Running /> : null}
+			{(isWorking || isLooking || behind > 0) && mayEdit ? <Running /> : null}
 			{runs === 0 ? null : (
 				<Hint label="What runs without its agent">
 					<Button
@@ -105,7 +108,7 @@ const ASKS: ReadonlySet<Doing["tone"]> = new Set(["needs", "failed", "answered"]
 /** How many run, and the way to hold or to end all of it. */
 function Running() {
 	const { acts, data } = useKurowire();
-	const { working, everybody, also, setAlso, isNothing, end } = useAllRuns();
+	const { working, looking, everybody, also, setAlso, isNothing, end } = useAllRuns();
 	const isBehindOnly = working.length === 0;
 	return (
 		<Popover.Root>
@@ -133,6 +136,7 @@ function Running() {
 						</p>
 						{isBehindOnly ? null : <StopEnds agents={working} />}
 						<RunEnds also={also} ids={everybody} onAlso={setAlso} />
+						<LooksEnd daemons={looking} />
 						{data.settings.frozen ? null : (
 							<p>Freeze first, and nobody is told or set to work again until you unfreeze.</p>
 						)}

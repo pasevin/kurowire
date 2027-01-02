@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { sure } from "../../../../sure.ts";
 import { slug } from "../../../../test/proof.ts";
-import { bench, REPO, SKILL } from "./bench.ts";
+import { bench, REPO, type Setup, SKILL } from "./bench.ts";
 import { type Tests, tests } from "./map.ts";
 import { ENDING, type Job, opensPage, outcomeOf, picksOf, runs } from "./suites.ts";
 
@@ -64,17 +64,23 @@ const sharesOf = (count: number) =>
 		count,
 	);
 
+/** Where a machine runs its files, and where it counts what ran. */
+interface Place {
+	readonly folder: string;
+	readonly counts: string | undefined;
+}
+
 const UNRUN = /^didn't run: /u;
 /** What `suites` says of a test, without its file and how it failed: its name, or how the file ended. */
 const nameOf = (file: string, said: string) => said.slice(file.length + 2).replace(UNRUN, "");
 
-/** Runs `file` in `folder`, and what fails once more by itself, with the group it runs in. */
-function ranIn(folder: string, file: string, proof: string, there: Tests): Ran {
+/** Runs `file` on a bench, and what fails once more by itself, with the group it runs in. */
+function ranIn({ folder, counts }: Place, file: string, proof: string, there: Tests): Ran {
 	const from = Date.now();
 	const run = (names: readonly string[], picks: readonly string[], to: string) => {
 		const job: Job = { file, picks, proof: join(to, file.replace(ENDING, "")) };
 		mkdirSync(job.proof, { recursive: true });
-		return outcomeOf(job, names, runs(job, folder, undefined));
+		return outcomeOf(job, names, runs(job, folder, counts));
 	};
 	const all = [...there].filter(([, those]) => those.some((test) => test.file === file)).map(([name]) => name);
 	const first = run(all, [], join(proof, "first"));
@@ -102,16 +108,16 @@ function keeps({ file, failed }: Ran, proof: string, to: string): void {
 }
 
 /** Runs the files of machine `machine` of `count`, the first being 1, one after the other; what came of them goes to `to`. */
-export function share(machine: number, count: number, to: string): boolean {
+export function share(machine: number, count: number, to: string, setup: Setup = {}): boolean {
 	const proof = mkdtempSync(join(tmpdir(), "verify-share-"));
-	const { folder, close } = bench();
+	const { folder, close } = bench(setup);
 	const there = tests();
 	const from = Date.now();
 	const files: Ran[] = [];
 	mkdirSync(to, { recursive: true });
 	try {
 		for (const file of sure(sharesOf(count)[machine - 1])) {
-			const ran = ranIn(folder, file, proof, there);
+			const ran = ranIn({ folder, counts: setup.counts }, file, proof, there);
 			files.push(ran);
 			keeps(ran, proof, to);
 			console.log(`${file}: ${ran.ran - ran.failed.length} of ${ran.ran} passed, ${ran.seconds} s`);

@@ -251,8 +251,9 @@ done`;
 export const TAILS = `m=$1; shift; n=0; for f; do echo "=== kurowire $n"; tail -c "$m" "$f" 2>/dev/null; echo; n=$((n+1)); done`;
 
 /** What a terminal does with letters, colours for one, and what it is told besides. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: those are what is looked for.
-const CONTROL = /\u001b\[[\d;?]*[a-zA-Z]|\u001b\][^\u0007]*\u0007|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu;
+export const CONTROL =
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: those are what is looked for.
+	/\u001b\[[\d;?]*[a-zA-Z]|\u001b\][^\u0007\r\n]*\u0007|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu;
 
 /** The lines of `text`, as one reads them: of one written over itself, what stood there last. */
 export const linesOf = (text: string): readonly string[] =>
